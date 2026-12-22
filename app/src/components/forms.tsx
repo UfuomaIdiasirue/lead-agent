@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { errorMessage } from '../lib/errors';
 import { requireSupabase } from '../lib/supabase';
 import { BUSINESS_MODELS, type Business, type BusinessModel, type Workspace } from '../lib/types';
+import { draftFromPastedText, fetchWebsiteDraft, type IcpDraft } from '../lib/icpExtract';
 import { Button, ErrorNote, Field } from './ui';
 
 export function CreateWorkspaceForm({
@@ -97,6 +98,35 @@ export function CreateBusinessForm({
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [draftUrl, setDraftUrl] = useState('');
+  const [pasteText, setPasteText] = useState('');
+  const [showPaste, setShowPaste] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const [draft, setDraft] = useState<IcpDraft | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+
+  function applyDraft(d: IcpDraft) {
+    setDraft(d);
+    setForm((f) => ({
+      name: d.name || f.name,
+      website: d.website || f.website,
+      description: d.description || f.description,
+      keywords: d.keywords.join(', ') || f.keywords,
+      competitors: d.competitors.join(', ') || f.competitors,
+      whoUses: d.whoUses || f.whoUses,
+      whoPays: d.whoPays || f.whoPays,
+      whoDecides: d.whoDecides || f.whoDecides,
+      pains: d.pains || f.pains,
+      geographies: d.geographies || f.geographies,
+    }));
+  }
+
+  async function draftFromWebsite() {
+    setDrafting(true); setDraftError(null);
+    try { applyDraft(await fetchWebsiteDraft(draftUrl || form.website)); }
+    catch (err) { setDraftError(errorMessage(err, 'Could not read that website.')); setShowPaste(true); }
+    finally { setDrafting(false); }
+  }
 
   const set = (key: keyof typeof form) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -122,6 +152,9 @@ export function CreateBusinessForm({
             who_decides: form.whoDecides.trim() || undefined,
             pains: form.pains.trim() || undefined,
             geographies: form.geographies.trim() || undefined,
+            notes: draft
+              ? `S2 website draft approved by user. ${draft.sourceNote} Evidence: ${draft.evidence.map((e) => `${e.field}: "${e.quote}"`).join(' | ')}`
+              : undefined,
           },
         })
         .select('*')
@@ -138,6 +171,61 @@ export function CreateBusinessForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       <ErrorNote message={error} />
+      <fieldset className="space-y-3 rounded-xl border border-teal-900 bg-navy-950/40 p-4">
+        <legend className="px-1 text-sm font-semibold text-teal-glow">
+          Draft from your website (S2)
+        </legend>
+        <p className="text-xs text-mist-400">
+          Paste your website and Lead Agent drafts the profile + ICP from words actually
+          on the page, with evidence quotes. It is a <strong>draft</strong> — nothing is
+          saved until you edit it below and press Save business.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="url" value={draftUrl} onChange={(e) => setDraftUrl(e.target.value)}
+            placeholder="https://staycai.lifestyle" className="min-w-56 flex-1"
+            aria-label="Website to draft from"
+          />
+          <Button type="button" disabled={drafting} onClick={draftFromWebsite}>
+            {drafting ? 'Reading site…' : 'Draft from website'}
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setShowPaste((v) => !v)}>
+            Paste page text instead
+          </Button>
+        </div>
+        <ErrorNote message={draftError} />
+        {showPaste ? (
+          <div className="space-y-2">
+            <textarea
+              rows={5} value={pasteText} onChange={(e) => setPasteText(e.target.value)}
+              placeholder="Open your website, copy the main text, paste it here…"
+              aria-label="Pasted website text"
+            />
+            <Button
+              type="button" disabled={pasteText.trim().length < 80}
+              onClick={() => { setDraftError(null); applyDraft(draftFromPastedText(pasteText, draftUrl.trim())); }}
+            >
+              Draft from pasted text
+            </Button>
+          </div>
+        ) : null}
+        {draft ? (
+          <div className="space-y-2 rounded-lg border border-navy-700 p-3">
+            <p className="text-xs font-semibold text-teal-glow">
+              DRAFT — {draft.sourceNote}
+            </p>
+            <ul className="space-y-1 text-xs text-mist-300">
+              {draft.evidence.map((e, i) => (
+                <li key={i}><strong>{e.field}:</strong> “{e.quote}”</li>
+              ))}
+            </ul>
+            <p className="text-xs text-mist-400">
+              Blank fields mean the page did not say — fill them yourself. Edit everything
+              below before saving.
+            </p>
+          </div>
+        ) : null}
+      </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Business / product name">
           <input required value={form.name} onChange={set('name')} placeholder="BestieConnect" maxLength={120} />

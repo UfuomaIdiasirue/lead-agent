@@ -1,4 +1,4 @@
-# Lead Agent app (S0 + S1 discovery)
+# Lead Agent app (S0 + S1 discovery + S2 website onboarding)
 
 React + Vite + TypeScript + Tailwind v4 + Supabase (Auth, Postgres, RLS).
 This is the logged-in product app; the marketing site lives at the repo root.
@@ -14,6 +14,15 @@ Remote OK) -> dedup + do-not-contact filter -> transparent rules rubric
 Re-runs merge instead of duplicating. No sample data, no auto-outreach,
 no API keys in the frontend. Moving fetches to Supabase Edge Functions
 (with keyed GitHub/Stack Exchange quotas) is a later hardening step.
+
+**S2 — website onboarding / ICP extraction:** paste a website URL in the
+business form -> the page is read in the browser (direct fetch where CORS
+allows, else a public readable-text endpoint, else paste the page text
+manually; robots.txt blanket disallow is honoured when readable) ->
+rule-based draft of name/description/keywords/competitors/who-uses/pains/
+geographies with evidence quotes from the page -> user edits and approves
+before anything is saved to `businesses` under RLS. Unknown fields stay
+blank; no AI key required. Saved keywords feed the discovery planner.
 
 ## Run locally
 
@@ -35,7 +44,7 @@ instead of crashing.
 | `npm run build` | Typecheck (`tsc --noEmit`) + production build to `dist/` |
 | `npm run preview` | Preview the production build |
 | `npm run typecheck` | TypeScript check only |
-| `npm test` | Discovery core tests (scoring/dedup/query plan) |
+| `npm test` | Discovery + ICP extractor tests |
 
 ## Environment variables
 
