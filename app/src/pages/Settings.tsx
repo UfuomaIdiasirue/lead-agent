@@ -1,0 +1,187 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { CreateBusinessForm } from '../components/forms';
+import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { requireSupabase } from '../lib/supabase';
+import {
+  BUSINESS_MODELS, type Profile, type WorkspaceMember,
+} from '../lib/types';
+
+export default function SettingsPage() {
+  const { user } = useAuth();
+  const { current, businesses, refresh } = useWorkspace();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [showAddBusiness, setShowAddBusiness] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!user || !current) return;
+    setLoading(true);
+    const db = requireSupabase();
+    const [p, m] = await Promise.all([
+      db.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+      db
+        .from('workspace_members')
+        .select('*, profiles(display_name, email)')
+        .eq('workspace_id', current.id)
+        .order('joined_at', { ascending: true }),
+    ]);
+    if (p.error) setError(p.error.message);
+    else setProfile(p.data as Profile | null);
+    if (m.error) setError(m.error.message);
+    else setMembers((m.data ?? []) as WorkspaceMember[]);
+    setLoading(false);
+  }, [user, current]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!current) return null;
+  if (loading) return <Spinner label="Loading settings…" />;
+
+  async function saveProfile(e: FormEvent) {
+    e.preventDefault();
+    if (!user || !profile) return;
+    setError(null);
+    setSaved(false);
+    const { error: upErr } = await requireSupabase()
+      .from('profiles')
+      .update({
+        display_name: profile.display_name?.trim() || null,
+        country: profile.country?.trim() || null,
+      })
+      .eq('id', user.id);
+    if (upErr) setError(upErr.message);
+    else setSaved(true);
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-bold">Settings</h1>
+        <p className="mt-1 text-sm text-mist-300">Profile, workspace and team for {current.name}.</p>
+      </header>
+      <ErrorNote message={error} />
+
+      <Card>
+        <h2 className="mb-3 font-semibold">Your profile</h2>
+        {profile ? (
+          <form onSubmit={saveProfile} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Display name">
+                <input
+                  value={profile.display_name ?? ''}
+                  onChange={(e) => setProfile({ ...profile, display_name: e.target.value })}
+                />
+              </Field>
+              <Field label="Country">
+                <input
+                  value={profile.country ?? ''}
+                  onChange={(e) => setProfile({ ...profile, country: e.target.value })}
+                  placeholder="Nigeria"
+                />
+              </Field>
+            </div>
+            <p className="text-sm text-mist-400">
+              Email: {profile.email ?? user?.email} · Plan: {profile.plan}
+            </p>
+            <div className="flex items-center gap-3">
+              <Button type="submit">Save profile</Button>
+              {saved ? <span className="text-sm text-teal-glow">Saved.</span> : null}
+            </div>
+          </form>
+        ) : (
+          <EmptyState title="No profile row yet" body="Your profile is created automatically at signup. If this persists, check that the migration ran fully." />
+        )}
+      </Card>
+
+      <Card>
+        <h2 className="mb-3 font-semibold">Workspace</h2>
+        <dl className="grid gap-2 text-sm sm:grid-cols-2">
+          <div><dt className="text-mist-400">Name</dt><dd className="font-medium">{current.name}</dd></div>
+          <div>
+            <dt className="text-mist-400">Business model</dt>
+            <dd className="font-medium">
+              {BUSINESS_MODELS.find((m) => m.value === current.business_model)?.label ?? current.business_model}
+            </dd>
+          </div>
+          <div><dt className="text-mist-400">Slug</dt><dd className="font-medium">{current.slug}</dd></div>
+          <div>
+            <dt className="text-mist-400">Created</dt>
+            <dd className="font-medium">{new Date(current.created_at).toLocaleDateString()}</dd>
+          </div>
+        </dl>
+      </Card>
+
+      <Card>
+        <h2 className="mb-3 font-semibold">Team members</h2>
+        {members.length === 0 ? (
+          <EmptyState title="No members found" body="Workspace members will appear here." />
+        ) : (
+          <ul className="divide-y divide-navy-700">
+            {members.map((m) => (
+              <li key={m.id} className="flex items-center justify-between py-2 text-sm">
+                <span>
+                  {m.profiles?.display_name ?? m.profiles?.email ?? m.user_id}
+                  {m.profiles?.display_name && m.profiles?.email ? (
+                    <span className="text-mist-400"> · {m.profiles.email}</span>
+                  ) : null}
+                </span>
+                <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">{m.role}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-xs text-mist-400">
+          Inviting teammates arrives with the team features; membership and roles
+          are already enforced by database security (RLS).
+        </p>
+      </Card>
+
+      <Card>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold">Businesses in this workspace</h2>
+          <Button variant="ghost" onClick={() => setShowAddBusiness((v) => !v)}>
+            {showAddBusiness ? 'Cancel' : '+ Add business'}
+          </Button>
+        </div>
+        {businesses.length === 0 && !showAddBusiness ? (
+          <EmptyState title="No businesses yet" body="Add the offer Lead Agent should find opportunities for." />
+        ) : (
+          <ul className="space-y-3">
+            {businesses.map((b) => (
+              <li key={b.id} className="rounded-xl border border-navy-700 p-3 text-sm">
+                <p className="font-medium">{b.name}</p>
+                {b.website_url ? (
+                  <a href={b.website_url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">
+                    {b.website_url}
+                  </a>
+                ) : null}
+                {b.description ? <p className="mt-1 text-mist-300">{b.description}</p> : null}
+                {b.icp.who_decides ? (
+                  <p className="mt-1 text-xs text-mist-400">Decision-maker: {b.icp.who_decides}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        {showAddBusiness ? (
+          <div className="mt-4">
+            <CreateBusinessForm
+              workspaceId={current.id}
+              onCreated={async () => {
+                setShowAddBusiness(false);
+                await refresh();
+              }}
+            />
+          </div>
+        ) : null}
+      </Card>
+    </div>
+  );
+}

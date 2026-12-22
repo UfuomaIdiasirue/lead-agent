@@ -1,0 +1,84 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+
+export function Logo() {
+  return (
+    <span className="flex items-center gap-2">
+      <svg viewBox="0 0 64 64" className="h-8 w-8" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#0b1f30" />
+        <circle cx="32" cy="32" r="20" fill="none" stroke="#134e4a" strokeWidth="3" />
+        <circle cx="32" cy="32" r="11" fill="none" stroke="#0f766e" strokeWidth="3" />
+        <circle cx="32" cy="32" r="3.5" fill="#2dd4bf" />
+        <path d="M32 32 L47 17" stroke="#2dd4bf" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="44" cy="24" r="3" fill="#fcd34d" />
+      </svg>
+      <span className="text-lg font-bold tracking-tight">Lead Agent</span>
+    </span>
+  );
+}
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'ghost' | 'danger';
+};
+
+export function Button({ variant = 'primary', className = '', ...props }: ButtonProps) {
+  const styles = {
+    primary:
+      'bg-teal-500 text-navy-950 hover:bg-teal-glow font-semibold disabled:opacity-50',
+    ghost:
+      'border border-navy-600 text-mist-200 hover:border-teal-glow hover:text-mist-100 disabled:opacity-50',
+    danger:
+      'border border-red-900 text-red-300 hover:border-red-500 disabled:opacity-50',
+  }[variant];
+  return (
+    <button
+      className={`rounded-lg px-4 py-2 text-sm transition disabled:cursor-not-allowed ${styles} ${className}`}
+      {...props}
+    />
+  );
+}
+
+export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <section className={`rounded-2xl border border-navy-700 bg-navy-900/70 p-5 ${className}`}>
+      {children}
+    </section>
+  );
+}
+
+export function ErrorNote({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="rounded-lg border border-red-900 bg-red-950/50 px-3 py-2 text-sm text-red-200">
+      {message}
+    </p>
+  );
+}
+
+export function EmptyState({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="rounded-xl border border-dashed border-navy-600 px-4 py-8 text-center">
+      <p className="font-semibold text-mist-100">{title}</p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-mist-400">{body}</p>
+    </div>
+  );
+}
+
+export function Spinner({ label = 'Loading…' }: { label?: string }) {
+  return <p className="py-10 text-center text-sm text-mist-400">{label}</p>;
+}
+
+export function Field({
+  label, hint, children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <label>{label}</label>
+      {children}
+      {hint ? <p className="mt-1 text-xs text-mist-400">{hint}</p> : null}
+    </div>
+  );
+}
