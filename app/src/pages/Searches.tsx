@@ -21,6 +21,7 @@ export default function SearchesPage() {
   const [editedQueries, setEditedQueries] = useState<string | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [summary, setSummary] = useState<RunSummary | null>(null);
+  const [progress, setProgress] = useState<string[]>([]);
 
   const business = businesses.find((b) => b.id === businessId) ?? businesses[0] ?? null;
 
@@ -57,6 +58,7 @@ export default function SearchesPage() {
     setRunningId(search.id);
     setError(null);
     setSummary(null);
+    setProgress(['Starting discovery…']);
     try {
       const result = await runDiscovery({
         workspaceId: current.id,
@@ -64,6 +66,7 @@ export default function SearchesPage() {
         searchId: search.id,
         mode: search.mode,
         plan: runPlan,
+        onProgress: (step) => setProgress((prev) => [...prev, step]),
       });
       setSummary(result);
     } catch (e) {
@@ -78,6 +81,7 @@ export default function SearchesPage() {
     e.preventDefault();
     if (!current || !plan || plan.queries.length === 0 || selectedSources.length === 0) return;
     setError(null);
+    setProgress(['Saving search…']);
     const { data, error: insErr } = await requireSupabase()
       .from('searches')
       .insert({
@@ -92,7 +96,8 @@ export default function SearchesPage() {
       .select('*')
       .single();
     if (insErr || !data) {
-      setError(insErr?.message ?? 'Could not save search.');
+      setError(`Could not save search: ${insErr?.message ?? 'unknown error'}`);
+      setProgress([]);
       return;
     }
     await execute(data as Search, plan);
@@ -127,6 +132,9 @@ export default function SearchesPage() {
           </h2>
           <p className="mt-1 text-sm text-mist-300">
             Checked {summary.found} public posts, kept {summary.kept} that match your goal.
+            {summary.saveErrors > 0
+              ? ` ${summary.saveErrors} save error(s) — first: ${summary.firstSaveError}`
+              : ''}
             {summary.kept === 0
               ? ' No matches this time — try broader keywords or fewer sources off.'
               : ' See them on the leads board, best score first.'}
@@ -212,10 +220,15 @@ export default function SearchesPage() {
           <Button type="submit" disabled={runningId !== null || !goal.trim() || selectedSources.length === 0}>
             {runningId ? 'Running discovery…' : 'Run discovery now'}
           </Button>
-          {runningId ? (
-            <p className="text-xs text-mist-400">
-              Fetching public posts and scoring them. This can take up to a minute.
-            </p>
+          {progress.length > 0 ? (
+            <div className="rounded-lg border border-navy-700 bg-navy-950/40 p-3" aria-live="polite">
+              <p className="text-xs font-semibold text-teal-glow">
+                {runningId ? 'Discovery progress' : 'Last run'}
+              </p>
+              <ul className="mt-1 space-y-0.5 text-xs text-mist-300">
+                {progress.map((step, i) => <li key={i}>• {step}</li>)}
+              </ul>
+            </div>
           ) : null}
         </form>
       </Card>

@@ -6,10 +6,19 @@
 import { truncateQuote, type Candidate, type SearchPlan, type SourceKey } from './discovery';
 import { errorMessage } from './errors';
 
-async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+async function getJson(url: string, timeoutMs = 15000): Promise<unknown> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new Error(`timed out after ${Math.round(timeoutMs / 1000)}s`);
+    }
+    throw e;
+  } finally { clearTimeout(timer); }
 }
 
 const enc = encodeURIComponent;
@@ -187,19 +196,21 @@ export interface SourceResult {
 }
 
 /** Run selected sources in parallel; failures are per-source, never fatal. */
-export async function fetchAllSources(plan: SearchPlan): Promise<SourceResult[]> {
+export async function fetchAllSources(
+  plan: SearchPlan,
+  onSourceDone?: (r: SourceResult) => void,
+): Promise<SourceResult[]> {
   return Promise.all(
     plan.sources.map(async (sourceKey) => {
+      let result: SourceResult;
       try {
         const candidates = await FETCHERS[sourceKey](plan);
-        return { sourceKey, candidates, error: null };
+        result = { sourceKey, candidates, error: null };
       } catch (e) {
-        return {
-          sourceKey,
-          candidates: [],
-          error: errorMessage(e, 'Source failed'),
-        };
+        result = { sourceKey, candidates: [], error: errorMessage(e, 'Source failed') };
       }
+      onSourceDone?.(result);
+      return result;
     }),
   );
 }
