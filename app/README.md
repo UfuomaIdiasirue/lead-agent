@@ -1,12 +1,19 @@
-# Lead Agent app (S0 foundation)
+# Lead Agent app (S0 + S1 discovery)
 
 React + Vite + TypeScript + Tailwind v4 + Supabase (Auth, Postgres, RLS).
 This is the logged-in product app; the marketing site lives at the repo root.
 
-**S0 scope:** sign up / log in / magic link, workspaces, businesses with a
-manual ICP form, app shell (dashboard, leads board, searches, settings).
-Discovery itself is S1 — the board and searches are real but empty until
-then. No sample data is presented as real.
+**S0:** sign up / log in / magic link, workspaces, businesses with a manual
+ICP form, app shell (dashboard, leads board, searches, settings).
+
+**S1 — first real discovery:** plain-words goal -> editable template query
+plan -> free public sources fetched in the browser (Hacker News Algolia,
+GitHub issues unauthenticated, Dev.to, Stack Exchange, Bluesky public,
+Remote OK) -> dedup + do-not-contact filter -> transparent rules rubric
+(25/25/15/15/10/5/5) -> leads + quoted evidence stored under RLS.
+Re-runs merge instead of duplicating. No sample data, no auto-outreach,
+no API keys in the frontend. Moving fetches to Supabase Edge Functions
+(with keyed GitHub/Stack Exchange quotas) is a later hardening step.
 
 ## Run locally
 
@@ -28,6 +35,7 @@ instead of crashing.
 | `npm run build` | Typecheck (`tsc --noEmit`) + production build to `dist/` |
 | `npm run preview` | Preview the production build |
 | `npm run typecheck` | TypeScript check only |
+| `npm test` | Discovery core tests (scoring/dedup/query plan) |
 
 ## Environment variables
 

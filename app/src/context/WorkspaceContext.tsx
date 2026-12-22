@@ -3,6 +3,7 @@ import {
   type ReactNode,
 } from 'react';
 import { requireSupabase } from '../lib/supabase';
+import { errorMessage } from '../lib/errors';
 import type { Business, Role, Workspace } from '../lib/types';
 import { useAuth } from './AuthContext';
 
@@ -74,7 +75,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         return next;
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load workspaces.');
+      setError(errorMessage(e, 'Could not load workspaces.'));
     } finally {
       setLoading(false);
     }

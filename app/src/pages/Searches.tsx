@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { errorMessage } from '../lib/errors';
+import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { SOURCES, planQueries, type SearchPlan, type SourceKey } from '../lib/discovery';
+import { runDiscovery, type RunSummary } from '../lib/runDiscovery';
 import { requireSupabase } from '../lib/supabase';
 import { SEARCH_MODES, type Search, type SearchMode } from '../lib/types';
 
@@ -10,16 +14,34 @@ export default function SearchesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [goal, setGoal] = useState('');
-  const [mode, setMode] = useState<SearchMode>('customers');
+  const [mode, setMode] = useState<SearchMode>('users');
+  const [geography, setGeography] = useState('');
   const [businessId, setBusinessId] = useState<string>('');
-  const [saving, setSaving] = useState(false);
+  const [selectedSources, setSelectedSources] = useState<SourceKey[]>(SOURCES.map((s) => s.key));
+  const [editedQueries, setEditedQueries] = useState<string | null>(null);
+  const [runningId, setRunningId] = useState<string | null>(null);
+  const [summary, setSummary] = useState<RunSummary | null>(null);
+
+  const business = businesses.find((b) => b.id === businessId) ?? businesses[0] ?? null;
+
+  const plan: SearchPlan | null = useMemo(() => {
+    if (!goal.trim()) return null;
+    const base = planQueries({
+      goal, mode, geography,
+      businessKeywords: business?.keywords ?? [],
+      sources: selectedSources,
+    });
+    if (editedQueries !== null) {
+      base.queries = editedQueries.split('\n').map((q) => q.trim()).filter(Boolean).slice(0, 6);
+    }
+    return base;
+  }, [goal, mode, geography, business, selectedSources, editedQueries]);
 
   const load = useCallback(async () => {
     if (!current) return;
     setLoading(true);
     const { data, error: qErr } = await requireSupabase()
-      .from('searches')
-      .select('*')
+      .from('searches').select('*')
       .eq('workspace_id', current.id)
       .order('created_at', { ascending: false });
     if (qErr) setError(qErr.message);
@@ -27,31 +49,62 @@ export default function SearchesPage() {
     setLoading(false);
   }, [current]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
+  useEffect(() => { void load(); }, [load]);
   if (!current) return null;
 
-  async function saveDraft(e: FormEvent) {
-    e.preventDefault();
+  async function execute(search: Search, runPlan: SearchPlan) {
     if (!current) return;
-    setSaving(true);
+    setRunningId(search.id);
     setError(null);
-    const { error: insErr } = await requireSupabase().from('searches').insert({
-      workspace_id: current.id,
-      business_id: businessId || businesses[0]?.id || null,
-      goal_text: goal.trim(),
-      mode,
-      status: 'draft',
-      is_saved: true,
-    });
-    if (insErr) setError(insErr.message);
-    else {
-      setGoal('');
+    setSummary(null);
+    try {
+      const result = await runDiscovery({
+        workspaceId: current.id,
+        businessId: search.business_id,
+        searchId: search.id,
+        mode: search.mode,
+        plan: runPlan,
+      });
+      setSummary(result);
+    } catch (e) {
+      setError(errorMessage(e, 'Discovery run failed.'));
+    } finally {
+      setRunningId(null);
       await load();
     }
-    setSaving(false);
+  }
+
+  async function saveAndRun(e: FormEvent) {
+    e.preventDefault();
+    if (!current || !plan || plan.queries.length === 0 || selectedSources.length === 0) return;
+    setError(null);
+    const { data, error: insErr } = await requireSupabase()
+      .from('searches')
+      .insert({
+        workspace_id: current.id,
+        business_id: business?.id ?? null,
+        goal_text: goal.trim(),
+        mode,
+        status: 'draft',
+        is_saved: true,
+        plan: plan as unknown as Record<string, unknown>,
+      })
+      .select('*')
+      .single();
+    if (insErr || !data) {
+      setError(insErr?.message ?? 'Could not save search.');
+      return;
+    }
+    await execute(data as Search, plan);
+  }
+
+  async function rerun(search: Search) {
+    const saved = search.plan as unknown as SearchPlan;
+    const runPlan: SearchPlan =
+      saved && Array.isArray(saved.queries) && saved.queries.length
+        ? saved
+        : planQueries({ goal: search.goal_text, mode: search.mode, businessKeywords: business?.keywords ?? [] });
+    await execute(search, runPlan);
   }
 
   return (
@@ -59,49 +112,111 @@ export default function SearchesPage() {
       <header>
         <h1 className="text-2xl font-bold">Searches</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Write who you are looking for in plain words. You can save goals now;
-          running them against live sources switches on in S1 (free sources
-          first: Hacker News, GitHub, Dev.to, Stack Exchange, Bluesky).
+          Describe who you are looking for in plain words. Lead Agent builds a
+          query plan you can edit, runs it against free public sources, and
+          saves only leads with quoted evidence, a source link and a date.
+          Nothing is sent to anyone.
         </p>
       </header>
 
+      {summary ? (
+        <Card className="border-teal-800">
+          <h2 className="font-semibold text-teal-glow">
+            Run {summary.status}: {summary.newLeads} new lead{summary.newLeads === 1 ? '' : 's'}
+            {summary.updatedLeads ? `, ${summary.updatedLeads} already known (merged)` : ''}
+          </h2>
+          <p className="mt-1 text-sm text-mist-300">
+            Checked {summary.found} public posts, kept {summary.kept} that match your goal.
+            {summary.kept === 0
+              ? ' No matches this time — try broader keywords or fewer sources off.'
+              : ' See them on the leads board, best score first.'}
+          </p>
+          <ul className="mt-2 space-y-1 text-xs text-mist-400">
+            {Object.entries(summary.perSource).map(([key, s]) => (
+              <li key={key}>
+                {SOURCES.find((x) => x.key === key)?.label ?? key}: {s.found} found
+                {s.error ? ` — failed (${s.error}); other sources still ran` : ''}
+              </li>
+            ))}
+          </ul>
+          <Link to="/leads" className="mt-3 inline-block text-sm font-semibold text-teal-glow hover:underline">
+            Open leads board →
+          </Link>
+        </Card>
+      ) : null}
+
       <Card>
-        <h2 className="mb-3 font-semibold">Save a search goal</h2>
-        <form onSubmit={saveDraft} className="space-y-4">
+        <h2 className="mb-3 font-semibold">New search</h2>
+        <form onSubmit={saveAndRun} className="space-y-4">
           <ErrorNote message={error} />
           <Field
             label="Who are you looking for?"
-            hint="Example: HR managers at Nigerian startups asking for staff-wellbeing tools."
+            hint="Example: developers asking for MCP agent security tools. Or: HR managers asking for staff-wellbeing tools."
           >
             <textarea
-              required
-              rows={2}
-              value={goal}
-              onChange={(e) => setGoal(e.target.value)}
+              required rows={2} value={goal} maxLength={500}
+              onChange={(e) => { setGoal(e.target.value); setEditedQueries(null); }}
               placeholder="Describe the target in plain words…"
-              maxLength={500}
             />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Mode">
               <select value={mode} onChange={(e) => setMode(e.target.value as SearchMode)}>
-                {SEARCH_MODES.map((m) => (
-                  <option key={m.value} value={m.value}>{m.label}</option>
-                ))}
+                {SEARCH_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
               </select>
+            </Field>
+            <Field label="Geography (optional)">
+              <input value={geography} onChange={(e) => setGeography(e.target.value)} placeholder="e.g. Nigeria" />
             </Field>
             <Field label="Business">
               <select value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
                 <option value="">{businesses[0] ? `${businesses[0].name} (default)` : 'No business yet'}</option>
-                {businesses.map((b) => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
-                ))}
+                {businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             </Field>
           </div>
-          <Button type="submit" disabled={saving || !goal.trim()}>
-            {saving ? 'Saving…' : 'Save search goal'}
+
+          <fieldset>
+            <legend className="text-sm font-medium">Free public sources</legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {SOURCES.map((s) => (
+                <label key={s.key} className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1 w-auto"
+                    checked={selectedSources.includes(s.key)}
+                    onChange={(e) =>
+                      setSelectedSources((prev) =>
+                        e.target.checked ? [...prev, s.key] : prev.filter((k) => k !== s.key),
+                      )}
+                  />
+                  <span>{s.label} <span className="text-mist-400">— {s.note}</span></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {plan ? (
+            <Field
+              label="Query plan (edit before running)"
+              hint={`Keywords: ${plan.keywords.join(', ') || 'none extracted'}. One query per line, max 6.`}
+            >
+              <textarea
+                rows={plan.queries.length}
+                value={editedQueries ?? plan.queries.join('\n')}
+                onChange={(e) => setEditedQueries(e.target.value)}
+              />
+            </Field>
+          ) : null}
+
+          <Button type="submit" disabled={runningId !== null || !goal.trim() || selectedSources.length === 0}>
+            {runningId ? 'Running discovery…' : 'Run discovery now'}
           </Button>
+          {runningId ? (
+            <p className="text-xs text-mist-400">
+              Fetching public posts and scoring them. This can take up to a minute.
+            </p>
+          ) : null}
         </form>
       </Card>
 
@@ -109,8 +224,8 @@ export default function SearchesPage() {
         <Spinner label="Loading searches…" />
       ) : searches.length === 0 ? (
         <EmptyState
-          title="No saved searches yet"
-          body="Save your first goal above. When S1 discovery lands, saved searches will run and surface only new, evidence-backed leads."
+          title="No searches yet"
+          body="Run your first search above. Re-running a saved search merges new evidence into existing leads instead of duplicating them."
         />
       ) : (
         <ul className="space-y-3">
@@ -119,18 +234,21 @@ export default function SearchesPage() {
               <Card className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <p className="font-medium">{s.goal_text}</p>
-                  <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">
-                    {s.status}
-                  </span>
+                  <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">{s.status}</span>
                 </div>
                 <p className="mt-1 text-xs text-mist-400">
                   {SEARCH_MODES.find((m) => m.value === s.mode)?.label ?? s.mode}
-                  {' · saved '}
-                  {new Date(s.created_at).toLocaleDateString()}
                   {s.last_run_at
-                    ? ` · last run ${new Date(s.last_run_at).toLocaleDateString()}`
+                    ? ` · last run ${new Date(s.last_run_at).toLocaleString()}`
                     : ' · not run yet'}
                 </p>
+                <Button
+                  variant="ghost" className="mt-3"
+                  disabled={runningId !== null}
+                  onClick={() => void rerun(s)}
+                >
+                  {runningId === s.id ? 'Running…' : 'Run again'}
+                </Button>
               </Card>
             </li>
           ))}

@@ -125,10 +125,24 @@ export interface Search {
   business_id: string | null;
   goal_text: string;
   mode: SearchMode;
+  plan: Record<string, unknown>;
   status: 'draft' | 'queued' | 'running' | 'done' | 'failed';
   is_saved: boolean;
   schedule: 'daily' | 'weekly' | null;
   last_run_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface Evidence {
+  id: string;
+  workspace_id: string;
+  lead_id: string;
+  search_run_id: string | null;
+  source_key: string;
+  url: string;
+  quote: string;
+  signal_type: string | null;
+  published_at: string | null;
+  retrieved_at: string;
 }

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { errorMessage } from '../lib/errors';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Button, Card, ErrorNote, Field, Logo } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -67,7 +68,7 @@ export function LoginPage() {
       await signIn(email.trim(), password);
       navigate('/');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not log in.');
+      setError(errorMessage(err, 'Could not log in.'));
     } finally {
       setBusy(false);
     }
@@ -84,7 +85,7 @@ export function LoginPage() {
       await signInWithMagicLink(email.trim());
       setMagicSent(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send magic link.');
+      setError(errorMessage(err, 'Could not send magic link.'));
     } finally {
       setBusy(false);
     }
@@ -141,7 +142,7 @@ export function SignupPage() {
       if (needsEmailConfirm) setConfirmSent(true);
       else navigate('/onboarding');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not sign up.');
+      setError(errorMessage(err, 'Could not sign up.'));
     } finally {
       setBusy(false);
     }

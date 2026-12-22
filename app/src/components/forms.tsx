@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { errorMessage } from '../lib/errors';
 import { requireSupabase } from '../lib/supabase';
 import { BUSINESS_MODELS, type Business, type BusinessModel, type Workspace } from '../lib/types';
 import { Button, ErrorNote, Field } from './ui';
@@ -18,14 +19,36 @@ export function CreateWorkspaceForm({
     setBusy(true);
     setError(null);
     try {
-      const { data, error: rpcErr } = await requireSupabase().rpc('create_workspace', {
+      const db = requireSupabase();
+      const { data, error: rpcErr } = await db.rpc('create_workspace', {
         p_name: name.trim(),
         p_business_model: model,
       });
-      if (rpcErr) throw rpcErr;
-      onCreated(data as Workspace);
+      if (!rpcErr && data) {
+        onCreated(data as Workspace);
+        return;
+      }
+      // Fallback: direct insert (RLS allows owner_id = auth.uid(); the
+      // on_workspace_created trigger adds the owner membership). This keeps
+      // workspace creation working even if the RPC is broken in the live DB.
+      const { data: auth } = await db.auth.getUser();
+      if (!auth.user) throw rpcErr ?? new Error('You must be signed in to create a workspace.');
+      const slugBase =
+        name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workspace';
+      const slug = `${slugBase}-${Math.random().toString(36).slice(2, 8)}`;
+      const { data: inserted, error: insErr } = await db
+        .from('workspaces')
+        .insert({ owner_id: auth.user.id, name: name.trim(), slug, business_model: model })
+        .select('*')
+        .single();
+      if (insErr || !inserted) {
+        throw new Error(
+          `${errorMessage(insErr, 'Direct insert failed.')} (RPC error: ${errorMessage(rpcErr, 'unknown')})`,
+        );
+      }
+      onCreated(inserted as Workspace);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create workspace.');
+      setError(errorMessage(err, 'Could not create workspace.'));
     } finally {
       setBusy(false);
     }
@@ -106,7 +129,7 @@ export function CreateBusinessForm({
       if (insErr) throw insErr;
       onCreated(data as Business);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save business.');
+      setError(errorMessage(err, 'Could not save business.'));
     } finally {
       setBusy(false);
     }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { errorMessage } from '../lib/errors';
 import { Link } from 'react-router-dom';
 import { Card, EmptyState, ErrorNote } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -35,7 +36,7 @@ export default function DashboardPage() {
         }
       })
       .catch((e: unknown) => {
-        if (!cancelled) setCountError(e instanceof Error ? e.message : 'Could not load counts.');
+        if (!cancelled) setCountError(errorMessage(e, 'Could not load counts.'));
       });
     return () => {
       cancelled = true;
@@ -108,7 +109,7 @@ export default function DashboardPage() {
       <Card>
         <h2 className="mb-2 font-semibold">What happens next</h2>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-mist-300">
-          <li><strong className="text-mist-100">S1 — first real discovery:</strong> searches run against free public sources (Hacker News, GitHub, Dev.to, Stack Exchange, Bluesky) and fill the leads board with evidence-backed results.</li>
+          <li><strong className="text-mist-100">S1 — first real discovery (live):</strong> run a search in plain words; it checks free public sources (Hacker News, GitHub, Dev.to, Stack Overflow, Bluesky, Remote OK) and fills the leads board with evidence-backed results.</li>
           <li><strong className="text-mist-100">S2 — website onboarding:</strong> paste a website, get a drafted ICP to edit.</li>
           <li><strong className="text-mist-100">S3 — Grant Radar:</strong> curated, deadline-checked grant matches for this workspace.</li>
         </ol>
@@ -116,7 +117,7 @@ export default function DashboardPage() {
           <div className="mt-4">
             <EmptyState
               title="No leads yet — and that's honest"
-              body="This workspace has no leads because discovery (S1) is not switched on yet. Nothing here is sample or invented data."
+              body="Run a search to fill this board with real, evidence-backed leads. Nothing here is sample or invented data."
             />
           </div>
         ) : null}

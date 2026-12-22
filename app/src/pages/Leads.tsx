@@ -1,55 +1,145 @@
-import { useEffect, useState } from 'react';
-import { EmptyState, ErrorNote, Spinner } from '../components/ui';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Button, EmptyState, ErrorNote, Spinner } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { SOURCES } from '../lib/discovery';
 import { requireSupabase } from '../lib/supabase';
-import { LEAD_STAGES, type Lead } from '../lib/types';
+import { LEAD_STAGES, type Evidence, type Lead, type LeadStage } from '../lib/types';
+
+interface Breakdown { reasons?: string[] }
 
 export default function LeadsPage() {
   const { current } = useWorkspace();
+  const { user } = useAuth();
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [evidence, setEvidence] = useState<Record<string, Evidence[]>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [minScore, setMinScore] = useState(0);
+  const [sourceFilter, setSourceFilter] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!current) return;
-    let cancelled = false;
     setLoading(true);
-    requireSupabase()
-      .from('leads')
-      .select('*')
+    const db = requireSupabase();
+    const { data, error: qErr } = await db
+      .from('leads').select('*')
       .eq('workspace_id', current.id)
       .is('deleted_at', null)
       .order('score', { ascending: false, nullsFirst: false })
-      .then(({ data, error: qErr }) => {
-        if (cancelled) return;
-        if (qErr) setError(qErr.message);
-        else setLeads((data ?? []) as Lead[]);
-        setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+      .limit(300);
+    if (qErr) {
+      setError(qErr.message);
+      setLoading(false);
+      return;
+    }
+    const list = (data ?? []) as Lead[];
+    setLeads(list);
+    if (list.length) {
+      const { data: ev } = await db
+        .from('evidence').select('*')
+        .eq('workspace_id', current.id)
+        .in('lead_id', list.map((l) => l.id))
+        .order('published_at', { ascending: false, nullsFirst: false });
+      const grouped: Record<string, Evidence[]> = {};
+      for (const row of (ev ?? []) as Evidence[]) {
+        (grouped[row.lead_id] ??= []).push(row);
+      }
+      setEvidence(grouped);
+    }
+    setLoading(false);
   }, [current]);
 
+  useEffect(() => { void load(); }, [load]);
   if (!current) return null;
+
+  async function moveStage(lead: Lead, stage: LeadStage) {
+    setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, stage } : l)));
+    const { error: upErr } = await requireSupabase()
+      .from('leads').update({ stage }).eq('id', lead.id);
+    if (upErr) {
+      setError(upErr.message);
+      await load();
+    }
+  }
+
+  async function feedback(lead: Lead, label: 'interested' | 'not_interested' | 'wrong_audience') {
+    if (!current || !user) return;
+    const { error: fbErr } = await requireSupabase().from('feedback').insert({
+      workspace_id: current.id, lead_id: lead.id, user_id: user.id, label,
+    });
+    setNotice(fbErr ? fbErr.message : `Marked “${lead.name}” as ${label.replaceAll('_', ' ')}.`);
+  }
+
+  async function doNotContact(lead: Lead) {
+    if (!current) return;
+    const { error: dncErr } = await requireSupabase().from('do_not_contact').upsert(
+      { workspace_id: current.id, match_type: 'name', value: lead.name, reason: 'Added from leads board' },
+      { onConflict: 'workspace_id,match_type,value', ignoreDuplicates: true },
+    );
+    setNotice(
+      dncErr
+        ? dncErr.message
+        : `“${lead.name}” added to do-not-contact. Future runs will skip this name.`,
+    );
+  }
+
+  const visible = leads.filter(
+    (l) =>
+      (l.score ?? 0) >= minScore &&
+      (!sourceFilter || l.source_keys.includes(sourceFilter)),
+  );
 
   return (
     <div className="space-y-4">
       <header>
         <h1 className="text-2xl font-bold">Leads board</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Every lead must carry quoted evidence, a source link and a date —
-          no evidence, no lead. Discovery arrives in S1; the board is real and
-          will fill from your searches.
+          Real leads from your searches — every one carries quoted evidence, a
+          source link and a date. Scores are a transparent rules rubric, not
+          AI guesses. Nothing is contacted automatically.
         </p>
       </header>
       <ErrorNote message={error} />
+      {notice ? (
+        <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">
+          {notice}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap items-end gap-4">
+        <label className="text-sm">
+          Minimum score: {minScore}
+          <input
+            type="range" min={0} max={90} step={10} value={minScore}
+            onChange={(e) => setMinScore(Number(e.target.value))}
+            className="block w-44"
+          />
+        </label>
+        <label className="text-sm">
+          Source
+          <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} className="block">
+            <option value="">All sources</option>
+            {SOURCES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+          </select>
+        </label>
+        <p className="text-sm text-mist-400">{visible.length} of {leads.length} leads shown</p>
+      </div>
+
       {loading ? (
         <Spinner label="Loading leads…" />
+      ) : leads.length === 0 ? (
+        <EmptyState
+          title="No leads yet"
+          body="Run a search and real, evidence-backed leads will appear here. Nothing on this board is sample data."
+        />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {LEAD_STAGES.map((stage) => {
-            const inStage = leads.filter((l) => l.stage === stage.value);
+            const inStage = visible.filter((l) => l.stage === stage.value);
             return (
               <section key={stage.value} className="rounded-2xl border border-navy-700 bg-navy-900/50 p-3">
                 <h2 className="mb-3 flex items-center justify-between px-1 text-sm font-semibold uppercase tracking-wide text-mist-300">
@@ -57,36 +147,91 @@ export default function LeadsPage() {
                   <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs">{inStage.length}</span>
                 </h2>
                 {inStage.length === 0 ? (
-                  <EmptyState title="Empty" body="Leads in this stage will appear here." />
+                  <p className="px-1 py-4 text-center text-xs text-mist-500">Empty</p>
                 ) : (
                   <ul className="space-y-2">
-                    {inStage.map((lead) => (
-                      <li key={lead.id} className="rounded-xl border border-navy-700 bg-navy-900 p-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-medium">{lead.name}</p>
-                          {lead.score !== null ? (
-                            <span className="rounded-full bg-teal-950 px-2 py-0.5 text-xs font-semibold text-teal-glow">
-                              {lead.score}/100
-                            </span>
+                    {inStage.map((lead) => {
+                      const ev = evidence[lead.id] ?? [];
+                      const reasons = (lead.score_breakdown as Breakdown)?.reasons ?? [];
+                      const open = openId === lead.id;
+                      return (
+                        <li key={lead.id} className="rounded-xl border border-navy-700 bg-navy-900 p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-medium">{lead.name}</p>
+                            {lead.score !== null ? (
+                              <span className="shrink-0 rounded-full bg-teal-950 px-2 py-0.5 text-xs font-semibold text-teal-glow">
+                                {lead.score}/100
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="mt-1 text-xs capitalize text-mist-400">
+                            {[lead.kind, lead.classification?.replaceAll('_', ' '),
+                              lead.source_keys.map((k) => SOURCES.find((s) => s.key === k)?.label ?? k).join(', ')]
+                              .filter(Boolean).join(' · ')}
+                          </p>
+                          {ev[0] ? (
+                            <blockquote className="mt-2 border-l-2 border-teal-800 pl-2 text-xs italic text-mist-300">
+                              “{ev[0].quote}”
+                            </blockquote>
                           ) : null}
-                        </div>
-                        <p className="mt-1 text-xs capitalize text-mist-400">
-                          {[lead.kind, lead.classification?.replaceAll('_', ' '), lead.country]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                        {lead.website_url ? (
-                          <a
-                            href={lead.website_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-1 block truncate text-xs text-teal-glow hover:underline"
-                          >
-                            {lead.website_url}
-                          </a>
-                        ) : null}
-                      </li>
-                    ))}
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <select
+                              aria-label="Move stage"
+                              value={lead.stage}
+                              onChange={(e) => void moveStage(lead, e.target.value as LeadStage)}
+                              className="w-auto px-2 py-1 text-xs"
+                            >
+                              {LEAD_STAGES.map((s) => (
+                                <option key={s.value} value={s.value}>{s.label}</option>
+                              ))}
+                            </select>
+                            <Button variant="ghost" className="px-2 py-1 text-xs"
+                              onClick={() => setOpenId(open ? null : lead.id)}>
+                              {open ? 'Hide evidence' : `Evidence (${ev.length})`}
+                            </Button>
+                          </div>
+                          {open ? (
+                            <div className="mt-3 space-y-3 text-xs">
+                              {reasons.length ? (
+                                <div>
+                                  <p className="font-semibold text-mist-200">Why this score</p>
+                                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-mist-400">
+                                    {reasons.map((r) => <li key={r}>{r}</li>)}
+                                  </ul>
+                                </div>
+                              ) : null}
+                              {ev.map((e) => (
+                                <div key={e.id} className="rounded-lg bg-navy-950/60 p-2">
+                                  <p className="italic text-mist-300">“{e.quote}”</p>
+                                  <p className="mt-1 text-mist-500">
+                                    {SOURCES.find((s) => s.key === e.source_key)?.label ?? e.source_key}
+                                    {' · '}
+                                    {e.published_at
+                                      ? new Date(e.published_at).toLocaleDateString()
+                                      : 'date unknown'}
+                                    {e.signal_type ? ` · ${e.signal_type}` : ''}
+                                  </p>
+                                  <a href={e.url} target="_blank" rel="noreferrer"
+                                    className="mt-1 block break-all text-teal-glow hover:underline">
+                                    {e.url}
+                                  </a>
+                                </div>
+                              ))}
+                              <div className="flex flex-wrap gap-2">
+                                <Button variant="ghost" className="px-2 py-1 text-xs"
+                                  onClick={() => void feedback(lead, 'interested')}>Relevant</Button>
+                                <Button variant="ghost" className="px-2 py-1 text-xs"
+                                  onClick={() => void feedback(lead, 'not_interested')}>Not relevant</Button>
+                                <Button variant="ghost" className="px-2 py-1 text-xs"
+                                  onClick={() => void feedback(lead, 'wrong_audience')}>Wrong audience</Button>
+                                <Button variant="danger" className="px-2 py-1 text-xs"
+                                  onClick={() => void doNotContact(lead)}>Do not contact</Button>
+                              </div>
+                            </div>
+                          ) : null}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </section>
@@ -94,6 +239,11 @@ export default function LeadsPage() {
           })}
         </div>
       )}
+      {leads.length === 0 && !loading ? (
+        <Link to="/searches" className="inline-block text-sm font-semibold text-teal-glow hover:underline">
+          Run your first search →
+        </Link>
+      ) : null}
     </div>
   );
 }
