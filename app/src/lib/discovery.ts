@@ -39,6 +39,29 @@ export interface SearchPlan {
   geography: string;
   mode: string;
   generatedAt: string;
+  /** Plain-language problems with the goal, shown before running. */
+  warnings: string[];
+  /** True when there is no topic to search for (e.g. "get users in usa"). */
+  tooVague: boolean;
+}
+
+const GEO_ALIASES: [RegExp, string][] = [
+  [/\b(usa|u\.s\.a\.|united states|america)\b/i, 'United States'],
+  [/\b(uk|u\.k\.|united kingdom|britain|england)\b/i, 'United Kingdom'],
+  [/\bnigeria(n)?\b/i, 'Nigeria'],
+  [/\bghana\b/i, 'Ghana'],
+  [/\bkenya\b/i, 'Kenya'],
+  [/\bcanada\b/i, 'Canada'],
+  [/\baustralia\b/i, 'Australia'],
+  [/\bindia\b/i, 'India'],
+  [/\beurope(an)?\b/i, 'Europe'],
+  [/\bafrica(n)?\b/i, 'Africa'],
+  [/\bremote\b/i, 'Remote'],
+];
+
+export function extractGeography(goal: string): string {
+  for (const [re, name] of GEO_ALIASES) if (re.test(goal)) return name;
+  return '';
 }
 
 const STOPWORDS = new Set(
@@ -47,7 +70,7 @@ const STOPWORDS = new Set(
     'companies company people businesses business startups startup teams team users customers ' +
     'clients partners sellers suppliers using use used get getting make making build building ' +
     'tool tools software platform service services solution solutions app apps product products ' +
-    'remote online digital new best good great small large developers developer managers manager founders founder owners owner').split(' '),
+    'remote online digital new best good great small large developers developer managers manager founders founder owners owner iin pls please usa america nigeria ghana kenya canada australia india europe africa').split(' '),
 );
 
 /** Extract meaningful keywords from the goal + business keywords. */
@@ -88,10 +111,28 @@ export function planQueries(input: {
   sources?: SourceKey[];
 }): SearchPlan {
   const keywords = extractKeywords(input.goal, input.businessKeywords ?? []);
-  const core = keywords.slice(0, 3).join(' ') || input.goal.trim().slice(0, 60);
+  const core = keywords.slice(0, 3).join(' ');
   const intents = INTENT_BY_MODE[input.mode] ?? INTENT_BY_MODE.customers;
-  const geo = (input.geography ?? '').trim();
-  const queries = [
+  const geo = (input.geography ?? '').trim() || extractGeography(input.goal);
+  const warnings: string[] = [];
+  const tooVague = keywords.length === 0;
+  if (tooVague) {
+    warnings.push(
+      'This goal has a place but no topic — Lead Agent does not know what you sell or who should care. ' +
+      'Add your product/problem, e.g. "HR managers in USA asking for staff wellbeing tools" or ' +
+      '"developers in USA asking for MCP agent security tools". Or add business keywords first ' +
+      '(Settings → Add business → Draft from website).',
+    );
+  } else if (keywords.length === 1 && !(input.businessKeywords?.length)) {
+    warnings.push(
+      `Only one topic word found ("${keywords[0]}") — results may be broad. ` +
+      'Adding the problem/audience or business keywords will sharpen them.',
+    );
+  }
+  if (geo && !(input.geography ?? '').trim()) {
+    warnings.push(`Geography read from your goal: ${geo}.`);
+  }
+  const queries = tooVague ? [] : [
     core,
     ...intents.map((i) => `${i} ${core}`),
     ...(geo ? [`${core} ${geo}`] : []),
@@ -107,6 +148,8 @@ export function planQueries(input: {
     geography: geo,
     mode: input.mode,
     generatedAt: new Date().toISOString(),
+    warnings,
+    tooVague,
   };
 }
 
@@ -156,6 +199,8 @@ export interface ScoreBreakdown {
   relevance: number; intent: number; problem: number; recency: number;
   geography: number; authority: number; purchasing: number;
   total: number; reasons: string[];
+  /** Surfaced only because strong matches were scarce; labelled in UI. */
+  weak?: boolean;
 }
 
 /** Transparent rubric (plan §3.5): 25/25/15/15/10/5/5 = 100. Rules only. */
@@ -254,5 +299,22 @@ export function filterCandidates(
     const prev = seen.get(key);
     if (!prev || score.total > prev.score.total) seen.set(key, { candidate, score });
   }
-  return [...seen.values()].sort((a, b) => b.score.total - a.score.total);
+  const strong = [...seen.values()].sort((a, b) => b.score.total - a.score.total);
+  if (strong.length >= 10) return strong;
+  // Weak-match pass: never return silent zero when evidence exists. One
+  // keyword match is enough here, clearly labelled weak with lower trust.
+  const weakSeen = new Map<string, { candidate: Candidate; score: ScoreBreakdown }>();
+  for (const candidate of candidates) {
+    if (!candidate.url || !candidate.quote.trim() || !candidate.name.trim()) continue;
+    const key = dedupKeyFor(candidate);
+    if (seen.has(key)) continue;
+    const score = scoreCandidate(candidate, plan, now);
+    if (score.relevance === 0) continue;
+    score.weak = true;
+    score.reasons.push('Weak match: only part of your goal appears in this post — check before acting');
+    const prev = weakSeen.get(key);
+    if (!prev || score.total > prev.score.total) weakSeen.set(key, { candidate, score });
+  }
+  const weak = [...weakSeen.values()].sort((a, b) => b.score.total - a.score.total);
+  return [...strong, ...weak.slice(0, Math.max(0, 20 - strong.length))];
 }

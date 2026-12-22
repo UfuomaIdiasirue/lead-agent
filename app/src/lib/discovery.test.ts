@@ -69,3 +69,23 @@ test('filterCandidates dedups, requires evidence + relevance, sorts by score', (
   ], plan, NOW);
   assert.equal(kept.length, 1);
 });
+
+test('vague goal "get users iin usa": geography extracted, tooVague, no junk queries', () => {
+  const plan = planQueries({ goal: 'get users iin usa', mode: 'users', businessKeywords: [] });
+  assert.equal(plan.geography, 'United States');
+  assert.equal(plan.tooVague, true);
+  assert.equal(plan.queries.length, 0);
+  assert.ok(plan.warnings.some((w) => w.includes('no topic')));
+  const withBiz = planQueries({ goal: 'get users iin usa', mode: 'users', businessKeywords: ['staff wellbeing', 'burnout'] });
+  assert.equal(withBiz.tooVague, false);
+  assert.ok(withBiz.queries[0].includes('staff wellbeing'));
+  assert.ok(withBiz.queries.some((q) => q.includes('United States')));
+});
+
+test('weak matches surface instead of silent zero, labelled weak', () => {
+  const plan = planQueries({ goal: 'MCP agent security checkpoint', mode: 'users' });
+  const weakOnly = [cand({ title: 'Agent chat', quote: 'My agent replied slowly today.', url: 'https://example.com/weak1' })];
+  const out = filterCandidates(weakOnly, plan, NOW);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].score.weak, true);
+});

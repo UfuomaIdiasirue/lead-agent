@@ -136,8 +136,14 @@ export default function SearchesPage() {
               ? ` ${summary.saveErrors} save error(s) — first: ${summary.firstSaveError}`
               : ''}
             {summary.kept === 0
-              ? ' No matches this time — try broader keywords or fewer sources off.'
+              ? ' No matches this time — next action: make the goal sharper (audience + problem + place), check business keywords, or turn more sources on.'
               : ' See them on the leads board, best score first.'}
+            {summary.weakLeads > 0
+              ? ` ${summary.weakLeads} are weak matches (labelled in their evidence) — strong matches were scarce.`
+              : ''}
+            {summary.newLeads === 0 && summary.kept > 0 && summary.saveErrors > 0
+              ? ' Leads were found but could not be saved — see the save error above; this is a database permission issue, not an empty market.'
+              : ''}
           </p>
           <ul className="mt-2 space-y-1 text-xs text-mist-400">
             {Object.entries(summary.perSource).map(([key, s]) => (
@@ -204,7 +210,19 @@ export default function SearchesPage() {
             </div>
           </fieldset>
 
-          {plan ? (
+          {plan && plan.warnings.length > 0 ? (
+            <div className="rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200" role="alert">
+              {plan.warnings.map((w, i) => <p key={i}>{w}</p>)}
+              {plan.tooVague ? (
+                <p className="mt-1">
+                  Tip: add a business with keywords in{' '}
+                  <Link to="/settings" className="font-semibold underline">Settings</Link>{' '}
+                  (or use “Draft from website”), then run again — discovery will use those keywords.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {plan && !plan.tooVague ? (
             <Field
               label="Query plan (edit before running)"
               hint={`Keywords: ${plan.keywords.join(', ') || 'none extracted'}. One query per line, max 6.`}
@@ -217,7 +235,7 @@ export default function SearchesPage() {
             </Field>
           ) : null}
 
-          <Button type="submit" disabled={runningId !== null || !goal.trim() || selectedSources.length === 0}>
+          <Button type="submit" disabled={runningId !== null || !goal.trim() || selectedSources.length === 0 || (plan?.tooVague ?? false)}>
             {runningId ? 'Running discovery…' : 'Run discovery now'}
           </Button>
           {progress.length > 0 ? (

@@ -24,6 +24,7 @@ export interface RunSummary {
   newLeads: number;
   updatedLeads: number;
   saveErrors: number;
+  weakLeads: number;
   firstSaveError: string | null;
   perSource: Record<string, { found: number; error: string | null }>;
 }
@@ -150,7 +151,7 @@ export async function runDiscovery(input: {
               score: score.total,
               score_breakdown: score as unknown as Record<string, unknown>,
               source_keys: [candidate.sourceKey],
-              metadata: { title: candidate.title, author: candidate.author ?? null },
+              metadata: { title: candidate.title, author: candidate.author ?? null, weak_match: score.weak ?? false },
             })
             .select('id')
             .single();
@@ -209,6 +210,7 @@ export async function runDiscovery(input: {
     return {
       runId, status, found: all.length, kept: kept.length,
       newLeads, updatedLeads, saveErrors, firstSaveError, perSource,
+      weakLeads: kept.filter((k) => k.score.weak).length,
     };
   } catch (e) {
     await db.from('search_runs').update({
