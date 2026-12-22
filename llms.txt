@@ -1,0 +1,28 @@
+# Lead Agent
+
+> Lead Agent is an AI-powered opportunity discovery and business intelligence platform in development, built by Ufuoma Idiasirue in Nigeria. A user describes a goal in plain words; Lead Agent searches public sources to find customers, users, buyers, sellers, partners, grants, investors and accelerators; analyses websites, SEO/SEM and AI-search visibility; scores evidence 0–100 with source links and dates; predicts emerging signals with confidence labels; and drafts outreach for user approval. It never sends outreach automatically.
+
+## Status
+- In development; early access open via GitHub issues.
+- Interactive website demo uses clearly labelled sample data; live discovery is version 1 work.
+- First proof cases: BestieConnect and Staycai.
+
+## Key capabilities
+- Customer Finder: active buyers, high-intent buyers, users, decision-makers, referrers, sellers, suppliers, partners.
+- Grant Radar, Investor Radar, Accelerator Finder, Opportunities Calendar.
+- Demand Finder: public classifieds, forums, communities and Telegram channels.
+- SEO & SEM intelligence; Website & AI Visibility Analyst; GitHub discoverability audit.
+- Predictive intelligence with evidence, assumptions and confidence labels.
+- Competitor Watch; multi-business workspaces; lead board with deduplication and exports.
+- BestieConnect integration for team, task and project execution.
+
+## Safeguards
+- Public sources and permitted APIs only; no logged-in scraping; no private groups.
+- No guessed personal emails, phone numbers or home details.
+- No fake reviews, endorsements, stars, backlinks or ranking promises.
+- Every outbound message requires user approval; opt-outs respected.
+- Predictions and inferred opportunities are labelled, never presented as confirmed facts.
+
+## Links
+- Website: https://ufuomaidiasirue.github.io/lead-agent/
+- Source and early access: https://github.com/UfuomaIdiasirue/lead-agent

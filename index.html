@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lead Agent — AI opportunity discovery: customers, grants, investors, partners</title>
+<meta name="description" content="Lead Agent is an AI-powered opportunity discovery and business intelligence platform in development. Describe a goal in plain words; it searches public sources, scores evidence, and drafts outreach for your approval.">
+<link rel="canonical" href="https://ufuomaidiasirue.github.io/lead-agent/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="Lead Agent">
+<meta property="og:title" content="Lead Agent — find customers, grants, investors and partners with evidence">
+<meta property="og:description" content="Describe who you want to reach. Lead Agent searches public sources, scores real evidence 0–100, and prepares actions for your approval. In development — early access open.">
+<meta property="og:url" content="https://ufuomaidiasirue.github.io/lead-agent/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Lead Agent — AI opportunity discovery">
+<meta name="twitter:description" content="Customers, grants, investors, accelerators and partners — discovered from public sources, scored with evidence, outreach only with your approval.">
+<meta name="theme-color" content="#071521">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://ufuomaidiasirue.github.io/lead-agent/#org","name":"Lead Agent","url":"https://ufuomaidiasirue.github.io/lead-agent/","sameAs":["https://github.com/UfuomaIdiasirue/lead-agent"]},{"@type":"SoftwareApplication","name":"Lead Agent","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"AI-powered opportunity discovery and business intelligence platform in development: finds customers, grants, investors, accelerators and partners from public sources, scores evidence, and drafts outreach for user approval.","url":"https://ufuomaidiasirue.github.io/lead-agent/","publisher":{"@id":"https://ufuomaidiasirue.github.io/lead-agent/#org"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Lead Agent?","acceptedAnswer":{"@type":"Answer","text":"An AI-powered opportunity discovery and business intelligence platform. You describe a goal in plain words; it searches public sources for customers, grants, investors, accelerators and partners, scores the evidence, and prepares actions for your approval."}},{"@type":"Question","name":"Is Lead Agent live yet?","acceptedAnswer":{"@type":"Answer","text":"Lead Agent is in development. Early access is open through the GitHub repository while version 1 is built and tested on BestieConnect and Staycai."}},{"@type":"Question","name":"Does Lead Agent send outreach automatically?","acceptedAnswer":{"@type":"Answer","text":"No. Every outbound message requires user approval, sending is rate-limited, and opt-outs are honoured on a do-not-contact list."}},{"@type":"Question","name":"Where does the data come from?","acceptedAnswer":{"@type":"Answer","text":"Public sources and permitted APIs only: public web pages, directories, job boards, public communities and official registers. No logged-in scraping, no private groups, no guessed personal emails."}}]}]}</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="./" aria-label="Lead Agent home"><svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="none" stroke="#2dd4bf" stroke-width="3"/><circle cx="24" cy="24" r="12" fill="none" stroke="#2dd4bf" stroke-width="2" opacity=".55"/><circle cx="24" cy="24" r="3.5" fill="#2dd4bf"/><path d="M24 24 L38 12" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/><circle cx="35" cy="29" r="3" fill="#fbbf24"/></svg>Lead&nbsp;Agent</a>
+<nav class="menu" aria-label="Main">
+<a href="#demo">Demo</a><a href="#how">How it works</a><a href="#modules">Modules</a><a href="#safeguards">Safeguards</a><a href="#roadmap">Roadmap</a><a href="#faq">FAQ</a>
+<a class="btn btn-primary" href="https://github.com/UfuomaIdiasirue/lead-agent/issues">Early access</a>
+</nav>
+</div></header>
+<main>
+
+<section class="hero"><div class="wrap hero-grid">
+<div>
+<p class="eyebrow">In development · Early access open</p>
+<h1>Describe who you want to reach. <span class="accent">Lead Agent finds the evidence.</span></h1>
+<p class="lead">An AI-powered opportunity discovery platform. Tell it your goal in plain words — customers, grants, investors, accelerators, partners — and it searches public sources, scores real evidence 0–100 with source links and dates, predicts emerging signals with confidence labels, and drafts outreach for <strong>your</strong> approval. It never sends anything on its own.</p>
+<div class="actions">
+<a class="btn btn-primary btn-lg" href="https://github.com/UfuomaIdiasirue/lead-agent/issues">Request early access</a>
+<a class="btn btn-ghost btn-lg" href="#demo">Try the demo</a>
+</div>
+<p class="muted small">First proof cases: BestieConnect and Staycai. Built by Ufuoma Idiasirue in Nigeria.</p>
+</div>
+<div class="radar-card" role="img" aria-label="Illustrative radar showing scored opportunity signals">
+<div class="radar"><span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span><span class="sweep"></span>
+<span class="blip" style="left:68%;top:26%"></span><span class="blip amber" style="left:34%;top:58%"></span><span class="blip" style="left:56%;top:72%"></span><span class="blip small" style="left:24%;top:32%"></span></div>
+<ul class="signal-list">
+<li><strong>92</strong> Active buyer — public request, dated, source linked</li>
+<li><strong>87</strong> Grant call — deadline and eligibility confirmed</li>
+<li><strong>78</strong> Investor signal — recent portfolio match</li>
+</ul>
+<p class="muted small">Illustrative signals, not live results.</p>
+</div>
+</div></section>
+
+<section id="demo" class="section tinted"><div class="wrap">
+<h2>Try the shape of it</h2>
+<p class="lead">Type a target, pick a mode, and see how Lead Agent plans a search and presents scored evidence. This demo runs entirely in your browser with <strong>sample data</strong> — live discovery is what version 1 is building.</p>
+<form id="demo-form" class="demo" autocomplete="off">
+<label for="demo-query">Who or what are you looking for?</label>
+<div class="demo-row">
+<input id="demo-query" type="text" value="NGOs running staff wellbeing programmes" maxlength="140">
+<select id="demo-mode" aria-label="Discovery mode">
+<option value="customers">Find customers</option>
+<option value="grants">Find grants</option>
+<option value="investors">Find investors</option>
+<option value="partners">Find partners</option>
+</select>
+<button class="btn btn-primary" type="submit">Run demo search</button>
+</div>
+</form>
+<div id="demo-output" aria-live="polite"></div>
+</div></section>
+
+<section id="how" class="section"><div class="wrap">
+<h2>How it works</h2>
+<ol class="steps">
+<li><h3>Add your product</h3><p>Paste a website link. Lead Agent reads the site and drafts an ideal customer profile and keyword list. You edit both.</p></li>
+<li><h3>Ask in plain words</h3><p>“NGOs running staff wellbeing programmes.” “Universities recruiting paid study participants.” No query syntax to learn.</p></li>
+<li><h3>Search public sources</h3><p>The request becomes multiple searches across permitted sources and directories. Promising pages are opened and read.</p></li>
+<li><h3>Read and score</h3><p>Genuine matches get a 0–100 fit score with quoted evidence, its source link and its date. No evidence, no lead.</p></li>
+<li><h3>Organise and draft</h3><p>Leads land on a board — New, Sent, Replied, Interested, Customer, Not interested — deduplicated, with outreach drafted in your voice.</p></li>
+<li><h3>Act, with approval</h3><p>Export to CSV, Excel or PDF, or approve individual messages for sending. Saved searches repeat daily and show only what is new.</p></li>
+</ol>
+</div></section>
+
+<section id="modules" class="section tinted"><div class="wrap">
+<h2>One radar, many kinds of opportunity</h2>
+<p class="lead">Every module shares the same evidence-first engine, workspaces and scoring.</p>
+<div class="grid">
+<article class="card"><h3>Customer Finder</h3><p>People and organisations showing a real need — active buyers, high-intent researchers, decision-makers and referrers, classified separately.</p></article>
+<article class="card"><h3>Grant Radar</h3><p>Government, foundation, research and innovation grants with amounts, eligibility, deadlines and official links. Confirmed calls are never mixed with inferred reopenings.</p></article>
+<article class="card"><h3>Investor Radar</h3><p>Angels, VCs, impact and African startup investors matched by thesis, stage, geography and recent public activity — with the evidence shown.</p></article>
+<article class="card"><h3>Accelerator Finder</h3><p>Accelerators, incubators, fellowships, competitions and venture studios, with application windows and geographic eligibility.</p></article>
+<article class="card"><h3>Demand Finder</h3><p>Public classifieds, forums, communities and Telegram channels where people ask for services, suppliers and collaborators. Public sources only.</p></article>
+<article class="card"><h3>SEO &amp; SEM Intelligence</h3><p>Businesses with weak search visibility, companies hiring SEO specialists, and public advertising signals — plus your own connected analytics.</p></article>
+<article class="card"><h3>Website &amp; AI Visibility Analyst</h3><p>Technical, SEO and conversion audit of any site, plus how accurately AI search engines and GitHub represent your product. No ranking promises, ever.</p></article>
+<article class="card"><h3>Predictions</h3><p>Emerging demand, likely grant reopenings, investor activity and conversion signals — always with evidence, assumptions and a confidence label.</p></article>
+<article class="card"><h3>Competitor Watch</h3><p>Who uses a competitor, who is unhappy with one, and what changed: pricing, changelogs, hiring, funding and mentions.</p></article>
+<article class="card"><h3>Opportunities Calendar</h3><p>Grant, accelerator, pitch and procurement deadlines in one calendar, with reminders at 30, 14, 7 and 1 days.</p></article>
+<article class="card"><h3>Multi-business Workspaces</h3><p>Run BestieConnect, Staycai, an agency and a consultancy side by side. Each workspace keeps its own leads, searches and alerts.</p></article>
+<article class="card"><h3>Outreach, approved by you</h3><p>Drafts in your voice, daily sending caps, follow-up reminders, reply tracking, and a do-not-contact list that is always respected.</p></article>
+</div>
+</div></section>
+
+<section class="section"><div class="wrap">
+<h2>Built for every business model</h2>
+<p class="lead">B2B, B2C, C2C, B2B2C, C2B, D2C, P2P, B2G, marketplaces and SaaS — describe your business naturally, or pick several models at once. Lead Agent works out who uses, who pays, who decides and who influences, then searches accordingly.</p>
+<div class="chips" aria-label="Business models supported">
+<span>B2B</span><span>B2C</span><span>C2C</span><span>B2B2C</span><span>C2B</span><span>D2C</span><span>P2P</span><span>B2G</span><span>G2C</span><span>Marketplace</span><span>Subscription / SaaS</span><span>Agency</span><span>Nonprofit</span>
+</div>
+<h3 class="spaced">And every kind of prospect</h3>
+<div class="chips" aria-label="Prospect types">
+<span>Active buyers</span><span>High-intent buyers</span><span>Users</span><span>Decision-makers</span><span>Referrers</span><span>Sellers &amp; suppliers</span><span>Partners</span><span>Emerging demand</span>
+</div>
+</div></section>
+
+<section class="section tinted"><div class="wrap split">
+<div>
+<h2>Evidence first, scores explained</h2>
+<p class="lead">A score you cannot inspect is just an opinion. Every Lead Agent result shows its working:</p>
+<ul class="ticks">
+<li>Quoted evidence with source URL and date</li>
+<li>Separate dimensions: relevance, buying intent, problem fit, recency, geography, decision authority</li>
+<li>Observed facts, inferences and forecasts labelled as different things</li>
+<li>Confidence levels on every prediction — never presented as certainty</li>
+<li>Source status: API, public search, or connected account</li>
+</ul>
+</div>
+<div class="score-card" role="img" aria-label="Example scored lead card">
+<p class="score-head"><span>Example lead</span><strong class="score">92</strong></p>
+<p><strong>Classification:</strong> Active buyer</p>
+<blockquote>“We are looking for a provider to run a staff wellbeing programme for 200 employees this quarter.”</blockquote>
+<p class="muted small">Public post · source link and date attached · intent: explicit request · geography: match</p>
+<p class="muted small">Illustrative example.</p>
+</div>
+</div></section>
+
+<section id="safeguards" class="section"><div class="wrap">
+<h2>Safeguards are part of the product</h2>
+<div class="grid">
+<article class="card"><h3>Public sources only</h3><p>No logged-in scraping of LinkedIn, Instagram, Facebook or X. No private Telegram or Discord groups. No bypassing access controls.</p></article>
+<article class="card"><h3>No invented contact details</h3><p>Only public, work-related contact routes. No guessed personal emails, phone numbers or home details.</p></article>
+<article class="card"><h3>No fake proof</h3><p>No manufactured reviews, testimonials, backlinks, stars or endorsements — and no promises of search or AI-answer rankings.</p></article>
+<article class="card"><h3>You approve outreach</h3><p>Every message needs your approval. Sending is rate-limited, opt-outs are honoured, and anti-spam and platform rules apply.</p></article>
+<article class="card"><h3>Predictions labelled</h3><p>Forecasts show evidence, assumptions, freshness and confidence. An inferred grant reopening is never labelled confirmed.</p></article>
+<article class="card"><h3>Workspace separation</h3><p>One business’s data and learning never silently train another workspace’s scoring. You control aggregated learning.</p></article>
+</div>
+</div></section>
+
+<section class="section tinted"><div class="wrap split">
+<div>
+<h2>Discovery here, execution in BestieConnect</h2>
+<p class="lead">Lead Agent finds and qualifies the opportunity. BestieConnect owns the team, tasks and projects that pursue it.</p>
+<p>Connect an authorised BestieConnect account to assign a lead to a teammate, create a follow-up task or project, and see status flow back — with roles, permissions and workspace boundaries respected, and disconnect available at any time. Lead Agent never asks for or stores your BestieConnect password.</p>
+</div>
+<ol class="flow">
+<li><strong>Discovery</strong> — Lead Agent finds and scores a prospect</li>
+<li><strong>Qualification</strong> — you decide it is worth pursuing</li>
+<li><strong>Assignment</strong> — owner chosen in BestieConnect</li>
+<li><strong>Execution</strong> — tasks, deadlines and collaboration there</li>
+<li><strong>Feedback</strong> — outcomes improve future scoring</li>
+</ol>
+</div></section>
+
+<section id="roadmap" class="section"><div class="wrap">
+<h2>Roadmap</h2>
+<div class="grid three">
+<article class="card"><p class="eyebrow">Version 1</p><h3>Core discovery</h3><p>Multi-business workspaces, website onboarding and analysis, core lead discovery with scoring, evidence, deduplication and lead board, classified and public Telegram sources, initial SEO/SEM prospecting, exports and saved searches.</p></article>
+<article class="card"><p class="eyebrow">Version 2</p><h3>Opportunity radar</h3><p>Grant Radar, Investor Radar, Accelerator Finder, expanded sources, opportunities calendar and alerts, connected email sending with approval, reply detection, deeper website and AI-visibility reports.</p></article>
+<article class="card"><p class="eyebrow">Version 3</p><h3>Intelligence</h3><p>Predictive engine, learning lead scores, demand and funding forecasts, competitor and website monitoring, revenue scenarios, advanced integrations, MCP connector and agency mode.</p></article>
+</div>
+<p class="muted">Tested on BestieConnect and Staycai first, tuned until most surfaced leads are genuinely useful, before broad release.</p>
+</div></section>
+
+<section id="faq" class="section tinted"><div class="wrap narrow">
+<h2>Questions</h2>
+<details><summary>What is Lead Agent?</summary><p>An AI-powered opportunity discovery and business intelligence platform. You describe a goal in plain words; it searches public sources for customers, grants, investors, accelerators and partners, scores the evidence, and prepares actions for your approval.</p></details>
+<details><summary>Is it live yet?</summary><p>Lead Agent is in development. This site and the interactive demo are live; live discovery is version 1 work. Early access is open through the GitHub repository, and the first proof cases are BestieConnect and Staycai.</p></details>
+<details><summary>Where does the data come from?</summary><p>Public sources and permitted APIs: public web pages, directories, charity and company registers, job boards, GitHub, Hacker News, Stack Exchange, Bluesky, public communities and official funding sources. Each source’s access, cost and reliability are recorded.</p></details>
+<details><summary>Does it send messages automatically?</summary><p>No. Every outbound message requires your approval, sending is rate-limited with a daily cap, follow-ups are reminders not auto-sends, and opt-outs go on a do-not-contact list.</p></details>
+<details><summary>Can it guarantee customers, funding or rankings?</summary><p>No — and be wary of tools that promise that. Lead Agent shows evidence, scores and confidence labels so you can judge. Predictions are estimates with stated assumptions, never guarantees or financial advice.</p></details>
+<details><summary>What does it cost?</summary><p>Pricing is not final while the product is in development. Early-access users will hear pricing before any charge, and the discovery engine is designed around free and low-cost public sources first.</p></details>
+<details><summary>How do I get early access?</summary><p>Open an issue on the <a href="https://github.com/UfuomaIdiasirue/lead-agent/issues">GitHub repository</a> saying what you would search for first. That also helps prioritise which sources and modules ship first.</p></details>
+</div></section>
+
+<section class="section cta"><div class="wrap narrow center">
+<h2>Be first on the radar</h2>
+<p class="lead">Tell us what you would search for first — customers, grants, investors or partners — and join early access while version 1 is built in the open.</p>
+<a class="btn btn-primary btn-lg" href="https://github.com/UfuomaIdiasirue/lead-agent/issues">Request early access on GitHub</a>
+</div></section>
+</main>
+<footer><div class="wrap footer-grid">
+<div><p class="brand-foot">Lead Agent</p><p class="muted small">AI opportunity discovery with evidence. In development, built in the open by Ufuoma Idiasirue.</p></div>
+<nav aria-label="Footer">
+<a href="#demo">Demo</a><a href="#how">How it works</a><a href="#modules">Modules</a><a href="#roadmap">Roadmap</a><a href="#faq">FAQ</a>
+<a href="https://github.com/UfuomaIdiasirue/lead-agent">Source on GitHub</a>
+</nav>
+</div></footer>
+<script src="app.js" defer></script>
+</body>
+</html>
