@@ -1,3 +1,4 @@
+import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field } from '../components/ui';
@@ -215,8 +216,8 @@ export default function OpportunitiesPage() {
                   </div>
                   {expanded === key ? (
                     <div className="mt-4 space-y-2 text-sm text-mist-200">
-                      <p><strong>Eligibility:</strong> {o.eligibility} · Country: {o.country}</p>
-                      <p><strong>Fit notes:</strong> {o.fit_notes}</p>
+                      <p><strong>Eligibility:</strong> {cleanInline(o.eligibility)} · Country: {o.country}</p>
+                      <p><strong>Fit notes:</strong> {cleanInline(o.fit_notes)}</p>
                       <p><strong>Checked:</strong> {o.date_checked}</p>
                       <p className="text-teal-glow"><strong>Next action:</strong> {oppNextAction(o)}</p>
                     </div>) : null}

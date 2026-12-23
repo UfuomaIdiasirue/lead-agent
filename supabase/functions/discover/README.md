@@ -1,0 +1,107 @@
+# Server-side discovery (`discover` Edge Function)
+
+Phase 2 slice 2. Runs Brave Search / Exa / Reddit (official OAuth) on
+Supabase servers so API keys never reach the browser. Leads + evidence are
+saved to the signed-in user's workspace only (membership checked first).
+Craigslist is **not** scraped — its terms restrict automated access.
+
+**Status honesty:** this code is in the repo and the app UI is live, but
+server search only works after the one-time deploy + secrets below.
+Until then the app falls back to the 13 browser sources automatically.
+Scheduled runs only auto-run after the pg_cron setup at the bottom —
+until then daily/weekly searches just flag as due in-app.
+
+Never paste API keys, passwords or tokens in chat. Keys go only into
+Supabase Edge Function **Secrets**.
+
+## 1. Deploy the function
+
+Dashboard way (no install):
+
+1. Supabase dashboard → project **lead-agent** → **Edge Functions**.
+2. **Deploy a new function** → name it exactly `discover`.
+3. Paste `index.ts` as the entrypoint and add `lib.ts` beside it
+   (the dashboard editor supports multiple files), then **Deploy**.
+
+CLI way (if you have the Supabase CLI):
+
+```bash
+supabase link --project-ref xdyvteoovelxhrhmuncy
+supabase functions deploy discover
+```
+
+Keep JWT verification **on** (the default; see `supabase/config.toml`).
+The app sends the signed-in user's token; the function verifies it and
+checks workspace membership before any write.
+
+## 2. Add secrets (only the ones you have)
+
+Edge Functions → **Secrets** (or `supabase secrets set NAME=value`):
+
+| Secret | Needed for | Where to get it |
+| --- | --- | --- |
+| `BRAVE_API_KEY` | Brave web search | brave.com/search/api (free tier) |
+| `EXA_API_KEY` | Exa web search | exa.ai dashboard (free credits) |
+| `REDDIT_CLIENT_ID` + `REDDIT_CLIENT_SECRET` | Reddit | reddit.com/prefs/apps — needs Reddit API approval |
+| `REDDIT_USER_AGENT` | Reddit | e.g. `web:lead-agent:0.1 (by /u/yourname)` |
+| `REDDIT_USERNAME` + `REDDIT_PASSWORD` | Reddit script app | only for a "script" type app you own |
+| `CRON_SECRET` | Scheduled runs | invent a long random text; same value goes in Vault below |
+
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` are
+provided to functions automatically — do not add them yourself.
+
+## 3. Test it
+
+In Lead Agent → **Searches** → **Check server status**. It reports which
+connectors are ready (booleans only). Then pick **Server search**, tick
+Brave/Exa/Reddit, and run. If a secret is missing, that source reports
+the error and the others still run.
+
+## 4. Scheduled daily/weekly runs (optional)
+
+This makes due saved searches run by themselves. Two parts: a secret the
+function checks, and a pg_cron job that calls it.
+
+1. Add the `CRON_SECRET` secret (step 2).
+2. Supabase → **SQL Editor**, enable extensions and store the same secret
+   plus the service-role key in Vault (replace the placeholders; run once):
+
+```sql
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+select vault.create_secret('PASTE_CRON_SECRET_HERE', 'lead_agent_cron_secret');
+select vault.create_secret('PASTE_SERVICE_ROLE_KEY_HERE', 'lead_agent_service_key');
+```
+
+3. Schedule an hourly check; the function itself decides what is due
+   (daily = 24h since last run, weekly = 7d, paused searches skipped,
+   max 5 searches per call, only configured server connectors used):
+
+```sql
+select cron.schedule(
+  'lead-agent-discovery-hourly',
+  '7 * * * *',
+  $$
+  select net.http_post(
+    url := 'https://xdyvteoovelxhrhmuncy.supabase.co/functions/v1/discover',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'lead_agent_service_key'),
+      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'lead_agent_cron_secret')
+    ),
+    body := '{"action":"scheduled_due"}'::jsonb
+  );
+  $$
+);
+```
+
+4. Verify: `select * from cron.job;` and after an hour check
+   `cron.job_run_details`, plus **Searches** in the app (last-run times /
+   dashboard alerts show scheduled runs).
+
+To stop it: `select cron.unschedule('lead-agent-discovery-hourly');`
+
+Notes: free-tier projects pause after inactivity, which also pauses
+cron. Scheduled runs spend Brave/Exa quota — the function caps each
+source at 3 queries per search and paces requests.

@@ -7,6 +7,8 @@ import { requireSupabase } from '../lib/supabase';
 import {
   BUSINESS_MODELS, type Profile, type WorkspaceMember,
 } from '../lib/types';
+import { ServerSetupChecklist } from '../components/ServerSearch';
+import RichText from '../components/RichText';
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -162,7 +164,7 @@ export default function SettingsPage() {
                     {b.website_url}
                   </a>
                 ) : null}
-                {b.description ? <p className="mt-1 text-mist-300">{b.description}</p> : null}
+                {b.description ? <RichText text={b.description} className="mt-1 text-mist-300" /> : null}
                 {b.icp.who_decides ? (
                   <p className="mt-1 text-xs text-mist-400">Decision-maker: {b.icp.who_decides}</p>
                 ) : null}
@@ -181,6 +183,14 @@ export default function SettingsPage() {
             />
           </div>
         ) : null}
+      </Card>
+      <Card>
+        <h2 className="font-semibold">Server search (Brave / Exa / Reddit)</h2>
+        <p className="mt-1 text-sm text-mist-300">
+          Optional upgrade: web search runs on Supabase with secret keys, plus
+          scheduled daily runs. Browser sources keep working either way.
+        </p>
+        <ServerSetupChecklist />
       </Card>
     </div>
   );

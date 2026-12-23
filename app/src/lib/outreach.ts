@@ -10,6 +10,7 @@
  * sent_manually | discarded. UI labels discarded as "Rejected".
  * Channel mapping: email | linkedin_manual | x_manual | other_manual (DM).
  */
+import { cleanInline } from './markdown';
 
 export type Tone = 'friendly' | 'professional' | 'short';
 export type DraftChannel = 'email' | 'linkedin_manual' | 'x_manual' | 'other_manual';
@@ -35,7 +36,7 @@ export interface DraftInput {
 }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trim()}…` : s);
-const clean = (s?: string | null) => (s ?? '').replace(/\s+/g, ' ').trim();
+const clean = (s?: string | null) => cleanInline(s ?? '');
 
 export function generateDraft(input: DraftInput): { subject: string | null; body: string } {
   const business = clean(input.businessName) || '[Your business]';

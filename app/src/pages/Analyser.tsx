@@ -1,3 +1,5 @@
+import RichText from '../components/RichText';
+import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -26,8 +28,8 @@ function CheckList({ checks }: { checks: Check[] }) {
             <span className="font-semibold">{c.label}</span>
             <span className="text-xs text-mist-400">{c.category} · effort: {c.effort}</span>
           </div>
-          <p className="mt-1 text-mist-300">Evidence: {c.evidence}</p>
-          {c.status !== 'pass' && c.status !== 'unknown' ? <p className="mt-1">Fix: {c.fix}</p> : null}
+          <div className="mt-1 text-mist-300">Evidence: <RichText text={c.evidence} className="inline-block align-top" /></div>
+          {c.status !== 'pass' && c.status !== 'unknown' ? <p className="mt-1">Fix: {cleanInline(c.fix)}</p> : null}
         </li>
       ))}
     </ul>
@@ -42,7 +44,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
           <h2 className="text-xl font-bold">{heading}</h2>
           <p className="text-sm text-mist-300 break-all">{report.url} · analysed {new Date(report.analysedAt).toLocaleString()}</p>
           <p className="mt-1 text-xs text-mist-400">{report.sourceNote}</p>
-          {report.title ? <p className="mt-1 text-sm">Title: “{report.title}”</p> : null}
+          {report.title ? <p className="mt-1 text-sm">Title: “{cleanInline(report.title)}”</p> : null}
           {report.keywords.length ? <p className="text-sm text-mist-300">Top terms: {report.keywords.join(', ')}</p> : null}
         </div>
         <div className="text-center">
@@ -67,7 +69,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
           <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm">
             {report.actions.slice(0, 10).map((a) => (
               <li key={a.id}><strong>{a.label}</strong> ({a.effort}) — {a.fix}<br />
-                <span className="text-mist-400">Evidence: {a.evidence}</span></li>
+                <span className="text-mist-400">Evidence: {cleanInline(a.evidence)}</span></li>
             ))}
           </ol>
         </Card>
@@ -80,7 +82,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
         <Card>
           <h3 className="font-semibold">GitHub discoverability — {report.github.repo} · {report.github.score ?? '—'}/100</h3>
           <p className="mt-1 text-sm text-mist-300">
-            {report.github.description || 'No description'} · {report.github.stars} stars · {report.github.forks} forks
+            {cleanInline(report.github.description ?? '') || 'No description'} · {report.github.stars} stars · {report.github.forks} forks
             {report.github.topics.length ? ` · topics: ${report.github.topics.join(', ')}` : ''}
           </p>
           <div className="mt-3"><CheckList checks={report.github.checks} /></div>

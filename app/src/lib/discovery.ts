@@ -1,3 +1,5 @@
+import { stripMarkdown } from './markdown';
+
 /**
  * Lead Agent S1 discovery core — pure, testable, no network, no AI.
  * Plain-words goal -> template query plan -> candidates -> transparent
@@ -34,10 +36,10 @@ export const SOURCES: SourceInfo[] = [
 
 /** Registry: not live in browser yet — honest reason + exact next step. */
 export const PLANNED_SOURCES: { label: string; status: 'key-needed' | 'planned' | 'blocked'; note: string }[] = [
-  { label: 'Reddit', status: 'key-needed', note: 'Unauthenticated search/RSS returns 403; needs Reddit OAuth app + API approval. Next: register app, server-side token (never scrape logged-in).' },
+  { label: 'Reddit', status: 'key-needed', note: 'Server connector built (official OAuth). Needs Reddit app + API approval, then secrets in Supabase. Never scrape logged-in.' },
   { label: 'Craigslist', status: 'blocked', note: 'Search RSS returns 403/blocked and terms restrict automated access. Next: only via approved partnership/API — do not bypass blocks.' },
-  { label: 'Brave Search API', status: 'key-needed', note: 'Needs subscription token. Next: add key in server settings (Edge Function secret), never in browser code.' },
-  { label: 'Exa', status: 'key-needed', note: 'Needs API key; CORS allows browser but key would be exposed. Next: server-side proxy with secret.' },
+  { label: 'Brave Search API', status: 'key-needed', note: 'Server connector built. Add BRAVE_API_KEY in Supabase Edge Function secrets (setup checklist below), never in browser code.' },
+  { label: 'Exa', status: 'key-needed', note: 'Server connector built. Add EXA_API_KEY in Supabase Edge Function secrets (setup checklist below).' },
   { label: 'Tavily', status: 'key-needed', note: 'Needs API key. Next: server-side proxy with secret.' },
   { label: 'Product Hunt', status: 'key-needed', note: 'Feed has no CORS; API needs token. Next: token + server proxy.' },
   { label: 'Himalayas', status: 'planned', note: 'Jobs API works but sends no CORS header, so browser cannot read it. Next: server proxy.' },
@@ -197,7 +199,7 @@ export function stripHtml(html: string): string {
 }
 
 export function truncateQuote(text: string, max = 300): string {
-  const clean = stripHtml(text);
+  const clean = stripMarkdown(stripHtml(text)).replace(/\s*\n\s*/g, ' ');
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
 }
 

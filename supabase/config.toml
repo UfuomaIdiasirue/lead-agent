@@ -1,0 +1,5 @@
+# Lead Agent Supabase config (only what differs from defaults).
+# discover: keep JWT verification ON — the app sends the signed-in user's
+# token, pg_cron sends the service-role key from Vault + x-cron-secret.
+[functions.discover]
+verify_jwt = true

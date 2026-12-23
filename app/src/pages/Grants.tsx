@@ -1,3 +1,4 @@
+import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field } from '../components/ui';
@@ -253,8 +254,8 @@ export default function GrantsPage() {
                   {expanded === key ? (
                     <div className="mt-4 space-y-2 text-sm text-mist-200">
                       <p><strong>Focus:</strong> {g.focus}</p>
-                      <p><strong>Eligibility:</strong> {g.eligibility} · Individuals: {g.individual_eligible}</p>
-                      <p><strong>Fit notes:</strong> {g.fit_notes}</p>
+                      <p><strong>Eligibility:</strong> {cleanInline(g.eligibility)} · Individuals: {g.individual_eligible}</p>
+                      <p><strong>Fit notes:</strong> {cleanInline(g.fit_notes)}</p>
                       <p><strong>Effort:</strong> {g.application_effort} · <strong>Checked:</strong> {g.date_checked}</p>
                       <p className="text-teal-glow"><strong>Next action:</strong> {nextAction(g)}</p>
                       {nigeriaOk(g) ? null : <p className="text-amber-300">Nigeria eligibility is not confirmed “yes” in the data — verify first.</p>}

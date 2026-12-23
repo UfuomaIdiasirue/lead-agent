@@ -10,6 +10,11 @@ import { SEARCH_MODES, type Search, type SearchMode } from '../lib/types';
 import SuggestedSearches from '../components/SuggestedSearches';
 import type { SuggestedSearch } from '../lib/suggest';
 import { isDue, isPaused, nextDue, savedMeta, scheduleOf, searchName, type Schedule } from '../lib/s4';
+import { ServerSearchPanel } from '../components/ServerSearch';
+import {
+  ServerUnavailableError, runServerDiscovery, type ServerSourceKey,
+} from '../lib/serverDiscovery';
+import { cleanInline } from '../lib/markdown';
 
 export default function SearchesPage() {
   const { current, businesses } = useWorkspace();
@@ -31,6 +36,8 @@ export default function SearchesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingPaused, setEditingPaused] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [engine, setEngine] = useState<'browser' | 'server'>('browser');
+  const [serverSources, setServerSources] = useState<ServerSourceKey[]>(['brave', 'exa']);
 
   const business = businesses.find((b) => b.id === businessId) ?? businesses[0] ?? null;
 
@@ -70,6 +77,23 @@ export default function SearchesPage() {
     setSummary(null);
     setProgress(['Starting discovery…']);
     try {
+      if (engine === 'server') {
+        try {
+          setProgress((prev) => [...prev, 'Running server search (Brave/Exa/Reddit)…']);
+          const result = await runServerDiscovery({
+            workspaceId: current.id, businessId: search.business_id,
+            searchId: search.id, mode: search.mode,
+            keywords: runPlan.keywords, queries: runPlan.queries,
+            sources: serverSources, geography: runPlan.geography,
+          });
+          setSummary(result);
+          return;
+        } catch (e) {
+          if (!(e instanceof ServerUnavailableError)) throw e;
+          setNotice(`${e.message} This run used browser sources.`);
+          setProgress((prev) => [...prev, e.message]);
+        }
+      }
       const result = await runDiscovery({
         workspaceId: current.id,
         businessId: search.business_id,
@@ -246,7 +270,7 @@ export default function SearchesPage() {
           <ul className="mt-2 space-y-1 text-xs text-mist-400">
             {Object.entries(summary.perSource).map(([key, s]) => (
               <li key={key}>
-                {SOURCES.find((x) => x.key === key)?.label ?? key}: {s.found} found
+                {SOURCES.find((x) => x.key === key)?.label ?? ({ brave: 'Brave Search', exa: 'Exa', reddit: 'Reddit' } as Record<string, string>)[key] ?? key}: {s.found} found
                 {s.error ? ` — failed (${s.error}); other sources still ran` : ''}
               </li>
             ))}
@@ -311,6 +335,10 @@ export default function SearchesPage() {
             </Field>
           </div>
 
+          <ServerSearchPanel
+            engine={engine} onEngineChange={setEngine}
+            sources={serverSources} onSourcesChange={setServerSources}
+          />
           <fieldset>
             <legend className="text-sm font-medium">Source registry — free public sources (live)</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -339,8 +367,8 @@ export default function SearchesPage() {
                 ))}
               </ul>
               <p className="mt-2 text-xs text-mist-400">
-                Keys are never stored in the browser. Keyed sources need a server-side
-                secret (Supabase Edge Function) — that is the next step, not a paste-a-key box.
+                Keys are never stored in the browser. Brave/Exa/Reddit run server-side
+                once deployed — see the Server search setup checklist above. No paste-a-key box, ever.
               </p>
             </details>
           </fieldset>
@@ -416,7 +444,7 @@ export default function SearchesPage() {
               <Card className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-medium">{searchName(s)}</p>
+                    <p className="font-medium">{cleanInline(searchName(s))}</p>
                     {savedMeta(s).name ? <p className="text-sm text-mist-300">{s.goal_text}</p> : null}
                   </div>
                   <div className="flex flex-wrap gap-1 text-xs">

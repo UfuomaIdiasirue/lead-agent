@@ -1,3 +1,5 @@
+import RichText from '../components/RichText';
+import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, EmptyState, ErrorNote, Spinner } from '../components/ui';
@@ -184,7 +186,7 @@ export default function LeadsPage() {
                       return (
                         <li key={lead.id} className="rounded-xl border border-navy-700 bg-navy-900 p-3">
                           <div className="flex items-start justify-between gap-2">
-                            <p className="font-medium">{lead.name}</p>
+                            <p className="font-medium">{cleanInline(lead.name)}</p>
                             {lead.score !== null ? (
                               <span className="shrink-0 rounded-full bg-teal-950 px-2 py-0.5 text-xs font-semibold text-teal-glow">
                                 {lead.score}/100
@@ -193,12 +195,12 @@ export default function LeadsPage() {
                           </div>
                           <p className="mt-1 text-xs capitalize text-mist-400">
                             {[lead.kind, lead.classification?.replaceAll('_', ' '),
-                              lead.source_keys.map((k) => SOURCES.find((s) => s.key === k)?.label ?? k).join(', ')]
+                              lead.source_keys.map((k) => SOURCES.find((s) => s.key === k)?.label ?? ({brave:'Brave Search',exa:'Exa',reddit:'Reddit'} as Record<string,string>)[k] ?? k).join(', ')]
                               .filter(Boolean).join(' · ')}
                           </p>
                           {ev[0] ? (
-                            <blockquote className="mt-2 border-l-2 border-teal-800 pl-2 text-xs italic text-mist-300">
-                              “{ev[0].quote}”
+                            <blockquote className="mt-2 border-l-2 border-teal-800 pl-2 text-xs text-mist-300">
+                              <RichText text={ev[0].quote} />
                             </blockquote>
                           ) : null}
                           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -223,15 +225,15 @@ export default function LeadsPage() {
                                 <div>
                                   <p className="font-semibold text-mist-200">Why this score</p>
                                   <ul className="mt-1 list-disc space-y-0.5 pl-4 text-mist-400">
-                                    {reasons.map((r) => <li key={r}>{r}</li>)}
+                                    {reasons.map((r) => <li key={r}>{cleanInline(r)}</li>)}
                                   </ul>
                                 </div>
                               ) : null}
                               {ev.map((e) => (
                                 <div key={e.id} className="rounded-lg bg-navy-950/60 p-2">
-                                  <p className="italic text-mist-300">“{e.quote}”</p>
+                                  <RichText text={e.quote} className="text-mist-300" />
                                   <p className="mt-1 text-mist-500">
-                                    {SOURCES.find((s) => s.key === e.source_key)?.label ?? e.source_key}
+                                    {SOURCES.find((s) => s.key === e.source_key)?.label ?? ({brave:'Brave Search',exa:'Exa',reddit:'Reddit'} as Record<string,string>)[e.source_key] ?? e.source_key}
                                     {' · '}
                                     {e.published_at
                                       ? new Date(e.published_at).toLocaleDateString()

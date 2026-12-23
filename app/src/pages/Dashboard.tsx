@@ -1,3 +1,4 @@
+import { cleanInline } from '../lib/markdown';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../lib/errors';
 import { Link } from 'react-router-dom';
@@ -172,8 +173,8 @@ export default function DashboardPage() {
                   : a.severity === 'warn' ? 'bg-amber-900 text-amber-100' : 'bg-navy-700'}`}>
                   {a.severity}
                 </span>
-                <Link className="font-medium text-teal-glow hover:underline" to={a.href}>{a.title}</Link>
-                <p className="mt-1 text-mist-300">{a.detail}</p>
+                <Link className="font-medium text-teal-glow hover:underline" to={a.href}>{cleanInline(a.title)}</Link>
+                <p className="mt-1 text-mist-300">{cleanInline(a.detail)}</p>
               </li>
             ))}
           </ul>
