@@ -118,7 +118,7 @@ export type SearchMode =
   | 'emerging' | 'grants' | 'universities' | 'communities'
   | 'grant_givers' | 'bids_tenders' | 'campus_customers' | 'competitor_reviews'
   | 'scholarships' | 'partnerships' | 'data_market' | 'student_research'
-  | 'university_boards' | 'embassy_grants';
+  | 'university_boards' | 'embassy_grants' | 'jobs';
 
 /** DB searches.mode check constraint predates audience modes; map to a
  *  stored value, keep the real mode in plan.mode. Works without SQL. */
@@ -131,7 +131,7 @@ export const DB_MODE: Record<SearchMode, string> = {
   campus_customers: 'customers',
   competitor_reviews: 'conversations',
   scholarships: 'grants', partnerships: 'partners', data_market: 'sellers',
-  student_research: 'users', university_boards: 'users', embassy_grants: 'grants',
+  student_research: 'users', university_boards: 'users', embassy_grants: 'grants', jobs: 'users',
 };
 
 export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
@@ -154,6 +154,7 @@ export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
   { value: 'student_research', label: 'Students needing research / survey help (ethical)' },
   { value: 'university_boards', label: 'University ad boards / notices' },
   { value: 'embassy_grants', label: 'Embassy funding / grants' },
+  { value: 'jobs', label: 'Job Finder — fresh jobs for you (apply links)' },
 ];
 
 export interface Search {

@@ -27,17 +27,17 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Opportunities',feature:'Upcoming/recurring grant windows, confirmed vs inferred separation',status:'partial',note:'Status labelled; historical-cycle inference is prediction-labelled only'},
   // §5 demand
   {area:'Demand',feature:'Demand Finder: classifieds, forums, communities, buying intent',status:'done',note:'Modes + ads/newspaper/campus card; Gumtree/Jiji via web search'},
-  {area:'Demand',feature:'Telegram Lead Finder with alerts',status:'missing',note:'Needs authorised bot + public channel list; not built'},
+  {area:'Demand',feature:'Telegram Lead Finder with alerts',status:'setup',note:'Readiness + exact bot setup in Setup and extras; authorised bot only, no private groups'},
   // §6 SEO/SEM
   {area:'SEO/SEM',feature:'SEO prospecting + SEM/ad-library prospecting',status:'done',note:'Analyser + Meta/Google/TikTok ad-library angles'},
-  {area:'SEO/SEM',feature:'Search Console / Analytics / Semrush / Ahrefs / PageSpeed integrations',status:'missing',note:'Needs your account connection; no fake data'},
+  {area:'SEO/SEM',feature:'Search Console / Analytics / Semrush / Ahrefs / PageSpeed integrations',status:'partial',note:'PageSpeed public check live in Setup and extras; Search Console/Analytics/Semrush/Ahrefs need your account connection'},
   // §7 predictions
   {area:'Predictions',feature:'Confidence-labelled predictions, revenue scenarios, assumptions',status:'done',note:'Growth/Revenue calculators, user-set targets, no guarantees'},
-  {area:'Predictions',feature:'Learning lead score from customer outcomes',status:'partial',note:'Feedback + conversion/ROI tracked; model re-weighting not built'},
+  {area:'Predictions',feature:'Learning lead score from customer outcomes',status:'partial',note:'Feedback-based score adjustment suggestions in Setup and extras; you approve changes, never silent'},
   {area:'Predictions',feature:'Funding/market/competitor trend forecasts with evidence',status:'partial',note:'Signals + competitor watch; long-horizon forecasting limited by data'},
   // §8 website
   {area:'Website',feature:'AI Website Analyst: technical, SEO, conversion, competitor compare',status:'done',note:'Dated report, evidence, fixes, shareable report'},
-  {area:'Website',feature:'Continuous monitoring + change alerts',status:'partial',note:'Saved reports and re-checks live; automatic checks need setup'},
+  {area:'Website',feature:'Continuous monitoring + change alerts',status:'partial',note:'Watchlist with one-tap re-checks in Setup and extras; automatic alerts need daily auto-runs setup'},
   // §9-10 workspaces
   {area:'Workspaces',feature:'Multi-business workspaces, separate data, roles/invites',status:'done',note:'Workspaces stay separate; test with a second email before inviting'},
   {area:'Workspaces',feature:'Master dashboard across workspaces',status:'partial',note:'Workspace switcher + per-workspace dashboard; cross-workspace aggregate not built'},
@@ -48,7 +48,7 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Universal',feature:'Six search modes + campus/community/bids/grant-giver modes',status:'done',note:'Searches mode picker'},
   {area:'Universal',feature:'Explainable multi-dimension scoring',status:'done',note:'7-dimension rubric with reasons'},
   {area:'Universal',feature:'Lookalike, switching, buyer keywords, geo demand, audience size, referral/community/demand-gap finders',status:'done',note:'On this page, plus recommended searches'},
-  {area:'Universal',feature:'Customer retention predictor from usage data',status:'missing',note:'Needs connected product-usage data'},
+  {area:'Universal',feature:'Customer retention predictor from usage data',status:'partial',note:'Estimate from your recorded customer numbers in Setup and extras; connected usage data would sharpen it'},
   {area:'Universal',feature:'Workspace-aware learning + anonymised-learning control',status:'partial',note:'Feedback stored per workspace; learning controls not built'},
   // §23-26 BestieConnect
   {area:'BestieConnect',feature:'Team/task/project integration, secure linking, idempotent sync',status:'setup',note:'Lead Agent side live (/bestieconnect linking, consent, idempotent sync design); BestieConnect tasks API + Phase 0 privacy fixes need approval'},
@@ -57,9 +57,12 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'AI visibility',feature:'Repeatable AI-search query tracking over time',status:'done',note:'Spec audit visibility tracker (sampled, manual checks, CSV export)'},
   {area:'AI visibility',feature:'GitHub page check',status:'partial',note:'GitHub check live in Website check'},
   {area:'AI visibility',feature:'Visibility action centre + dated PDF/CSV reporting',status:'done',note:'Analyser + shareable reports + tracker CSV'},
-  {area:'Platform',feature:'MCP connector for other AI agents + agency mode',status:'missing',note:'Exa MCP consumed as source; Lead Agent as MCP server not built'},
+  {area:'Platform',feature:'MCP connector for other AI agents + agency mode',status:'partial',note:'Agency mode live (workspace per client); connector scaffolded, hosting needs deployment + your access key'},
   {area:'Platform',feature:'Billing / paid plans',status:'setup',note:'Pricing page honest early access; payment provider + prices user-set later'},
   {area:'Platform',feature:'Your own domain',status:'setup',note:'Ready when you buy a domain'},
+  {area:'Social',feature:'Social media calendar 1/2/6 months with UN/holiday awareness',status:'done',note:'Goal, platforms, daily idea/caption/picture brief, approve/copy, CSV/print; you post yourself'},
+  {area:'News',feature:'Workspace news tracker: topics, competitors, funding, partnerships',status:'done',note:'Public sources with source and date, save to track, partnership ideas'},
+  {area:'Demand',feature:'Job Finder mode for individuals',status:'done',note:'Fresh jobs with apply links inside Find people; sales focus unchanged'},
 ];
 export function specSummary(items: SpecItem[] = SPEC_AUDIT) {
   const c = { done: 0, partial: 0, missing: 0, setup: 0, total: items.length };

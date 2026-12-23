@@ -1,0 +1,164 @@
+import { useMemo, useState } from 'react';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { Button, Card, EmptyState, Field } from '../components/ui';
+import { cleanInline } from '../lib/markdown';
+import {
+  calendarCsv, generateCalendar, observancesBetween,
+  type CalendarPost, type SocialGoal,
+} from '../lib/socialCalendar';
+
+const PLATFORMS = ['LinkedIn', 'X', 'Instagram', 'Facebook', 'TikTok', 'YouTube'];
+const GOALS: { value: SocialGoal; label: string }[] = [
+  { value: 'growth', label: 'Grow followers' },
+  { value: 'users', label: 'Get users' },
+  { value: 'sales', label: 'Make sales' },
+  { value: 'trust', label: 'Build trust' },
+];
+
+function download(name: string, content: string, type: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+
+export default function SocialPage() {
+  const { businesses, current } = useWorkspace();
+  const biz = businesses[0];
+  const [goal, setGoal] = useState<SocialGoal>('users');
+  const [months, setMonths] = useState<1 | 2 | 6>(1);
+  const [perWeek, setPerWeek] = useState(5);
+  const [platforms, setPlatforms] = useState<string[]>(['LinkedIn', 'X']);
+  const [posts, setPosts] = useState<CalendarPost[]>([]);
+  const [filter, setFilter] = useState('all');
+  const [copied, setCopied] = useState('');
+
+  const upcoming = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const end = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+    return observancesBetween(today, end).slice(0, 12);
+  }, []);
+
+  function build() {
+    setPosts(generateCalendar({
+      goal, months, postsPerWeek: perWeek, platforms,
+      startISO: new Date().toISOString().slice(0, 10),
+      businessName: biz?.name ?? current?.name ?? 'Your business',
+      description: biz?.description ?? undefined,
+      keywords: biz?.keywords ?? [],
+      audience: biz?.icp?.who_uses, pains: biz?.icp?.pains,
+      website: biz?.website_url ?? undefined,
+    }));
+  }
+  const shown = posts.filter((p) => filter === 'all' || p.status === filter || p.platform === filter);
+  const approved = posts.filter((p) => p.status === 'approved').length;
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1>Social media calendar</h1>
+        <p className="mt-1 max-w-2xl text-sm text-mist-300">
+          Pick a goal and how long. We draft every post — idea, caption, picture design —
+          from your business profile. You approve, copy and post it yourself. Nothing posts by itself.
+        </p>
+      </header>
+
+      <Card>
+        <h2 className="font-semibold">1. What do you want?</h2>
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Goal">
+          {GOALS.map((g) => (
+            <Button key={g.value} variant={goal === g.value ? 'primary' : 'ghost'} onClick={() => setGoal(g.value)}>{g.label}</Button>
+          ))}
+        </div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+          <Field label="How long?">
+            <select value={months} onChange={(e) => setMonths(Number(e.target.value) as 1 | 2 | 6)}>
+              <option value={1}>1 month</option><option value={2}>2 months</option><option value={6}>6 months</option>
+            </select>
+          </Field>
+          <Field label="Posts per week">
+            <select value={perWeek} onChange={(e) => setPerWeek(Number(e.target.value))}>
+              {[3, 5, 7, 10, 14].map((n) => <option key={n} value={n}>{n}{n === 7 ? ' (daily)' : n === 14 ? ' (twice daily)' : ''}</option>)}
+            </select>
+          </Field>
+          <Field label="Business used">
+            <input readOnly value={biz?.name ?? current?.name ?? 'Add a business in Settings'} aria-label="Business used" />
+          </Field>
+        </div>
+        <fieldset className="mt-5">
+          <legend className="text-sm font-medium text-mist-200">Platforms</legend>
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+            {PLATFORMS.map((p) => (
+              <label key={p} className="check-row">
+                <input type="checkbox" checked={platforms.includes(p)}
+                  onChange={(e) => setPlatforms(e.target.checked ? [...platforms, p] : platforms.filter((x) => x !== p))} />
+                <span>{p}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <Button className="mt-5" onClick={build} disabled={platforms.length === 0}>Build my calendar</Button>
+        {!biz ? <p className="mt-2 text-sm text-mist-400">Tip: add your business and website in Settings so posts match what you sell.</p> : null}
+      </Card>
+
+      <Card>
+        <h2 className="font-semibold">Coming days to plan around</h2>
+        <p className="mt-1 text-sm text-mist-300">UN days and holidays (Nigeria, US, UK, China/Lunar, Jewish and more). Movable dates are marked approximate — confirm before posting.</p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {upcoming.map((o) => (
+            <li key={`${o.date}-${o.name}`} className="rounded-xl border border-navy-700 px-3 py-2 text-sm">
+              <strong>{o.date}</strong> · {cleanInline(o.name)} <span className="text-mist-400">({cleanInline(o.region)})</span>
+              <span className="block text-mist-300">{cleanInline(o.tieIn)}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      {posts.length === 0 ? (
+        <EmptyState title="No calendar yet" body="Choose your goal above and press Build my calendar. You will get a post for every posting day, ready to approve." />
+      ) : (
+        <Card>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="font-semibold">2. Your posts ({posts.length}) · {approved} approved</h2>
+            <select className="ml-auto w-auto" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter posts">
+              <option value="all">All posts</option><option value="draft">Drafts</option>
+              <option value="approved">Approved</option><option value="posted">Posted</option>
+              {platforms.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+            <Button variant="ghost" onClick={() => download('social-calendar.csv', calendarCsv(posts), 'text/csv')}>Export CSV</Button>
+            <Button variant="ghost" onClick={() => window.print()}>Print</Button>
+          </div>
+          <div className="mt-4 space-y-3">
+            {shown.slice(0, 120).map((p) => (
+              <article key={p.id} className="rounded-xl border border-navy-700 p-4">
+                <p className="text-sm">
+                  <strong>{p.date}</strong> · {p.platform} · <span className="capitalize">{p.type.replace('_', ' ')}</span>
+                  {p.observance ? <span className="ml-2 rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">{cleanInline(p.observance)}</span> : null}
+                  <span className="ml-2 text-xs uppercase tracking-wide text-mist-400">{p.status}</span>
+                </p>
+                <p className="mt-2 text-sm font-medium">{cleanInline(p.idea)}</p>
+                <p className="mt-1 text-sm text-mist-300">{cleanInline(p.caption)}</p>
+                <p className="mt-1 text-sm text-mist-400">Picture: {cleanInline(p.pictureBrief)}</p>
+                <p className="mt-1 text-sm text-teal-glow">{p.hashtags.join(' ')}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {p.status === 'draft' ? (
+                    <Button onClick={() => setPosts(posts.map((x) => x.id === p.id ? { ...x, status: 'approved' } : x))}>Approve</Button>
+                  ) : null}
+                  <Button variant="ghost" disabled={p.status === 'draft'}
+                    onClick={() => { navigator.clipboard?.writeText(`${p.caption}\n${p.hashtags.join(' ')}`); setCopied(p.id); }}>
+                    {copied === p.id ? 'Copied' : 'Copy caption'}
+                  </Button>
+                  {p.status === 'approved' ? (
+                    <Button variant="ghost" onClick={() => setPosts(posts.map((x) => x.id === p.id ? { ...x, status: 'posted' } : x))}>Mark posted</Button>
+                  ) : null}
+                  <Button variant="danger" onClick={() => setPosts(posts.filter((x) => x.id !== p.id))}>Delete</Button>
+                </div>
+                {p.status === 'draft' ? <p className="mt-1 text-xs text-mist-400">Approve first, then copy and post it yourself.</p> : null}
+              </article>
+            ))}
+          </div>
+          {shown.length > 120 ? <p className="mt-3 text-sm text-mist-400">Showing first 120 — export CSV for the full calendar.</p> : null}
+        </Card>
+      )}
+    </div>
+  );
+}

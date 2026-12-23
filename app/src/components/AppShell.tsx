@@ -22,6 +22,8 @@ const NAV_GROUPS: { heading: string; items: { to: string; label: string; end: bo
   ]},
   { heading: 'Reach out', items: [
     { to: '/outreach', label: 'Messages to approve', end: false },
+    { to: '/social', label: 'Social calendar', end: false },
+    { to: '/news', label: 'News', end: false },
     { to: '/tools', label: 'Tools', end: false },
     { to: '/integrations', label: 'Connected accounts', end: false },
     { to: '/bestieconnect', label: 'BestieConnect', end: false },
@@ -30,6 +32,7 @@ const NAV_GROUPS: { heading: string; items: { to: string; label: string; end: bo
     { to: '/analyser', label: 'Website check', end: false },
     { to: '/pricing', label: 'Pricing', end: false },
     { to: '/spec', label: 'Feature check', end: false },
+    { to: '/extras', label: 'Setup and extras', end: false },
     { to: '/settings', label: 'Settings', end: false },
   ]},
 ];

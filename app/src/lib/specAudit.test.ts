@@ -4,7 +4,7 @@ import { SPEC_AUDIT, audienceEstimate, buyerKeywords, geoDemand, lookalikeQuerie
 test('spec audit covers all statuses honestly', () => {
   const s = specSummary();
   assert.equal(s.total, SPEC_AUDIT.length);
-  assert.ok(s.done > s.missing && s.partial > 0 && s.setup > 0 && s.missing > 0);
+  assert.ok(s.done > s.missing && s.partial > 0 && s.setup > 0 && s.missing >= 0);
   assert.ok(SPEC_AUDIT.some(i => /BestieConnect/.test(i.area) && i.status === 'setup'));
 });
 test('intelligence tools', () => {

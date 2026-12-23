@@ -1,0 +1,145 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { Button, Card, EmptyState } from '../components/ui';
+import { cleanInline } from '../lib/markdown';
+import { classifyNews, dedupeSortNews, newsQueries, partnershipIdeas, type NewsItem } from '../lib/news';
+
+const KIND_LABEL: Record<NewsItem['kind'], string> = {
+  topic: 'Your topics', competitor: 'Competitor', funding: 'Funding',
+  partnership: 'Partnership', product: 'New product / feature',
+};
+
+async function fetchHn(query: string, competitors: string[]): Promise<NewsItem[]> {
+  const url = `https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(query)}&tags=story&hitsPerPage=10`;
+  const r = await fetch(url); if (!r.ok) throw new Error('Hacker News unavailable');
+  const j = await r.json();
+  return (j.hits ?? []).filter((h: { url?: string; title?: string }) => h.url && h.title).map((h: { objectID: string; title: string; url: string; created_at: string }) => ({
+    id: `hn-${h.objectID}`, title: h.title, url: h.url, source: 'Hacker News',
+    date: h.created_at?.slice(0, 10) ?? null, snippet: '',
+    kind: classifyNews(h.title, '', competitors),
+  }));
+}
+async function fetchDevto(tag: string, competitors: string[]): Promise<NewsItem[]> {
+  const t = tag.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!t) return [];
+  const r = await fetch(`https://dev.to/api/articles?tag=${t}&per_page=8`);
+  if (!r.ok) throw new Error('Dev.to unavailable');
+  const j = await r.json();
+  return (j ?? []).map((a: { id: number; title: string; url: string; published_at: string; description?: string }) => ({
+    id: `dev-${a.id}`, title: a.title, url: a.url, source: 'Dev.to',
+    date: a.published_at?.slice(0, 10) ?? null, snippet: a.description ?? '',
+    kind: classifyNews(a.title, a.description ?? '', competitors),
+  }));
+}
+
+export default function NewsPage() {
+  const { businesses, current } = useWorkspace();
+  const biz = businesses[0];
+  const keywords = biz?.keywords ?? [];
+  const competitors = biz?.competitors ?? [];
+  const storageKey = `lead-agent:news-saved:${current?.id ?? 'none'}`;
+  const [items, setItems] = useState<NewsItem[]>([]);
+  const [saved, setSaved] = useState<NewsItem[]>(() => {
+    try { return JSON.parse(localStorage.getItem(storageKey) ?? '[]'); } catch { return []; }
+  });
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const [filter, setFilter] = useState('all');
+
+  useEffect(() => { localStorage.setItem(storageKey, JSON.stringify(saved)); }, [saved, storageKey]);
+
+  async function refresh() {
+    setBusy(true); setNote('');
+    const queries = newsQueries(keywords, competitors);
+    const results: NewsItem[] = []; const errors: string[] = [];
+    for (const q of queries.slice(0, 6)) {
+      try { results.push(...await fetchHn(q.query.replace(/ OR /g, ' '), competitors)); }
+      catch { errors.push('Hacker News'); }
+    }
+    for (const k of keywords.slice(0, 3)) {
+      try { results.push(...await fetchDevto(k, competitors)); } catch { errors.push('Dev.to'); }
+    }
+    setItems(dedupeSortNews(results).slice(0, 60));
+    setBusy(false);
+    setNote(errors.length ? `Some sources did not answer (${[...new Set(errors)].join(', ')}). Showing what we found.` : 'Fresh from public sources. For wider web news, run a server search in Find people.');
+  }
+
+  const shown = items.filter((i) => filter === 'all' || i.kind === filter);
+  const isSaved = (id: string) => saved.some((s) => s.id === id);
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1>News for your workspace</h1>
+        <p className="mt-1 max-w-2xl text-sm text-mist-300">
+          News about your topics{keywords.length ? <> (<strong>{keywords.slice(0, 4).join(', ')}</strong>)</> : null}
+          {competitors.length ? <> and competitors (<strong>{competitors.slice(0, 4).join(', ')}</strong>)</> : null} —
+          funding, new features, partnerships. Every item links to its source with its date.
+        </p>
+      </header>
+
+      <Card>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button onClick={refresh} disabled={busy}>{busy ? 'Checking news…' : 'Check latest news'}</Button>
+          <select className="w-auto" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter news">
+            <option value="all">All news</option>
+            {Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <Link className="text-sm font-semibold text-teal-glow hover:underline" to="/searches">Wider web search</Link>
+        </div>
+        {!biz ? <p className="mt-2 text-sm text-mist-400">Add your business, keywords and competitors in Settings so news matches your market.</p> : null}
+        {note ? <p className="mt-2 text-sm text-mist-300" role="status">{cleanInline(note)}</p> : null}
+      </Card>
+
+      {items.length === 0 ? (
+        <EmptyState title="No news loaded yet" body="Press Check latest news. We look at public sources for your topics and competitors, newest first." />
+      ) : (
+        <Card>
+          <h2 className="font-semibold">Latest ({shown.length})</h2>
+          <ul className="mt-3 divide-y divide-navy-700">
+            {shown.map((i) => (
+              <li key={i.id} className="py-3">
+                <p className="text-sm">
+                  <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">{KIND_LABEL[i.kind]}</span>{' '}
+                  <a className="font-medium hover:underline" href={i.url} target="_blank" rel="noreferrer">{cleanInline(i.title)}</a>
+                </p>
+                <p className="mt-1 text-xs text-mist-400">{i.source}{i.date ? ` · ${i.date}` : ' · date not shown by source'}</p>
+                {i.snippet ? <p className="mt-1 text-sm text-mist-300">{cleanInline(i.snippet)}</p> : null}
+                <Button variant="ghost" className="mt-2"
+                  onClick={() => setSaved(isSaved(i.id) ? saved.filter((s) => s.id !== i.id) : [i, ...saved])}>
+                  {isSaved(i.id) ? 'Saved — tap to remove' : 'Save to track'}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {saved.length ? (
+        <Card>
+          <h2 className="font-semibold">Saved to track ({saved.length})</h2>
+          <ul className="mt-3 space-y-2">
+            {saved.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <a className="font-medium hover:underline" href={i.url} target="_blank" rel="noreferrer">{cleanInline(i.title)}</a>
+                <span className="text-xs text-mist-400">{i.source}{i.date ? ` · ${i.date}` : ''}</span>
+                <Button variant="danger" onClick={() => setSaved(saved.filter((s) => s.id !== i.id))}>Delete</Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <Card>
+        <h2 className="font-semibold">Partnership ideas from this news</h2>
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-mist-300">
+          {partnershipIdeas(keywords, competitors).map((idea) => <li key={idea}>{cleanInline(idea)}</li>)}
+        </ul>
+        <p className="mt-3 text-sm text-mist-400">
+          Found a company to partner with? <Link className="font-semibold text-teal-glow hover:underline" to="/searches">Search partnerships in Find people</Link> and use the approach plan on the lead.
+        </p>
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,52 @@
+/** News tracker logic: build news queries from the workspace profile,
+ *  classify results, and suggest partnerships. Evidence only — every item
+ *  keeps its source link and date; nothing is invented. */
+
+export interface NewsItem {
+  id: string; title: string; url: string; source: string;
+  date: string | null; snippet: string;
+  kind: 'topic' | 'competitor' | 'funding' | 'partnership' | 'product';
+  saved?: boolean;
+}
+
+export function newsQueries(keywords: string[], competitors: string[]): { label: string; query: string; kind: NewsItem['kind'] }[] {
+  const topics = keywords.slice(0, 4);
+  const out: { label: string; query: string; kind: NewsItem['kind'] }[] = [];
+  for (const t of topics) out.push({ label: `${t} news`, query: `${t} news 2026`, kind: 'topic' });
+  for (const c of competitors.slice(0, 4)) {
+    out.push({ label: `${c} news`, query: `${c} funding OR launch OR partnership OR acquisition news`, kind: 'competitor' });
+  }
+  if (topics.length) out.push({ label: 'Partnership chances', query: `${topics[0]} partnership OR integration OR alliance announcement`, kind: 'partnership' });
+  return out;
+}
+
+export function classifyNews(title: string, snippet: string, competitors: string[]): NewsItem['kind'] {
+  const text = `${title} ${snippet}`.toLowerCase();
+  if (competitors.some((c) => c && text.includes(c.toLowerCase()))) return 'competitor';
+  if (/(rais|funding|seed|series [a-e]|acquir|bought|investment)/.test(text)) return 'funding';
+  if (/(partner|integration|alliance|collaborat)/.test(text)) return 'partnership';
+  if (/(launch|new feature|release|introduc|unveil)/.test(text)) return 'product';
+  return 'topic';
+}
+
+export function dedupeSortNews(items: NewsItem[]): NewsItem[] {
+  const seen = new Set<string>(); const out: NewsItem[] = [];
+  for (const i of items) {
+    const key = i.url.replace(/[?#].*$/, '').toLowerCase();
+    if (!i.title || seen.has(key)) continue;
+    seen.add(key); out.push(i);
+  }
+  return out.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+}
+
+export function partnershipIdeas(keywords: string[], competitors: string[]): string[] {
+  const t = keywords[0] || 'your market';
+  const ideas = [
+    `Communities and newsletters about ${t}: offer a free useful resource, ask for a mention.`,
+    `Tools your customers already use alongside ${t}: propose a simple integration or joint webinar.`,
+    `Universities and training providers teaching ${t}: offer a guest session or student pilot.`,
+    `Agencies serving your audience: white-label or referral arrangement with clear terms.`,
+  ];
+  if (competitors.length) ideas.push(`Watch ${competitors.slice(0, 3).join(', ')}: when they launch or raise prices, unhappy users look for alternatives — be ready with a switch guide.`);
+  return ideas;
+}

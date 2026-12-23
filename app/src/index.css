@@ -75,3 +75,15 @@ main details>summary::marker{color:#2dd4bf}
 input,select,textarea{border-radius:.75rem;padding:.65rem .8rem}
 textarea{line-height:1.5}
 @media(max-width:640px){main h1{font-size:1.45rem}}
+
+/* Clean official finish: aligned controls, calm spacing (Ufuoma 23 Dec) */
+input[type="checkbox"],input[type="radio"]{width:1.15rem;height:1.15rem;min-height:0;flex:none;accent-color:#2dd4bf;margin:0;vertical-align:middle;cursor:pointer}
+.check-row{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;cursor:pointer;font-size:.9rem;color:#d7ebe8}
+label:has(>input[type="checkbox"]),label:has(>input[type="radio"]){display:inline-flex;align-items:center;gap:.5rem;min-height:44px}
+main svg{flex:none;vertical-align:middle}
+main section{border-radius:1rem}
+main h1{margin-bottom:.25rem}
+main ul,main ol{line-height:1.6}
+button{line-height:1.2}
+select{appearance:auto}
+@media print{aside,header{display:none!important}main{max-width:100%}}

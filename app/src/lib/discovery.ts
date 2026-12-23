@@ -200,6 +200,7 @@ const INTENT_BY_MODE: Record<string, string[]> = {
   student_research: ['need help with survey', 'questionnaire respondents', 'research participants wanted', 'tutoring help'],
   university_boards: ['university notice board', 'student union notice', 'campus advertisement'],
   embassy_grants: ['embassy small grants', 'embassy call for proposals', 'public diplomacy grants'],
+  jobs: ['hiring remote', 'job opening apply', 'careers apply now', 'vacancy remote'],
 };
 
 /** Template query planner (plan §3.2). Visible + editable in the UI. */
