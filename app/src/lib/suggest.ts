@@ -17,7 +17,7 @@ export interface BusinessLike {
 export interface SuggestedSearch {
   goal: string;
   mode: SearchMode;
-  group: 'Users' | 'Customers' | 'Partners' | 'Grants' | 'Investors' | 'Universities & Schools' | 'Communities' | 'Grant-givers' | 'Bids & Tenders' | 'Campus' | 'Competitor reviews' | 'Launch';
+  group: 'Users' | 'Customers' | 'Partners' | 'Grants' | 'Investors' | 'Universities & Schools' | 'Communities' | 'Grant-givers' | 'Bids & Tenders' | 'Campus' | 'Competitor reviews' | 'Launch' | 'Scholarships' | 'Partnerships' | 'Data market' | 'Student research' | 'University boards' | 'Embassy grants';
   geography: string;
   why: string;
   sources: SourceKey[];
@@ -53,6 +53,12 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
     Campus: ['bluesky', 'lemmy', 'mastodon', 'devto'],
     'Competitor reviews': ['hn_algolia', 'github', 'bluesky', 'lemmy', 'mastodon'],
     Launch: ['devhunt', 'hn_algolia', 'devto', 'bluesky'],
+    Scholarships: ['hn_algolia', 'bluesky', 'lemmy'],
+    Partnerships: ['bluesky', 'lemmy', 'mastodon', 'devto', 'github'],
+    'Data market': ['hn_algolia', 'github', 'bluesky', 'devto'],
+    'Student research': ['bluesky', 'lemmy', 'mastodon', 'devto'],
+    'University boards': ['bluesky', 'lemmy', 'mastodon', 'devto'],
+    'Embassy grants': ['hn_algolia', 'bluesky', 'lemmy'],
   };
   const add = (s: Omit<SuggestedSearch, 'sources'>) => {
     const full: SuggestedSearch = { ...s, sources: SOURCES_BY_GROUP[s.group] };
@@ -117,6 +123,26 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
       mode: 'campus_customers', group: 'Campus', geography,
       why: `Campus-customer angle on “${keywords[0]}”.` });
   }
+  if (keywords[0]) {
+    add({ goal: `scholarships and fellowships for ${keywords[0]} students${geoSuffix}`,
+      mode: 'scholarships', group: 'Scholarships', geography,
+      why: `Scholarship angle on “${keywords[0]}” — also check Opportunity Radar Scholarships tab. Official pages only.` });
+    add({ goal: `companies looking for partners distributors resellers for ${keywords[0]}${geoSuffix}`,
+      mode: 'partnerships', group: 'Partnerships', geography,
+      why: `Partnership angle on “${keywords[0]}”: partner/distributor/reseller programmes.` });
+    add({ goal: `companies looking to buy or sell legal ${keywords[0]} datasets`,
+      mode: 'data_market', group: 'Data market', geography: '',
+      why: `Data-market angle on “${keywords[0]}” — licensed/non-personal datasets only, no personal-data trading.` });
+    add({ goal: `students needing ethical research survey questionnaire help for ${keywords[0]}${geoSuffix}`,
+      mode: 'student_research', group: 'Student research', geography,
+      why: `Student angle on “${keywords[0]}” — tutoring/survey/respondents only, never writing assignments or exams.` });
+    add({ goal: `university ad boards and notice boards to reach students for ${keywords[0]}${geoSuffix}`,
+      mode: 'university_boards', group: 'University boards', geography,
+      why: `University-board angle on “${keywords[0]}” — post only with permission.` });
+    add({ goal: `embassy small grants and funding calls for ${keywords[0]}${geoSuffix}`,
+      mode: 'embassy_grants', group: 'Embassy grants', geography,
+      why: `Embassy angle on “${keywords[0]}” — also check Opportunity Radar Embassy grants tab.` });
+  }
   for (const comp of (biz.competitors ?? []).map(clean).filter(Boolean).slice(0, 2)) {
     add({
       goal: `users unhappy with ${comp} bad reviews${geoSuffix}`,
@@ -142,5 +168,5 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
       mode: 'conversations', group: 'Launch', geography: '',
       why: `Launch intel on “${keywords[0]}” from Hacker News Show HN.` });
   }
-  return out.slice(0, 18);
+  return out.slice(0, 24);
 }

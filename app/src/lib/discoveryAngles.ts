@@ -39,3 +39,77 @@ export function adNewsQueries(topic: string, place: string, sources: AngleSource
     return `site:${s.domain} ${topic}${where}`;
   });
 }
+
+// Scholarships, partnerships, data market, student research, university
+// boards and embassy grants. Same rule as reviews/ads: public indexed
+// pages via Exa MCP site: queries, link back, evidence + date when given.
+export const SCHOLARSHIP_SOURCES: AngleSource[] = [
+  { key: 'chevening', label: 'Chevening (UK)', domain: 'chevening.org', url: 'https://www.chevening.org/scholarship/nigeria/', note: 'UK Government scholarships; cycle opens/closes yearly — verify on official page.' },
+  { key: 'fulbright', label: 'Fulbright (US)', domain: 'ng.usembassy.gov', url: 'https://ng.usembassy.gov/the-fulbright-foreign-student-program', note: 'US Embassy Nigeria programmes; eligibility is narrow (doctoral/scholar) — verify.' },
+  { key: 'daad', label: 'DAAD (Germany)', domain: 'daad.de', url: 'https://www.daad.de/en/', note: 'German academic exchange scholarships; per-programme deadlines.' },
+  { key: 'campusfrance', label: 'Campus France', domain: 'nigeria.campusfrance.org', url: 'https://www.nigeria.campusfrance.org/faq/how-can-i-obtain-a-scholarship-to-study-in-france', note: 'French Embassy/Campus France Nigeria; Campus France itself does not grant scholarships.' },
+  { key: 'mext', label: 'MEXT (Japan)', domain: 'studyinjapan.go.jp', url: 'https://www.studyinjapan.go.jp/en/', note: 'Japanese Government scholarships via Embassy of Japan; hard-copy embassy rounds.' },
+  { key: 'erasmus', label: 'Erasmus Mundus (EU)', domain: 'eacea.ec.europa.eu', url: 'https://www.eacea.ec.europa.eu/scholarships/erasmus-mundus-catalogue_en', note: 'EU joint masters catalogue; apply to each programme, deadlines Oct-Jan mostly.' },
+];
+export const EMBASSY_SOURCES: AngleSource[] = [
+  { key: 'us-embassy', label: 'US Embassy Nigeria grants', domain: 'ng.usembassy.gov', url: 'https://ng.usembassy.gov/grants', note: 'Public Diplomacy grants, Ambassador Special Self-Help, PEPFAR small grants; watch for open calls.' },
+  { key: 'eu-nigeria', label: 'EU Delegation Nigeria', domain: 'eeas.europa.eu', url: 'https://www.eeas.europa.eu/nigeria/eu-projects-nigeria_en?s=114', note: 'EU calls for proposals via Funding & Tenders portal; usually CSO/consortium scale.' },
+  { key: 'german-embassy', label: 'German Embassy small projects', domain: 'nigeria.diplo.de', url: 'https://nigeria.diplo.de/resource/blob/1589946/6b62896458d882dd0a35f96cf8b838ac/kleinstprojekte--merkblatt-data.pdf', note: 'Small Scale Project Fund for local NGOs/community groups; verify current guidance with embassy.' },
+  { key: 'french-embassy', label: 'French Embassy / Campus France', domain: 'institutfr-nigeria.org', url: 'https://www.institutfr-nigeria.org/campus-france-nigeria/', note: 'France Excellence masters + cultural/education calls via Campus France Nigeria.' },
+  { key: 'japan-embassy', label: 'Japan Embassy / MEXT', domain: 'ng.emb-japan.go.jp', url: 'https://www.studyinjapan.go.jp/en/', note: 'MEXT scholarships announced by Embassy of Japan in Nigeria; hard-copy deadlines.' },
+  { key: 'uk-nigeria', label: 'UK in Nigeria / British Council', domain: 'britishcouncil.org.ng', url: 'https://www.chevening.org/scholarship/nigeria/', note: 'Chevening + British Council programmes; verify open calls.' },
+];
+export const DATA_MARKET_SOURCES: AngleSource[] = [
+  { key: 'datarade', label: 'Datarade', domain: 'datarade.ai', url: 'https://datarade.ai/', note: 'Data marketplace; registered businesses, legal right to commercialise data required.' },
+  { key: 'aws-data', label: 'AWS Data Exchange', domain: 'aws.amazon.com/data-exchange', url: 'https://aws.amazon.com/data-exchange/', note: 'Cloud data exchange for AWS customers; seller qualification required.' },
+  { key: 'snowflake', label: 'Snowflake Marketplace', domain: 'snowflake.com', url: 'https://www.snowflake.com/en/data-cloud/marketplace/', note: 'Listings for Snowflake accounts; no sensitive personal data in public products.' },
+  { key: 'databricks', label: 'Databricks Marketplace', domain: 'databricks.com', url: 'https://www.databricks.com/product/marketplace', note: 'Datasets/apps for Databricks customers.' },
+];
+export const ANGLE_GUARDRAILS = {
+  dataMarket: 'Legal datasets only: licensed, consented or public data with the right to sell/buy. No personal-data trading, no scraped emails/phone lists, no sensitive data.',
+  studentResearch: 'Ethical help only: tutoring, survey/questionnaire design, finding respondents, data collection and analysis coaching. Never write assignments, projects, theses or exams for a student.',
+  universityBoards: 'Post on university boards only with permission; follow student-union/campus rules and expiry dates.',
+  scholarships: 'Apply only on official pages. Never pay an agent or anyone promising a guaranteed scholarship or embassy grant.',
+};
+
+export type AngleKind = 'scholarships' | 'partnerships' | 'data_market' | 'student_research' | 'university_boards' | 'embassy_grants';
+export function angleQueries(kind: AngleKind, topic: string, place: string): string[] {
+  const t = topic.trim() || 'opportunities';
+  const where = place.trim() ? ` ${place.trim()}` : '';
+  switch (kind) {
+    case 'scholarships': return [
+      ...SCHOLARSHIP_SOURCES.slice(0, 4).map((s) => `site:${s.domain} scholarship ${t}${where} applications open deadline`),
+      `${t} scholarship fellowship fully funded${where} applications open deadline`,
+      `site:eacea.ec.europa.eu Erasmus Mundus ${t} scholarship`,
+    ];
+    case 'embassy_grants': return [
+      ...EMBASSY_SOURCES.slice(0, 4).map((s) => `site:${s.domain} grants call for proposals ${t}${where}`),
+      `embassy small grants${where} call for proposals deadline`,
+      `site:ng.usembassy.gov grants public diplomacy small grants`,
+    ];
+    case 'partnerships': return [
+      `companies looking for partners distributor reseller ${t}${where}`,
+      `"partner programme" OR "channel partner" OR "become a reseller" ${t}${where}`,
+      `"looking for a distributor" OR "distributors wanted" ${t}${where}`,
+      `integration partner marketplace ${t} apply`,
+    ];
+    case 'data_market': return [
+      ...DATA_MARKET_SOURCES.slice(0, 3).map((s) => `site:${s.domain} ${t} dataset`),
+      `companies looking to buy ${t} dataset license data`,
+      `sell ${t} dataset data marketplace provider`,
+      `"request for data" OR "looking for data provider" ${t}`,
+    ];
+    case 'student_research': return [
+      `students need help survey questionnaire respondents ${t}${where}`,
+      `"research participants wanted" OR "survey respondents needed" students${where}`,
+      `student tutoring help ${t}${where} university`,
+      `questionnaire data collection help students${where}`,
+    ];
+    case 'university_boards': return [
+      `university notice board advertisement students${where} ${t}`,
+      `student union notice board post advert${where}`,
+      `campus bulletin board classified ads university${where}`,
+      `university ad board student services${where} ${t}`,
+    ];
+  }
+}

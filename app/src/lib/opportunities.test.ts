@@ -55,3 +55,10 @@ test('export rows carry tracked flag', () => {
   const o = mk({});
   assert.equal(oppExportRows([o], new Set([oppKey(o)]))[0].tracked, 'yes');
 });
+
+test('scholarship and embassy grant tabs have checked entries', () => {
+  assert.ok(OPPORTUNITIES.filter((o) => o.kind === 'scholarship').length >= 6);
+  assert.ok(OPPORTUNITIES.filter((o) => o.kind === 'embassy_grant').length >= 5);
+  assert.equal(filterOpps(OPPORTUNITIES, { ...base, tab: 'scholarship' }, new Set()).every((o) => o.kind === 'scholarship'), true);
+  assert.ok(OPPORTUNITIES.some((o) => /MEXT/.test(o.name) && o.deadline.includes('14 Jan 2027')));
+});

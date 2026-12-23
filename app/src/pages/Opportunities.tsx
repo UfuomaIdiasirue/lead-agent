@@ -15,8 +15,8 @@ import {
 import { OPPORTUNITIES } from '../lib/opportunitiesData';
 
 type Tab = 'all' | OppKind | 'calendar';
-const STAGES = ['', 'pre-seed', 'seed', 'early', 'angel'];
-const FOCUS = ['', 'AI', 'developer', 'wellbeing', 'productivity', 'Africa', 'SaaS'];
+const STAGES = ['', 'pre-seed', 'seed', 'early', 'angel', 'masters', 'doctoral', 'small grant'];
+const FOCUS = ['', 'AI', 'developer', 'wellbeing', 'productivity', 'Africa', 'SaaS', 'scholarship', 'embassy', 'masters', 'civil society'];
 
 export default function OpportunitiesPage() {
   const { current } = useWorkspace();
@@ -63,6 +63,8 @@ export default function OpportunitiesPage() {
     accelerator: OPPORTUNITIES.filter((o) => o.kind === 'accelerator').length,
     grant_giver: OPPORTUNITIES.filter((o) => o.kind === 'grant_giver').length,
     tender_portal: OPPORTUNITIES.filter((o) => o.kind === 'tender_portal').length,
+    scholarship: OPPORTUNITIES.filter((o) => o.kind === 'scholarship').length,
+    embassy_grant: OPPORTUNITIES.filter((o) => o.kind === 'embassy_grant').length,
   };
   if (!current) return null;
 
@@ -102,7 +104,7 @@ export default function OpportunitiesPage() {
       <header>
         <h1 className="text-2xl font-bold">Opportunity Radar</h1>
         <p className="mt-1 text-sm text-mist-300">
-          {counts.investor} investors + {counts.accelerator} accelerators + {counts.grant_giver} grant-givers + {counts.tender_portal} tender portals for every country —
+          {counts.investor} investors + {counts.accelerator} accelerators + {counts.grant_giver} grant-givers + {counts.tender_portal} tender portals + {counts.scholarship} scholarships + {counts.embassy_grant} embassy grants for every country —
           not Nigeria only — curated research checked {OPP_CHECKED}. Amounts/deadlines marked
           unknown were not stated officially; verify on the official page before pitching.
           Lead Agent never pitches or applies for you.
@@ -111,7 +113,7 @@ export default function OpportunitiesPage() {
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Opportunity type">
         {([['all', `All (${OPPORTUNITIES.length})`], ['investor', `Investors (${counts.investor})`],
-          ['accelerator', `Accelerators (${counts.accelerator})`], ['grant_giver', `Grant-givers (${counts.grant_giver})`], ['tender_portal', `Bids/Tenders (${counts.tender_portal})`], ['calendar', 'Calendar']] as [Tab, string][])
+          ['accelerator', `Accelerators (${counts.accelerator})`], ['grant_giver', `Grant-givers (${counts.grant_giver})`], ['tender_portal', `Bids/Tenders (${counts.tender_portal})`], ['scholarship', `Scholarships (${counts.scholarship})`], ['embassy_grant', `Embassy grants (${counts.embassy_grant})`], ['calendar', 'Calendar']] as [Tab, string][])
           .map(([t, label]) => (
             <Button key={t} variant={tab === t ? 'primary' : 'ghost'} onClick={() => setTab(t)}>{label}</Button>
           ))}

@@ -12,7 +12,7 @@ test('suggestions derived from keywords/pains/who/geography with why', () => {
       pains: 'staff burnout, low morale', geographies: 'Nigeria, Ghana',
     },
   });
-  assert.ok(s.length >= 6 && s.length <= 18);
+  assert.ok(s.length >= 6 && s.length <= 24);
   assert.match(s[0].goal, /HR managers asking for staff wellbeing tools in Nigeria/);
   assert.equal(s[0].mode, 'users');
   assert.match(s[0].why, /staff wellbeing/);
@@ -27,4 +27,11 @@ test('empty profile invents nothing', () => {
   assert.deepEqual(suggestSearches(null), []);
   assert.deepEqual(suggestSearches({ name: 'X' }), []);
   assert.deepEqual(suggestSearches({ keywords: [], icp: {} }), []);
+});
+
+test('suggestions include new angle groups', () => {
+  const s = suggestSearches({ keywords: ['wellbeing'], icp: { geographies: 'Nigeria' } });
+  for (const g of ['Scholarships', 'Partnerships', 'Data market', 'Student research', 'University boards', 'Embassy grants']) {
+    assert.ok(s.some((x) => x.group === g), g);
+  }
 });

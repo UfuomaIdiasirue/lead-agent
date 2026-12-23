@@ -16,7 +16,7 @@ import {
   ServerUnavailableError, runServerDiscovery, type ServerSourceKey,
 } from '../lib/serverDiscovery';
 import { cleanInline } from '../lib/markdown';
-import { AD_AND_NEWS_SOURCES, REVIEW_PLATFORMS, adNewsQueries, reviewQueries } from '../lib/discoveryAngles';
+import { AD_AND_NEWS_SOURCES, ANGLE_GUARDRAILS, REVIEW_PLATFORMS, adNewsQueries, angleQueries, reviewQueries, type AngleKind } from '../lib/discoveryAngles';
 
 export default function SearchesPage() {
   const { current, businesses } = useWorkspace();
@@ -429,9 +429,41 @@ export default function SearchesPage() {
           </Button>
         </div>
         <p className="mt-2 text-xs text-mist-400">
-          Modes already in the Mode dropdown below: Universities and schools, Communities,
-          Grant-givers, Bids / tenders, Campus customers / users.
+          Modes in the Mode dropdown below also include Scholarships, Partnerships,
+          Sell/buy data, Student research help, University boards and Embassy grants.
         </p>
+      </Card>
+      <Card className="border-teal-900">
+        <h2 className="font-semibold text-teal-glow">Scholarships, partnerships, data, students, boards and embassies</h2>
+        <p className="mt-1 text-sm text-mist-300">
+          More ways to find people and money, searched through public indexed pages
+          with Exa MCP site: queries, evidence link and date when available.
+          Checked scholarship and embassy entries are also in Opportunity Radar tabs.
+        </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-mist-400">
+          <li>{ANGLE_GUARDRAILS.scholarships}</li>
+          <li>{ANGLE_GUARDRAILS.dataMarket}</li>
+          <li>{ANGLE_GUARDRAILS.studentResearch}</li>
+          <li>{ANGLE_GUARDRAILS.universityBoards}</li>
+        </ul>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {([
+            ['scholarships', 'Search scholarships', 'scholarships and fellowships'],
+            ['partnerships', 'Search partnerships', 'companies looking for partners distributors resellers'],
+            ['data_market', 'Search sell / buy data', 'companies buying or selling legal datasets'],
+            ['student_research', 'Search student research help', 'students needing ethical survey questionnaire research help'],
+            ['university_boards', 'Search university boards', 'university ad boards notice boards'],
+            ['embassy_grants', 'Search embassy grants', 'embassy small grants funding calls'],
+          ] as [AngleKind, string, string][]).map(([kind, label, goalText]) => (
+            <Button key={kind} type="button" variant="ghost"
+              onClick={() => useAngleSearch(
+                `${goalText} for ${business?.keywords?.slice(0, 2).join(' ') || 'our offer'}${geography ? ` in ${geography}` : ''}`,
+                angleQueries(kind, business?.keywords?.slice(0, 3).join(' ') || goal || 'opportunities', geography),
+                kind)}>
+              {label}
+            </Button>
+          ))}
+        </div>
       </Card>
       <Card>
         <h2 className="mb-3 font-semibold">{editingId ? 'Edit saved search' : 'New search'}</h2>

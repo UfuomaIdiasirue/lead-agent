@@ -64,6 +64,12 @@ export const PLANNED_SOURCES: { label: string; status: 'key-needed' | 'planned' 
   { label: 'BetaList', status: 'planned', note: 'Launch channel: manual submission for beta/waitlist. No public search API verified. Checklist on Growth page.' },
   { label: 'Uneed', status: 'planned', note: 'Launch channel: manual daily launch queue. No public search API verified. Checklist on Growth page.' },
   { label: 'Fazier', status: 'planned', note: 'Launch channel: manual launch listing. No public search API verified. Checklist on Growth page.' },
+  { label: 'Scholarship portals (Chevening, Fulbright, DAAD, Campus France, MEXT, Erasmus Mundus)', status: 'planned', note: 'Scholarships mode + Opportunity Radar Scholarships tab with checked official entries. Search via Exa MCP site: queries; verify deadline/eligibility on the official page, never pay an agent to apply.' },
+  { label: 'Embassy grant pages (US, UK, EU, Germany, France, Japan)', status: 'planned', note: 'Embassy grants mode + Opportunity Radar Embassy grants tab with checked official entries (small grants, public diplomacy, self-help funds). Calls open/close by cycle — verify on the embassy page.' },
+  { label: 'Partner / distributor / reseller programmes', status: 'planned', note: 'Partnerships mode searches public partner-programme pages (partner, distributor, reseller, channel) via Exa MCP. Approach only via public partner/contact routes.' },
+  { label: 'Data marketplaces (Datarade, AWS Data Exchange, Snowflake, Databricks)', status: 'planned', note: 'Sell/buy data mode for legal, licensed, non-personal datasets only. No personal-data trading, no scraped contact lists. Check marketplace seller rules, licence and privacy law before listing or buying.' },
+  { label: 'Student research / survey help', status: 'planned', note: 'Ethical only: tutoring, survey/questionnaire design, finding respondents/participants, data-collection help. Never write assignments, theses or exams for students (academic dishonesty) — label offers accordingly.' },
+  { label: 'University ad boards / notice boards', status: 'planned', note: 'University boards mode searches public notice-board, student-union and campus-media pages. Post only with permission and follow campus rules; expiry dates apply.' },
   { label: 'Common Crawl', status: 'planned', note: 'Index is URL lookup, not keyword search; slow. Not a lead source for now.' },
 ];
 
@@ -188,6 +194,12 @@ const INTENT_BY_MODE: Record<string, string[]> = {
   bids_tenders: ['tender', 'request for proposals', 'bid deadline'],
   campus_customers: ['students looking for', 'campus', 'university pilot'],
   competitor_reviews: ['unhappy with', 'switching from', 'alternative to', 'bad review', 'frustrated with'],
+  scholarships: ['scholarship applications open', 'fellowship deadline', 'fully funded scholarship'],
+  partnerships: ['looking for partners', 'distributor wanted', 'reseller programme', 'channel partner'],
+  data_market: ['looking to buy dataset', 'data marketplace', 'license data', 'sell dataset'],
+  student_research: ['need help with survey', 'questionnaire respondents', 'research participants wanted', 'tutoring help'],
+  university_boards: ['university notice board', 'student union notice', 'campus advertisement'],
+  embassy_grants: ['embassy small grants', 'embassy call for proposals', 'public diplomacy grants'],
 };
 
 /** Template query planner (plan §3.2). Visible + editable in the UI. */
@@ -352,8 +364,8 @@ export type Classification =
   | 'decision_maker' | 'influencer' | 'seller' | 'partner';
 
 export function classify(candidate: Candidate, score: ScoreBreakdown, mode: string): Classification {
-  if (mode === 'partners' || mode === 'universities' || mode === 'communities') return 'partner';
-  if (mode === 'sellers') return 'seller';
+  if (mode === 'partners' || mode === 'partnerships' || mode === 'universities' || mode === 'communities') return 'partner';
+  if (mode === 'sellers' || mode === 'data_market') return 'seller';
   if (candidate.sourceKey === 'remote_ok') return 'potential';
   if (mode === 'competitor_reviews') return score.intent >= 14 ? 'active_buyer' : 'high_intent';
   if (score.intent >= 25) return 'active_buyer';
