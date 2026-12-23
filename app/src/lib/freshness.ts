@@ -1,8 +1,7 @@
 /** Freshness engine (in-app): latest-first, new-since-last-run, stale
  *  warnings, source health, feedback-adjusted scoring, daily digest.
- *  Automatic background updates need the scheduled job deployed — the UI
- *  must never claim they are live until then. Refresh happens on open and
- *  via Run latest buttons. */
+ *  Daily auto-run is live (scheduled job, 7am Lagos, verified 2026-12-23);
+ *  refresh also happens on open and via Run latest buttons. */
 
 export function isNewSince(dateISO: string | null, lastRunISO: string | null): boolean {
   if (!dateISO) return false;

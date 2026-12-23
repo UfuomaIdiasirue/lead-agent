@@ -7,22 +7,23 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Foundation',feature:'Read & score 0–100 with evidence quote, link, date, reasons',status:'done',note:'Transparent rubric, unknown dates labelled'},
   {area:'Foundation',feature:'Lead stages, no duplicates, do-not-contact, feedback',status:'done',note:'New/Sent/Replied/Interested/Customer/Not interested'},
   {area:'Foundation',feature:'Export CSV/JSON + Excel (.xls) + print/PDF reports',status:'done',note:'Leads, grants, pipeline CRM, analyser print'},
-  {area:'Foundation',feature:'Saved searches daily/weekly, alerts, only-new leads',status:'partial',note:'Reminders live here; daily auto-runs need setup'},
+  {area:'Foundation',feature:'Saved searches daily/weekly, alerts, only-new leads',status:'done',note:'Daily auto-run live: Daily searches run alone every 7am Lagos, tested; only new leads added'},
   {area:'Sources',feature:'HN, GitHub, Dev.to, Stack Exchange, Bluesky, Remote OK + 7 more free sources',status:'done',note:'13+ live browser sources incl Lemmy/Mastodon/job feeds/DevHunt'},
-  {area:'Sources',feature:'Wider web search',status:'setup',note:'Wider web search is live; more sources need setup'},
+  {area:'Sources',feature:'Wider web search',status:'done',note:'Exa web search live on the server (tested, 40 leads); Brave is an optional extra'},
   {area:'Sources',feature:'Company websites, enrichment, page-stated contacts only',status:'done',note:'No guessed emails'},
   {area:'Sources',feature:'YC directory, university list, charity registers, industry directories',status:'partial',note:'Campus/grant-giver modes + registry; dedicated directory connectors planned'},
   {area:'Sources',feature:'Reddit, Craigslist, Telegram public channels',status:'setup',note:'Reddit needs approval; Craigslist blocks automation; Telegram needs an authorised bot'},
   {area:'Competitors',feature:'Unhappy competitor users, switching, review mining (G2 etc)',status:'done',note:'Review-platform site: search via Exa, blocked sites never scraped'},
-  {area:'Competitors',feature:'Who uses a competitor (widgets/logos/jobs/reviews), interest over time',status:'partial',note:'Competitor watch + mentions; widget detection and Wikipedia/GitHub-star trends not built'},
-  {area:'Competitors',feature:'App Store / WordPress.org / Product Hunt review feeds',status:'partial',note:'Product Hunt needs setup; App Store + WordPress.org feeds planned'},
+  {area:'Competitors',feature:'Who uses a competitor (widgets/logos/jobs/reviews), interest over time',status:'partial',note:'Watch + mentions + Wikipedia views/GitHub stars in Setup and extras; widget/logo detection on websites not built'},
+  {area:'Competitors',feature:'App Store + WordPress.org review feeds',status:'done',note:'Live in Setup and extras, public feeds, unhappy reviews highlighted'},
+  {area:'Competitors',feature:'Product Hunt / Google Places / Yelp review feeds',status:'setup',note:'Each needs its own account, approval or paid access; public review search covers G2-style pages meanwhile'},
   {area:'Outreach',feature:'Drafts in user voice, approve each, opt-out, daily cap',status:'done',note:'Copy/send locked until approved; cap user-set'},
   {area:'Outreach',feature:'Send from connected email (Titan/Gmail/Outlook), follow-up after 5 days',status:'setup',note:'Needs one-time setup; follow-up planner live'},
   {area:'Outreach',feature:'Reply detection',status:'setup',note:'Needs one-time email setup'},
   // §4 opportunities
   {area:'Opportunities',feature:'Grant Radar (amount, eligibility, deadline, fit, official link)',status:'done',note:'101 programmes, all-countries default, checked date shown'},
   {area:'Opportunities',feature:'Investor Radar + Accelerator Finder',status:'done',note:'62 curated entries, filters, track in workspace'},
-  {area:'Opportunities',feature:'Opportunities calendar + reminders 30/14/7/1 days',status:'partial',note:'Calendar + closing-soon live; configurable reminder schedule not built'},
+  {area:'Opportunities',feature:'Opportunities calendar + reminders 30/14/7/1 days',status:'done',note:'Calendar + closing-soon + your choice of 30/14/7/1-day reminders in Setup and extras (in-app)'},
   {area:'Opportunities',feature:'F6S, Grants.gov, EU portal, FundsforNGOs, Devex, VC4A, Crunchbase, OpenVC, Wellfound',status:'partial',note:'Bids/grant-giver portals in registry; live connectors per source planned'},
   {area:'Opportunities',feature:'Upcoming/recurring grant windows, confirmed vs inferred separation',status:'partial',note:'Status labelled; historical-cycle inference is prediction-labelled only'},
   // §5 demand
@@ -37,10 +38,10 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Predictions',feature:'Funding/market/competitor trend forecasts with evidence',status:'partial',note:'Signals + competitor watch; long-horizon forecasting limited by data'},
   // §8 website
   {area:'Website',feature:'AI Website Analyst: technical, SEO, conversion, competitor compare',status:'done',note:'Dated report, evidence, fixes, shareable report'},
-  {area:'Website',feature:'Continuous monitoring + change alerts',status:'partial',note:'Watchlist with one-tap re-checks in Setup and extras; automatic alerts need daily auto-runs setup'},
+  {area:'Website',feature:'Continuous monitoring + change alerts',status:'partial',note:'Watchlist one-tap re-checks live and saved searches auto-run daily; automatic website-change alerts not built'},
   // §9-10 workspaces
   {area:'Workspaces',feature:'Multi-business workspaces, separate data, roles/invites',status:'done',note:'Workspaces stay separate; test with a second email before inviting'},
-  {area:'Workspaces',feature:'Master dashboard across workspaces',status:'partial',note:'Workspace switcher + per-workspace dashboard; cross-workspace aggregate not built'},
+  {area:'Workspaces',feature:'Master dashboard across workspaces',status:'done',note:'All-your-workspaces totals on the dashboard; data stays separate, summary only'},
   {area:'Safeguards',feature:'No logged-in scraping, no private groups, no guessed contacts, no auto bulk',status:'done',note:'Enforced in sources, outreach and registry labels'},
   // §13-22 universal
   {area:'Universal',feature:'All business models B2B…G2C, marketplace, SaaS',status:'done',note:'Modes + plain-words, no forced category'},
@@ -49,13 +50,13 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Universal',feature:'Explainable multi-dimension scoring',status:'done',note:'7-dimension rubric with reasons'},
   {area:'Universal',feature:'Lookalike, switching, buyer keywords, geo demand, audience size, referral/community/demand-gap finders',status:'done',note:'On this page, plus recommended searches'},
   {area:'Universal',feature:'Customer retention predictor from usage data',status:'partial',note:'Estimate from your recorded customer numbers in Setup and extras; connected usage data would sharpen it'},
-  {area:'Universal',feature:'Workspace-aware learning + anonymised-learning control',status:'partial',note:'Feedback stored per workspace; learning controls not built'},
+  {area:'Universal',feature:'Workspace-aware learning + anonymised-learning control',status:'partial',note:'Feedback per workspace + anonymised-learning switch in Setup and extras (off by default); shared learning itself not built'},
   // §23-26 BestieConnect
   {area:'BestieConnect',feature:'Team/task/project integration, secure linking, idempotent sync',status:'setup',note:'Lead Agent side live (/bestieconnect linking, consent, idempotent sync design); BestieConnect tasks API + Phase 0 privacy fixes need approval'},
   // v2.3 AI search
   {area:'AI visibility',feature:'AI standings improver: llms.txt, FAQ/schema, title/meta, crawlers',status:'done',note:'Analyser action plan, copy-paste snippets'},
   {area:'AI visibility',feature:'Repeatable AI-search query tracking over time',status:'done',note:'Spec audit visibility tracker (sampled, manual checks, CSV export)'},
-  {area:'AI visibility',feature:'GitHub page check',status:'partial',note:'GitHub check live in Website check'},
+  {area:'AI visibility',feature:'GitHub page check',status:'done',note:'Description, topics, homepage, licence, README and stars checked in Website check; repo monitoring over time not built'},
   {area:'AI visibility',feature:'Visibility action centre + dated PDF/CSV reporting',status:'done',note:'Analyser + shareable reports + tracker CSV'},
   {area:'Platform',feature:'MCP connector for other AI agents + agency mode',status:'partial',note:'Agency mode live (workspace per client); connector scaffolded, hosting needs deployment + your access key'},
   {area:'Platform',feature:'Billing / paid plans',status:'setup',note:'Pricing page honest early access; payment provider + prices user-set later'},
@@ -73,6 +74,12 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Outreach',feature:'Follow-up reminders and reply tracker',status:'done',note:'Due reminders, reply rate, in Sprint page'},
   {area:'Growth',feature:'Proof, testimonial and case study collector',status:'done',note:'Permission required before publishing, never invented'},
   {area:'Growth',feature:'Daily top 10 hot leads',status:'done',note:'Explainable ranking in Sprint page'},
+  {area:'Platform',feature:'Clean professional design on phone, tablet and desktop',status:'done',note:'One design system, tidy boxes/tick boxes/search boxes, same features everywhere'},
+  {area:'Sources',feature:'YouTube, Quora, Indie Hackers, Discord, OLX/Locanto classifieds',status:'partial',note:'Found through public web-search angles; no direct connector for each site yet'},
+  {area:'Outreach',feature:'UTM link tracking for posts and partners',status:'done',note:'Tracked links built in Revenue/Free Ads; record sales against them yourself'},
+  {area:'Predictions',feature:'Rival Watch, News Impact, Trend Spotting',status:'partial',note:'Competitor watch, news tracker and trending page live; automatic rival-change alerts not built'},
+  {area:'AI visibility',feature:'Search provider layer with fallback',status:'partial',note:'Exa live with free-source fallback; per-workspace search budgets not built, Brave optional'},
+  {area:'Safeguards',feature:'Delete your data + activity record',status:'partial',note:'Delete leads, searches and trackers in-app; full account deletion and audit log not built'},
 
 ];
 export function specSummary(items: SpecItem[] = SPEC_AUDIT) {

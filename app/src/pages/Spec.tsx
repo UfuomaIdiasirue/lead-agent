@@ -36,7 +36,7 @@ export default function SpecPage() {
   return (
     <div className="space-y-5">
       <div><h1>Feature check</h1>
-      <p className="text-sm text-mist-300">Honest status of every feature: done, partial, needs setup, or missing.</p></div>
+      <p className="text-sm text-mist-300">Your PDF specification (v2.3) checked against the live product, 23 Dec 2026. Honest status of every feature: done, partial, needs setup, or missing. Partial and setup items say plainly what is left.</p></div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {([['Total features', s.total], ['Done', s.done], ['Partial', s.partial], ['Setup needed', s.setup], ['Missing', s.missing]] as const).map(([k, v]) => (
           <Card key={k}><p className="text-xs uppercase tracking-wide text-mist-400">{k}</p><p className="text-2xl font-bold">{v}</p></Card>))}

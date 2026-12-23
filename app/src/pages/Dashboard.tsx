@@ -10,6 +10,7 @@ import { closingSoonOpps, oppKey, type Opportunity } from '../lib/opportunities'
 import { buildAlerts, isDue, searchName, type AlertItem, type SearchRunRow } from '../lib/s4';
 import type { Lead, Search } from '../lib/types';
 import { funnelCounts, growthProgress, nextBestActions, readGrowth, sourceRoi } from '../lib/growth';
+import { masterTotals, type WorkspaceTotals } from '../lib/specExtras';
 
 interface Counts {
   leads: number;
@@ -18,8 +19,9 @@ interface Counts {
 }
 
 export default function DashboardPage() {
-  const { current, businesses, error } = useWorkspace();
+  const { current, businesses, error, workspaces, selectWorkspace } = useWorkspace();
   const [counts, setCounts] = useState<Counts | null>(null);
+  const [master, setMaster] = useState<WorkspaceTotals[]>([]);
   const [countError, setCountError] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [alertInputs, setAlertInputs] = useState<{searches: Search[]; runs: SearchRunRow[]; leads: Lead[]; tracked: Set<string>} | null>(null);
@@ -83,6 +85,22 @@ export default function DashboardPage() {
     };
   }, [current]);
 
+  // Master dashboard: totals across every workspace this user belongs to.
+  // Row-level security means only their own workspaces can ever be counted.
+  useEffect(() => {
+    if (!workspaces.length) return;
+    let cancelled = false;
+    const db = requireSupabase();
+    void Promise.all(workspaces.map(async (w) => {
+      const [leads, searches] = await Promise.all([
+        db.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id).is('deleted_at', null),
+        db.from('searches').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id),
+      ]);
+      return { workspaceId: w.id, name: w.name, leads: leads.count ?? 0, searches: searches.count ?? 0 };
+    })).then((rows) => { if (!cancelled) setMaster(rows); }).catch(() => { /* master card stays hidden */ });
+    return () => { cancelled = true; };
+  }, [workspaces]);
+
   useEffect(() => {
     if (alertInputs) {
       setAlerts(buildAlerts({
@@ -131,6 +149,24 @@ export default function DashboardPage() {
           </Link>
         ))}
       </div>
+
+      {master.length > 1 ? (() => {
+        const totals = masterTotals(master);
+        return (
+          <Card>
+            <h2 className="font-semibold">All your workspaces</h2>
+            <p className="mt-1 text-sm text-mist-300">{totals.workspaces} workspaces · {totals.leads} leads · {totals.searches} searches in total. Each workspace stays separate — this is only a summary.</p>
+            <ul className="mt-3 space-y-1 text-sm">
+              {totals.rows.map((r) => (
+                <li key={r.workspaceId} className="flex flex-wrap items-center gap-2">
+                  <button type="button" className="font-semibold text-teal-glow hover:underline" onClick={() => selectWorkspace(r.workspaceId)}>{cleanInline(r.name)}</button>
+                  <span className="text-mist-400">{r.leads} leads · {r.searches} searches{r.workspaceId === current.id ? ' · open now' : ''}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        );
+      })() : null}
 
       {(() => {
         const biz = businesses[0];
