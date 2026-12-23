@@ -3,6 +3,7 @@
  * pains/geographies (e.g. S2 website draft). No invented audience claims —
  * if the profile has no keywords/pains/who-uses, returns [].
  */
+import type { SourceKey } from './discovery';
 import type { Icp, SearchMode } from './types';
 
 export interface BusinessLike {
@@ -19,6 +20,7 @@ export interface SuggestedSearch {
   group: 'Users' | 'Customers' | 'Partners' | 'Grants' | 'Investors';
   geography: string;
   why: string;
+  sources: SourceKey[];
 }
 
 const clean = (s?: string | null) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -37,8 +39,16 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
 
   const out: SuggestedSearch[] = [];
   const geoSuffix = geography ? ` in ${geography}` : '';
-  const add = (s: SuggestedSearch) => {
-    if (!out.some((o) => o.goal.toLowerCase() === s.goal.toLowerCase())) out.push(s);
+  const SOURCES_BY_GROUP: Record<SuggestedSearch['group'], SourceKey[]> = {
+    Users: ['hn_algolia', 'bluesky', 'lemmy', 'mastodon', 'devto', 'stack_exchange'],
+    Customers: ['hn_algolia', 'github', 'gitlab', 'remote_ok', 'arbeitnow', 'jobicy', 'remotive', 'weworkremotely'],
+    Partners: ['bluesky', 'lemmy', 'mastodon', 'devto', 'github'],
+    Grants: ['hn_algolia', 'bluesky', 'lemmy'],
+    Investors: ['hn_algolia', 'bluesky', 'lemmy', 'devto'],
+  };
+  const add = (s: Omit<SuggestedSearch, 'sources'>) => {
+    const full: SuggestedSearch = { ...s, sources: SOURCES_BY_GROUP[s.group] };
+    if (!out.some((o) => o.goal.toLowerCase() === full.goal.toLowerCase())) out.push(full);
   };
 
   for (const kw of keywords.slice(0, 3)) {

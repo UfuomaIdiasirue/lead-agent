@@ -3,7 +3,7 @@ import { errorMessage } from '../lib/errors';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { SOURCES, planQueries, type SearchPlan, type SourceKey } from '../lib/discovery';
+import { PLANNED_SOURCES, SOURCES, planQueries, type SearchPlan, type SourceKey } from '../lib/discovery';
 import { runDiscovery, type RunSummary } from '../lib/runDiscovery';
 import { requireSupabase } from '../lib/supabase';
 import { SEARCH_MODES, type Search, type SearchMode } from '../lib/types';
@@ -185,6 +185,7 @@ export default function SearchesPage() {
 
   function useSuggestion(s: SuggestedSearch) {
     setEditingId(null); setGoal(s.goal); setMode(s.mode); setGeography(s.geography);
+    if (s.sources.length) setSelectedSources(s.sources);
     setEditedQueries(null); setName('');
     setNotice('Suggested search filled in — edit it, then Run or Save.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -311,7 +312,7 @@ export default function SearchesPage() {
           </div>
 
           <fieldset>
-            <legend className="text-sm font-medium">Free public sources</legend>
+            <legend className="text-sm font-medium">Source registry — free public sources (live)</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {SOURCES.map((s) => (
                 <label key={s.key} className="flex items-start gap-2 text-sm">
@@ -328,6 +329,20 @@ export default function SearchesPage() {
                 </label>
               ))}
             </div>
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm font-medium text-mist-300">
+                Planned / key-needed sources (Reddit, Craigslist, Brave, Exa…)
+              </summary>
+              <ul className="mt-2 space-y-1 text-xs text-mist-400">
+                {PLANNED_SOURCES.map((s) => (
+                  <li key={s.label}><strong>{s.label}</strong> [{s.status}] — {s.note}</li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-mist-400">
+                Keys are never stored in the browser. Keyed sources need a server-side
+                secret (Supabase Edge Function) — that is the next step, not a paste-a-key box.
+              </p>
+            </details>
           </fieldset>
 
           {plan && plan.warnings.length > 0 ? (

@@ -6,13 +6,32 @@
 import { truncateQuote, type Candidate, type SearchPlan, type SourceKey } from './discovery';
 import { errorMessage } from './errors';
 
-async function getJson(url: string, timeoutMs = 15000): Promise<unknown> {
+const cache = new Map<string, { at: number; data: unknown }>();
+const lastCallByHost = new Map<string, number>();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Global per-host pacing: at most ~1 request / 700ms per source host. */
+async function pace(url: string) {
+  const host = new URL(url).host;
+  const wait = 700 - (Date.now() - (lastCallByHost.get(host) ?? 0));
+  if (wait > 0) await sleep(wait);
+  lastCallByHost.set(host, Date.now());
+}
+
+async function fetchRaw(url: string, timeoutMs: number): Promise<Response> {
+  await pace(url);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctl.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
+    let res = await fetch(url, { headers: { Accept: 'application/json, application/rss+xml, text/xml' }, signal: ctl.signal });
+    if (res.status === 429) {
+      await sleep(2500); // one polite retry with backoff
+      res = await fetch(url, { headers: { Accept: 'application/json, application/rss+xml, text/xml' }, signal: ctl.signal });
+      if (res.status === 429) {
+        throw new Error('rate-limited by source (HTTP 429) — wait a minute and run again');
+      }
+    }
+    return res;
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') {
       throw new Error(`timed out after ${Math.round(timeoutMs / 1000)}s`);
@@ -21,11 +40,57 @@ async function getJson(url: string, timeoutMs = 15000): Promise<unknown> {
   } finally { clearTimeout(timer); }
 }
 
+async function getJson(url: string, timeoutMs = 15000): Promise<unknown> {
+  const hit = cache.get(url);
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.data;
+  const res = await fetchRaw(url, timeoutMs);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  cache.set(url, { at: Date.now(), data });
+  return data;
+}
+
+async function getText(url: string, timeoutMs = 15000): Promise<string> {
+  const hit = cache.get(url);
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.data as string;
+  const res = await fetchRaw(url, timeoutMs);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.text();
+  cache.set(url, { at: Date.now(), data });
+  return data;
+}
+
+const stripTags = (s: string) =>
+  s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"')
+    .replace(/\s+/g, ' ').trim();
+
+export interface RssItem { title: string; link: string; description: string; pubDate: string | null }
+
+/** Minimal RSS/Atom item parser (tested). */
+export function parseRss(xml: string): RssItem[] {
+  const items = xml.match(/<item[\s>][\s\S]*?<\/item>/g) ?? xml.match(/<entry[\s>][\s\S]*?<\/entry>/g) ?? [];
+  const pick = (block: string, tag: string) => {
+    const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`));
+    return m ? stripTags(m[1]) : '';
+  };
+  return items.map((block) => {
+    const href = block.match(/<link[^>]*href="([^"]+)"/)?.[1];
+    return {
+      title: pick(block, 'title'),
+      link: pick(block, 'link') || href || '',
+      description: pick(block, 'description') || pick(block, 'summary') || pick(block, 'content'),
+      pubDate: pick(block, 'pubDate') || pick(block, 'published') || pick(block, 'updated') || null,
+    };
+  }).filter((i) => i.title && i.link);
+}
+
 const enc = encodeURIComponent;
 
 async function fetchHn(plan: SearchPlan): Promise<Candidate[]> {
   const out: Candidate[] = [];
-  for (const q of plan.queries.slice(0, 3)) {
+  for (const q of plan.queries.slice(0, 2)) { // HN: max 2, paced+cached (rate-limit fix)
     const data = (await getJson(
       `https://hn.algolia.com/api/v1/search?query=${enc(q)}&hitsPerPage=15`,
     )) as { hits?: Record<string, unknown>[] };
@@ -180,6 +245,149 @@ async function fetchRemoteOk(plan: SearchPlan): Promise<Candidate[]> {
   return out;
 }
 
+
+async function fetchLemmy(plan: SearchPlan): Promise<Candidate[]> {
+  const out: Candidate[] = [];
+  for (const q of plan.queries.slice(0, 2)) {
+    const data = (await getJson(
+      `https://lemmy.world/api/v3/search?q=${enc(q)}&type_=Posts&sort=New&limit=15`,
+    )) as { posts?: Record<string, unknown>[] };
+    for (const row of data.posts ?? []) {
+      const post = (row.post ?? {}) as Record<string, unknown>;
+      const creator = (row.creator ?? {}) as Record<string, unknown>;
+      if (!post.id) continue;
+      out.push({
+        sourceKey: 'lemmy',
+        name: String(creator.display_name ?? creator.name ?? 'Lemmy user'),
+        kind: 'person',
+        title: String(post.name ?? 'Lemmy post'),
+        quote: truncateQuote(String(post.body ?? post.name ?? '')),
+        url: String(post.ap_id ?? `https://lemmy.world/post/${post.id}`),
+        publishedAt: post.published ? String(post.published) : null,
+        author: creator.name ? String(creator.name) : null,
+      });
+    }
+  }
+  return out;
+}
+
+async function fetchMastodon(plan: SearchPlan): Promise<Candidate[]> {
+  const out: Candidate[] = [];
+  const tags = plan.keywords.map((k) => k.replace(/[^a-z0-9]/g, '')).filter((x) => x.length >= 2).slice(0, 2);
+  for (const tag of tags) {
+    const data = (await getJson(
+      `https://mastodon.social/api/v1/timelines/tag/${enc(tag)}?limit=15`,
+    )) as Record<string, unknown>[];
+    for (const s of Array.isArray(data) ? data : []) {
+      const acct = (s.account ?? {}) as Record<string, unknown>;
+      out.push({
+        sourceKey: 'mastodon',
+        name: String(acct.display_name ?? acct.username ?? 'Mastodon user'),
+        kind: 'person',
+        title: `Mastodon post by @${String(acct.username ?? '')}`,
+        quote: truncateQuote(stripTags(String(s.content ?? ''))),
+        url: String(s.url ?? ''),
+        publishedAt: s.created_at ? String(s.created_at) : null,
+        author: acct.username ? String(acct.username) : null,
+      });
+    }
+  }
+  return out;
+}
+
+const jobMatch = (plan: SearchPlan, hay: string) =>
+  plan.keywords.some((k) => hay.toLowerCase().includes(k.toLowerCase()));
+
+async function fetchArbeitnow(plan: SearchPlan): Promise<Candidate[]> {
+  const data = (await getJson('https://www.arbeitnow.com/api/job-board-api')) as
+    { data?: Record<string, unknown>[] };
+  const out: Candidate[] = [];
+  for (const j of data.data ?? []) {
+    if (!jobMatch(plan, `${j.title} ${j.company_name} ${(j.tags as string[] ?? []).join(' ')} ${j.description}`)) continue;
+    out.push({
+      sourceKey: 'arbeitnow', name: String(j.company_name ?? 'Company'), kind: 'organisation',
+      title: `Hiring: ${String(j.title ?? 'role')}`,
+      quote: truncateQuote(stripTags(String(j.description ?? j.title ?? ''))),
+      url: String(j.url ?? ''),
+      publishedAt: j.created_at ? new Date(Number(j.created_at) * 1000).toISOString() : null,
+      location: j.location ? String(j.location) : null,
+    });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+async function fetchJobicy(plan: SearchPlan): Promise<Candidate[]> {
+  const kw = plan.keywords[0] ?? '';
+  const data = (await getJson(
+    `https://jobicy.com/api/v2/remote-jobs?count=20${kw ? `&tag=${enc(kw)}` : ''}`,
+  )) as { jobs?: Record<string, unknown>[] };
+  return (data.jobs ?? []).slice(0, 20).map((j) => ({
+    sourceKey: 'jobicy' as const, name: String(j.companyName ?? 'Company'), kind: 'organisation' as const,
+    title: `Hiring: ${String(j.jobTitle ?? 'role')}`,
+    quote: truncateQuote(stripTags(String(j.jobExcerpt ?? j.jobDescription ?? j.jobTitle ?? ''))),
+    url: String(j.url ?? ''),
+    publishedAt: j.pubDate ? String(j.pubDate) : null,
+    location: j.jobGeo ? String(j.jobGeo) : 'Remote',
+  }));
+}
+
+async function fetchRemotive(plan: SearchPlan): Promise<Candidate[]> {
+  const kw = plan.keywords.slice(0, 2).join(' ');
+  const data = (await getJson(
+    `https://remotive.com/api/remote-jobs?limit=20${kw ? `&search=${enc(kw)}` : ''}`,
+  )) as { jobs?: Record<string, unknown>[] };
+  return (data.jobs ?? []).slice(0, 20).map((j) => ({
+    sourceKey: 'remotive' as const, name: String(j.company_name ?? 'Company'), kind: 'organisation' as const,
+    title: `Hiring: ${String(j.title ?? 'role')}`,
+    quote: truncateQuote(stripTags(String(j.description ?? j.title ?? ''))),
+    url: String(j.url ?? ''),
+    publishedAt: j.publication_date ? String(j.publication_date) : null,
+    location: j.candidate_required_location ? String(j.candidate_required_location) : 'Remote',
+  }));
+}
+
+async function fetchWwr(plan: SearchPlan): Promise<Candidate[]> {
+  const xml = await getText('https://weworkremotely.com/remote-jobs.rss');
+  const out: Candidate[] = [];
+  for (const item of parseRss(xml)) {
+    if (!jobMatch(plan, `${item.title} ${item.description}`)) continue;
+    const company = item.title.split(':')[0]?.trim() || 'Company';
+    out.push({
+      sourceKey: 'weworkremotely', name: company, kind: 'organisation',
+      title: `Hiring: ${item.title}`,
+      quote: truncateQuote(item.description || item.title),
+      url: item.link,
+      publishedAt: item.pubDate ? new Date(item.pubDate).toISOString() : null,
+      location: 'Remote',
+    });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+async function fetchGitlab(plan: SearchPlan): Promise<Candidate[]> {
+  const out: Candidate[] = [];
+  for (const kw of plan.keywords.slice(0, 2)) {
+    const data = (await getJson(
+      `https://gitlab.com/api/v4/projects?search=${enc(kw)}&per_page=15&order_by=last_activity_at`,
+    )) as Record<string, unknown>[];
+    for (const proj of Array.isArray(data) ? data : []) {
+      const ns = (proj.namespace ?? {}) as Record<string, unknown>;
+      out.push({
+        sourceKey: 'gitlab',
+        name: String(ns.name ?? proj.name ?? 'GitLab project'),
+        kind: 'organisation',
+        title: String(proj.name_with_namespace ?? proj.name ?? 'GitLab project'),
+        quote: truncateQuote(String(proj.description ?? proj.name ?? '')),
+        url: String(proj.web_url ?? ''),
+        publishedAt: proj.last_activity_at ? String(proj.last_activity_at) : null,
+      });
+    }
+  }
+  return out;
+}
+
 const FETCHERS: Record<SourceKey, (plan: SearchPlan) => Promise<Candidate[]>> = {
   hn_algolia: fetchHn,
   github: fetchGithub,
@@ -187,6 +395,13 @@ const FETCHERS: Record<SourceKey, (plan: SearchPlan) => Promise<Candidate[]>> = 
   stack_exchange: fetchStackExchange,
   bluesky: fetchBluesky,
   remote_ok: fetchRemoteOk,
+  lemmy: fetchLemmy,
+  mastodon: fetchMastodon,
+  arbeitnow: fetchArbeitnow,
+  jobicy: fetchJobicy,
+  remotive: fetchRemotive,
+  weworkremotely: fetchWwr,
+  gitlab: fetchGitlab,
 };
 
 export interface SourceResult {

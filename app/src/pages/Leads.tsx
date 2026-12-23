@@ -244,6 +244,10 @@ export default function LeadsPage() {
                                   </a>
                                 </div>
                               ))}
+                              <p className="text-mist-500">
+                                Links open in a new tab. If a source site (e.g. Hacker News)
+                                rate-limits you, wait a minute and reload that page.
+                              </p>
                               <div className="flex flex-wrap gap-2">
                                 <Button variant="ghost" className="px-2 py-1 text-xs"
                                   onClick={() => void feedback(lead, 'interested')}>Relevant</Button>

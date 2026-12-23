@@ -28,7 +28,7 @@ test('planQueries builds capped intent queries and keeps sources', () => {
   assert.ok(plan.queries.length >= 3 && plan.queries.length <= 6);
   assert.ok(plan.queries.some((q) => q.includes('looking for')));
   assert.ok(plan.queries.some((q) => q.includes('Nigeria')));
-  assert.equal(plan.sources.length, 6);
+  assert.equal(plan.sources.length, 13);
 });
 
 test('scoring: explicit fresh request scores high with reasons', () => {

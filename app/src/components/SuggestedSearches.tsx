@@ -35,7 +35,7 @@ export default function SuggestedSearches({
             {suggestions.filter((s) => s.group === group).map((s) => (
               <li key={s.goal} className="rounded-xl border border-navy-700 bg-navy-900 p-3">
                 <p className="text-sm font-medium">{s.goal}</p>
-                <p className="mt-0.5 text-xs text-mist-400">{s.why}</p>
+                <p className="mt-0.5 text-xs text-mist-400">{s.why} Sources: {s.sources.join(', ')}.</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {onUse ? (
                     <Button type="button" variant="ghost" className="px-2 py-1 text-xs"

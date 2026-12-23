@@ -6,15 +6,45 @@
  */
 
 export type SourceKey =
-  | 'hn_algolia' | 'github' | 'devto' | 'stack_exchange' | 'bluesky' | 'remote_ok';
+  | 'hn_algolia' | 'github' | 'devto' | 'stack_exchange' | 'bluesky' | 'remote_ok'
+  | 'lemmy' | 'mastodon' | 'arbeitnow' | 'jobicy' | 'remotive'
+  | 'weworkremotely' | 'gitlab';
 
-export const SOURCES: { key: SourceKey; label: string; note: string }[] = [
-  { key: 'hn_algolia', label: 'Hacker News', note: 'Ask HN, launches, hiring posts' },
-  { key: 'github', label: 'GitHub issues', note: 'Public issues asking for tools/help' },
-  { key: 'devto', label: 'Dev.to', note: 'Developer articles by tag' },
-  { key: 'stack_exchange', label: 'Stack Overflow', note: 'Developers describing problems' },
-  { key: 'bluesky', label: 'Bluesky', note: 'Public posts by keyword' },
-  { key: 'remote_ok', label: 'Remote OK', note: 'Companies hiring remotely (via Remote OK)' },
+export interface SourceInfo {
+  key: SourceKey; label: string; note: string;
+  status: 'live'; terms: string;
+}
+
+/** Live sources: official public APIs/RSS, no login, CORS-verified 23 Dec 2026. */
+export const SOURCES: SourceInfo[] = [
+  { key: 'hn_algolia', label: 'Hacker News', note: 'Ask HN, launches, hiring posts', status: 'live', terms: 'Algolia HN API; paced + cached, max 2 queries/run' },
+  { key: 'github', label: 'GitHub issues', note: 'Public issues asking for tools/help', status: 'live', terms: 'Unauthenticated API, max 2 queries/run' },
+  { key: 'devto', label: 'Dev.to', note: 'Developer articles by tag', status: 'live', terms: 'Public API by tag' },
+  { key: 'stack_exchange', label: 'Stack Overflow', note: 'Developers describing problems', status: 'live', terms: 'Public API, attribution via link back' },
+  { key: 'bluesky', label: 'Bluesky', note: 'Public posts by keyword', status: 'live', terms: 'Public app-view API, no login' },
+  { key: 'remote_ok', label: 'Remote OK', note: 'Companies hiring remotely', status: 'live', terms: 'Public API; source named, leads link back' },
+  { key: 'lemmy', label: 'Lemmy', note: 'Public Lemmy posts (lemmy.world)', status: 'live', terms: 'Public instance API, no login' },
+  { key: 'mastodon', label: 'Mastodon', note: 'Public hashtag posts (mastodon.social)', status: 'live', terms: 'Public timeline API, no login' },
+  { key: 'arbeitnow', label: 'Arbeitnow', note: 'Job board — companies hiring', status: 'live', terms: 'Public job-board API' },
+  { key: 'jobicy', label: 'Jobicy', note: 'Remote jobs — companies hiring', status: 'live', terms: 'Public API; attribution via link back' },
+  { key: 'remotive', label: 'Remotive', note: 'Remote jobs by search', status: 'live', terms: 'Public API; attribution via link back' },
+  { key: 'weworkremotely', label: 'We Work Remotely', note: 'Remote jobs RSS', status: 'live', terms: 'Public RSS feed' },
+  { key: 'gitlab', label: 'GitLab projects', note: 'Public projects by keyword', status: 'live', terms: 'Public API, no login' },
+];
+
+/** Registry: not live in browser yet — honest reason + exact next step. */
+export const PLANNED_SOURCES: { label: string; status: 'key-needed' | 'planned' | 'blocked'; note: string }[] = [
+  { label: 'Reddit', status: 'key-needed', note: 'Unauthenticated search/RSS returns 403; needs Reddit OAuth app + API approval. Next: register app, server-side token (never scrape logged-in).' },
+  { label: 'Craigslist', status: 'blocked', note: 'Search RSS returns 403/blocked and terms restrict automated access. Next: only via approved partnership/API — do not bypass blocks.' },
+  { label: 'Brave Search API', status: 'key-needed', note: 'Needs subscription token. Next: add key in server settings (Edge Function secret), never in browser code.' },
+  { label: 'Exa', status: 'key-needed', note: 'Needs API key; CORS allows browser but key would be exposed. Next: server-side proxy with secret.' },
+  { label: 'Tavily', status: 'key-needed', note: 'Needs API key. Next: server-side proxy with secret.' },
+  { label: 'Product Hunt', status: 'key-needed', note: 'Feed has no CORS; API needs token. Next: token + server proxy.' },
+  { label: 'Himalayas', status: 'planned', note: 'Jobs API works but sends no CORS header, so browser cannot read it. Next: server proxy.' },
+  { label: 'YC directory', status: 'planned', note: 'No public API/CORS. Next: server-side fetch respecting robots/terms, or manual import.' },
+  { label: 'Indie Hackers', status: 'planned', note: 'No verified public search API/CORS feed. Next: check official feed/API terms.' },
+  { label: 'YouTube', status: 'key-needed', note: 'Search needs Data API key + quota. Next: key in server settings.' },
+  { label: 'Common Crawl', status: 'planned', note: 'Index is URL lookup, not keyword search; slow. Not a lead source for now.' },
 ];
 
 export interface Candidate {
