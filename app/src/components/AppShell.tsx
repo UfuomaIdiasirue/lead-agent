@@ -11,6 +11,7 @@ const NAV_GROUPS: { heading: string; items: { to: string; label: string; end: bo
     { to: '/', label: 'Home', end: true },
     { to: '/searches', label: 'Find people', end: false },
     { to: '/leads', label: 'Leads', end: false },
+    { to: '/sprint', label: '7-Day Customer Sprint', end: false },
     { to: '/copilot', label: 'Ask Lead Agent AI', end: false },
   ]},
   { heading: 'Money and opportunities', items: [

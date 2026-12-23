@@ -67,6 +67,13 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Demand',feature:'Podcast, creator, local business, webinar/event finder modes',status:'done',note:'Modes in Find people with approach plans on leads'},
   {area:'Social',feature:'Trending tracker: TikTok/social topics, videos, sounds',status:'done',note:'Public indexed site: queries, content ideas, track trends; no logged-in scraping'},
   {area:'Money',feature:'Free Credits finder: cloud/AI/music/software startup credits',status:'done',note:'Curated checked Dec 2026 with eligibility/deadline/apply link, track, search mode'},
+  {area:'Growth',feature:'7-Day Customer Sprint daily plan',status:'done',note:'Day-by-day tasks, tick-off, daily search angle, no sales guarantee'},
+  {area:'Demand',feature:'Freelance platforms fresh public search (Upwork/Fiverr/Contra/Toptal/Freelancer)',status:'done',note:'Public indexed site search only, no logged-in scraping'},
+  {area:'Demand',feature:'Buying signals: hiring, funding, new website, bad reviews',status:'done',note:'Signals search mode with approach plans'},
+  {area:'Outreach',feature:'Follow-up reminders and reply tracker',status:'done',note:'Due reminders, reply rate, in Sprint page'},
+  {area:'Growth',feature:'Proof, testimonial and case study collector',status:'done',note:'Permission required before publishing, never invented'},
+  {area:'Growth',feature:'Daily top 10 hot leads',status:'done',note:'Explainable ranking in Sprint page'},
+
 ];
 export function specSummary(items: SpecItem[] = SPEC_AUDIT) {
   const c = { done: 0, partial: 0, missing: 0, setup: 0, total: items.length };

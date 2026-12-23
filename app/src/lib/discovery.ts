@@ -207,6 +207,8 @@ const INTENT_BY_MODE: Record<string, string[]> = {
   events: ['webinar speakers wanted', 'conference call for speakers', 'event sponsor'],
   trending: ['site:tiktok.com trending', 'viral video sound', 'trending topic today'],
   credits: ['startup credits apply', 'free credits program', 'cloud credits eligibility'],
+  freelance: ['site:upwork.com hiring', 'site:fiverr.com', 'site:contra.com opportunity', 'site:toptal.com job', 'site:freelancer.com project'],
+  signals: ['company hiring new team', 'startup raised funding announced', 'launches new website', 'unhappy switching alternative bad review'],
 };
 
 /** Template query planner (plan §3.2). Visible + editable in the UI. */
