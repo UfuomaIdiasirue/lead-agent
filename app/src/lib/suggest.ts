@@ -17,7 +17,7 @@ export interface BusinessLike {
 export interface SuggestedSearch {
   goal: string;
   mode: SearchMode;
-  group: 'Users' | 'Customers' | 'Partners' | 'Grants' | 'Investors' | 'Universities & Schools' | 'Communities' | 'Grant-givers' | 'Bids & Tenders' | 'Campus' | 'Competitor reviews';
+  group: 'Users' | 'Customers' | 'Partners' | 'Grants' | 'Investors' | 'Universities & Schools' | 'Communities' | 'Grant-givers' | 'Bids & Tenders' | 'Campus' | 'Competitor reviews' | 'Launch';
   geography: string;
   why: string;
   sources: SourceKey[];
@@ -52,6 +52,7 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
     'Bids & Tenders': ['hn_algolia', 'bluesky'],
     Campus: ['bluesky', 'lemmy', 'mastodon', 'devto'],
     'Competitor reviews': ['hn_algolia', 'github', 'bluesky', 'lemmy', 'mastodon'],
+    Launch: ['devhunt', 'hn_algolia', 'devto', 'bluesky'],
   };
   const add = (s: Omit<SuggestedSearch, 'sources'>) => {
     const full: SuggestedSearch = { ...s, sources: SOURCES_BY_GROUP[s.group] };
@@ -133,5 +134,13 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
       why: `Alternative-seeking angle on competitor “${comp}”.`,
     });
   }
-  return out.slice(0, 16);
+  if (keywords[0]) {
+    add({ goal: `${keywords[0]} developer tools launching on DevHunt`,
+      mode: 'partners', group: 'Launch', geography: '',
+      why: `Launch intel on “${keywords[0]}”: tools launching on DevHunt are partners, competitors, and proof of demand. Then use the Growth launch checklist.` });
+    add({ goal: `Show HN ${keywords[0]} launches asking for feedback`,
+      mode: 'conversations', group: 'Launch', geography: '',
+      why: `Launch intel on “${keywords[0]}” from Hacker News Show HN.` });
+  }
+  return out.slice(0, 18);
 }

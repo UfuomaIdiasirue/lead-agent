@@ -57,6 +57,8 @@ export interface Icp {
   pains?: string;
   geographies?: string;
   notes?: string;
+  /** Growth targets/campaigns JSON (lib/growth.ts) — no migration needed. */
+  growth?: unknown;
 }
 
 export interface Business {

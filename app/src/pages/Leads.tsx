@@ -9,6 +9,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { RECENCY_OPTIONS, SOURCES, dateLabel, recencyCutoff, type RecencyWindow } from '../lib/discovery';
 import { requireSupabase } from '../lib/supabase';
 import { LEAD_STAGES, type Evidence, type Lead, type LeadStage } from '../lib/types';
+import { leadConversion } from '../lib/growth';
 import {
   LEAD_EXPORT_COLUMNS, downloadText, exportFilename, leadExportRows, toCsv, type DncRow,
 } from '../lib/s4';
@@ -29,6 +30,7 @@ export default function LeadsPage() {
   const [dnc, setDnc] = useState<DncRow[]>([]);
   const [dateFilter, setDateFilter] = useState<RecencyWindow>('any');
   const [sortBy, setSortBy] = useState<'score' | 'newest'>('score');
+  const [conv, setConv] = useState<Record<string, { type: 'user' | 'company'; value: string; currency: string }>>({});
 
   const load = useCallback(async () => {
     if (!current) return;
@@ -76,6 +78,19 @@ export default function LeadsPage() {
       setError(upErr.message);
       await load();
     }
+  }
+
+  async function recordConversion(lead: Lead) {
+    const c = conv[lead.id] ?? { type: 'user' as const, value: '0', currency: 'USD' };
+    const metadata = { ...(lead.metadata ?? {}), conversion: {
+      type: c.type, value: Math.max(0, Number(c.value) || 0),
+      currency: c.currency.toUpperCase().slice(0, 3) || 'USD', at: new Date().toISOString(),
+    } };
+    const { error: upErr } = await requireSupabase().from('leads')
+      .update({ metadata, stage: 'customer' }).eq('id', lead.id);
+    if (upErr) { setError(upErr.message); return; }
+    setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, metadata, stage: 'customer' } : l)));
+    setNotice(`Recorded ${cleanInline(lead.name)} as a ${c.type} worth ${metadata.conversion.value} ${metadata.conversion.currency}. It now counts toward your Growth target and source ROI.`);
   }
 
   async function enrich(lead: Lead) {
@@ -252,6 +267,7 @@ export default function LeadsPage() {
                           <p className="mt-1 text-xs font-semibold text-teal-glow">
                             Evidence: {dateLabel(newestEvidence(lead))}
                             {lead.metadata?.competitor_review ? ' · competitor complaint' : ''}
+                            {leadConversion(lead) ? ` · converted ${leadConversion(lead)!.type} · ${leadConversion(lead)!.value} ${leadConversion(lead)!.currency}` : ''}
                           </p>
                           <p className="mt-1 text-xs capitalize text-mist-400">
                             {[lead.kind, lead.classification?.replaceAll('_', ' '),
@@ -317,6 +333,29 @@ export default function LeadsPage() {
                                 Links open in a new tab. If a source site (e.g. Hacker News)
                                 rate-limits you, wait a minute and reload that page.
                               </p>
+                              <div className="rounded-lg border border-teal-900 p-2">
+                                <p className="font-semibold text-mist-200">Record conversion — counts toward Growth target</p>
+                                <div className="mt-2 flex flex-wrap items-end gap-2">
+                                  <label>Type
+                                    <select className="block w-auto px-2 py-1"
+                                      value={(conv[lead.id]?.type) ?? leadConversion(lead)?.type ?? 'user'}
+                                      onChange={(e) => setConv({ ...conv, [lead.id]: { type: e.target.value as 'user' | 'company', value: conv[lead.id]?.value ?? String(leadConversion(lead)?.value ?? 0), currency: conv[lead.id]?.currency ?? leadConversion(lead)?.currency ?? 'USD' } })}>
+                                      <option value="user">Individual user</option>
+                                      <option value="company">Company</option>
+                                    </select></label>
+                                  <label>Value
+                                    <input type="number" min={0} className="block w-24 px-2 py-1"
+                                      value={conv[lead.id]?.value ?? String(leadConversion(lead)?.value ?? 0)}
+                                      onChange={(e) => setConv({ ...conv, [lead.id]: { type: conv[lead.id]?.type ?? leadConversion(lead)?.type ?? 'user', value: e.target.value, currency: conv[lead.id]?.currency ?? leadConversion(lead)?.currency ?? 'USD' } })} /></label>
+                                  <label>Currency
+                                    <input className="block w-16 px-2 py-1"
+                                      value={conv[lead.id]?.currency ?? leadConversion(lead)?.currency ?? 'USD'}
+                                      onChange={(e) => setConv({ ...conv, [lead.id]: { type: conv[lead.id]?.type ?? leadConversion(lead)?.type ?? 'user', value: conv[lead.id]?.value ?? String(leadConversion(lead)?.value ?? 0), currency: e.target.value } })} /></label>
+                                  <Button className="px-2 py-1 text-xs" onClick={() => void recordConversion(lead)}>
+                                    Save conversion
+                                  </Button>
+                                </div>
+                              </div>
                               <div className="flex flex-wrap gap-2">
                                 <Button variant="ghost" className="px-2 py-1 text-xs"
                                   onClick={() => void feedback(lead, 'interested')}>Relevant</Button>

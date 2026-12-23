@@ -10,7 +10,7 @@ import { stripMarkdown } from './markdown';
 export type SourceKey =
   | 'hn_algolia' | 'github' | 'devto' | 'stack_exchange' | 'bluesky' | 'remote_ok'
   | 'lemmy' | 'mastodon' | 'arbeitnow' | 'jobicy' | 'remotive'
-  | 'weworkremotely' | 'gitlab';
+  | 'weworkremotely' | 'gitlab' | 'devhunt';
 
 export interface SourceInfo {
   key: SourceKey; label: string; note: string;
@@ -32,6 +32,7 @@ export const SOURCES: SourceInfo[] = [
   { key: 'remotive', label: 'Remotive', note: 'Remote jobs by search', status: 'live', terms: 'Public API; attribution via link back' },
   { key: 'weworkremotely', label: 'We Work Remotely', note: 'Remote jobs RSS', status: 'live', terms: 'Public RSS feed' },
   { key: 'gitlab', label: 'GitLab projects', note: 'Public projects by keyword', status: 'live', terms: 'Public API, no login' },
+  { key: 'devhunt', label: 'DevHunt tools', note: 'Developer tools launching/listed on DevHunt (partners, competitors, launch intel)', status: 'live', terms: 'Public tools sitemap only (CORS-open, robots-allowed); no API/RSS exists and /api/ is disallowed — never scrape tool pages' },
 ];
 
 /** Registry: not live in browser yet — honest reason + exact next step. */
@@ -55,6 +56,9 @@ export const PLANNED_SOURCES: { label: string; status: 'key-needed' | 'planned' 
   { label: 'Capterra reviews', status: 'blocked', note: 'Competitor review mining: no public review API; automated scraping is restricted. Next: official partner/API access only. Today use Competitor reviews mode on public sources.' },
   { label: 'Trustpilot reviews', status: 'key-needed', note: 'Competitor review mining: Trustpilot API needs a business/API key and review use is licensed. Next: key in Supabase secrets + server connector, respecting licence terms.' },
   { label: 'Product Hunt reviews/comments', status: 'key-needed', note: 'Competitor review mining: API needs a token. Next: token in Supabase secrets + server connector.' },
+  { label: 'BetaList', status: 'planned', note: 'Launch channel: manual submission for beta/waitlist. No public search API verified. Checklist on Growth page.' },
+  { label: 'Uneed', status: 'planned', note: 'Launch channel: manual daily launch queue. No public search API verified. Checklist on Growth page.' },
+  { label: 'Fazier', status: 'planned', note: 'Launch channel: manual launch listing. No public search API verified. Checklist on Growth page.' },
   { label: 'Common Crawl', status: 'planned', note: 'Index is URL lookup, not keyword search; slow. Not a lead source for now.' },
 ];
 
@@ -224,7 +228,7 @@ export function planQueries(input: {
   return {
     keywords,
     queries,
-    sources: input.sources?.length ? input.sources : SOURCES.map((s) => s.key),
+    sources: input.sources?.length ? input.sources : SOURCES.filter((s) => s.key !== 'devhunt').map((s) => s.key),
     geography: geo,
     mode: input.mode,
     generatedAt: new Date().toISOString(),

@@ -9,6 +9,7 @@ import { grantKey, parseDeadline, daysLeft, isOpen, type Grant } from '../lib/gr
 import { closingSoonOpps, oppKey, type Opportunity } from '../lib/opportunities';
 import { buildAlerts, isDue, searchName, type AlertItem, type SearchRunRow } from '../lib/s4';
 import type { Lead, Search } from '../lib/types';
+import { funnelCounts, growthProgress, nextBestActions, readGrowth, sourceRoi } from '../lib/growth';
 
 interface Counts {
   leads: number;
@@ -46,7 +47,7 @@ export default function DashboardPage() {
       db.from('searches').select('*').eq('workspace_id', current.id),
       db.from('search_runs').select('*').eq('workspace_id', current.id)
         .order('created_at', { ascending: false }).limit(30),
-      db.from('leads').select('id, name, classification, dedup_key, score, first_seen_at, stage, source_keys').eq('workspace_id', current.id).is('deleted_at', null)
+      db.from('leads').select('id, name, classification, dedup_key, score, first_seen_at, stage, source_keys, metadata, business_id, kind, workspace_id, website_url, domain, country, industry, score_breakdown, last_seen_at, created_at, updated_at').eq('workspace_id', current.id).is('deleted_at', null)
         .order('first_seen_at', { ascending: false }).limit(100),
     ])
       .then(([leads, searches, members, searchRows, runRows, leadRows]) => {
@@ -128,6 +129,37 @@ export default function DashboardPage() {
           </Link>
         ))}
       </div>
+
+      {(() => {
+        const biz = businesses[0];
+        const state = biz ? readGrowth(biz.icp) : null;
+        const allLeads = alertInputs?.leads ?? [];
+        const acts = nextBestActions({
+          progress: state ? growthProgress(state, allLeads) : null,
+          funnel: funnelCounts(allLeads), roi: sourceRoi(allLeads),
+          closingSoon: [
+            ...closingOpps.map((o) => ({ label: o.name, days: daysLeft(parseDeadline(o.deadline)) ?? 99 })),
+            ...closingGrants.map(({ g, d }) => ({ label: g.program, days: d ?? 99 })),
+          ].filter((c) => c.days >= 0 && c.days <= 21),
+          dueSearches: dueSearches.length,
+          hasTarget: !!state && (state.target.users > 0 || state.target.companies > 0 || state.target.revenue > 0),
+          hasBusiness: businesses.length > 0,
+        });
+        return (
+          <Card>
+            <h2 className="font-semibold">Next best actions — to get users</h2>
+            <ol className="mt-3 space-y-2">
+              {acts.map((a, i) => (
+                <li key={a.title} className="rounded-xl border border-navy-700 p-3 text-sm">
+                  <span className="mr-2 font-bold text-teal-glow">{i + 1}.</span>
+                  <Link to={a.href} className="font-semibold text-teal-glow hover:underline">{a.title}</Link>
+                  <p className="mt-1 text-mist-300">{a.detail}</p>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        );
+      })()}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>

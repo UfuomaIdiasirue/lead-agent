@@ -16,8 +16,8 @@ test('parseRss extracts items, strips tags/CDATA', () => {
   assert.match(items[0].description, /Staff wellbeing role/);
 });
 
-test('registry: 13 live sources, reddit/craigslist honestly planned', () => {
-  assert.equal(SOURCES.length, 13);
+test('registry: 14 live sources, reddit/craigslist honestly planned', () => {
+  assert.equal(SOURCES.length, 14);
   assert.ok(SOURCES.every((s) => s.status === 'live' && s.terms));
   const planned = Object.fromEntries(PLANNED_SOURCES.map((s) => [s.label, s.status]));
   assert.equal(planned['Reddit'], 'key-needed');

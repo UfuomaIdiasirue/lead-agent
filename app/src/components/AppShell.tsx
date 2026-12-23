@@ -13,6 +13,7 @@ const NAV = [
   { to: '/opportunities', label: 'Opportunity Radar', end: false },
   { to: '/outreach', label: 'Outreach drafts', end: false },
   { to: '/analyser', label: 'Website analyser', end: false },
+  { to: '/growth', label: 'Growth — get users', end: false },
   { to: '/settings', label: 'Settings', end: false },
 ];
 

@@ -5,6 +5,7 @@
  */
 import { recencyCutoff, truncateQuote, type Candidate, type SearchPlan, type SourceKey } from './discovery';
 import { errorMessage } from './errors';
+import { parseDevHuntSitemap, slugWords } from './growth';
 
 const cache = new Map<string, { at: number; data: unknown }>();
 const lastCallByHost = new Map<string, number>();
@@ -411,6 +412,31 @@ async function fetchGitlab(plan: SearchPlan): Promise<Candidate[]> {
   return out;
 }
 
+async function fetchDevHunt(plan: SearchPlan): Promise<Candidate[]> {
+  // DevHunt has no public API/RSS and robots.txt disallows /api/. Its
+  // public tools sitemap is CORS-open and allowed — slug + lastmod only,
+  // never scraped tool pages. Opt-in source (large sitemap, cached 5 min).
+  const xml = await getText('https://devhunt.org/sitemaps/tools.xml', 20000);
+  const tools = parseDevHuntSitemap(xml)
+    .sort((a, b) => String(b.lastmod ?? '').localeCompare(String(a.lastmod ?? '')));
+  const out: Candidate[] = [];
+  for (const tool of tools) {
+    const words = slugWords(tool.slug);
+    if (!plan.keywords.some((k) => words.toLowerCase().includes(k.toLowerCase()))) continue;
+    out.push({
+      sourceKey: 'devhunt',
+      name: words.replace(/\b\w/g, (c) => c.toUpperCase()),
+      kind: 'organisation',
+      title: `DevHunt tool: ${words}`,
+      quote: truncateQuote(`Listed on DevHunt as a developer tool: ${words}. Launch/partner/competitor intel — open the DevHunt page to see what it does and who made it.`),
+      url: tool.url,
+      publishedAt: tool.lastmod,
+    });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
 const FETCHERS: Record<SourceKey, (plan: SearchPlan) => Promise<Candidate[]>> = {
   hn_algolia: fetchHn,
   github: fetchGithub,
@@ -425,6 +451,7 @@ const FETCHERS: Record<SourceKey, (plan: SearchPlan) => Promise<Candidate[]>> = 
   remotive: fetchRemotive,
   weworkremotely: fetchWwr,
   gitlab: fetchGitlab,
+  devhunt: fetchDevHunt,
 };
 
 export interface SourceResult {

@@ -15,6 +15,7 @@ const OpportunitiesPage = lazy(() => import('./pages/Opportunities'));
 const OutreachPage = lazy(() => import('./pages/Outreach'));
 const AnalyserPage = lazy(() => import('./pages/Analyser'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
+const GrowthPage = lazy(() => import('./pages/Growth'));
 
 /** Skeleton while a lazy route chunk loads (fast first paint). */
 function PageSkeleton() {
@@ -88,6 +89,7 @@ export default function App() {
         <Route path="/opportunities" element={<Suspense fallback={<PageSkeleton />}><OpportunitiesPage /></Suspense>} />
         <Route path="/outreach" element={<Suspense fallback={<PageSkeleton />}><OutreachPage /></Suspense>} />
         <Route path="/analyser" element={<Suspense fallback={<PageSkeleton />}><AnalyserPage /></Suspense>} />
+        <Route path="/growth" element={<Suspense fallback={<PageSkeleton />}><GrowthPage /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}><SettingsPage /></Suspense>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
