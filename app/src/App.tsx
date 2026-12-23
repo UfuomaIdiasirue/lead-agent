@@ -12,6 +12,7 @@ import { OnboardingBusinessPage, OnboardingWorkspacePage } from './pages/Onboard
 import SearchesPage from './pages/Searches';
 import GrantsPage from './pages/Grants';
 import OutreachPage from './pages/Outreach';
+import AnalyserPage from './pages/Analyser';
 import SettingsPage from './pages/Settings';
 
 /** Requires a signed-in user; sends everyone else to /login. */
@@ -69,6 +70,7 @@ export default function App() {
         <Route path="/searches" element={<SearchesPage />} />
         <Route path="/grants" element={<GrantsPage />} />
         <Route path="/outreach" element={<OutreachPage />} />
+        <Route path="/analyser" element={<AnalyserPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -11,6 +11,7 @@ const NAV = [
   { to: '/searches', label: 'Searches', end: false },
   { to: '/grants', label: 'Grant Radar', end: false },
   { to: '/outreach', label: 'Outreach drafts', end: false },
+  { to: '/analyser', label: 'Website analyser', end: false },
   { to: '/settings', label: 'Settings', end: false },
 ];
 
