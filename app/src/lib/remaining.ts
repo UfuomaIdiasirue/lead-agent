@@ -4,16 +4,16 @@
 export interface Readiness { id: string; name: string; status: string; steps: string }
 export const READINESS: Readiness[] = [
   { id: 'telegram', name: 'Telegram Lead Finder', status: 'Setup needed', steps: 'Create a bot with BotFather, add its token in advanced setup, list only public channels you may read. Private groups are never scraped.' },
-  { id: 'search-console', name: 'Google Search Console + Analytics', status: 'Setup needed', steps: 'Connect your own Google account (owner permission) in advanced setup. Until then, Website check + PageSpeed below work without it.' },
-  { id: 'semrush-ahrefs', name: 'Semrush / Ahrefs', status: 'Setup needed', steps: 'Needs your paid account key in advanced setup. Buyer-keyword and competitor tools here work from public evidence meanwhile.' },
+  { id: 'search-console', name: 'Google Search Console + Analytics', status: 'Setup needed', steps: 'Connect your own Google account (owner permission) in advanced setup. Until then, CSV import with period compare, Website check and PageSpeed work without it.' },
+  { id: 'semrush-ahrefs', name: 'Semrush / Ahrefs', status: 'Setup needed', steps: 'Needs your paid account key in advanced setup. CSV import, buyer-keyword and competitor tools work from your own exports and public evidence meanwhile.' },
   { id: 'pagespeed', name: 'PageSpeed check', status: 'Live below', steps: 'Public Google PageSpeed check for any website — no account needed for occasional checks.' },
   { id: 'auto-runs', name: 'Daily auto-runs', status: 'Live', steps: 'Saved searches set to Daily run by themselves every morning at 7am Lagos time; only new leads are added. Email alerts still need a sending domain verified.' },
   { id: 'reply-detection', name: 'Reply detection', status: 'Setup needed', steps: 'Needs your mailbox connected (Titan/Gmail/Outlook) in advanced setup. Replies then move leads to Replied automatically.' },
   { id: 'billing-domain', name: 'Billing + your own domain', status: 'Setup needed', steps: 'Buy a domain, point it here, set your own prices, connect a payment provider. No prices are preset for you.' },
   { id: 'reddit', name: 'Reddit search', status: 'Setup needed', steps: 'Needs Reddit app approval. Public community angles work via wider web search meanwhile; blocked pages are never scraped.' },
-  { id: 'directories', name: 'YC / university / charity directories', status: 'Partly live', steps: 'Campus, grant-giver and investor modes search these angles today. Dedicated directory connectors are added source by source as terms allow.' },
-  { id: 'mcp-agency', name: 'Lead Agent for other AI tools + agency mode', status: 'Partly live', steps: 'Agency mode works today: one workspace per client. The connector for other AI tools is scaffolded; hosting it needs deployment + your own access key.' },
-  { id: 'monitoring', name: 'Continuous monitoring', status: 'Live below (watchlist)', steps: 'Add competitors, topics or websites to the watchlist and re-check in one tap. Daily auto-run covers saved searches; automatic watchlist change alerts are not built yet.' },
+  { id: 'directories', name: 'YC / university / charity directories', status: 'Live below', steps: 'Live public connectors in Setup and extras: YC companies, universities by country, charities/nonprofits and Grants.gov.' },
+  { id: 'mcp-agency', name: 'Lead Agent for other AI tools + agency mode', status: 'Partly live', steps: 'Agency mode works today: one workspace per client. The connector runs locally with copy-paste configs for Claude Desktop, Cursor and VS Code; hosting it needs your server + key.' },
+  { id: 'monitoring', name: 'Continuous monitoring', status: 'Live below (inbox)', steps: 'Watchlist, page snapshots and a monitoring inbox with re-check schedule and browser notifications. Daily auto-run covers saved searches; email/push alerts need email setup.' },
 ];
 
 export function pageSpeedUrl(site: string): string {
