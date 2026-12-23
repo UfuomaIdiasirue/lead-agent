@@ -16,6 +16,7 @@ const OutreachPage = lazy(() => import('./pages/Outreach'));
 const AnalyserPage = lazy(() => import('./pages/Analyser'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const GrowthPage = lazy(() => import('./pages/Growth'));
+const PipelinePage = lazy(() => import('./pages/Pipeline'));
 const PricingPage = lazy(() => import('./pages/Pricing'));
 
 /** Skeleton while a lazy route chunk loads (fast first paint). */
@@ -52,7 +53,7 @@ function RequireWorkspace({ children }: { children: ReactNode }) {
 const TITLES: Record<string, string> = {
   '/': 'Dashboard', '/leads': 'Leads', '/searches': 'Searches', '/grants': 'Grant Radar',
   '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
-  '/growth': 'Growth', '/pricing': 'Pricing and early access', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
+  '/growth': 'Growth', '/pipeline': 'Sales pipeline', '/pricing': 'Pricing and early access', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
   '/onboarding': 'Create your workspace', '/onboarding/business': 'Add your business',
 };
 export default function App() {
@@ -101,6 +102,7 @@ export default function App() {
         <Route path="/outreach" element={<Suspense fallback={<PageSkeleton />}><OutreachPage /></Suspense>} />
         <Route path="/analyser" element={<Suspense fallback={<PageSkeleton />}><AnalyserPage /></Suspense>} />
         <Route path="/growth" element={<Suspense fallback={<PageSkeleton />}><GrowthPage /></Suspense>} />
+        <Route path="/pipeline" element={<Suspense fallback={<PageSkeleton />}><PipelinePage /></Suspense>} />
         <Route path="/pricing" element={<Suspense fallback={<PageSkeleton />}><PricingPage /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}><SettingsPage /></Suspense>} />
       </Route>

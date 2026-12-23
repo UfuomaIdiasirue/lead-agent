@@ -14,6 +14,7 @@ const NAV = [
   { to: '/outreach', label: 'Outreach drafts', end: false },
   { to: '/analyser', label: 'Website analyser', end: false },
   { to: '/growth', label: 'Growth', end: false },
+  { to: '/pipeline', label: 'Pipeline', end: false },
   { to: '/pricing', label: 'Pricing', end: false },
   { to: '/settings', label: 'Settings', end: false },
 ];
