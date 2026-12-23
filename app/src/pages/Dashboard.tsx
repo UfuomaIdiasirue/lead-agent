@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom';
 import { Card, EmptyState, ErrorNote } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { requireSupabase } from '../lib/supabase';
+import { GRANTS, grantKey, parseDeadline, daysLeft, isOpen } from '../lib/grants';
+import { buildAlerts, isDue, searchName, type AlertItem, type SearchRunRow } from '../lib/s4';
+import type { Lead, Search } from '../lib/types';
 
 interface Counts {
   leads: number;
@@ -15,6 +18,9 @@ export default function DashboardPage() {
   const { current, businesses, error } = useWorkspace();
   const [counts, setCounts] = useState<Counts | null>(null);
   const [countError, setCountError] = useState<string | null>(null);
+  const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [dueSearches, setDueSearches] = useState<Search[]>([]);
+  const [newLeads, setNewLeads] = useState<Lead[]>([]);
 
   useEffect(() => {
     if (!current) return;
@@ -22,8 +28,29 @@ export default function DashboardPage() {
     const db = requireSupabase();
     const count = (table: string) =>
       db.from(table).select('id', { count: 'exact', head: true }).eq('workspace_id', current.id);
-    Promise.all([count('leads'), count('searches'), count('workspace_members')])
-      .then(([leads, searches, members]) => {
+    Promise.all([
+      count('leads'), count('searches'), count('workspace_members'),
+      db.from('searches').select('*').eq('workspace_id', current.id),
+      db.from('search_runs').select('*').eq('workspace_id', current.id)
+        .order('created_at', { ascending: false }).limit(30),
+      db.from('leads').select('*').eq('workspace_id', current.id).is('deleted_at', null)
+        .order('first_seen_at', { ascending: false }).limit(200),
+    ])
+      .then(([leads, searches, members, searchRows, runRows, leadRows]) => {
+        if (!cancelled && !searchRows.error && !leadRows.error) {
+          const searchList = (searchRows.data ?? []) as Search[];
+          const leadList = (leadRows.data ?? []) as Lead[];
+          const tracked = new Set(leadList.filter((l) => l.classification === 'grant')
+            .map((l) => l.dedup_key).filter(Boolean) as string[]);
+          setDueSearches(searchList.filter((x) => isDue(x)));
+          setNewLeads(leadList.filter((l) => l.classification !== 'grant' &&
+            Date.now() - new Date(l.first_seen_at).getTime() <= 7 * 86_400_000).slice(0, 5));
+          setAlerts(buildAlerts({
+            searches: searchList,
+            runs: (runRows.data ?? []) as SearchRunRow[],
+            leads: leadList, grants: GRANTS, trackedGrantKeys: tracked,
+          }));
+        }
         if (cancelled) return;
         const firstError = leads.error ?? searches.error ?? members.error;
         if (firstError) setCountError(firstError.message);
@@ -44,6 +71,11 @@ export default function DashboardPage() {
   }, [current]);
 
   if (!current) return null;
+
+  const closingGrants = GRANTS
+    .map((g) => ({ g, d: daysLeft(parseDeadline(g.rolling_or_deadline)) }))
+    .filter(({ g, d }) => isOpen(g) && d !== null && d >= 0 && d <= 21)
+    .sort((a, b) => (a.d ?? 999) - (b.d ?? 999)).slice(0, 5);
 
   const stats = [
     { label: 'Businesses', value: businesses.length, to: '/settings' },
@@ -74,6 +106,73 @@ export default function DashboardPage() {
           </Link>
         ))}
       </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card>
+          <h2 className="font-semibold">Due saved searches ({dueSearches.length})</h2>
+          {dueSearches.length === 0 ? (
+            <p className="mt-2 text-sm text-mist-400">None due. Schedules flag here in-app only — no email or background run yet.</p>
+          ) : (
+            <ul className="mt-2 space-y-1 text-sm">
+              {dueSearches.slice(0, 5).map((x) => (
+                <li key={x.id}><Link className="text-teal-glow hover:underline" to="/searches">{searchName(x)}</Link>
+                  <span className="text-mist-400"> · {x.schedule}</span></li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card>
+          <h2 className="font-semibold">Grants closing soon ({closingGrants.length})</h2>
+          {closingGrants.length === 0 ? (
+            <p className="mt-2 text-sm text-mist-400">No open grants close in the next 21 days in the checked data.</p>
+          ) : (
+            <ul className="mt-2 space-y-1 text-sm">
+              {closingGrants.map(({ g, d }) => (
+                <li key={grantKey(g)}><Link className="text-teal-glow hover:underline" to="/grants">{g.program}</Link>
+                  <span className="text-mist-400"> · {d} days left</span></li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card>
+          <h2 className="font-semibold">New leads, last 7 days ({newLeads.length})</h2>
+          {newLeads.length === 0 ? (
+            <p className="mt-2 text-sm text-mist-400">No new leads this week. Run a saved search to refresh.</p>
+          ) : (
+            <ul className="mt-2 space-y-1 text-sm">
+              {newLeads.map((l) => (
+                <li key={l.id}><Link className="text-teal-glow hover:underline" to="/leads">{l.name}</Link>
+                  <span className="text-mist-400"> · {l.score ?? '–'}/100</span></li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <Card>
+        <h2 className="font-semibold">Alerts (in-app only)</h2>
+        <p className="mt-1 text-xs text-mist-400">
+          Due searches, run results, new leads and closing grants. No email or push yet —
+          alerts show here when you open Lead Agent.
+        </p>
+        {alerts.length === 0 ? (
+          <p className="mt-3 text-sm text-mist-400">Nothing needs attention right now.</p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {alerts.slice(0, 10).map((a) => (
+              <li key={a.id} className="rounded-xl border border-navy-700 p-3 text-sm">
+                <span className={`mr-2 rounded-full px-2 py-0.5 text-xs ${
+                  a.severity === 'urgent' ? 'bg-red-950 text-red-200'
+                  : a.severity === 'warn' ? 'bg-amber-900 text-amber-100' : 'bg-navy-700'}`}>
+                  {a.severity}
+                </span>
+                <Link className="font-medium text-teal-glow hover:underline" to={a.href}>{a.title}</Link>
+                <p className="mt-1 text-mist-300">{a.detail}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       {businesses.length === 0 ? (
         <Card>
@@ -112,6 +211,7 @@ export default function DashboardPage() {
           <li><strong className="text-mist-100">S1 — first real discovery (live):</strong> run a search in plain words; it checks free public sources (Hacker News, GitHub, Dev.to, Stack Overflow, Bluesky, Remote OK) and fills the leads board with evidence-backed results.</li>
           <li><strong className="text-mist-100">S2 — website onboarding:</strong> paste a website, get a drafted ICP to edit.</li>
           <li><strong className="text-mist-100">S3 — Grant Radar:</strong> curated, deadline-checked grant matches for this workspace.</li>
+          <li><strong className="text-mist-100">S4 — Saved searches, alerts, export (live):</strong> daily/weekly due flags, in-app alerts, CSV/JSON export of leads and tracked grants.</li>
         </ol>
         {counts?.leads === 0 ? (
           <div className="mt-4">

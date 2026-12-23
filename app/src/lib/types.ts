@@ -98,6 +98,8 @@ export interface Lead {
   stage: LeadStage;
   score: number | null;
   score_breakdown: Record<string, unknown>;
+  dedup_key: string | null;
+  metadata: Record<string, unknown>;
   source_keys: string[];
   first_seen_at: string;
   last_seen_at: string;

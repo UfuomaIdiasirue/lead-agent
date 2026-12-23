@@ -43,6 +43,8 @@ export interface SearchPlan {
   warnings: string[];
   /** True when there is no topic to search for (e.g. "get users in usa"). */
   tooVague: boolean;
+  /** S4 saved-search meta stored inside plan JSON (name + paused). */
+  saved?: { name?: string; paused?: boolean };
 }
 
 const GEO_ALIASES: [RegExp, string][] = [

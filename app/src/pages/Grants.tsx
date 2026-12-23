@@ -9,6 +9,10 @@ import {
   grantKey, nextAction, type Grant, type GrantSort, type CountryFilter,
 } from '../lib/grants';
 import { requireSupabase } from '../lib/supabase';
+import {
+  GRANT_EXPORT_COLUMNS, downloadText, exportFilename, grantExportRows, toCsv, type DncRow,
+} from '../lib/s4';
+import type { Evidence, Lead } from '../lib/types';
 
 export default function GrantsPage() {
   const { current } = useWorkspace();
@@ -56,6 +60,34 @@ export default function GrantsPage() {
   );
 
   if (!current) return null;
+
+  async function exportTracked(format: 'csv' | 'json') {
+    if (!current) return;
+    setError(null);
+    const db = requireSupabase();
+    const [{ data: rows, error: qErr }, { data: dncRows }] = await Promise.all([
+      db.from('leads').select('*').eq('workspace_id', current.id)
+        .eq('classification', 'grant').is('deleted_at', null),
+      db.from('do_not_contact').select('match_type, value').eq('workspace_id', current.id),
+    ]);
+    if (qErr) { setError(qErr.message); return; }
+    const trackedLeads = (rows ?? []) as Lead[];
+    const { data: evRows } = trackedLeads.length
+      ? await db.from('evidence').select('*').eq('workspace_id', current.id)
+          .in('lead_id', trackedLeads.map((l) => l.id))
+      : { data: [] };
+    const grouped: Record<string, Evidence[]> = {};
+    for (const row of (evRows ?? []) as Evidence[]) (grouped[row.lead_id] ??= []).push(row);
+    const out = grantExportRows(trackedLeads, grouped, (dncRows ?? []) as DncRow[]);
+    if (format === 'csv') {
+      downloadText(exportFilename('tracked-grants', 'csv'), toCsv(out, GRANT_EXPORT_COLUMNS), 'text/csv');
+    } else {
+      downloadText(exportFilename('tracked-grants', 'json'),
+        JSON.stringify({ exported_at: new Date().toISOString(), workspace: current.name, grants: out }, null, 2),
+        'application/json');
+    }
+    setNotice(`Exported ${out.length} tracked grants as ${format.toUpperCase()}.`);
+  }
 
   async function track(g: Grant) {
     if (!current) return;
@@ -170,7 +202,11 @@ export default function GrantsPage() {
             </label>
           ))}
         </div>
-        <p className="mt-3 text-xs text-mist-400">Showing {visible.length} of {GRANTS.length} programmes.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <p className="text-xs text-mist-400">Showing {visible.length} of {GRANTS.length} programmes · {tracked.size} tracked.</p>
+          <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('csv')}>Export tracked CSV</Button>
+          <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('json')}>Export tracked JSON</Button>
+        </div>
       </Card>
 
       {visible.length === 0 ? (

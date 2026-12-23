@@ -6,6 +6,9 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { SOURCES } from '../lib/discovery';
 import { requireSupabase } from '../lib/supabase';
 import { LEAD_STAGES, type Evidence, type Lead, type LeadStage } from '../lib/types';
+import {
+  LEAD_EXPORT_COLUMNS, downloadText, exportFilename, leadExportRows, toCsv, type DncRow,
+} from '../lib/s4';
 
 interface Breakdown { reasons?: string[] }
 
@@ -20,6 +23,7 @@ export default function LeadsPage() {
   const [sourceFilter, setSourceFilter] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [dnc, setDnc] = useState<DncRow[]>([]);
 
   const load = useCallback(async () => {
     if (!current) return;
@@ -38,6 +42,9 @@ export default function LeadsPage() {
     }
     const list = (data ?? []) as Lead[];
     setLeads(list);
+    const { data: dncRows } = await db.from('do_not_contact')
+      .select('match_type, value').eq('workspace_id', current.id);
+    setDnc((dncRows ?? []) as DncRow[]);
     if (list.length) {
       const { data: ev } = await db
         .from('evidence').select('*')
@@ -87,6 +94,18 @@ export default function LeadsPage() {
     );
   }
 
+  function exportLeads(format: 'csv' | 'json') {
+    const rows = leadExportRows(visible, evidence, dnc);
+    if (format === 'csv') {
+      downloadText(exportFilename('leads', 'csv'), toCsv(rows, LEAD_EXPORT_COLUMNS), 'text/csv');
+    } else {
+      downloadText(exportFilename('leads', 'json'),
+        JSON.stringify({ exported_at: new Date().toISOString(), workspace: current?.name, leads: rows }, null, 2),
+        'application/json');
+    }
+    setNotice(`Exported ${rows.length} leads as ${format.toUpperCase()} (includes evidence links and do-not-contact flag).`);
+  }
+
   const visible = leads.filter(
     (l) =>
       (l.score ?? 0) >= minScore &&
@@ -127,7 +146,15 @@ export default function LeadsPage() {
           </select>
         </label>
         <p className="text-sm text-mist-400">{visible.length} of {leads.length} leads shown</p>
+        <div className="flex gap-2">
+          <Button variant="ghost" disabled={visible.length === 0} onClick={() => exportLeads('csv')}>Export CSV</Button>
+          <Button variant="ghost" disabled={visible.length === 0} onClick={() => exportLeads('json')}>Export JSON</Button>
+        </div>
       </div>
+      <p className="text-xs text-mist-400">
+        Export downloads the leads shown (filters apply) with evidence URLs/quotes, score, stage
+        and a do_not_contact flag. It stays on your device — nothing is sent anywhere.
+      </p>
 
       {loading ? (
         <Spinner label="Loading leads…" />

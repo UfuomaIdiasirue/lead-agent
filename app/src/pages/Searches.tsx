@@ -7,6 +7,7 @@ import { SOURCES, planQueries, type SearchPlan, type SourceKey } from '../lib/di
 import { runDiscovery, type RunSummary } from '../lib/runDiscovery';
 import { requireSupabase } from '../lib/supabase';
 import { SEARCH_MODES, type Search, type SearchMode } from '../lib/types';
+import { isDue, isPaused, nextDue, savedMeta, scheduleOf, searchName, type Schedule } from '../lib/s4';
 
 export default function SearchesPage() {
   const { current, businesses } = useWorkspace();
@@ -22,6 +23,11 @@ export default function SearchesPage() {
   const [runningId, setRunningId] = useState<string | null>(null);
   const [summary, setSummary] = useState<RunSummary | null>(null);
   const [progress, setProgress] = useState<string[]>([]);
+  const [name, setName] = useState('');
+  const [schedule, setSchedule] = useState<Schedule>('off');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingPaused, setEditingPaused] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const business = businesses.find((b) => b.id === businessId) ?? businesses[0] ?? null;
 
@@ -35,8 +41,9 @@ export default function SearchesPage() {
     if (editedQueries !== null) {
       base.queries = editedQueries.split('\n').map((q) => q.trim()).filter(Boolean).slice(0, 6);
     }
+    base.saved = { name: name.trim() || undefined, paused: editingPaused };
     return base;
-  }, [goal, mode, geography, business, selectedSources, editedQueries]);
+  }, [goal, mode, geography, business, selectedSources, editedQueries, name, editingPaused]);
 
   const load = useCallback(async () => {
     if (!current) return;
@@ -77,30 +84,91 @@ export default function SearchesPage() {
     }
   }
 
-  async function saveAndRun(e: FormEvent) {
-    e.preventDefault();
+  async function persist(run: boolean) {
     if (!current || !plan || plan.queries.length === 0 || selectedSources.length === 0) return;
     setError(null);
-    setProgress(['Saving search…']);
-    const { data, error: insErr } = await requireSupabase()
-      .from('searches')
-      .insert({
-        workspace_id: current.id,
-        business_id: business?.id ?? null,
-        goal_text: goal.trim(),
-        mode,
-        status: 'draft',
-        is_saved: true,
-        plan: plan as unknown as Record<string, unknown>,
-      })
-      .select('*')
-      .single();
-    if (insErr || !data) {
-      setError(`Could not save search: ${insErr?.message ?? 'unknown error'}`);
+    setNotice(null);
+    setProgress([editingId ? 'Saving changes…' : 'Saving search…']);
+    const payload = {
+      workspace_id: current.id,
+      business_id: business?.id ?? null,
+      goal_text: goal.trim(),
+      mode,
+      is_saved: true,
+      schedule: schedule === 'off' ? null : schedule,
+      plan: plan as unknown as Record<string, unknown>,
+    };
+    const db = requireSupabase();
+    const { data, error: saveErr } = editingId
+      ? await db.from('searches').update(payload).eq('id', editingId).select('*').single()
+      : await db.from('searches').insert({ ...payload, status: 'draft' }).select('*').single();
+    if (saveErr || !data) {
+      setError(`Could not save search: ${saveErr?.message ?? 'unknown error'}`);
       setProgress([]);
       return;
     }
-    await execute(data as Search, plan);
+    const saved = data as Search;
+    setEditingId(saved.id);
+    if (run) {
+      await execute(saved, plan);
+    } else {
+      setProgress([]);
+      setNotice(
+        `Saved “${searchName(saved)}”${schedule === 'off' ? '' : ` on a ${schedule} schedule`}. ` +
+        'Schedules flag due searches in-app only — no email, push or background run yet; press Run now when due.',
+      );
+      await load();
+    }
+  }
+
+  async function saveAndRun(e: FormEvent) {
+    e.preventDefault();
+    await persist(true);
+  }
+
+  function editSearch(search: Search) {
+    const saved = search.plan as unknown as SearchPlan;
+    setEditingId(search.id);
+    setGoal(search.goal_text);
+    setMode(search.mode);
+    setGeography(saved?.geography ?? '');
+    setBusinessId(search.business_id ?? '');
+    setSelectedSources(saved?.sources?.length ? saved.sources : SOURCES.map((x) => x.key));
+    setEditedQueries(saved?.queries?.length ? saved.queries.join('\n') : null);
+    setName(savedMeta(search).name ?? '');
+    setSchedule(scheduleOf(search));
+    setEditingPaused(isPaused(search));
+    setNotice(`Editing “${searchName(search)}” — Save changes, or Save & run.`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function newSearch() {
+    setEditingId(null); setGoal(''); setName(''); setSchedule('off');
+    setGeography(''); setEditedQueries(null); setEditingPaused(false); setNotice(null);
+  }
+
+  async function togglePause(search: Search) {
+    const planObj = { ...(search.plan as Record<string, unknown>) };
+    planObj.saved = { ...savedMeta(search), paused: !isPaused(search) };
+    const { error: upErr } = await requireSupabase()
+      .from('searches').update({ plan: planObj }).eq('id', search.id);
+    if (upErr) setError(upErr.message);
+    else {
+      setNotice(isPaused(search) ? `Resumed “${searchName(search)}”.` : `Paused “${searchName(search)}” — it will not flag as due.`);
+      await load();
+    }
+  }
+
+  async function deleteSearch(search: Search) {
+    if (!window.confirm(`Delete saved search “${searchName(search)}”? Leads already found stay on the board.`)) return;
+    const { error: delErr } = await requireSupabase()
+      .from('searches').delete().eq('id', search.id);
+    if (delErr) setError(delErr.message);
+    else {
+      if (editingId === search.id) newSearch();
+      setNotice(`Deleted “${searchName(search)}”.`);
+      await load();
+    }
   }
 
   async function rerun(search: Search) {
@@ -120,7 +188,9 @@ export default function SearchesPage() {
           Describe who you are looking for in plain words. Lead Agent builds a
           query plan you can edit, runs it against free public sources, and
           saves only leads with quoted evidence, a source link and a date.
-          Nothing is sent to anyone.
+          Nothing is sent to anyone. Saved searches can carry a daily/weekly
+          schedule — due searches are flagged in-app (dashboard alerts);
+          there is no email, push or background run yet, so press Run now when due.
         </p>
       </header>
 
@@ -159,8 +229,11 @@ export default function SearchesPage() {
         </Card>
       ) : null}
 
+      {notice ? (
+        <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{notice}</p>
+      ) : null}
       <Card>
-        <h2 className="mb-3 font-semibold">New search</h2>
+        <h2 className="mb-3 font-semibold">{editingId ? 'Edit saved search' : 'New search'}</h2>
         <form onSubmit={saveAndRun} className="space-y-4">
           <ErrorNote message={error} />
           <Field
@@ -173,6 +246,19 @@ export default function SearchesPage() {
               placeholder="Describe the target in plain words…"
             />
           </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Saved search name (optional)">
+              <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. MCP security watch" />
+            </Field>
+            <Field label="Schedule" hint="In-app due flag only — no email/push/background run yet.">
+              <select value={schedule} onChange={(e) => setSchedule(e.target.value as Schedule)}>
+                <option value="off">Off — run manually</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+              </select>
+            </Field>
+          </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Mode">
               <select value={mode} onChange={(e) => setMode(e.target.value as SearchMode)}>
@@ -235,9 +321,19 @@ export default function SearchesPage() {
             </Field>
           ) : null}
 
-          <Button type="submit" disabled={runningId !== null || !goal.trim() || selectedSources.length === 0 || (plan?.tooVague ?? false)}>
-            {runningId ? 'Running discovery…' : 'Run discovery now'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={runningId !== null || !goal.trim() || selectedSources.length === 0 || (plan?.tooVague ?? false)}>
+              {runningId ? 'Running discovery…' : editingId ? 'Save & run now' : 'Run discovery now'}
+            </Button>
+            <Button type="button" variant="ghost"
+              disabled={runningId !== null || !goal.trim() || selectedSources.length === 0 || (plan?.tooVague ?? false)}
+              onClick={() => void persist(false)}>
+              {editingId ? 'Save changes' : 'Save search only'}
+            </Button>
+            {editingId ? (
+              <Button type="button" variant="ghost" onClick={newSearch}>New search instead</Button>
+            ) : null}
+          </div>
           {progress.length > 0 ? (
             <div className="rounded-lg border border-navy-700 bg-navy-950/40 p-3" aria-live="polite">
               <p className="text-xs font-semibold text-teal-glow">
@@ -259,31 +355,58 @@ export default function SearchesPage() {
           body="Run your first search above. Re-running a saved search merges new evidence into existing leads instead of duplicating them."
         />
       ) : (
-        <ul className="space-y-3">
-          {searches.map((s) => (
+        <div className="space-y-3">
+          <h2 className="font-semibold">Saved searches ({searches.length})</h2>
+          <ul className="space-y-3">
+          {searches.map((s) => {
+            const savedPlan = s.plan as unknown as SearchPlan;
+            const due = nextDue(s);
+            const dueNow = isDue(s);
+            return (
             <li key={s.id}>
               <Card className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className="font-medium">{s.goal_text}</p>
-                  <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">{s.status}</span>
+                  <div>
+                    <p className="font-medium">{searchName(s)}</p>
+                    {savedMeta(s).name ? <p className="text-sm text-mist-300">{s.goal_text}</p> : null}
+                  </div>
+                  <div className="flex flex-wrap gap-1 text-xs">
+                    <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{s.status}</span>
+                    <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">
+                      {scheduleOf(s) === 'off' ? 'manual' : scheduleOf(s)}
+                    </span>
+                    {isPaused(s) ? <span className="rounded-full bg-amber-900 px-2 py-0.5">paused</span> : null}
+                    {dueNow ? <span className="rounded-full bg-amber-900 px-2 py-0.5">due now</span> : null}
+                  </div>
                 </div>
                 <p className="mt-1 text-xs text-mist-400">
                   {SEARCH_MODES.find((m) => m.value === s.mode)?.label ?? s.mode}
+                  {savedPlan?.geography ? ` · ${savedPlan.geography}` : ''}
+                  {savedPlan?.sources?.length ? ` · ${savedPlan.sources.length} sources` : ''}
                   {s.last_run_at
                     ? ` · last run ${new Date(s.last_run_at).toLocaleString()}`
                     : ' · not run yet'}
+                  {due && !dueNow ? ` · next due ${due.toLocaleString()}` : ''}
+                  {dueNow ? ' · next due: now' : ''}
                 </p>
-                <Button
-                  variant="ghost" className="mt-3"
-                  disabled={runningId !== null}
-                  onClick={() => void rerun(s)}
-                >
-                  {runningId === s.id ? 'Running…' : 'Run again'}
-                </Button>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button variant="ghost" disabled={runningId !== null} onClick={() => void rerun(s)}>
+                    {runningId === s.id ? 'Running…' : 'Run now'}
+                  </Button>
+                  <Button variant="ghost" disabled={runningId !== null} onClick={() => editSearch(s)}>Edit</Button>
+                  {scheduleOf(s) !== 'off' ? (
+                    <Button variant="ghost" disabled={runningId !== null} onClick={() => void togglePause(s)}>
+                      {isPaused(s) ? 'Resume' : 'Pause'}
+                    </Button>
+                  ) : null}
+                  <Button variant="danger" disabled={runningId !== null} onClick={() => void deleteSearch(s)}>Delete</Button>
+                </div>
               </Card>
             </li>
-          ))}
-        </ul>
+            );
+          })}
+          </ul>
+        </div>
       )}
     </div>
   );
