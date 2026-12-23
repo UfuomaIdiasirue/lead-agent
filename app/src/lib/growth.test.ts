@@ -77,3 +77,17 @@ test('parse DevHunt sitemap', () => {
   assert.equal(tools[0].slug, 'mcp-guard');
   assert.equal(tools[1].lastmod, null);
 });
+
+test('no preset target: blank defaults, no pace/gap claim until user sets', () => {
+  const empty = readGrowth(null);
+  assert.deepEqual(
+    [empty.target.users, empty.target.companies, empty.target.revenue, empty.target.currency, empty.target.deadline],
+    [0, 0, 0, '', ''],
+  );
+  const withDeadlineOnly = { ...empty, target: { ...empty.target, deadline: '2027-01-22' } };
+  const p = growthProgress(withDeadlineOnly, [], now);
+  assert.equal(p.usersPerDay, null);
+  assert.equal(p.companiesPerWeek, null);
+  assert.equal(p.revenuePerWeek, null);
+  assert.ok(!dailyActions(p, funnelCounts([])).some((a) => /Pace check/.test(a)));
+});

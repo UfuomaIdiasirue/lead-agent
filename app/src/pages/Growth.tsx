@@ -21,7 +21,7 @@ export default function GrowthPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState<GrowthState | null>(null);
-  const [camp, setCamp] = useState({ name: '', audience: '', channel: 'devhunt', goal: '' });
+  const [camp, setCamp] = useState({ name: '', audience: '', channel: '', goal: '' });
 
   const biz: Business | undefined = businesses.find((b) => b.id === bizId) ?? businesses[0];
 
@@ -42,7 +42,8 @@ export default function GrowthPage() {
     () => (biz ? leads.filter((l) => !l.business_id || l.business_id === biz.id) : leads),
     [leads, biz],
   );
-  const progress = draft ? growthProgress(draft, bizLeads) : null;
+  const savedGrowth = biz ? readGrowth(biz.icp) : null;
+  const progress = savedGrowth ? growthProgress(savedGrowth, bizLeads) : null;
   const funnel = funnelCounts(bizLeads);
   const roi = sourceRoi(bizLeads);
 
@@ -78,7 +79,8 @@ export default function GrowthPage() {
   const t = draft.target;
   const setTarget = (patch: Partial<typeof t>) =>
     setDraft({ ...draft, target: { ...t, ...patch } });
-  const hasTarget = t.users > 0 || t.companies > 0 || t.revenue > 0;
+  const savedT = savedGrowth!.target;
+  const hasTarget = savedT.users > 0 || savedT.companies > 0 || savedT.revenue > 0;
   const actions = nextBestActions({
     progress, funnel, roi, closingSoon: [], dueSearches: 0,
     hasTarget, hasBusiness: true,
@@ -134,37 +136,37 @@ export default function GrowthPage() {
       <Card>
         <h2 className="font-semibold">Your target for {biz.name}</h2>
         <p className="mt-1 text-xs text-mist-400">
-          Individual users + companies + money, with a deadline. Progress = your manual counts
+          You set these numbers yourself — Lead Agent does not preset any target. Nothing counts as your target until you press Save target. Individual users + companies + money, with a deadline you choose. Progress = your manual counts
           below plus conversions recorded on the leads board. Manual counts are labelled manual —
           Lead Agent never invents users or revenue.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-sm">Target individual users
-            <input type="number" min={0} value={t.users} onChange={(e) => setTarget({ users: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.users || ''} placeholder="You set this" onChange={(e) => setTarget({ users: num(e.target.value) })} /></label>
           <label className="text-sm">Target companies
-            <input type="number" min={0} value={t.companies} onChange={(e) => setTarget({ companies: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.companies || ''} placeholder="You set this" onChange={(e) => setTarget({ companies: num(e.target.value) })} /></label>
           <label className="text-sm">Money target
-            <input type="number" min={0} value={t.revenue} onChange={(e) => setTarget({ revenue: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.revenue || ''} placeholder="You set this" onChange={(e) => setTarget({ revenue: num(e.target.value) })} /></label>
           <label className="text-sm">Currency
-            <input value={t.currency} onChange={(e) => setTarget({ currency: e.target.value.toUpperCase().slice(0, 3) })} /></label>
+            <input value={t.currency} placeholder="You set this" onChange={(e) => setTarget({ currency: e.target.value.toUpperCase().slice(0, 3) })} /></label>
           <label className="text-sm">Deadline
             <input type="date" value={t.deadline} onChange={(e) => setTarget({ deadline: e.target.value })} /></label>
           <label className="text-sm">Users so far (manual count)
-            <input type="number" min={0} value={t.manualUsers} onChange={(e) => setTarget({ manualUsers: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.manualUsers || ''} placeholder="You set this" onChange={(e) => setTarget({ manualUsers: num(e.target.value) })} /></label>
           <label className="text-sm">Companies so far (manual)
-            <input type="number" min={0} value={t.manualCompanies} onChange={(e) => setTarget({ manualCompanies: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.manualCompanies || ''} placeholder="You set this" onChange={(e) => setTarget({ manualCompanies: num(e.target.value) })} /></label>
           <label className="text-sm">Revenue so far (manual)
-            <input type="number" min={0} value={t.manualRevenue} onChange={(e) => setTarget({ manualRevenue: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.manualRevenue || ''} placeholder="You set this" onChange={(e) => setTarget({ manualRevenue: num(e.target.value) })} /></label>
         </div>
         <Button className="mt-4" onClick={() => void save(draft, 'Target saved.')}>Save target</Button>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           {[
-            { label: 'Individual users', have: progress.users, target: t.users, pct: progress.pctUsers, gap: progress.userGap,
+            { label: 'Individual users', have: progress.users, target: savedT.users, pct: progress.pctUsers, gap: progress.userGap,
               pace: progress.usersPerDay !== null ? `Need about ${progress.usersPerDay}/day` : '' },
-            { label: 'Companies', have: progress.companies, target: t.companies, pct: progress.pctCompanies, gap: progress.companyGap,
+            { label: 'Companies', have: progress.companies, target: savedT.companies, pct: progress.pctCompanies, gap: progress.companyGap,
               pace: progress.companiesPerWeek !== null ? `Need about ${progress.companiesPerWeek}/week` : '' },
-            { label: `Money (${t.currency})`, have: progress.revenue, target: t.revenue, pct: progress.pctRevenue, gap: progress.revenueGap,
+            { label: savedT.currency ? `Money (${savedT.currency})` : 'Money', have: progress.revenue, target: savedT.revenue, pct: progress.pctRevenue, gap: progress.revenueGap,
               pace: progress.revenuePerWeek !== null ? `Need about ${progress.revenuePerWeek}/week` : '' },
           ].map((row) => (
             <div key={row.label} className="rounded-xl border border-navy-700 p-3">
@@ -174,7 +176,7 @@ export default function GrowthPage() {
                 <div className="h-2 rounded-full bg-teal-500" style={{ width: `${row.pct}%` }} />
               </div>
               <p className="mt-1 text-xs text-mist-400">
-                {row.target ? `${row.pct}% · ${row.gap} to go` : 'Set a target above'}
+                {row.target ? `${row.pct}% · ${row.gap} to go` : 'No target set yet — you set it above and save'}
                 {row.pace ? ` · ${row.pace}` : ''}
               </p>
             </div>
@@ -212,7 +214,7 @@ export default function GrowthPage() {
               {roi.slice(0, 8).map((r) => (
                 <li key={r.source} className="rounded-lg border border-navy-700 px-3 py-2">
                   <strong>{r.source}</strong>
-                  <span className="text-mist-300"> · {r.leads} leads · {r.customers} customers · {r.revenue} {t.currency} recorded</span>
+                  <span className="text-mist-300"> · {r.leads} leads · {r.customers} customers · {r.revenue}{savedT.currency ? ` ${savedT.currency}` : ''} recorded</span>
                 </li>
               ))}
             </ul>
@@ -267,15 +269,16 @@ export default function GrowthPage() {
             <input value={camp.audience} onChange={(e) => setCamp({ ...camp, audience: e.target.value })} placeholder={biz.icp?.who_uses ?? 'Who exactly?'} /></label>
           <label className="text-sm">Channel
             <select value={camp.channel} onChange={(e) => setCamp({ ...camp, channel: e.target.value })}>
+              <option value="">Choose a channel</option>
               {LAUNCH_CHANNELS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
               <option value="outreach">Direct outreach</option>
               <option value="partnerships">Partnerships</option>
               <option value="communities">Communities</option>
             </select></label>
           <label className="text-sm">Goal
-            <input value={camp.goal} onChange={(e) => setCamp({ ...camp, goal: e.target.value })} placeholder="e.g. 100 signups" /></label>
+            <input value={camp.goal} onChange={(e) => setCamp({ ...camp, goal: e.target.value })} placeholder="Your goal — you set it" /></label>
         </div>
-        <Button className="mt-3" disabled={!camp.name.trim()}
+        <Button className="mt-3" disabled={!camp.name.trim() || !camp.channel}
           onClick={() => {
             const c: Campaign = {
               id: `c-${Date.now()}`, name: camp.name.trim(), audience: camp.audience.trim(),
@@ -283,7 +286,7 @@ export default function GrowthPage() {
               createdAt: new Date().toISOString(), done: [], approvedDrafts: [],
             };
             void save({ ...draft, campaigns: [c, ...draft.campaigns] }, 'Campaign created.');
-            setCamp({ name: '', audience: '', channel: 'devhunt', goal: '' });
+            setCamp({ name: '', audience: '', channel: '', goal: '' });
           }}>
           Create campaign
         </Button>

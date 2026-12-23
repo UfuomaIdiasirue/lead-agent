@@ -20,7 +20,7 @@ export interface Campaign {
 export interface GrowthState { target: GrowthTarget; campaigns: Campaign[] }
 
 export const EMPTY_GROWTH: GrowthState = {
-  target: { users: 0, companies: 0, revenue: 0, currency: 'USD', deadline: '', manualUsers: 0, manualCompanies: 0, manualRevenue: 0 },
+  target: { users: 0, companies: 0, revenue: 0, currency: '', deadline: '', manualUsers: 0, manualCompanies: 0, manualRevenue: 0 },
   campaigns: [],
 };
 
@@ -66,9 +66,10 @@ export function growthProgress(state: GrowthState, leads: Lead[], now = new Date
   return {
     users, companies, revenue, userGap, companyGap, revenueGap,
     daysLeft, overdue: daysLeft !== null && daysLeft < 0,
-    usersPerDay: paceDays ? Math.ceil((userGap / paceDays) * 10) / 10 : null,
-    companiesPerWeek: paceDays ? Math.ceil((companyGap / paceDays) * 7 * 10) / 10 : null,
-    revenuePerWeek: paceDays ? Math.ceil((revenueGap / paceDays) * 7) : null,
+    // Pace/gap only exist after the USER sets that target — never preset.
+    usersPerDay: paceDays && t.users > 0 ? Math.ceil((userGap / paceDays) * 10) / 10 : null,
+    companiesPerWeek: paceDays && t.companies > 0 ? Math.ceil((companyGap / paceDays) * 7 * 10) / 10 : null,
+    revenuePerWeek: paceDays && t.revenue > 0 ? Math.ceil((revenueGap / paceDays) * 7) : null,
     pctUsers: pct(users, t.users), pctCompanies: pct(companies, t.companies), pctRevenue: pct(revenue, t.revenue),
   };
 }
@@ -167,11 +168,11 @@ export function dailyActions(p: Progress, funnel: { stage: LeadStage; count: num
   if (p.usersPerDay !== null && p.userGap > 0) {
     actions.push(`Pace check: you need about ${p.usersPerDay} new users per day to hit your target by the deadline.`);
   }
-  actions.push('Approve and send 10 outreach drafts to your highest-score new leads (you send them yourself).');
+  actions.push('Approve and send outreach drafts to your highest-score new leads (you send them yourself; you choose how many).');
   if (get('replied') > 0) actions.push(`Reply to ${get('replied')} lead(s) who already replied — warmest path to users.`);
   if (get('interested') > 0) actions.push(`Close ${get('interested')} interested lead(s): offer a trial, pilot or call today.`);
   actions.push('Post once where your users gather (community, Dev.to, or launch site) — draft below, approve before posting.');
-  actions.push('Ask 3 partners/communities for a share, integration or pilot.');
+  actions.push('Ask partners/communities for a share, integration or pilot.');
   actions.push('Run one competitor-reviews search and approach unhappy competitor users.');
   actions.push('Record every new user/company/revenue on the leads board so source ROI stays true.');
   return actions;
