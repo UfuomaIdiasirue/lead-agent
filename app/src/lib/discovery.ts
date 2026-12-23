@@ -201,6 +201,12 @@ const INTENT_BY_MODE: Record<string, string[]> = {
   university_boards: ['university notice board', 'student union notice', 'campus advertisement'],
   embassy_grants: ['embassy small grants', 'embassy call for proposals', 'public diplomacy grants'],
   jobs: ['hiring remote', 'job opening apply', 'careers apply now', 'vacancy remote'],
+  podcasts: ['podcast looking for guests', 'podcast interview guest', 'be a guest podcast'],
+  creators: ['creator brand partnership', 'influencer sponsorship', 'UGC creator wanted'],
+  local: ['local business', 'near me', 'small business owner'],
+  events: ['webinar speakers wanted', 'conference call for speakers', 'event sponsor'],
+  trending: ['site:tiktok.com trending', 'viral video sound', 'trending topic today'],
+  credits: ['startup credits apply', 'free credits program', 'cloud credits eligibility'],
 };
 
 /** Template query planner (plan §3.2). Visible + editable in the UI. */

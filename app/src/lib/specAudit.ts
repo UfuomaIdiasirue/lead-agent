@@ -63,6 +63,10 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Social',feature:'Social media calendar 1/2/6 months with UN/holiday awareness',status:'done',note:'Goal, platforms, daily idea/caption/picture brief, approve/copy, CSV/print; you post yourself'},
   {area:'News',feature:'Workspace news tracker: topics, competitors, funding, partnerships',status:'done',note:'Public sources with source and date, save to track, partnership ideas'},
   {area:'Demand',feature:'Job Finder mode for individuals',status:'done',note:'Fresh jobs with apply links inside Find people; sales focus unchanged'},
+  {area:'Sell',feature:'Proposal deck, quotes/payment tracker, referral portal, webinar plan, tender alerts, win-back, leaderboard',status:'done',note:'Sell page; delete items; you send and charge yourself'},
+  {area:'Demand',feature:'Podcast, creator, local business, webinar/event finder modes',status:'done',note:'Modes in Find people with approach plans on leads'},
+  {area:'Social',feature:'Trending tracker: TikTok/social topics, videos, sounds',status:'done',note:'Public indexed site: queries, content ideas, track trends; no logged-in scraping'},
+  {area:'Money',feature:'Free Credits finder: cloud/AI/music/software startup credits',status:'done',note:'Curated checked Dec 2026 with eligibility/deadline/apply link, track, search mode'},
 ];
 export function specSummary(items: SpecItem[] = SPEC_AUDIT) {
   const c = { done: 0, partial: 0, missing: 0, setup: 0, total: items.length };
