@@ -88,6 +88,12 @@ export default function AppShell() {
           {showNewWorkspace ? (
             <Card className="mt-3 p-4">
               <CreateWorkspaceForm
+                existingWorkspaces={workspaces}
+                onUseExisting={(ws) => {
+                  setShowNewWorkspace(false);
+                  selectWorkspace(ws.id);
+                  navigate('/');
+                }}
                 onCreated={async (ws) => {
                   setShowNewWorkspace(false);
                   addWorkspace(ws);

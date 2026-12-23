@@ -58,7 +58,8 @@ export function LoginPage() {
     setError(null);
     try {
       await signIn(email.trim(), password);
-      navigate('/');
+      // Load previous workspaces first: continue one, or choose to create.
+      navigate('/onboarding');
     } catch (err) {
       setError(errorMessage(err, 'Could not log in.'));
     } finally {

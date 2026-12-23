@@ -6,23 +6,44 @@ import { BUSINESS_MODELS, type Business, type BusinessModel, type Workspace } fr
 import { draftFromPastedText, fetchWebsiteDraft, type IcpDraft } from '../lib/icpExtract';
 import { Button, ErrorNote, Field } from './ui';
 import SuggestedSearches from './SuggestedSearches';
+import { findDuplicateWorkspace } from '../lib/workspaceChoice';
 
 export function CreateWorkspaceForm({
   onCreated,
+  existingWorkspaces = [],
+  onUseExisting,
 }: {
   onCreated: (ws: Workspace) => void;
+  /** Previous workspaces, used to stop duplicates before creating. */
+  existingWorkspaces?: Workspace[];
+  onUseExisting?: (ws: Workspace) => void;
 }) {
   const [name, setName] = useState('');
   const [model, setModel] = useState<BusinessModel>('mixed');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [duplicate, setDuplicate] = useState<Workspace | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setDuplicate(null);
     try {
+      // No duplicates: if a previous workspace already has this name,
+      // stop and offer to open that one instead of creating another.
+      const known = findDuplicateWorkspace(existingWorkspaces, name);
+      if (known) {
+        setDuplicate(existingWorkspaces.find((w) => w.id === known.id) ?? null);
+        return;
+      }
       const db = requireSupabase();
+      const { data: visible } = await db.from('workspaces').select('*').is('deleted_at', null);
+      const fresh = findDuplicateWorkspace((visible ?? []) as Workspace[], name);
+      if (fresh) {
+        setDuplicate(((visible ?? []) as Workspace[]).find((w) => w.id === fresh.id) ?? null);
+        return;
+      }
       const { data, error: rpcErr } = await db.rpc('create_workspace', {
         p_name: name.trim(),
         p_business_model: model,
@@ -70,6 +91,24 @@ export function CreateWorkspaceForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       <ErrorNote message={error} />
+      {duplicate ? (
+        <div role="alert" className="space-y-3 rounded-xl border border-amber-800 bg-amber-950/40 px-4 py-3 text-sm text-amber-100">
+          <p>
+            You already have a workspace called <strong>{cleanInline(duplicate.name)}</strong>.
+            Opening that one keeps all your previous leads and searches together — no duplicate.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {onUseExisting ? (
+              <Button type="button" onClick={() => onUseExisting(duplicate)}>
+                Use {cleanInline(duplicate.name)} instead
+              </Button>
+            ) : null}
+            <Button type="button" variant="ghost" onClick={() => setDuplicate(null)}>
+              Change the name
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <Field label="Workspace name" hint="One workspace per business or project, e.g. BestieConnect or Staycai.">
         <input
           required

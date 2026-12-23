@@ -57,7 +57,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 /** Requires at least one workspace; new users go to onboarding. */
 function RequireWorkspace({ children }: { children: ReactNode }) {
   const { workspaces, loading } = useWorkspace();
-  if (loading) return <Spinner label="Loading your workspaces…" />;
+  if (loading) return <Spinner label="Loading your previous workspaces…" />;
   if (workspaces.length === 0) return <Navigate to="/onboarding" replace />;
   return <>{children}</>;
 }
@@ -66,7 +66,7 @@ const TITLES: Record<string, string> = {
   '/': 'Dashboard', '/leads': 'Leads', '/searches': 'Searches', '/grants': 'Grant Radar',
   '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
   '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/spec': 'Spec audit and intelligence', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
-  '/onboarding': 'Create your workspace', '/onboarding/business': 'Add your business',
+  '/onboarding': 'Your workspaces', '/onboarding/business': 'Add your business',
 };
 export default function App() {
   const { pathname } = useLocation();
