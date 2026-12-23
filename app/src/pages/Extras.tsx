@@ -8,6 +8,7 @@ import {
   retentionEstimate, watchSearchGoal, type WatchItem,
 } from '../lib/remaining';
 import { dailyDigest, staleWarning } from '../lib/freshness';
+import PartialsPanel from '../components/PartialsPanel';
 import { parseDeadline } from '../lib/grants';
 import {
   REMINDER_CHOICES, deadlineReminders, appStoreSearchUrl, appStoreReviewsUrl,
@@ -255,6 +256,8 @@ export default function ExtrasPage() {
           <Link className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-5 py-2.5 text-sm" to="/grants">Grants closing soon</Link>
         </div>
       </Card>
+
+      <PartialsPanel />
 
       <Card>
         <h2 className="font-semibold">What needs setup — exact steps</h2>

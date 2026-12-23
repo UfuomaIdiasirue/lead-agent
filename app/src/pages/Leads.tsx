@@ -11,6 +11,7 @@ import { RECENCY_OPTIONS, SOURCES, dateLabel, recencyCutoff, type RecencyWindow 
 import { requireSupabase } from '../lib/supabase';
 import { LEAD_STAGES, type Evidence, type Lead, type LeadStage } from '../lib/types';
 import { leadConversion } from '../lib/growth';
+import { applyApprovedWeights } from '../lib/partials';
 import {
   LEAD_EXPORT_COLUMNS, downloadText, exportFilename, leadExportRows, toCsv, type DncRow,
 } from '../lib/s4';
@@ -278,7 +279,7 @@ Real people and companies from your searches. Each one shows proof: what they sa
                             <p className="font-medium">{cleanInline(lead.name)}</p>
                             {lead.score !== null ? (
                               <span className="shrink-0 rounded-full bg-teal-950 px-2 py-0.5 text-xs font-semibold text-teal-glow">
-                                {lead.score}/100
+{lead.score}/100{(() => { try { const w = JSON.parse(localStorage.getItem(`lead-agent:approved-weights:${current?.id}`) ?? 'null'); const adj = applyApprovedWeights(lead.score, w, true); return w && adj !== lead.score ? ` · learned ${adj}` : ''; } catch { return ''; } })()}
                               </span>
                             ) : null}
                           </div>

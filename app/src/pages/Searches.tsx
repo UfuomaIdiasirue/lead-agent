@@ -16,6 +16,7 @@ import {
   ServerUnavailableError, runServerDiscovery, type ServerSourceKey,
 } from '../lib/serverDiscovery';
 import { cleanInline } from '../lib/markdown';
+import { parseBudget, budgetCheck, recordSearchUse } from '../lib/partials';
 import { AD_AND_NEWS_SOURCES, ANGLE_GUARDRAILS, REVIEW_PLATFORMS, adNewsQueries, angleQueries, reviewQueries, type AngleKind } from '../lib/discoveryAngles';
 
 export default function SearchesPage() {
@@ -85,6 +86,11 @@ export default function SearchesPage() {
 
   async function execute(search: Search, runPlan: SearchPlan) {
     if (!current) return;
+    const budgetKey = `lead-agent:search-budget:${current.id}`;
+    const budget = parseBudget(localStorage.getItem(budgetKey), new Date().toISOString());
+    const check = budgetCheck(budget);
+    if (!check.allowed) { setError(check.note); return; }
+    localStorage.setItem(budgetKey, JSON.stringify(recordSearchUse(budget, new Date().toISOString())));
     setRunningId(search.id);
     setError(null);
     setSummary(null);
