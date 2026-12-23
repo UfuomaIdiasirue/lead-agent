@@ -110,3 +110,15 @@ a,button,summary{min-height:44px}
 p,li,h1,h2,h3,td,th{overflow-wrap:anywhere}
 table{display:block;max-width:100%;overflow-x:auto}
 @media (max-width:640px){body{font-size:16px}.btn{width:100%;justify-content:center}}
+
+/* Clean professional system — matches the app (23 Dec) */
+:root{--panel:#0c2133;--border:rgba(147,179,174,.18);--radius:16px}
+body{font-size:16px;letter-spacing:.005em;-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:-.02em}
+.card,.result,.steps li,.radar-card,.demo,.plan,.score-card{box-shadow:0 1px 2px rgba(0,0,0,.25),0 12px 32px rgba(0,0,0,.18);padding:24px}
+.btn{border-radius:12px;padding:12px 22px;min-height:48px;display:inline-flex;align-items:center;justify-content:center}
+.btn-primary{box-shadow:0 6px 18px rgba(45,212,191,.22)}
+.btn-ghost{background:rgba(16,42,64,.5)}
+.demo input,.demo select{min-height:48px;border-radius:12px;padding:12px 16px}
+.top{background:rgba(7,21,33,.9);backdrop-filter:blur(12px)}
+.section{padding:72px 0}
