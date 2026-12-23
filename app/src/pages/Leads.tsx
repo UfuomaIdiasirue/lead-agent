@@ -253,6 +253,10 @@ export default function LeadsPage() {
                                   onClick={() => void feedback(lead, 'wrong_audience')}>Wrong audience</Button>
                                 <Button variant="danger" className="px-2 py-1 text-xs"
                                   onClick={() => void doNotContact(lead)}>Do not contact</Button>
+                                <Link to={`/outreach?lead=${lead.id}`}
+                                  className="rounded-lg border border-teal-800 px-2 py-1 text-xs font-semibold text-teal-glow hover:bg-teal-950/40">
+                                  Draft outreach
+                                </Link>
                               </div>
                             </div>
                           ) : null}
