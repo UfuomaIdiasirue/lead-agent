@@ -61,6 +61,8 @@ export interface Icp {
   growth?: unknown;
   /** Revenue engine JSON (lib/revenue.ts) — no migration needed. */
   revenue?: unknown;
+  /** BestieConnect link JSON (lib/bestieconnect.ts) — no migration needed. */
+  bestieconnect?: unknown;
 }
 
 export interface Business {
@@ -114,7 +116,9 @@ export interface Lead {
 export type SearchMode =
   | 'customers' | 'users' | 'sellers' | 'partners' | 'conversations'
   | 'emerging' | 'grants' | 'universities' | 'communities'
-  | 'grant_givers' | 'bids_tenders' | 'campus_customers' | 'competitor_reviews';
+  | 'grant_givers' | 'bids_tenders' | 'campus_customers' | 'competitor_reviews'
+  | 'scholarships' | 'partnerships' | 'data_market' | 'student_research'
+  | 'university_boards' | 'embassy_grants';
 
 /** DB searches.mode check constraint predates audience modes; map to a
  *  stored value, keep the real mode in plan.mode. Works without SQL. */
@@ -126,6 +130,8 @@ export const DB_MODE: Record<SearchMode, string> = {
   grant_givers: 'grants', bids_tenders: 'grants',
   campus_customers: 'customers',
   competitor_reviews: 'conversations',
+  scholarships: 'grants', partnerships: 'partners', data_market: 'sellers',
+  student_research: 'users', university_boards: 'users', embassy_grants: 'grants',
 };
 
 export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
@@ -142,6 +148,12 @@ export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
   { value: 'bids_tenders', label: 'Bids / tenders' },
   { value: 'campus_customers', label: 'Campus customers / users' },
   { value: 'competitor_reviews', label: 'Competitor reviews — unhappy users' },
+  { value: 'scholarships', label: 'Scholarships / fellowships' },
+  { value: 'partnerships', label: 'Partnerships — partner / distributor / reseller' },
+  { value: 'data_market', label: 'Sell data / buy data (legal datasets only)' },
+  { value: 'student_research', label: 'Students needing research / survey help (ethical)' },
+  { value: 'university_boards', label: 'University ad boards / notices' },
+  { value: 'embassy_grants', label: 'Embassy funding / grants' },
 ];
 
 export interface Search {

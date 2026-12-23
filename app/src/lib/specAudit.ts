@@ -51,7 +51,7 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Universal',feature:'Customer retention predictor from usage data',status:'missing',note:'Needs connected product-usage data'},
   {area:'Universal',feature:'Workspace-aware learning + anonymised-learning control',status:'partial',note:'Feedback stored per workspace; learning controls not built'},
   // §23-26 BestieConnect
-  {area:'BestieConnect',feature:'Team/task/project integration, secure linking, idempotent sync',status:'missing',note:'BestieConnect parked by owner; integration deferred until resumed'},
+  {area:'BestieConnect',feature:'Team/task/project integration, secure linking, idempotent sync',status:'setup',note:'Lead Agent side live (/bestieconnect linking, consent, idempotent sync design); BestieConnect tasks API + Phase 0 privacy fixes need approval'},
   // v2.3 AI search
   {area:'AI visibility',feature:'AI standings improver: llms.txt, FAQ/schema, title/meta, crawlers',status:'done',note:'Analyser action plan, copy-paste snippets'},
   {area:'AI visibility',feature:'Repeatable AI-search query tracking over time',status:'done',note:'Spec audit visibility tracker (sampled, manual checks, CSV export)'},
