@@ -1,0 +1,2 @@
+// Stdio MCP scaffold: responds to initialize/tools-list style JSON lines. Replace with official MCP SDK for production.
+import readline from 'node:readline';const rl=readline.createInterface({input:process.stdin});rl.on('line',l=>{try{const m=JSON.parse(l);console.log(JSON.stringify({jsonrpc:'2.0',id:m.id??null,result:{tools:[{name:'search_leads',description:'Search saved leads (auth required)'},{name:'draft_outreach',description:'Draft outreach, approve before send'}]}}))}catch{}});

@@ -1,0 +1,1 @@
+document.getElementById('save').onclick=async()=>{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});await navigator.clipboard.writeText(`${tab.title}\n${tab.url}`);document.body.insertAdjacentHTML('beforeend','<p>Copied. Paste into Lead Agent Leads/Outreach.</p>')};

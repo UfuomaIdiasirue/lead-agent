@@ -20,6 +20,7 @@ const NAV = [
   { to: '/bestieconnect', label: 'BestieConnect', end: false },
   { to: '/copilot', label: 'Lead Agent AI', end: false },
   { to: '/spec', label: 'Spec audit', end: false },
+  { to: '/tools', label: 'Tools', end: false },
   { to: '/pricing', label: 'Pricing', end: false },
   { to: '/settings', label: 'Settings', end: false },
 ];

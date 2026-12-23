@@ -23,6 +23,7 @@ const RevenuePage = lazy(() => import('./pages/Revenue'));
 const SpecPage = lazy(() => import('./pages/Spec'));
 const CopilotPage = lazy(() => import('./pages/Copilot'));
 const BestieConnectPage = lazy(() => import('./pages/BestieConnect'));
+const ToolsPage = lazy(() => import('./pages/Tools'));
 
 /** Skeleton while a lazy route chunk loads (fast first paint). */
 function PageSkeleton() {
@@ -58,7 +59,7 @@ function RequireWorkspace({ children }: { children: ReactNode }) {
 const TITLES: Record<string, string> = {
   '/': 'Dashboard', '/leads': 'Leads', '/searches': 'Searches', '/grants': 'Grant Radar',
   '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
-  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/spec': 'Spec audit and intelligence', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
+  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/spec': 'Spec audit and intelligence', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
   '/onboarding': 'Create your workspace', '/onboarding/business': 'Add your business',
 };
 export default function App() {
@@ -113,6 +114,7 @@ export default function App() {
         <Route path="/copilot" element={<Suspense fallback={<PageSkeleton />}><CopilotPage /></Suspense>} />
         <Route path="/spec" element={<Suspense fallback={<PageSkeleton />}><SpecPage /></Suspense>} />
         <Route path="/bestieconnect" element={<Suspense fallback={<PageSkeleton />}><BestieConnectPage /></Suspense>} />
+        <Route path="/tools" element={<Suspense fallback={<PageSkeleton />}><ToolsPage /></Suspense>} />
         <Route path="/pricing" element={<Suspense fallback={<PageSkeleton />}><PricingPage /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}><SettingsPage /></Suspense>} />
       </Route>
