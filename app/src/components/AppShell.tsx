@@ -17,6 +17,7 @@ const NAV = [
   { to: '/pipeline', label: 'Pipeline', end: false },
   { to: '/revenue', label: 'Revenue', end: false },
   { to: '/integrations', label: 'Integrations', end: false },
+  { to: '/copilot', label: 'Lead Agent AI', end: false },
   { to: '/spec', label: 'Spec audit', end: false },
   { to: '/pricing', label: 'Pricing', end: false },
   { to: '/settings', label: 'Settings', end: false },
