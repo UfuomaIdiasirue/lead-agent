@@ -10,7 +10,7 @@ typed into the app or chat.
    paste-import works today; Telegram authorised bot only.
 2. Product Hunt / Google Places / Yelp — own accounts/keys; review
    paste-import + App Store/WordPress feeds work today.
-3. Connected email send (Titan/Gmail/Outlook) — mailbox setup + daily cap
+3. Connected email send (Spacemail/Gmail/Outlook) — mailbox setup + daily cap
    you set; public DNS checker verifies SPF/DMARC/DKIM/MX today.
 4. Reply detection — same mailbox; reply paste-checker classifies today.
 5. Telegram Lead Finder — bot code ready in

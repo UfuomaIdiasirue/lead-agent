@@ -18,7 +18,7 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Competitors',feature:'App Store + WordPress.org review feeds',status:'done',note:'Live in Setup and extras, public feeds, unhappy reviews highlighted'},
   {area:'Competitors',feature:'Product Hunt / Google Places / Yelp review feeds',status:'setup',note:'Setup wizard in Setup and extras; each needs its own account/approval/paid access; review paste-import + App Store/WordPress feeds work today'},
   {area:'Outreach',feature:'Drafts in user voice, approve each, opt-out, daily cap',status:'done',note:'Copy/send locked until approved; cap user-set'},
-  {area:'Outreach',feature:'Send from connected email (Titan/Gmail/Outlook), follow-up after 5 days',status:'setup',note:'Setup wizard + public DNS email-record checker in Setup and extras; needs one-time mailbox setup, follow-up planner live'},
+  {area:'Outreach',feature:'Send from connected email (Spacemail/Gmail/Outlook), follow-up after 5 days',status:'setup',note:'Setup wizard + public DNS email-record checker in Setup and extras; needs one-time mailbox setup, follow-up planner live'},
   {area:'Outreach',feature:'Reply detection',status:'setup',note:'Setup wizard in Setup and extras; reply paste-checker classifies replies today, automatic detection needs mailbox setup'},
   // §4 opportunities
   {area:'Opportunities',feature:'Grant Radar (amount, eligibility, deadline, fit, official link)',status:'done',note:'101 programmes, all-countries default, checked date shown'},

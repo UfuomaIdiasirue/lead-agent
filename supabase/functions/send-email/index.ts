@@ -1,19 +1,20 @@
 /**
- * Lead Agent — Titan email send Edge Function (readiness).
+ * Lead Agent — Spacemail send Edge Function (readiness).
  * Actions: {action:"status"} booleans only.
  * {action:"send", workspaceId, draftId, to} — signed-in workspace member,
  * draft must already be APPROVED in outreach_drafts, do-not-contact checked,
  * opt-out line required in body. No auto-send, no bulk loop: one recipient.
- * Secrets: TITAN_SMTP_USER, TITAN_SMTP_PASS (Supabase Secrets only).
- * SMTP: smtp.titan.email:465 implicit TLS, AUTH LOGIN.
+ * Secrets: SMTP_USER, SMTP_PASS (generic names, Supabase Secrets only).
+ * SMTP: mail.spacemail.com:465 SSL (implicit TLS), AUTH LOGIN. IMAP for replies: mail.spacemail.com:993 SSL.
+ * Optional overrides: SMTP_HOST, SMTP_PORT. Username is the full Spacemail address.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const json=(b:unknown,s=200)=>new Response(JSON.stringify(b),{status:s,headers:{...CORS,'Content-Type':'application/json'}});
 const env=(k:string)=>Deno.env.get(k)??'';
 async function smtpSend(to:string,subject:string,body:string){
-  const user=env('TITAN_SMTP_USER'),pass=env('TITAN_SMTP_PASS');
-  const conn=await Deno.connectTls({hostname:env('TITAN_SMTP_HOST')||'smtp.titan.email',port:465});
+  const user=env('SMTP_USER'),pass=env('SMTP_PASS');
+  const conn=await Deno.connectTls({hostname:env('SMTP_HOST')||'mail.spacemail.com',port:Number(env('SMTP_PORT'))||465});
   const enc=new TextEncoder(),dec=new TextDecoder();let buf='';
   const read=async()=>{const b=new Uint8Array(4096);const n=await conn.read(b);buf+=dec.decode(b.subarray(0,n??0));const out=buf;buf='';return out;};
   const cmd=async(c:string,expect:string)=>{await conn.write(enc.encode(c+'\r\n'));const r=await read();if(!r.startsWith(expect))throw new Error('SMTP: '+r.slice(0,120));return r;};
@@ -30,9 +31,9 @@ Deno.serve(async(req)=>{
   const {data:{user}}=await anon.auth.getUser();
   if(!user)return json({error:'Sign in required'},401);
   const body=await req.json().catch(()=>({}));
-  if(body.action==='status')return json({titan:Boolean(env('TITAN_SMTP_USER')&&env('TITAN_SMTP_PASS')),imapReady:Boolean(env('TITAN_SMTP_USER'))});
+  if(body.action==='status')return json({provider:'spacemail',smtp:Boolean(env('SMTP_USER')&&env('SMTP_PASS')),smtpHost:env('SMTP_HOST')||'mail.spacemail.com',imapHost:'mail.spacemail.com',imapReady:Boolean(env('SMTP_USER'))});
   if(body.action!=='send')return json({error:'Unknown action'},400);
-  if(!env('TITAN_SMTP_USER')||!env('TITAN_SMTP_PASS'))return json({error:'Titan secrets not set in Supabase Secrets'},503);
+  if(!env('SMTP_USER')||!env('SMTP_PASS'))return json({error:'SMTP_USER / SMTP_PASS not set in Supabase Secrets'},503);
   const db=createClient(env('SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'));
   const {data:member}=await db.from('workspace_members').select('role').eq('workspace_id',body.workspaceId).eq('user_id',user.id).maybeSingle();
   if(!member||member.role==='viewer')return json({error:'Workspace write access required'},403);

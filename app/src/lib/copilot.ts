@@ -2,7 +2,7 @@ export interface CopilotAction{label:string;href:string;needsApproval:boolean}
 export interface CopilotReply{text:string;actions:CopilotAction[];intent:string}
 export const FEATURE_IDEAS=[
  {rank:1,name:'Hot leads today + approve queue',value:'Money fastest: work only intent+recent leads',status:'Live in Revenue'},
- {rank:2,name:'Send from your Titan email (approve each)',value:'Reach leads from your own mailbox',status:'Needs setup'},
+ {rank:2,name:'Send from your Spacemail (approve each)',value:'Reach leads from your own mailbox',status:'Needs setup'},
  {rank:3,name:'Daily auto-runs + email alerts',value:'New leads while you sleep',status:'Needs setup'},
  {rank:4,name:'Social posting (approve each)',value:'Free distribution LinkedIn/X/Bluesky',status:'Needs setup'},
  {rank:5,name:'Payment checkout + affiliates',value:'Turn replies into paid sales',status:'Live: paste your links'},

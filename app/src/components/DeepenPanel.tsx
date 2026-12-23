@@ -244,7 +244,7 @@ export default function DeepenPanel() {
         <p className="mt-1 text-sm text-mist-300">See what the world sees for your domain: website address, SPF, DMARC, mail servers, and DKIM if you know the selector from your email provider. No account or key needed.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <Field label="Domain"><input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="yourdomain.com" /></Field>
-          <Field label="DKIM selector (optional)"><input value={selector} onChange={(e) => setSelector(e.target.value)} placeholder="e.g. google or titan1" /></Field>
+          <Field label="DKIM selector (optional)"><input value={selector} onChange={(e) => setSelector(e.target.value)} placeholder="selector from your email provider" /></Field>
           <div className="self-end"><Button onClick={() => void checkDns()} disabled={dnsBusy}>Check records</Button></div>
         </div>
         {dnsOut.length ? <ul className="mt-3 space-y-1 text-sm text-mist-300">{dnsOut.map((l, i) => <li key={i}>{cleanInline(l)}</li>)}</ul> : null}

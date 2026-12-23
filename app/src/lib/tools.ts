@@ -10,7 +10,7 @@ export function landingHtml(o:{headline:string;sub:string;offer:string;cta:strin
 export function invoiceTotals(items:{qty:number;price:number}[],taxPct:number){const sub=items.reduce((a,i)=>a+(i.qty||0)*(i.price||0),0);const tax=sub*(taxPct||0)/100;return{sub,tax,total:sub+tax}}
 export const READINESS=[
  {id:"crm",name:"CRM connection (HubSpot / Pipedrive)",status:"Setup needed",secrets:["HUBSPOT_PRIVATE_APP_TOKEN","PIPEDRIVE_API_TOKEN","CRM_WEBHOOK_SECRET"],notes:"Export works today. Live connection needs one-time setup in Settings, Advanced setup."},
- {id:"inbox",name:"Shared inbox",status:"Setup needed",secrets:["TITAN_SMTP_USER","TITAN_SMTP_PASS"],notes:"Needs your email connected first. You still approve every send."},
+ {id:"inbox",name:"Shared inbox",status:"Setup needed",secrets:["SMTP_USER","SMTP_PASS"],notes:"Needs your email connected first. You still approve every send."},
  {id:"telegram",name:"Telegram finder",status:"Setup needed",secrets:["TELEGRAM_BOT_TOKEN"],notes:"Only people who start your bot first. No private groups, ever."},
  {id:"agency",name:"Agency mode (many clients)",status:"Live (workspaces)",secrets:[],notes:"One workspace per client. Switch in the menu and export client reports."},
  {id:"extension",name:"Chrome extension",status:"Coming soon",secrets:[],notes:"Save a page you are viewing as proof for a lead. Store publishing needs review."},

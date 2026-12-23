@@ -8,7 +8,7 @@ export const READINESS: Readiness[] = [
   { id: 'semrush-ahrefs', name: 'Semrush / Ahrefs', status: 'Setup needed', steps: 'Needs your paid account key in advanced setup. CSV import, buyer-keyword and competitor tools work from your own exports and public evidence meanwhile.' },
   { id: 'pagespeed', name: 'PageSpeed check', status: 'Live below', steps: 'Public Google PageSpeed check for any website — no account needed for occasional checks.' },
   { id: 'auto-runs', name: 'Daily auto-runs', status: 'Live', steps: 'Saved searches set to Daily run by themselves every morning at 7am Lagos time; only new leads are added. Email alerts still need a sending domain verified.' },
-  { id: 'reply-detection', name: 'Reply detection', status: 'Setup needed', steps: 'Needs your mailbox connected (Titan/Gmail/Outlook) in advanced setup. Replies then move leads to Replied automatically.' },
+  { id: 'reply-detection', name: 'Reply detection', status: 'Setup needed', steps: 'Needs your Spacemail mailbox connected (mail.spacemail.com) in advanced setup. Replies then move leads to Replied automatically.' },
   { id: 'billing-domain', name: 'Billing + your own domain', status: 'Setup needed', steps: 'Buy a domain, point it here, set your own prices, connect a payment provider. No prices are preset for you.' },
   { id: 'reddit', name: 'Reddit search', status: 'Setup needed', steps: 'Needs Reddit app approval. Public community angles work via wider web search meanwhile; blocked pages are never scraped.' },
   { id: 'directories', name: 'YC / university / charity directories', status: 'Live below', steps: 'Live public connectors in Setup and extras: YC companies, universities by country, charities/nonprofits and Grants.gov.' },

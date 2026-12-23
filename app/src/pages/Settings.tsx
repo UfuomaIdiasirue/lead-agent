@@ -232,7 +232,7 @@ Free while in early access. No charging yet — prices will only start after you
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-mist-300">
           <li>Domain: when bought, point root to the marketing site and app subdomain to Cloudflare Pages, then update Supabase auth redirect URLs. App links are relative, so no code change.</li>
           <li>Email alerts readiness: in-app alerts work now. To turn email on: (1) buy/connect a domain, (2) verify it with a sender such as Resend (DNS records), (3) add the sender key as a Supabase secret, (4) deploy the scheduled function, (5) send yourself a test alert. Until all five are done, email alerts are not claimed live.</li>
-          <li>Daily auto-runs: need the discover function deployed + CRON_SECRET + pg_cron steps in its README.</li>
+          <li>Daily auto-runs: live — saved searches set to Daily run every morning at 7am Lagos time.</li>
         </ul>
       </Card>
 
@@ -244,7 +244,7 @@ Free while in early access. No charging yet — prices will only start after you
         <ServerSetupChecklist />
         <p className="mt-3 text-xs text-mist-400">
           Other setup names (add only in Supabase Edge Functions Secrets, never in chat):
-          TITAN_SMTP_USER, TITAN_SMTP_PASS, OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY,
+          SMTP_USER, SMTP_PASS (Spacemail mailbox), OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY,
           BESTIECONNECT_API_URL, BESTIECONNECT_API_KEY, BESTIECONNECT_WEBHOOK_SECRET,
           plus each social platform's client ID and secret from its developer page.
         </p>
