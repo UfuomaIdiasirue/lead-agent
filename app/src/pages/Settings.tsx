@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { formatDate } from '../lib/format';
 import { CreateBusinessForm } from '../components/forms';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -135,7 +136,7 @@ export default function SettingsPage() {
           <div><dt className="text-mist-400">Slug</dt><dd className="font-medium">{current.slug}</dd></div>
           <div>
             <dt className="text-mist-400">Created</dt>
-            <dd className="font-medium">{new Date(current.created_at).toLocaleDateString()}</dd>
+            <dd className="font-medium">{formatDate(current.created_at)}</dd>
           </div>
         </dl>
       </Card>
@@ -206,7 +207,7 @@ export default function SettingsPage() {
         ) : null}
       </Card>
       <Card>
-        <h2 className="font-semibold">Team invites & roles</h2>
+        <h2 className="font-semibold">Team invites and roles</h2>
         <p className="mt-1 text-sm text-mist-300">
           Roles already enforced: owner/admin manage, member works, viewer reads only.
           Invite flow: teammate signs up first, then an owner/admin adds them.
@@ -229,10 +230,10 @@ export default function SettingsPage() {
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Domain & email alerts readiness</h2>
+        <h2 className="font-semibold">Domain and email alerts</h2>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-mist-300">
           <li>Domain: when bought, point root to the marketing site and app subdomain to Cloudflare Pages, then update Supabase auth redirect URLs. App links are relative, so no code change.</li>
-          <li>Email alerts: in-app alerts work now. Email needs a sender (Resend + domain DNS) and a scheduled function secret — setup-dependent, not claimed live.</li>
+          <li>Email alerts readiness: in-app alerts work now. To turn email on: (1) buy/connect a domain, (2) verify it with a sender such as Resend (DNS records), (3) add the sender key as a Supabase secret, (4) deploy the scheduled function, (5) send yourself a test alert. Until all five are done, email alerts are not claimed live.</li>
           <li>Daily auto-runs: need the discover function deployed + CRON_SECRET + pg_cron steps in its README.</li>
         </ul>
       </Card>

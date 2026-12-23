@@ -1,4 +1,5 @@
 import { cleanInline } from '../lib/markdown';
+import { formatDate } from '../lib/format';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field } from '../components/ui';
@@ -146,7 +147,7 @@ export default function OpportunitiesPage() {
                     <li key={it.key} className="flex flex-wrap gap-x-2">
                       <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">{it.kind}</span>
                       <a className="font-medium text-teal-glow hover:underline" href={it.url} target="_blank" rel="noreferrer">{it.title}</a>
-                      <span className="text-mist-400">{it.org} · {it.date.toISOString().slice(0, 10)} · {it.days < 0 ? `${-it.days} days ago` : `${it.days} days left`} · {it.amount}{it.tracked ? ' · Tracked' : ''}</span>
+                      <span className="text-mist-400">{it.org} · {formatDate(it.date)} · {it.days < 0 ? `${-it.days} days ago` : `${it.days} days left`} · {it.amount}{it.tracked ? ' · Tracked' : ''}</span>
                     </li>
                   ))}
                 </ul>

@@ -264,21 +264,51 @@ export default function DashboardPage() {
       )}
 
       <Card>
-        <h2 className="mb-2 font-semibold">What happens next</h2>
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-mist-300">
-          <li><strong className="text-mist-100">S1 — first real discovery (live):</strong> run a search in plain words; it checks free public sources (Hacker News, GitHub, Dev.to, Stack Overflow, Bluesky, Remote OK) and fills the leads board with evidence-backed results.</li>
-          <li><strong className="text-mist-100">S2 — website onboarding:</strong> paste a website, get a drafted ICP to edit.</li>
-          <li><strong className="text-mist-100">S3 — Grant Radar:</strong> curated, deadline-checked grant matches for this workspace.</li>
-          <li><strong className="text-mist-100">S4 — Saved searches, alerts, export (live):</strong> daily/weekly due flags, in-app alerts, CSV/JSON export of leads and tracked grants.</li>
+        <h2 className="mb-2 font-semibold">Onboarding checklist</h2>
+        <ol className="space-y-2 text-sm">
+          {[
+            { done: businesses.length > 0, label: 'Add your business and ideal customer', to: '/settings' },
+            { done: (counts?.searches ?? 0) > 0, label: 'Run your first plain-words search', to: '/searches' },
+            { done: (counts?.leads ?? 0) > 0, label: 'Review evidence on the leads board', to: '/leads' },
+            { done: false, label: 'Set your own user, company and money target', to: '/growth' },
+            { done: false, label: 'Analyse your website and improve AI visibility', to: '/analyser' },
+            { done: (counts?.members ?? 0) > 1, label: 'Invite a teammate when ready', to: '/settings' },
+          ].map((step) => (
+            <li key={step.label} className="flex items-center gap-3 rounded-lg border border-navy-700 px-3 py-2">
+              <span aria-hidden="true" className={step.done ? 'text-teal-glow' : 'text-mist-400'}>{step.done ? '✓' : '○'}</span>
+              <Link to={step.to} className="font-medium text-teal-glow hover:underline">{step.label}</Link>
+              <span className="ml-auto text-xs text-mist-400">{step.done ? 'Done' : 'To do'}</span>
+            </li>
+          ))}
         </ol>
         {counts?.leads === 0 ? (
           <div className="mt-4">
-            <EmptyState
-              title="No leads yet — and that's honest"
-              body="Run a search to fill this board with real, evidence-backed leads. Nothing here is sample or invented data."
-            />
+            <EmptyState title="No leads yet — and that is honest"
+              body="Run a search to fill this board with real, evidence-backed leads. The sample below is only a labelled preview and is never saved as real data." />
           </div>
         ) : null}
+      </Card>
+
+      <Card>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold">Sample workspace preview</h2>
+          <span className="rounded-full bg-amber-950 px-2 py-0.5 text-xs font-semibold text-amber-300">Sample data — not real leads</span>
+        </div>
+        <p className="mt-1 text-sm text-mist-300">See the shape of a result before you run a real search. Nothing here is saved to your workspace.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          {[
+            ['92', 'Active buyer', '“We are looking for a provider this quarter.”'],
+            ['87', 'Grant', 'Deadline and eligibility shown with the official link.'],
+            ['78', 'Partner', 'Public post asking for collaborators, dated and sourced.'],
+          ].map(([score, kind, quote]) => (
+            <div key={kind} className="rounded-xl border border-dashed border-navy-600 p-3 text-sm">
+              <p><strong className="text-amber-300">{score}/100</strong> · {kind}</p>
+              <p className="mt-1 text-mist-300">{quote}</p>
+              <p className="mt-1 text-xs text-mist-400">Sample evidence · sample source · sample date</p>
+            </div>
+          ))}
+        </div>
+        <Link to="/searches" className="mt-4 inline-block rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950 hover:bg-teal-glow">Run a real search</Link>
       </Card>
     </div>
   );

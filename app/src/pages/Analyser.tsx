@@ -1,4 +1,5 @@
 import RichText from '../components/RichText';
+import { formatDate, formatDateTime } from '../lib/format';
 import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
@@ -8,6 +9,8 @@ import {
   type Check, type SiteReport,
 } from '../lib/analyser';
 import { errorMessage } from '../lib/errors';
+import { buildAiVisibilityPlan } from '../lib/aiVisibility';
+import { analyserShareSummary, shareHtml } from '../lib/shareReport';
 import { downloadText, exportFilename, toCsv } from '../lib/s4';
 import { requireSupabase } from '../lib/supabase';
 import type { Business } from '../lib/types';
@@ -36,13 +39,62 @@ function CheckList({ checks }: { checks: Check[] }) {
   );
 }
 
+
+function CopyBlock({ title, text }: { title: string; text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="rounded-xl border border-navy-700 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold">{title}</h4>
+        <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(() => setCopied(false)); }}>
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+      </div>
+      <textarea readOnly value={text} rows={Math.min(10, Math.max(3, text.split('\n').length))}
+        aria-label={title} className="mt-2 font-mono text-xs" onFocus={(e) => e.target.select()} />
+    </div>
+  );
+}
+function AiPlan({ report }: { report: SiteReport }) {
+  const plan = buildAiVisibilityPlan(report);
+  const list = (title: string, items: string[]) => (
+    <div className="rounded-xl border border-navy-700 p-3">
+      <h4 className="text-sm font-semibold">{title}</h4>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-mist-300">{items.map((x) => <li key={x}>{x}</li>)}</ul>
+    </div>
+  );
+  return (
+    <Card>
+      <h3 className="font-semibold">Improve your AI standings — action plan</h3>
+      <p className="mt-1 text-sm text-mist-300">
+        Plain steps to help AI answers understand and cite you correctly (GEO/AEO).
+        Fill in every bracket with true facts before publishing. No ranking or citation is guaranteed.
+      </p>
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        {list('Title suggestions (aligned to this page)', plan.titleSuggestions)}
+        {list('Meta description suggestions', plan.metaSuggestions)}
+        {list('Entity clarity: about, contact, one name everywhere', plan.entityChecklist)}
+        {list('Citation-worthy content briefs', plan.contentBriefs)}
+        {list('Comparison / alternative page outline', plan.comparisonOutline)}
+        {list('Review and profile presence', plan.profileChecklist)}
+      </div>
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        <CopyBlock title="llms.txt generator — save as /llms.txt" text={plan.llmsTxt} />
+        <CopyBlock title="FAQ schema — only with visible FAQ" text={plan.faqSchema} />
+        <CopyBlock title="Structured data (JSON-LD) snippet" text={plan.jsonLd} />
+        <CopyBlock title="robots.txt — AI crawler check" text={plan.robotsTxt} />
+      </div>
+    </Card>
+  );
+}
+
 function ReportView({ report, heading }: { report: SiteReport; heading: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">{heading}</h2>
-          <p className="text-sm text-mist-300 break-all">{report.url} · analysed {new Date(report.analysedAt).toLocaleString()}</p>
+          <p className="text-sm text-mist-300 break-all">{report.url} · analysed {formatDateTime(report.analysedAt)}</p>
           <p className="mt-1 text-xs text-mist-400">{report.sourceNote}</p>
           {report.title ? <p className="mt-1 text-sm">Title ({report.title.length} chars): “{cleanInline(report.title)}”</p> : null}
           {report.metaDescription ? <p className="mt-1 text-sm text-mist-300">Meta description ({report.metaDescription.length} chars): “{cleanInline(report.metaDescription)}”</p> : null}
@@ -75,6 +127,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
           </ol>
         </Card>
       ) : <Card className="border-teal-800"><p className="text-sm">No failed/warning checks. Keep content fresh and re-run after changes.</p></Card>}
+      <AiPlan report={report} />
       <details>
         <summary className="cursor-pointer text-sm font-semibold text-teal-glow">All checks with evidence ({report.checks.length})</summary>
         <div className="mt-3"><CheckList checks={report.checks} /></div>
@@ -219,6 +272,8 @@ export default function AnalyserPage() {
           {report ? <>
             <Button variant="ghost" onClick={exportCsv}>Export CSV</Button>
             <Button variant="ghost" onClick={() => window.print()}>Print / save PDF</Button>
+            <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(analyserShareSummary(report)); setNotice('Share summary copied. It contains only this public report — no workspace or lead data.'); }}>Copy share summary</Button>
+            <Button variant="ghost" onClick={() => downloadText(exportFilename('website-report', 'html'), shareHtml('Lead Agent website report', analyserShareSummary(report)), 'text/html')}>Download shareable report</Button>
           </> : null}
         </div>
       </Card>
@@ -231,8 +286,9 @@ export default function AnalyserPage() {
           <Card>
             <h2 className="font-semibold">Side-by-side</h2>
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead><tr><th className="py-1 pr-3">Category</th><th className="py-1 pr-3">You</th><th className="py-1">Competitor</th></tr></thead>
+              <table className="w-full min-w-[28rem] text-left text-sm">
+                <caption className="sr-only">Website score comparison by category</caption>
+                <thead><tr><th scope="col" className="py-1 pr-3">Category</th><th scope="col" className="py-1 pr-3">You</th><th scope="col" className="py-1">Competitor</th></tr></thead>
                 <tbody>
                   <tr className="border-t border-navy-700 font-semibold">
                     <td className="py-1 pr-3">Overall</td><td className="py-1 pr-3">{report.score ?? '—'}</td><td className="py-1">{competitor.score ?? '—'}</td>
@@ -260,16 +316,23 @@ export default function AnalyserPage() {
           {watch.length ? (
             <ul className="mt-2 space-y-1 text-sm text-mist-300">
               {watch.map((w) => (
-                <li key={w.url}>{w.url} — score {w.score ?? '—'}/100 on {new Date(w.at).toLocaleDateString()}.
+                <li key={w.url}>{w.url} — score {w.score ?? '—'}/100 on {formatDate(w.at)}.
                   Re-analyse to compare; changes are checklist changes, not ranking promises.</li>
               ))}
             </ul>
           ) : <p className="mt-1 text-sm text-mist-400">No competitors watched yet. Analyse with a competitor URL, then press Watch.</p>}
+          <h2 className="mt-4 font-semibold">Score tracking over time</h2>
+          <ul className="mt-2 space-y-1 text-sm text-mist-300">
+            {[...new Set(saved.map((x) => x.url))].slice(0, 5).map((u) => {
+              const rows = saved.filter((x) => x.url === u).slice().reverse();
+              return <li key={u} className="break-all">{u}: {rows.map((x) => `${formatDate(x.created_at)} — ${x.score ?? '—'}/100`).join(' → ')}</li>;
+            })}
+          </ul>
           <h2 className="mt-4 font-semibold">Saved reports in this workspace</h2>
           <ul className="mt-2 space-y-2 text-sm">
             {saved.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-navy-700 p-3">
-                <span className="break-all">{s.url} · score {s.score ?? '—'} · {new Date(s.created_at).toLocaleString()}</span>
+                <span className="break-all">{s.url} · score {s.score ?? '—'} · {formatDateTime(s.created_at)}</span>
                 <Button variant="ghost" onClick={() => { setReport(s.report); setCompetitor(null); }}>Open</Button>
               </li>
             ))}

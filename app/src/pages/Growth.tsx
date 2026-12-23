@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatNumber, plural } from '../lib/format';
+import { growthShareSummary, shareHtml } from '../lib/shareReport';
+import { downloadText, exportFilename } from '../lib/s4';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Spinner } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -67,7 +70,7 @@ export default function GrowthPage() {
   if (businesses.length === 0) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold">Growth — get real users</h1>
+        <h1 className="text-2xl font-bold">Growth</h1>
         <EmptyState title="Add a business first"
           body="Targets, campaigns and launch drafts are per business. Add one in Settings, then set your user, company and money target here." />
         <Link to="/settings" className="font-semibold text-teal-glow hover:underline">Go to Settings →</Link>
@@ -101,7 +104,7 @@ export default function GrowthPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">Growth — get real users</h1>
+        <h1 className="text-2xl font-bold">Growth</h1>
         <p className="mt-1 text-sm text-mist-300">
           Set a target, run campaigns where users already gather (DevHunt, Product Hunt,
           Show HN…), work a daily action list, and record every conversion so you can see
@@ -142,23 +145,27 @@ export default function GrowthPage() {
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-sm">Target individual users
-            <input type="number" min={0} value={t.users || ''} placeholder="You set this" onChange={(e) => setTarget({ users: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.users || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ users: num(e.target.value) })} /></label>
           <label className="text-sm">Target companies
-            <input type="number" min={0} value={t.companies || ''} placeholder="You set this" onChange={(e) => setTarget({ companies: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.companies || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ companies: num(e.target.value) })} /></label>
           <label className="text-sm">Money target
-            <input type="number" min={0} value={t.revenue || ''} placeholder="You set this" onChange={(e) => setTarget({ revenue: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.revenue || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ revenue: num(e.target.value) })} /></label>
           <label className="text-sm">Currency
-            <input value={t.currency} placeholder="You set this" onChange={(e) => setTarget({ currency: e.target.value.toUpperCase().slice(0, 3) })} /></label>
+            <input value={t.currency} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ currency: e.target.value.toUpperCase().slice(0, 3) })} /></label>
           <label className="text-sm">Deadline
             <input type="date" value={t.deadline} onChange={(e) => setTarget({ deadline: e.target.value })} /></label>
           <label className="text-sm">Users so far (manual count)
-            <input type="number" min={0} value={t.manualUsers || ''} placeholder="You set this" onChange={(e) => setTarget({ manualUsers: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.manualUsers || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ manualUsers: num(e.target.value) })} /></label>
           <label className="text-sm">Companies so far (manual)
-            <input type="number" min={0} value={t.manualCompanies || ''} placeholder="You set this" onChange={(e) => setTarget({ manualCompanies: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.manualCompanies || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ manualCompanies: num(e.target.value) })} /></label>
           <label className="text-sm">Revenue so far (manual)
-            <input type="number" min={0} value={t.manualRevenue || ''} placeholder="You set this" onChange={(e) => setTarget({ manualRevenue: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.manualRevenue || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ manualRevenue: num(e.target.value) })} /></label>
         </div>
-        <Button className="mt-4" onClick={() => void save(draft, 'Target saved.')}>Save target</Button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button onClick={() => void save(draft, 'Target saved.')}>Save target</Button>
+          <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(growthShareSummary({ business: biz.name, users: progress.users, companies: progress.companies, revenue: progress.revenue, currency: savedT.currency })); setNotice('Growth share summary copied. No leads or contact details included.'); }}>Copy share summary</Button>
+          <Button variant="ghost" onClick={() => downloadText(exportFilename('growth-report', 'html'), shareHtml('Lead Agent growth report', growthShareSummary({ business: biz.name, users: progress.users, companies: progress.companies, revenue: progress.revenue, currency: savedT.currency })), 'text/html')}>Download shareable report</Button>
+        </div>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           {[
@@ -171,12 +178,12 @@ export default function GrowthPage() {
           ].map((row) => (
             <div key={row.label} className="rounded-xl border border-navy-700 p-3">
               <p className="text-sm font-semibold">{row.label}</p>
-              <p className="mt-1 text-2xl font-bold">{row.have}<span className="text-sm text-mist-400"> / {row.target || 'no target'}</span></p>
-              <div className="mt-2 h-2 rounded-full bg-navy-700">
+              <p className="mt-1 text-2xl font-bold">{formatNumber(row.have)}<span className="text-sm text-mist-400"> / {row.target ? formatNumber(row.target) : 'no target'}</span></p>
+              <div className="mt-2 h-2 rounded-full bg-navy-700" role="progressbar" aria-label={`${row.label} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.pct}>
                 <div className="h-2 rounded-full bg-teal-500" style={{ width: `${row.pct}%` }} />
               </div>
               <p className="mt-1 text-xs text-mist-400">
-                {row.target ? `${row.pct}% · ${row.gap} to go` : 'No target set yet — you set it above and save'}
+                {row.target ? `${row.pct}% · ${formatNumber(row.gap)} to go` : 'No target set yet — you set it above and save'}
                 {row.pace ? ` · ${row.pace}` : ''}
               </p>
             </div>
@@ -184,8 +191,8 @@ export default function GrowthPage() {
         </div>
         <p className="mt-3 text-sm text-mist-300">
           {progress.daysLeft === null ? 'No deadline set — add one to get a daily pace.'
-            : progress.overdue ? `Deadline passed ${Math.abs(progress.daysLeft)} day(s) ago — set a new one and keep going.`
-            : `${progress.daysLeft} day(s) left to hit the target.`}
+            : progress.overdue ? `Deadline passed ${plural(Math.abs(progress.daysLeft), 'day')} ago — set a new one and keep going.`
+            : `${plural(progress.daysLeft, 'day')} left to hit the target.`}
         </p>
       </Card>
 
@@ -196,7 +203,7 @@ export default function GrowthPage() {
             {funnel.map((f) => (
               <li key={f.stage} className="flex items-center justify-between rounded-lg border border-navy-700 px-3 py-2">
                 <span>{LEAD_STAGES.find((s) => s.value === f.stage)?.label}</span>
-                <strong>{f.count}</strong>
+                <strong>{formatNumber(f.count)}</strong>
               </li>
             ))}
           </ul>
@@ -214,7 +221,7 @@ export default function GrowthPage() {
               {roi.slice(0, 8).map((r) => (
                 <li key={r.source} className="rounded-lg border border-navy-700 px-3 py-2">
                   <strong>{r.source}</strong>
-                  <span className="text-mist-300"> · {r.leads} leads · {r.customers} customers · {r.revenue}{savedT.currency ? ` ${savedT.currency}` : ''} recorded</span>
+                  <span className="text-mist-300"> · {plural(r.leads, 'lead')} · {plural(r.customers, 'customer')} · {formatNumber(r.revenue)}{savedT.currency ? ` ${savedT.currency}` : ''} recorded</span>
                 </li>
               ))}
             </ul>

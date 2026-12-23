@@ -15,7 +15,7 @@ function AuthLayout({ title, children }: { title: string; children: React.ReactN
         </Card>
         <p className="mt-4 text-center text-xs text-mist-400">
           Lead Agent finds customers, grants and partners from public sources —
-          every lead backed by evidence. In development / early access.
+          every lead backed by evidence you can inspect.
         </p>
       </div>
     </div>

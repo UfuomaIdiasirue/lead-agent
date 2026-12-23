@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatDateTime } from '../lib/format';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, EmptyState, ErrorNote, Spinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -288,7 +289,7 @@ export default function OutreachPage() {
                       {STATUS_LABELS[draft.status]}
                     </span>
                     <span className="text-xs text-mist-400">
-                      {draft.channel.replaceAll('_', ' ')} · {new Date(draft.created_at).toLocaleString()}
+                      {draft.channel.replaceAll('_', ' ')} · {formatDateTime(draft.created_at)}
                     </span>
                   </div>
                   {draft.channel === 'email' ? (

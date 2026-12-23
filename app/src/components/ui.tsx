@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { cloneElement, isValidElement, useId, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 
 export function Logo() {
   return (
@@ -20,7 +20,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'ghost' | 'danger';
 };
 
-export function Button({ variant = 'primary', className = '', ...props }: ButtonProps) {
+export function Button({ variant = 'primary', className = '', type = 'button', ...props }: ButtonProps) {
   const styles = {
     primary:
       'bg-teal-500 text-navy-950 hover:bg-teal-glow font-semibold disabled:opacity-50',
@@ -31,7 +31,8 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
   }[variant];
   return (
     <button
-      className={`rounded-lg px-4 py-2 text-sm transition disabled:cursor-not-allowed ${styles} ${className}`}
+      type={type}
+      className={`inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-glow focus-visible:ring-offset-2 focus-visible:ring-offset-navy-950 disabled:cursor-not-allowed ${styles} ${className}`}
       {...props}
     />
   );
@@ -48,7 +49,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 export function ErrorNote({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-lg border border-red-900 bg-red-950/50 px-3 py-2 text-sm text-red-200">
+    <p role="alert" className="rounded-lg border border-red-800 bg-red-950/50 px-3 py-2 text-sm text-red-200">
       {message}
     </p>
   );
@@ -64,7 +65,7 @@ export function EmptyState({ title, body }: { title: string; body: string }) {
 }
 
 export function Spinner({ label = 'Loading…' }: { label?: string }) {
-  return <p className="py-10 text-center text-sm text-mist-400">{label}</p>;
+  return <p role="status" aria-live="polite" className="py-10 text-center text-sm text-mist-300">{label}</p>;
 }
 
 export function Field({
@@ -74,11 +75,19 @@ export function Field({
   hint?: string;
   children: ReactNode;
 }) {
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
+  const control = isValidElement(children)
+    ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+        id: (children.props as Record<string, unknown>).id ?? id,
+        'aria-describedby': hintId,
+      })
+    : children;
   return (
     <div>
-      <label>{label}</label>
-      {children}
-      {hint ? <p className="mt-1 text-xs text-mist-400">{hint}</p> : null}
+      <label htmlFor={id}>{label}</label>
+      {control}
+      {hint ? <p id={hintId} className="mt-1 text-xs text-mist-400">{hint}</p> : null}
     </div>
   );
 }

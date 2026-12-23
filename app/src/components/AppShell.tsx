@@ -7,13 +7,14 @@ import { Button, Card, Logo } from './ui';
 
 const NAV = [
   { to: '/', label: 'Dashboard', end: true },
-  { to: '/leads', label: 'Leads board', end: false },
+  { to: '/leads', label: 'Leads', end: false },
   { to: '/searches', label: 'Searches', end: false },
   { to: '/grants', label: 'Grant Radar', end: false },
   { to: '/opportunities', label: 'Opportunity Radar', end: false },
   { to: '/outreach', label: 'Outreach drafts', end: false },
   { to: '/analyser', label: 'Website analyser', end: false },
-  { to: '/growth', label: 'Growth — get users', end: false },
+  { to: '/growth', label: 'Growth', end: false },
+  { to: '/pricing', label: 'Pricing', end: false },
   { to: '/settings', label: 'Settings', end: false },
 ];
 
@@ -30,6 +31,7 @@ export default function AppShell() {
 
   return (
     <div className="min-h-screen lg:flex">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-teal-500 focus:px-4 focus:py-2 focus:font-semibold focus:text-navy-950">Skip to main content</a>
       <aside className="border-b border-navy-700 bg-navy-900/60 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between px-4 py-4">
           <Logo />
@@ -53,7 +55,7 @@ export default function AppShell() {
             </span>
             <button
               type="button"
-              className="text-xs font-semibold text-teal-glow hover:underline"
+              className="min-h-8 rounded px-1 text-xs font-semibold text-teal-glow hover:underline" aria-expanded={showNewWorkspace}
               onClick={() => setShowNewWorkspace((v) => !v)}
             >
               + New workspace
@@ -105,7 +107,7 @@ export default function AppShell() {
           <span className="truncate text-sm text-mist-300">{user?.email}</span>
           <Button variant="ghost" onClick={handleSignOut}>Log out</Button>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-6">
+        <main id="main-content" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
           <Outlet />
         </main>
       </div>

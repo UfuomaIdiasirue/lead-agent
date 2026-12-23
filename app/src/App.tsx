@@ -1,5 +1,5 @@
-import { Suspense, lazy, type ReactNode } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Suspense, lazy, useEffect, type ReactNode } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppShell from './components/AppShell';
 import { Spinner } from './components/ui';
 import { useAuth } from './context/AuthContext';
@@ -16,11 +16,12 @@ const OutreachPage = lazy(() => import('./pages/Outreach'));
 const AnalyserPage = lazy(() => import('./pages/Analyser'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const GrowthPage = lazy(() => import('./pages/Growth'));
+const PricingPage = lazy(() => import('./pages/Pricing'));
 
 /** Skeleton while a lazy route chunk loads (fast first paint). */
 function PageSkeleton() {
   return (
-    <div className="space-y-4" aria-label="Loading page">
+    <div className="space-y-4" role="status" aria-label="Loading page">
       <div className="h-8 w-56 animate-pulse rounded-lg bg-navy-800" />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
@@ -48,7 +49,17 @@ function RequireWorkspace({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+const TITLES: Record<string, string> = {
+  '/': 'Dashboard', '/leads': 'Leads', '/searches': 'Searches', '/grants': 'Grant Radar',
+  '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
+  '/growth': 'Growth', '/pricing': 'Pricing and early access', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
+  '/onboarding': 'Create your workspace', '/onboarding/business': 'Add your business',
+};
 export default function App() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = `${TITLES[pathname] ?? 'Lead Agent'} · Lead Agent`;
+  }, [pathname]);
   if (!isSupabaseConfigured) return <SetupNeededPage />;
 
   return (
@@ -90,6 +101,7 @@ export default function App() {
         <Route path="/outreach" element={<Suspense fallback={<PageSkeleton />}><OutreachPage /></Suspense>} />
         <Route path="/analyser" element={<Suspense fallback={<PageSkeleton />}><AnalyserPage /></Suspense>} />
         <Route path="/growth" element={<Suspense fallback={<PageSkeleton />}><GrowthPage /></Suspense>} />
+        <Route path="/pricing" element={<Suspense fallback={<PageSkeleton />}><PricingPage /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}><SettingsPage /></Suspense>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

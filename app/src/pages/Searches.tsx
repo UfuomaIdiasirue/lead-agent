@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { formatDateTime } from '../lib/format';
 import { errorMessage } from '../lib/errors';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
@@ -526,9 +527,9 @@ export default function SearchesPage() {
                   {savedPlan?.geography ? ` · ${savedPlan.geography}` : ''}
                   {savedPlan?.sources?.length ? ` · ${savedPlan.sources.length} sources` : ''}
                   {s.last_run_at
-                    ? ` · last run ${new Date(s.last_run_at).toLocaleString()}`
+                    ? ` · last run ${formatDateTime(s.last_run_at)}`
                     : ' · not run yet'}
-                  {due && !dueNow ? ` · next due ${due.toLocaleString()}` : ''}
+                  {due && !dueNow ? ` · next due ${formatDateTime(due)}` : ''}
                   {dueNow ? ' · next due: now' : ''}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">

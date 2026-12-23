@@ -31,3 +31,16 @@ textarea {
 label {
   @apply mb-1 block text-sm font-medium text-mist-200;
 }
+
+html { scroll-behavior: smooth; }
+body { line-height: 1.55; }
+::selection { background: #134e4a; color: #e8f4f2; }
+:focus-visible { outline: 2px solid #2dd4bf; outline-offset: 2px; }
+a, button { -webkit-tap-highlight-color: transparent; }
+@media (max-width: 640px) {
+  input, select, textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
