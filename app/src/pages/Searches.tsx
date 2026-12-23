@@ -16,6 +16,7 @@ import {
   ServerUnavailableError, runServerDiscovery, type ServerSourceKey,
 } from '../lib/serverDiscovery';
 import { cleanInline } from '../lib/markdown';
+import { AD_AND_NEWS_SOURCES, REVIEW_PLATFORMS, adNewsQueries, reviewQueries } from '../lib/discoveryAngles';
 
 export default function SearchesPage() {
   const { current, businesses } = useWorkspace();
@@ -38,8 +39,17 @@ export default function SearchesPage() {
   const [editingPaused, setEditingPaused] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [engine, setEngine] = useState<'browser' | 'server'>('browser');
-  const [serverSources, setServerSources] = useState<ServerSourceKey[]>(['brave', 'exa']);
+  const [serverSources, setServerSources] = useState<ServerSourceKey[]>(['exa-mcp', 'exa']);
   const [recency, setRecency] = useState<RecencyWindow>('any');
+  const [reviewPlatforms, setReviewPlatforms] = useState<string[]>(['g2', 'capterra', 'trustpilot', 'producthunt', 'alternativeto', 'saashub']);
+  const [adSources, setAdSources] = useState<string[]>(['meta-ads', 'google-ads', 'newspapers', 'campus-news', 'jiji']);
+  function useAngleSearch(goalText: string, queries: string[], angleMode: SearchMode) {
+    setEditingId(null); setGoal(goalText); setMode(angleMode);
+    setEditedQueries(queries.join('\n')); setEngine('server');
+    setServerSources(['exa-mcp', 'exa']);
+    setNotice('Angle search filled in with site: queries. Press Save and run — it uses Exa MCP server search (key optional, free rate limit; redeploy the discover function if status says not ready). Results link back to the public page with evidence and date when available.');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   const business = businesses.find((b) => b.id === businessId) ?? businesses[0] ?? null;
 
@@ -82,7 +92,7 @@ export default function SearchesPage() {
     try {
       if (engine === 'server') {
         try {
-          setProgress((prev) => [...prev, 'Running server search (Brave/Exa/Reddit)…']);
+          setProgress((prev) => [...prev, 'Running server search (Brave/Exa/Exa MCP/Reddit)…']);
           const result = await runServerDiscovery({
             workspaceId: current.id, businessId: search.business_id,
             searchId: search.id, mode: search.mode,
@@ -298,7 +308,7 @@ export default function SearchesPage() {
           <ul className="mt-2 space-y-1 text-xs text-mist-400">
             {Object.entries(summary.perSource).map(([key, s]) => (
               <li key={key}>
-                {SOURCES.find((x) => x.key === key)?.label ?? ({ brave: 'Brave Search', exa: 'Exa', reddit: 'Reddit' } as Record<string, string>)[key] ?? key}: {s.found} found
+                {SOURCES.find((x) => x.key === key)?.label ?? ({ brave: 'Brave Search', exa: 'Exa API', 'exa-mcp': 'Exa MCP', reddit: 'Reddit' } as Record<string, string>)[key] ?? key}: {s.found} found
                 {s.error ? ` — failed (${s.error}); other sources still ran` : ''}
               </li>
             ))}
@@ -326,9 +336,29 @@ export default function SearchesPage() {
           Like checking G2 bad reviews: find people publicly unhappy with a competitor,
           switching away, or asking for alternatives — then approach them with an
           evidence-based draft (you approve and send; nothing auto-sends).
-          G2/Capterra block scraping and Trustpilot/Product Hunt need API keys, so today
-          this mines public complaints on Hacker News, GitHub, Bluesky, Lemmy and Mastodon.
+          Review platforms are searched through public indexed pages with Exa MCP
+          site: queries — G2, Capterra, Trustpilot, Product Hunt, Software Advice,
+          GetApp, SourceForge, AlternativeTo and SaaSHub. Blocked sites are never
+          scraped; direct APIs that need keys stay labelled in the registry.
+          Public complaints on Hacker News, GitHub, Bluesky, Lemmy and Mastodon also work.
         </p>
+        <fieldset className="mt-3">
+          <legend className="text-sm font-medium">Review platforms to search</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {REVIEW_PLATFORMS.map((platform) => (
+              <label key={platform.key} className="flex items-center gap-1 rounded-full border border-navy-600 px-2 py-1 text-xs" title={platform.note}>
+                <input type="checkbox" className="w-auto" checked={reviewPlatforms.includes(platform.key)}
+                  onChange={(e) => setReviewPlatforms(e.target.checked ? [...reviewPlatforms, platform.key] : reviewPlatforms.filter((k) => k !== platform.key))} />
+                {platform.label}
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-mist-400">
+            Direct: {REVIEW_PLATFORMS.map((platform) => (
+              <span key={platform.key}><a className="text-teal-glow hover:underline" href={platform.url} target="_blank" rel="noreferrer">{platform.label}</a>{' · '}</span>
+            ))}
+          </p>
+        </fieldset>
         {business?.competitors?.length ? (
           <ul className="mt-3 space-y-2">
             {business.competitors.map((comp) => (
@@ -342,6 +372,13 @@ export default function SearchesPage() {
                   onClick={() => void saveSuggestion({ goal: `users unhappy with ${comp} bad reviews switching`, mode: 'competitor_reviews', group: 'Competitor reviews', geography, why: '', sources: ['hn_algolia', 'github', 'bluesky', 'lemmy', 'mastodon'] }, true)}>
                   Run now
                 </Button>
+                <Button type="button" variant="ghost" className="px-2 py-1 text-xs" disabled={runningId !== null || reviewPlatforms.length === 0}
+                  onClick={() => useAngleSearch(
+                    `users unhappy with ${comp} bad reviews on review platforms`,
+                    reviewQueries(comp, REVIEW_PLATFORMS.filter((x) => reviewPlatforms.includes(x.key))),
+                    'competitor_reviews')}>
+                  Search review platforms
+                </Button>
               </li>
             ))}
           </ul>
@@ -351,6 +388,50 @@ export default function SearchesPage() {
             (comma separated), then come back here.
           </p>
         )}
+      </Card>
+      <Card className="border-teal-900">
+        <h2 className="font-semibold text-teal-glow">Ads, newspapers and campus media</h2>
+        <p className="mt-1 text-sm text-mist-300">
+          Find who is already advertising or being covered: Meta Ad Library, Google Ads
+          Transparency, TikTok Creative Center, local newspapers and classifieds,
+          campus newspapers and student unions. Searched through public indexed pages
+          with Exa MCP site: queries, evidence link and date when available.
+          Craigslist stays blocked and is never scraped.
+        </p>
+        <fieldset className="mt-3">
+          <legend className="text-sm font-medium">Ad and news sources</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {AD_AND_NEWS_SOURCES.map((source) => (
+              <label key={source.key} className="flex items-center gap-1 rounded-full border border-navy-600 px-2 py-1 text-xs" title={source.note}>
+                <input type="checkbox" className="w-auto" disabled={source.key === 'craigslist'}
+                  checked={adSources.includes(source.key)}
+                  onChange={(e) => setAdSources(e.target.checked ? [...adSources, source.key] : adSources.filter((k) => k !== source.key))} />
+                {source.label}{source.key === 'craigslist' ? ' (blocked)' : ''}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button type="button" disabled={adSources.length === 0}
+            onClick={() => useAngleSearch(
+              `organisations advertising or covered for ${business?.keywords?.slice(0, 2).join(' ') || 'our offer'}${geography ? ` in ${geography}` : ''}`,
+              adNewsQueries(business?.keywords?.slice(0, 3).join(' ') || goal || 'our offer', geography, AD_AND_NEWS_SOURCES.filter((x) => adSources.includes(x.key))),
+              'customers')}>
+            Search ads and newspapers
+          </Button>
+          <Button type="button" variant="ghost"
+            onClick={() => useAngleSearch(
+              `universities colleges schools student unions that could use ${business?.keywords?.slice(0, 2).join(' ') || 'our offer'}${geography ? ` in ${geography}` : ''}`,
+              [`university college school student union ${business?.keywords?.slice(0, 3).join(' ') || ''} ${geography}`.trim(),
+               `campus newspaper student society ${business?.keywords?.slice(0, 3).join(' ') || ''} ${geography}`.trim()],
+              'campus_customers')}>
+            Search colleges and campus media
+          </Button>
+        </div>
+        <p className="mt-2 text-xs text-mist-400">
+          Modes already in the Mode dropdown below: Universities and schools, Communities,
+          Grant-givers, Bids / tenders, Campus customers / users.
+        </p>
       </Card>
       <Card>
         <h2 className="mb-3 font-semibold">{editingId ? 'Edit saved search' : 'New search'}</h2>
