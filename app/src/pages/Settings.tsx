@@ -12,7 +12,7 @@ import RichText from '../components/RichText';
 
 export default function SettingsPage() {
   const { user } = useAuth();
-  const { current, businesses, refresh } = useWorkspace();
+  const { current, businesses, refresh, addBusiness } = useWorkspace();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -196,9 +196,10 @@ export default function SettingsPage() {
           <div className="mt-4">
             <CreateBusinessForm
               workspaceId={current.id}
-              onCreated={async () => {
+              onCreated={async (b) => {
                 setShowAddBusiness(false);
-                await refresh();
+                addBusiness(b);
+                await refresh(current.id);
               }}
             />
           </div>

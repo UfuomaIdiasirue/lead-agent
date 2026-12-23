@@ -49,8 +49,11 @@ export function generateDraft(input: DraftInput): { subject: string | null; body
     ? 'If this is not relevant, just reply “no thanks” and I will not follow up.'
     : 'If not relevant, no worries — I will not follow up.';
 
+  const complaint = /unhappy|switching from|alternative to|frustrated|bad review|hate|terrible|awful|disappointed/i.test(quote);
   const saw = quote
-    ? `I saw this publicly: “${quote}”`
+    ? complaint
+      ? `I saw your public post about being unhappy with your current tool: “${quote}” — sorry it has been frustrating.`
+      : `I saw this publicly: “${quote}”`
     : `I came across ${clean(input.leadName) || 'your work'} publicly.`;
   const about = desc
     ? `I am ${sender} from ${business}. ${desc}`

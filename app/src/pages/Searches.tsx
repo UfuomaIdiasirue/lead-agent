@@ -3,7 +3,7 @@ import { errorMessage } from '../lib/errors';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { PLANNED_SOURCES, SOURCES, planQueries, type SearchPlan, type SourceKey } from '../lib/discovery';
+import { PLANNED_SOURCES, RECENCY_OPTIONS, SOURCES, planQueries, type RecencyWindow, type SearchPlan, type SourceKey } from '../lib/discovery';
 import { runDiscovery, type RunSummary } from '../lib/runDiscovery';
 import { requireSupabase } from '../lib/supabase';
 import { DB_MODE, SEARCH_MODES, type Search, type SearchMode } from '../lib/types';
@@ -38,6 +38,7 @@ export default function SearchesPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [engine, setEngine] = useState<'browser' | 'server'>('browser');
   const [serverSources, setServerSources] = useState<ServerSourceKey[]>(['brave', 'exa']);
+  const [recency, setRecency] = useState<RecencyWindow>('any');
 
   const business = businesses.find((b) => b.id === businessId) ?? businesses[0] ?? null;
 
@@ -47,13 +48,14 @@ export default function SearchesPage() {
       goal, mode, geography,
       businessKeywords: business?.keywords ?? [],
       sources: selectedSources,
+      recency,
     });
     if (editedQueries !== null) {
       base.queries = editedQueries.split('\n').map((q) => q.trim()).filter(Boolean).slice(0, 6);
     }
     base.saved = { name: name.trim() || undefined, paused: editingPaused };
     return base;
-  }, [goal, mode, geography, business, selectedSources, editedQueries, name, editingPaused]);
+  }, [goal, mode, geography, business, selectedSources, editedQueries, name, editingPaused, recency]);
 
   const load = useCallback(async () => {
     if (!current) return;
@@ -135,14 +137,31 @@ export default function SearchesPage() {
       return;
     }
     const saved = data as Search;
-    setEditingId(saved.id);
+    // Read-back verification: only claim "saved" if the row reads back.
+    const { data: check, error: checkErr } = await db
+      .from('searches').select('id').eq('id', saved.id).maybeSingle();
+    if (checkErr || !check) {
+      setError(
+        `Search save could not be verified (${checkErr?.message ?? 'row not visible'}). ` +
+        'It may not have saved — reload to check before relying on it.',
+      );
+      setProgress([]);
+      return;
+    }
+    // Show it immediately and leave edit mode: the next Save creates a NEW
+    // search instead of silently overwriting this one (the old bug).
+    setSearches((prev) => [saved, ...prev.filter((x) => x.id !== saved.id)]);
+    setEditingId(null);
+    setEditingPaused(false);
     if (run) {
       await execute(saved, plan);
+      setNotice(`Saved and ran “${searchName(saved)}” — it is in Saved searches below and survives reload.`);
     } else {
       setProgress([]);
       setNotice(
-        `Saved “${searchName(saved)}”${schedule === 'off' ? '' : ` on a ${schedule} schedule`}. ` +
-        'Schedules flag due searches in-app only — no email, push or background run yet; press Run now when due.',
+        `Saved “${searchName(saved)}”${schedule === 'off' ? '' : ` on a ${schedule} schedule`} — verified in the database, survives reload. ` +
+        'The form is now a new search; use Edit on a saved search to change it. ' +
+        'Schedules flag due searches in-app only — press Run now when due.',
       );
       await load();
     }
@@ -157,7 +176,8 @@ export default function SearchesPage() {
     const saved = search.plan as unknown as SearchPlan;
     setEditingId(search.id);
     setGoal(search.goal_text);
-    setMode(search.mode);
+    setMode(((saved as unknown as { mode?: SearchMode })?.mode) || search.mode);
+    setRecency(saved?.recency ?? 'any');
     setGeography(saved?.geography ?? '');
     setBusinessId(search.business_id ?? '');
     setSelectedSources(saved?.sources?.length ? saved.sources : SOURCES.map((x) => x.key));
@@ -171,7 +191,7 @@ export default function SearchesPage() {
 
   function newSearch() {
     setEditingId(null); setGoal(''); setName(''); setSchedule('off');
-    setGeography(''); setEditedQueries(null); setEditingPaused(false); setNotice(null);
+    setGeography(''); setEditedQueries(null); setEditingPaused(false); setNotice(null); setRecency('any');
   }
 
   async function togglePause(search: Search) {
@@ -219,7 +239,7 @@ export default function SearchesPage() {
     if (!current) return;
     const runPlan = planQueries({
       goal: s.goal, mode: s.mode, geography: s.geography,
-      businessKeywords: business?.keywords ?? [], sources: selectedSources,
+      businessKeywords: business?.keywords ?? [], sources: selectedSources, recency,
     });
     if (runPlan.tooVague) { useSuggestion(s); return; }
     const { data, error: saveErr } = await requireSupabase().from('searches').insert({
@@ -228,8 +248,9 @@ export default function SearchesPage() {
       status: 'draft', plan: runPlan as unknown as Record<string, unknown>,
     }).select('*').single();
     if (saveErr || !data) { setError(`Could not save suggested search: ${saveErr?.message ?? 'unknown'}`); return; }
+    setSearches((prev) => [data as Search, ...prev.filter((x) => x.id !== (data as Search).id)]);
     if (run) await execute(data as Search, runPlan);
-    else { setNotice(`Saved suggested search “${s.goal}”.`); await load(); }
+    else { setNotice(`Saved suggested search “${s.goal}” — verified, survives reload.`); await load(); }
   }
 
   return (
@@ -260,6 +281,12 @@ export default function SearchesPage() {
             {summary.kept === 0
               ? ' No matches this time — next action: make the goal sharper (audience + problem + place), check business keywords, or turn more sources on.'
               : ' See them on the leads board, best score first.'}
+            {summary.droppedOld > 0
+              ? ` ${summary.droppedOld} older posts were hidden by your date filter.`
+              : ''}
+            {summary.oldKept > 0
+              ? ` ${summary.oldKept} kept lead(s) have old evidence (labelled with year, ranked lower) — newer results come first.`
+              : ''}
             {summary.weakLeads > 0
               ? ` ${summary.weakLeads} are weak matches (labelled in their evidence) — strong matches were scarce.`
               : ''}
@@ -291,6 +318,39 @@ export default function SearchesPage() {
         onSave={(s) => void saveSuggestion(s, false)}
         onRun={(s) => void saveSuggestion(s, true)}
       />
+
+      <Card className="border-teal-900">
+        <h2 className="font-semibold text-teal-glow">Competitor reviews — find unhappy users</h2>
+        <p className="mt-1 text-sm text-mist-300">
+          Like checking G2 bad reviews: find people publicly unhappy with a competitor,
+          switching away, or asking for alternatives — then approach them with an
+          evidence-based draft (you approve and send; nothing auto-sends).
+          G2/Capterra block scraping and Trustpilot/Product Hunt need API keys, so today
+          this mines public complaints on Hacker News, GitHub, Bluesky, Lemmy and Mastodon.
+        </p>
+        {business?.competitors?.length ? (
+          <ul className="mt-3 space-y-2">
+            {business.competitors.map((comp) => (
+              <li key={comp} className="flex flex-wrap items-center gap-2 text-sm">
+                <strong>{comp}</strong>
+                <Button type="button" variant="ghost" className="px-2 py-1 text-xs" disabled={runningId !== null}
+                  onClick={() => useSuggestion({ goal: `users unhappy with ${comp} bad reviews switching`, mode: 'competitor_reviews', group: 'Competitor reviews', geography, why: '', sources: ['hn_algolia', 'github', 'bluesky', 'lemmy', 'mastodon'] })}>
+                  Use search
+                </Button>
+                <Button type="button" className="px-2 py-1 text-xs" disabled={runningId !== null}
+                  onClick={() => void saveSuggestion({ goal: `users unhappy with ${comp} bad reviews switching`, mode: 'competitor_reviews', group: 'Competitor reviews', geography, why: '', sources: ['hn_algolia', 'github', 'bluesky', 'lemmy', 'mastodon'] }, true)}>
+                  Run now
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-amber-200">
+            Add competitors first: <Link to="/settings" className="font-semibold underline">Settings → Add business → Competitors</Link>{' '}
+            (comma separated), then come back here.
+          </p>
+        )}
+      </Card>
       <Card>
         <h2 className="mb-3 font-semibold">{editingId ? 'Edit saved search' : 'New search'}</h2>
         <form onSubmit={saveAndRun} className="space-y-4">
@@ -318,7 +378,12 @@ export default function SearchesPage() {
               </select>
             </Field>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Date" hint="Default: any date, newer first. Old results stay, labelled with their year and ranked lower. Pick a window to hide older posts.">
+              <select value={recency} onChange={(e) => setRecency(e.target.value as RecencyWindow)}>
+                {RECENCY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </Field>
             <Field label="Mode">
               <select value={mode} onChange={(e) => setMode(e.target.value as SearchMode)}>
                 {SEARCH_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}

@@ -55,6 +55,7 @@ export function parseRunSummary(data: unknown): RunSummary | null {
     found: num(s.found), kept: num(s.kept),
     newLeads: num(s.newLeads), updatedLeads: num(s.updatedLeads),
     saveErrors: num(s.saveErrors), weakLeads: num(s.weakLeads),
+    droppedOld: num(s.droppedOld), oldKept: num(s.oldKept),
     firstSaveError: typeof s.firstSaveError === 'string' ? s.firstSaveError : null,
     perSource,
   };

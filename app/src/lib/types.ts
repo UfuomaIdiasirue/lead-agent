@@ -110,7 +110,7 @@ export interface Lead {
 export type SearchMode =
   | 'customers' | 'users' | 'sellers' | 'partners' | 'conversations'
   | 'emerging' | 'grants' | 'universities' | 'communities'
-  | 'grant_givers' | 'bids_tenders' | 'campus_customers';
+  | 'grant_givers' | 'bids_tenders' | 'campus_customers' | 'competitor_reviews';
 
 /** DB searches.mode check constraint predates audience modes; map to a
  *  stored value, keep the real mode in plan.mode. Works without SQL. */
@@ -121,6 +121,7 @@ export const DB_MODE: Record<SearchMode, string> = {
   universities: 'partners', communities: 'users',
   grant_givers: 'grants', bids_tenders: 'grants',
   campus_customers: 'customers',
+  competitor_reviews: 'conversations',
 };
 
 export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
@@ -136,6 +137,7 @@ export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
   { value: 'grant_givers', label: 'Grant-givers (incl. universities/schools)' },
   { value: 'bids_tenders', label: 'Bids / tenders' },
   { value: 'campus_customers', label: 'Campus customers / users' },
+  { value: 'competitor_reviews', label: 'Competitor reviews — unhappy users' },
 ];
 
 export interface Search {

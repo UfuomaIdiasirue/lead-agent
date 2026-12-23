@@ -51,6 +51,10 @@ export const PLANNED_SOURCES: { label: string; status: 'key-needed' | 'planned' 
   { label: 'SAM.gov (US tenders)', status: 'key-needed', note: 'Contract opportunities API needs a SAM.gov API key. Next: key in Supabase secrets, server connector.' },
   { label: 'UNGM (UN tenders)', status: 'planned', note: 'UN procurement portal; no verified public API. Next: check official feed/API terms, never scrape logged-in.' },
   { label: 'University / school directories', status: 'planned', note: 'No single public API. Route today: Brave/Exa server search for university grant/pilot pages + curated Opportunity Radar entries.' },
+  { label: 'G2 reviews', status: 'blocked', note: 'Competitor review mining: G2 blocks automated access and its terms restrict scraping. Next: official G2 partner/API access only — never scrape. Today use Competitor reviews mode (public complaints on HN/GitHub/Bluesky/Lemmy/Mastodon).' },
+  { label: 'Capterra reviews', status: 'blocked', note: 'Competitor review mining: no public review API; automated scraping is restricted. Next: official partner/API access only. Today use Competitor reviews mode on public sources.' },
+  { label: 'Trustpilot reviews', status: 'key-needed', note: 'Competitor review mining: Trustpilot API needs a business/API key and review use is licensed. Next: key in Supabase secrets + server connector, respecting licence terms.' },
+  { label: 'Product Hunt reviews/comments', status: 'key-needed', note: 'Competitor review mining: API needs a token. Next: token in Supabase secrets + server connector.' },
   { label: 'Common Crawl', status: 'planned', note: 'Index is URL lookup, not keyword search; slow. Not a lead source for now.' },
 ];
 
@@ -69,6 +73,34 @@ export interface Candidate {
   raw?: Record<string, unknown>;
 }
 
+export type RecencyWindow = 'any' | '30d' | '90d' | '12mo';
+export const RECENCY_OPTIONS: { value: RecencyWindow; label: string }[] = [
+  { value: 'any', label: 'Any date — newer first (old labelled)' },
+  { value: '30d', label: 'Last 30 days only' },
+  { value: '90d', label: 'Last 90 days only' },
+  { value: '12mo', label: 'Last 12 months only' },
+];
+/** Cutoff for an explicit window; 'any' = no hard exclusion (default). */
+export function recencyCutoff(window: RecencyWindow | undefined, now = new Date()): Date | null {
+  const days = window === '30d' ? 30 : window === '90d' ? 90 : window === '12mo' ? 365 : null;
+  return days === null ? null : new Date(now.getTime() - days * 86_400_000);
+}
+export function evidenceAgeDays(publishedAt: string | null, now = new Date()): number | null {
+  if (!publishedAt) return null;
+  const t = new Date(publishedAt).getTime();
+  return Number.isNaN(t) ? null : Math.max(0, Math.round((now.getTime() - t) / 86_400_000));
+}
+/** Prominent date label; old evidence keeps its year, unknown stays unknown. */
+export function dateLabel(publishedAt: string | null, now = new Date()): string {
+  const days = evidenceAgeDays(publishedAt, now);
+  if (days === null || !publishedAt) return 'Date unknown';
+  const d = new Date(publishedAt);
+  const when = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  if (days <= 30) return `${when} · ${days}d ago · recent`;
+  if (days <= 365) return `${when} · ${Math.round(days / 30)}mo ago`;
+  return `${when} · OLD (${d.getFullYear()}) — lower priority`;
+}
+
 export interface SearchPlan {
   keywords: string[];
   queries: string[];
@@ -82,6 +114,8 @@ export interface SearchPlan {
   tooVague: boolean;
   /** S4 saved-search meta stored inside plan JSON (name + paused). */
   saved?: { name?: string; paused?: boolean };
+  /** Date window; default 'any' = newer ranked first, old kept + labelled. */
+  recency?: RecencyWindow;
 }
 
 const GEO_ALIASES: [RegExp, string][] = [
@@ -144,6 +178,7 @@ const INTENT_BY_MODE: Record<string, string[]> = {
   grant_givers: ['grant programme', 'funding call', 'applications open'],
   bids_tenders: ['tender', 'request for proposals', 'bid deadline'],
   campus_customers: ['students looking for', 'campus', 'university pilot'],
+  competitor_reviews: ['unhappy with', 'switching from', 'alternative to', 'bad review', 'frustrated with'],
 };
 
 /** Template query planner (plan §3.2). Visible + editable in the UI. */
@@ -153,6 +188,7 @@ export function planQueries(input: {
   businessKeywords?: string[];
   geography?: string;
   sources?: SourceKey[];
+  recency?: RecencyWindow;
 }): SearchPlan {
   const keywords = extractKeywords(input.goal, input.businessKeywords ?? []);
   const core = keywords.slice(0, 3).join(' ');
@@ -194,6 +230,7 @@ export function planQueries(input: {
     generatedAt: new Date().toISOString(),
     warnings,
     tooVague,
+    recency: input.recency ?? 'any',
   };
 }
 
@@ -276,8 +313,8 @@ export function scoreCandidate(
   let recency = 7; // unknown date = about half, labelled in UI
   if (candidate.publishedAt) {
     const days = (now.getTime() - new Date(candidate.publishedAt).getTime()) / 86_400_000;
-    recency = days <= 7 ? 15 : days <= 30 ? 12 : days <= 90 ? 8 : days <= 180 ? 4 : 0;
-    reasons.push(`Recency +${recency}: published ${Math.max(0, Math.round(days))}d ago`);
+    recency = days <= 7 ? 15 : days <= 30 ? 13 : days <= 90 ? 10 : days <= 180 ? 6 : days <= 365 ? 3 : 0;
+    reasons.push(`Recency +${recency}: published ${dateLabel(candidate.publishedAt, now)}${days > 365 ? ' — old results rank below newer ones' : ''}`);
   } else {
     reasons.push('Recency +7: date unknown');
   }
@@ -309,6 +346,7 @@ export function classify(candidate: Candidate, score: ScoreBreakdown, mode: stri
   if (mode === 'partners' || mode === 'universities' || mode === 'communities') return 'partner';
   if (mode === 'sellers') return 'seller';
   if (candidate.sourceKey === 'remote_ok') return 'potential';
+  if (mode === 'competitor_reviews') return score.intent >= 14 ? 'active_buyer' : 'high_intent';
   if (score.intent >= 25) return 'active_buyer';
   if (score.intent >= 14) return 'high_intent';
   if (score.authority > 0) return 'decision_maker';
@@ -318,24 +356,44 @@ export function classify(candidate: Candidate, score: ScoreBreakdown, mode: stri
 
 export function signalType(candidate: Candidate, score: ScoreBreakdown): string {
   if (candidate.sourceKey === 'remote_ok') return 'hiring';
+  if (/unhappy|switching from|alternative to|frustrated|bad review|hate|terrible|awful/i.test(`${candidate.title} ${candidate.quote}`)) return 'competitor_complaint';
   if (score.intent >= 25) return 'request';
   if (score.intent >= 14) return 'complaint';
   return 'mention';
 }
 
-/** In-memory dedup + relevance floor. No evidence quote = discarded. */
-export function filterCandidates(
+/** In-memory dedup + relevance floor. No evidence quote = discarded.
+ *  Default ('any'): old evidence is KEPT but ranks below newer evidence
+ *  (recency-weighted sort) and is labelled with its year. A hard date
+ *  cutoff applies only when the user explicitly picks 30d/90d/12mo. */
+export function filterCandidatesWithStats(
   candidates: Candidate[],
   plan: SearchPlan,
   now: Date = new Date(),
-): { candidate: Candidate; score: ScoreBreakdown }[] {
+): { kept: { candidate: Candidate; score: ScoreBreakdown }[]; droppedOld: number; oldKept: number } {
+  const cutoff = recencyCutoff(plan.recency, now);
+  let droppedOld = 0;
+  const inWindow = candidates.filter((c) => {
+    if (!cutoff || !c.publishedAt) return true; // unknown date: kept, labelled
+    if (new Date(c.publishedAt).getTime() >= cutoff.getTime()) return true;
+    droppedOld += 1;
+    return false;
+  });
+  const byRank = (
+    a: { candidate: Candidate; score: ScoreBreakdown },
+    b: { candidate: Candidate; score: ScoreBreakdown },
+  ) => {
+    // Recency-weighted: score first, then newest evidence, old sinks.
+    if (b.score.total !== a.score.total) return b.score.total - a.score.total;
+    const ta = a.candidate.publishedAt ? new Date(a.candidate.publishedAt).getTime() : 0;
+    const tb = b.candidate.publishedAt ? new Date(b.candidate.publishedAt).getTime() : 0;
+    return tb - ta;
+  };
   const seen = new Map<string, { candidate: Candidate; score: ScoreBreakdown }>();
-  for (const candidate of candidates) {
+  for (const candidate of inWindow) {
     if (!candidate.url || !candidate.quote.trim() || !candidate.name.trim()) continue;
     const score = scoreCandidate(candidate, plan, now);
-    if (score.relevance === 0) continue; // must actually match the goal
-    // With 3+ keywords, one generic match (e.g. "security") is noise:
-    // require at least two keyword matches in the evidence text.
+    if (score.relevance === 0) continue;
     const text = `${candidate.title} ${candidate.quote}`.toLowerCase();
     const matched = plan.keywords.filter((k) => text.includes(k.toLowerCase())).length;
     if (plan.keywords.length >= 3 && matched < 2) continue;
@@ -343,12 +401,15 @@ export function filterCandidates(
     const prev = seen.get(key);
     if (!prev || score.total > prev.score.total) seen.set(key, { candidate, score });
   }
-  const strong = [...seen.values()].sort((a, b) => b.score.total - a.score.total);
-  if (strong.length >= 10) return strong;
-  // Weak-match pass: never return silent zero when evidence exists. One
-  // keyword match is enough here, clearly labelled weak with lower trust.
+  const strong = [...seen.values()].sort(byRank);
+  const finish = (kept: { candidate: Candidate; score: ScoreBreakdown }[]) => ({
+    kept,
+    droppedOld,
+    oldKept: kept.filter((k) => (evidenceAgeDays(k.candidate.publishedAt, now) ?? 0) > 365).length,
+  });
+  if (strong.length >= 10) return finish(strong);
   const weakSeen = new Map<string, { candidate: Candidate; score: ScoreBreakdown }>();
-  for (const candidate of candidates) {
+  for (const candidate of inWindow) {
     if (!candidate.url || !candidate.quote.trim() || !candidate.name.trim()) continue;
     const key = dedupKeyFor(candidate);
     if (seen.has(key)) continue;
@@ -359,6 +420,14 @@ export function filterCandidates(
     const prev = weakSeen.get(key);
     if (!prev || score.total > prev.score.total) weakSeen.set(key, { candidate, score });
   }
-  const weak = [...weakSeen.values()].sort((a, b) => b.score.total - a.score.total);
-  return [...strong, ...weak.slice(0, Math.max(0, 20 - strong.length))];
+  const weak = [...weakSeen.values()].sort(byRank);
+  return finish([...strong, ...weak.slice(0, Math.max(0, 20 - strong.length))]);
+}
+
+export function filterCandidates(
+  candidates: Candidate[],
+  plan: SearchPlan,
+  now: Date = new Date(),
+): { candidate: Candidate; score: ScoreBreakdown }[] {
+  return filterCandidatesWithStats(candidates, plan, now).kept;
 }

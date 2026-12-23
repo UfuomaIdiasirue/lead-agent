@@ -16,7 +16,7 @@ function Layout({ title, intro, children }: { title: string; intro: string; chil
 
 /** Step 1: first workspace. Shown when the user has none. */
 export function OnboardingWorkspacePage() {
-  const { refresh, selectWorkspace } = useWorkspace();
+  const { refresh, addWorkspace } = useWorkspace();
   const navigate = useNavigate();
   return (
     <Layout
@@ -25,8 +25,8 @@ export function OnboardingWorkspacePage() {
     >
       <CreateWorkspaceForm
         onCreated={async (ws) => {
-          await refresh();
-          selectWorkspace(ws.id);
+          addWorkspace(ws);
+          await refresh(ws.id);
           navigate('/onboarding/business');
         }}
       />
@@ -36,7 +36,7 @@ export function OnboardingWorkspacePage() {
 
 /** Step 2: first business / offer inside the current workspace. */
 export function OnboardingBusinessPage() {
-  const { current, loading, refresh } = useWorkspace();
+  const { current, loading, refresh, addBusiness } = useWorkspace();
   const navigate = useNavigate();
 
   if (loading) return <Spinner />;
@@ -57,8 +57,9 @@ export function OnboardingBusinessPage() {
     >
       <CreateBusinessForm
         workspaceId={current.id}
-        onCreated={async () => {
-          await refresh();
+        onCreated={async (b) => {
+          addBusiness(b);
+          await refresh(current.id);
           navigate('/');
         }}
       />

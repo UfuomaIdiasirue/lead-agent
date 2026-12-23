@@ -18,7 +18,7 @@ const NAV = [
 
 export default function AppShell() {
   const { user, signOut } = useAuth();
-  const { workspaces, current, currentRole, selectWorkspace, refresh } = useWorkspace();
+  const { workspaces, current, currentRole, selectWorkspace, refresh, addWorkspace, error: wsError } = useWorkspace();
   const [showNewWorkspace, setShowNewWorkspace] = useState(false);
   const navigate = useNavigate();
 
@@ -35,6 +35,7 @@ export default function AppShell() {
         </div>
 
         <div className="px-4 pb-3">
+          {wsError ? <p className="mb-2 rounded-lg border border-red-900 bg-red-950/40 px-2 py-1 text-xs text-red-200" role="alert">{wsError}</p> : null}
           <label htmlFor="workspace-switcher">Workspace</label>
           <select
             id="workspace-switcher"
@@ -62,8 +63,8 @@ export default function AppShell() {
               <CreateWorkspaceForm
                 onCreated={async (ws) => {
                   setShowNewWorkspace(false);
-                  await refresh();
-                  selectWorkspace(ws.id);
+                  addWorkspace(ws);
+                  await refresh(ws.id);
                   navigate('/onboarding/business');
                 }}
               />

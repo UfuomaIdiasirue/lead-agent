@@ -27,7 +27,17 @@ export function CreateWorkspaceForm({
         p_business_model: model,
       });
       if (!rpcErr && data) {
-        onCreated(data as Workspace);
+        const ws = (Array.isArray(data) ? data[0] : data) as Workspace;
+        // Read-back: prove the row is visible to this user before claiming saved.
+        const { data: check, error: checkErr } = await db
+          .from('workspaces').select('*').eq('id', ws.id).maybeSingle();
+        if (checkErr || !check) {
+          throw new Error(
+            `Workspace was created but is not visible yet (${checkErr?.message ?? 'no row returned'}). ` +
+            'Reload the page — if it is still missing, this is a database permission issue (migration 0002).',
+          );
+        }
+        onCreated(check as Workspace);
         return;
       }
       // Fallback: direct insert (RLS allows owner_id = auth.uid(); the
@@ -160,8 +170,15 @@ export function CreateBusinessForm({
         })
         .select('*')
         .single();
-      if (insErr) throw insErr;
-      onCreated(data as Business);
+      if (insErr || !data) throw insErr ?? new Error('Business save returned no row.');
+      const { data: check, error: checkErr } = await requireSupabase()
+        .from('businesses').select('*').eq('id', (data as Business).id).maybeSingle();
+      if (checkErr || !check) {
+        throw new Error(
+          `Business was saved but is not visible yet (${checkErr?.message ?? 'no row returned'}). Reload to check.`,
+        );
+      }
+      onCreated(check as Business);
     } catch (err) {
       setError(errorMessage(err, 'Could not save business.'));
     } finally {
@@ -251,7 +268,7 @@ export function CreateBusinessForm({
           <input value={form.keywords} onChange={set('keywords')} placeholder="staff wellbeing, burnout, HR tools" />
         </Field>
         <Field label="Competitors (comma separated)">
-          <input value={form.competitors} onChange={set('competitors')} placeholder="Competitor A, Competitor B" />
+          <input value={form.competitors} onChange={set('competitors')} placeholder="e.g. Competitor A, Competitor B — used for Competitor reviews search" />
         </Field>
       </div>
       <fieldset className="space-y-4 rounded-xl border border-navy-700 p-4">

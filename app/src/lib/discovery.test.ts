@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  classify, dedupKeyFor, extractKeywords, filterCandidates, normalizeUrl,
-  planQueries, scoreCandidate, type Candidate,
+  classify, dateLabel, dedupKeyFor, extractKeywords, filterCandidates,
+  filterCandidatesWithStats, normalizeUrl, planQueries, recencyCutoff,
+  scoreCandidate, type Candidate,
 } from './discovery';
 
 const NOW = new Date('2026-12-22T12:00:00Z');
@@ -88,4 +89,31 @@ test('weak matches surface instead of silent zero, labelled weak', () => {
   const out = filterCandidates(weakOnly, plan, NOW);
   assert.equal(out.length, 1);
   assert.equal(out[0].score.weak, true);
+});
+
+test('recency: old kept+labelled by default, newer ranks first; explicit window drops old', () => {
+  const plan = planQueries({ goal: 'developers asking for MCP agent tools', mode: 'users' });
+  assert.equal(plan.recency, 'any');
+  const old = cand({ url: 'https://example.com/old', publishedAt: '2021-03-01T00:00:00Z' });
+  const fresh = cand({ url: 'https://example.com/new', publishedAt: '2026-12-20T00:00:00Z' });
+  const stats = filterCandidatesWithStats([old, fresh], plan, NOW);
+  assert.equal(stats.kept.length, 2);
+  assert.equal(stats.kept[0].candidate.url, 'https://example.com/new');
+  assert.equal(stats.oldKept, 1);
+  assert.match(dateLabel(old.publishedAt, NOW), /OLD \(2021\)/);
+  assert.equal(dateLabel(null, NOW), 'Date unknown');
+  const strict = planQueries({ goal: 'developers asking for MCP agent tools', mode: 'users', recency: '90d' });
+  const dropped = filterCandidatesWithStats([old, fresh], strict, NOW);
+  assert.equal(dropped.droppedOld, 1);
+  assert.equal(dropped.kept.length, 1);
+  assert.ok(recencyCutoff('12mo', NOW));
+  assert.equal(recencyCutoff('any', NOW), null);
+});
+
+test('competitor reviews mode: complaint queries + classification', () => {
+  const plan = planQueries({ goal: 'users unhappy with Acme bad reviews', mode: 'competitor_reviews' });
+  assert.ok(plan.queries.some((q) => /unhappy with|switching from/.test(q)));
+  const c = cand({ title: 'Unhappy with Acme', quote: 'Frustrated with Acme, switching from it, looking for MCP agent alternative.' });
+  const score = scoreCandidate(c, plan, NOW);
+  assert.equal(classify(c, score, 'competitor_reviews'), 'active_buyer');
 });

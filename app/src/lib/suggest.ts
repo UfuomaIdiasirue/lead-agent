@@ -17,7 +17,7 @@ export interface BusinessLike {
 export interface SuggestedSearch {
   goal: string;
   mode: SearchMode;
-  group: 'Users' | 'Customers' | 'Partners' | 'Grants' | 'Investors' | 'Universities & Schools' | 'Communities' | 'Grant-givers' | 'Bids & Tenders' | 'Campus';
+  group: 'Users' | 'Customers' | 'Partners' | 'Grants' | 'Investors' | 'Universities & Schools' | 'Communities' | 'Grant-givers' | 'Bids & Tenders' | 'Campus' | 'Competitor reviews';
   geography: string;
   why: string;
   sources: SourceKey[];
@@ -35,7 +35,8 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
   const whoDecides = firstPhrase(biz.icp?.who_decides);
   const pains = clean(biz.icp?.pains).split(/[,;]/).map((p) => p.trim()).filter(Boolean).slice(0, 2);
   const geography = firstPhrase(biz.icp?.geographies);
-  if (keywords.length === 0 && pains.length === 0 && !whoUses) return [];
+  const competitors = (biz.competitors ?? []).map(clean).filter(Boolean);
+  if (keywords.length === 0 && pains.length === 0 && !whoUses && competitors.length === 0) return [];
 
   const out: SuggestedSearch[] = [];
   const geoSuffix = geography ? ` in ${geography}` : '';
@@ -50,6 +51,7 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
     'Grant-givers': ['hn_algolia', 'bluesky', 'lemmy'],
     'Bids & Tenders': ['hn_algolia', 'bluesky'],
     Campus: ['bluesky', 'lemmy', 'mastodon', 'devto'],
+    'Competitor reviews': ['hn_algolia', 'github', 'bluesky', 'lemmy', 'mastodon'],
   };
   const add = (s: Omit<SuggestedSearch, 'sources'>) => {
     const full: SuggestedSearch = { ...s, sources: SOURCES_BY_GROUP[s.group] };
@@ -116,10 +118,20 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
   }
   for (const comp of (biz.competitors ?? []).map(clean).filter(Boolean).slice(0, 2)) {
     add({
-      goal: `people unhappy with ${comp} looking for alternatives${geoSuffix}`,
-      mode: 'conversations', group: 'Customers', geography,
-      why: `From competitor in your profile: “${comp}”.`,
+      goal: `users unhappy with ${comp} bad reviews${geoSuffix}`,
+      mode: 'competitor_reviews', group: 'Competitor reviews', geography,
+      why: `Bad-review angle on competitor “${comp}” — public complaints you can approach.`,
+    });
+    add({
+      goal: `people switching from ${comp} looking for alternatives${geoSuffix}`,
+      mode: 'competitor_reviews', group: 'Competitor reviews', geography,
+      why: `Switching angle on competitor “${comp}”.`,
+    });
+    add({
+      goal: `${comp} alternative recommendations wanted${geoSuffix}`,
+      mode: 'competitor_reviews', group: 'Competitor reviews', geography,
+      why: `Alternative-seeking angle on competitor “${comp}”.`,
     });
   }
-  return out.slice(0, 14);
+  return out.slice(0, 16);
 }

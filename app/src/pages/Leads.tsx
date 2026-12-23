@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { Button, EmptyState, ErrorNote, Spinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { SOURCES } from '../lib/discovery';
+import { RECENCY_OPTIONS, SOURCES, dateLabel, recencyCutoff, type RecencyWindow } from '../lib/discovery';
 import { requireSupabase } from '../lib/supabase';
 import { LEAD_STAGES, type Evidence, type Lead, type LeadStage } from '../lib/types';
 import {
@@ -27,6 +27,8 @@ export default function LeadsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dnc, setDnc] = useState<DncRow[]>([]);
+  const [dateFilter, setDateFilter] = useState<RecencyWindow>('any');
+  const [sortBy, setSortBy] = useState<'score' | 'newest'>('score');
 
   const load = useCallback(async () => {
     if (!current) return;
@@ -135,11 +137,25 @@ export default function LeadsPage() {
     setNotice(`Exported ${rows.length} leads as ${format.toUpperCase()} (includes evidence links and do-not-contact flag).`);
   }
 
-  const visible = leads.filter(
-    (l) =>
-      (l.score ?? 0) >= minScore &&
-      (!sourceFilter || l.source_keys.includes(sourceFilter)),
-  );
+  const newestEvidence = (l: Lead) =>
+    (evidence[l.id] ?? []).reduce<string | null>(
+      (acc, e) => (e.published_at && (!acc || e.published_at > acc) ? e.published_at : acc),
+      (l.metadata?.published_at as string | undefined) ?? null,
+    );
+  const cutoff = recencyCutoff(dateFilter);
+  const visible = leads
+    .filter(
+      (l) =>
+        (l.score ?? 0) >= minScore &&
+        (!sourceFilter || l.source_keys.includes(sourceFilter)) &&
+        (!cutoff || !newestEvidence(l) || new Date(newestEvidence(l) as string) >= cutoff),
+    )
+    .sort((a, b) =>
+      sortBy === 'newest'
+        ? String(newestEvidence(b) ?? '').localeCompare(String(newestEvidence(a) ?? ''))
+        : (b.score ?? 0) - (a.score ?? 0) ||
+          String(newestEvidence(b) ?? '').localeCompare(String(newestEvidence(a) ?? '')),
+    );
 
   return (
     <div className="space-y-4">
@@ -172,6 +188,19 @@ export default function LeadsPage() {
           <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} className="block">
             <option value="">All sources</option>
             {SOURCES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+          </select>
+        </label>
+        <label className="text-sm">
+          Evidence date
+          <select value={dateFilter} onChange={(e) => setDateFilter(e.target.value as RecencyWindow)} className="block">
+            {RECENCY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </label>
+        <label className="text-sm">
+          Sort
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'score' | 'newest')} className="block">
+            <option value="score">Best score (newer first on ties)</option>
+            <option value="newest">Newest evidence first</option>
           </select>
         </label>
         <p className="text-sm text-mist-400">{visible.length} of {leads.length} leads shown</p>
@@ -220,6 +249,10 @@ export default function LeadsPage() {
                               </span>
                             ) : null}
                           </div>
+                          <p className="mt-1 text-xs font-semibold text-teal-glow">
+                            Evidence: {dateLabel(newestEvidence(lead))}
+                            {lead.metadata?.competitor_review ? ' · competitor complaint' : ''}
+                          </p>
                           <p className="mt-1 text-xs capitalize text-mist-400">
                             {[lead.kind, lead.classification?.replaceAll('_', ' '),
                               lead.source_keys.map((k) => SOURCES.find((s) => s.key === k)?.label ?? ({brave:'Brave Search',exa:'Exa',reddit:'Reddit'} as Record<string,string>)[k] ?? k).join(', ')]
@@ -266,9 +299,7 @@ export default function LeadsPage() {
                                   <p className="mt-1 text-mist-500">
                                     {SOURCES.find((s) => s.key === e.source_key)?.label ?? ({brave:'Brave Search',exa:'Exa',reddit:'Reddit'} as Record<string,string>)[e.source_key] ?? e.source_key}
                                     {' · '}
-                                    {e.published_at
-                                      ? new Date(e.published_at).toLocaleDateString()
-                                      : 'date unknown'}
+                                    {dateLabel(e.published_at)}
                                     {e.signal_type ? ` · ${e.signal_type}` : ''}
                                   </p>
                                   <a href={e.url} target="_blank" rel="noreferrer"

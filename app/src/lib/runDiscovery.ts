@@ -9,7 +9,7 @@
  * database error is counted + surfaced — never silently swallowed.
  */
 import {
-  classify, dedupKeyFor, filterCandidates, signalType, SOURCES,
+  classify, dedupKeyFor, filterCandidatesWithStats, signalType, SOURCES,
   type SearchPlan,
 } from './discovery';
 import { fetchAllSources } from './sources';
@@ -25,6 +25,8 @@ export interface RunSummary {
   updatedLeads: number;
   saveErrors: number;
   weakLeads: number;
+  droppedOld: number;
+  oldKept: number;
   firstSaveError: string | null;
   perSource: Record<string, { found: number; error: string | null }>;
 }
@@ -93,9 +95,13 @@ export async function runDiscovery(input: {
     });
 
     progress(`Scoring ${all.length} posts against your goal…`);
-    const kept = filterCandidates(all, plan)
+    const filtered = filterCandidatesWithStats(all, plan);
+    const kept = filtered.kept
       .filter(({ candidate }) => !isBlocked(candidate.name, candidate.url))
       .slice(0, 40);
+    if (filtered.droppedOld > 0) {
+      progress(`${filtered.droppedOld} older posts hidden by your date filter.`);
+    }
 
     let newLeads = 0;
     let updatedLeads = 0;
@@ -151,7 +157,7 @@ export async function runDiscovery(input: {
               score: score.total,
               score_breakdown: score as unknown as Record<string, unknown>,
               source_keys: [candidate.sourceKey],
-              metadata: { title: candidate.title, author: candidate.author ?? null, weak_match: score.weak ?? false },
+              metadata: { title: candidate.title, author: candidate.author ?? null, weak_match: score.weak ?? false, published_at: candidate.publishedAt, competitor_review: mode === 'competitor_reviews' },
             })
             .select('id')
             .single();
@@ -211,6 +217,7 @@ export async function runDiscovery(input: {
       runId, status, found: all.length, kept: kept.length,
       newLeads, updatedLeads, saveErrors, firstSaveError, perSource,
       weakLeads: kept.filter((k) => k.score.weak).length,
+      droppedOld: filtered.droppedOld, oldKept: filtered.oldKept,
     };
   } catch (e) {
     await db.from('search_runs').update({

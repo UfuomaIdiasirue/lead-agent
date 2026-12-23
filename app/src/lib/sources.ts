@@ -3,7 +3,7 @@
  * Official public APIs only. Each connector is capped (queries/results)
  * and reports its own errors; one failing source never kills a run.
  */
-import { truncateQuote, type Candidate, type SearchPlan, type SourceKey } from './discovery';
+import { recencyCutoff, truncateQuote, type Candidate, type SearchPlan, type SourceKey } from './discovery';
 import { errorMessage } from './errors';
 
 const cache = new Map<string, { at: number; data: unknown }>();
@@ -87,12 +87,35 @@ export function parseRss(xml: string): RssItem[] {
 }
 
 const enc = encodeURIComponent;
+/** Source-level recency: ask each API for newest first; when the user picked
+ *  an explicit window, also pass its cutoff where the API supports it.
+ *  Default 'any' still sorts newest-first — old posts can appear, ranked lower. */
+export function hnSearchUrl(query: string, plan: SearchPlan, now = new Date()): string {
+  const cutoff = recencyCutoff(plan.recency, now);
+  const filter = cutoff ? `&numericFilters=${enc(`created_at_i>${Math.floor(cutoff.getTime() / 1000)}`)}` : '';
+  return `https://hn.algolia.com/api/v1/search_by_date?query=${enc(query)}&hitsPerPage=15${filter}`;
+}
+export function githubSearchUrl(query: string, plan: SearchPlan, now = new Date()): string {
+  const cutoff = recencyCutoff(plan.recency, now);
+  const since = cutoff ? `+created:>=${cutoff.toISOString().slice(0, 10)}` : '';
+  return `https://api.github.com/search/issues?q=${enc(query)}+is:issue${since}&sort=created&order=desc&per_page=15`;
+}
+export function stackExchangeUrl(query: string, plan: SearchPlan, now = new Date()): string {
+  const cutoff = recencyCutoff(plan.recency, now);
+  const from = cutoff ? `&fromdate=${Math.floor(cutoff.getTime() / 1000)}` : '';
+  return `https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=creation&q=${enc(query)}&site=stackoverflow&pagesize=15&filter=withbody${from}`;
+}
+export function blueskySearchUrl(query: string, plan: SearchPlan, now = new Date()): string {
+  const cutoff = recencyCutoff(plan.recency, now);
+  const since = cutoff ? `&since=${enc(cutoff.toISOString())}` : '';
+  return `https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${enc(query)}&limit=15&sort=latest${since}`;
+}
 
 async function fetchHn(plan: SearchPlan): Promise<Candidate[]> {
   const out: Candidate[] = [];
   for (const q of plan.queries.slice(0, 2)) { // HN: max 2, paced+cached (rate-limit fix)
     const data = (await getJson(
-      `https://hn.algolia.com/api/v1/search?query=${enc(q)}&hitsPerPage=15`,
+      hnSearchUrl(q, plan),
     )) as { hits?: Record<string, unknown>[] };
     for (const h of data.hits ?? []) {
       const objectId = String(h.objectID ?? '');
@@ -119,7 +142,7 @@ async function fetchGithub(plan: SearchPlan): Promise<Candidate[]> {
   // Unauthenticated search: 10 req/min — cap at 2 queries per run.
   for (const q of plan.queries.slice(0, 2)) {
     const data = (await getJson(
-      `https://api.github.com/search/issues?q=${enc(q)}+is:issue&sort=updated&order=desc&per_page=15`,
+      githubSearchUrl(q, plan),
     )) as { items?: Record<string, unknown>[] };
     for (const item of data.items ?? []) {
       const repoUrl = String(item.repository_url ?? '');
@@ -148,7 +171,7 @@ async function fetchDevto(plan: SearchPlan): Promise<Candidate[]> {
     .slice(0, 2);
   for (const tag of tags) {
     const data = (await getJson(
-      `https://dev.to/api/articles?tag=${enc(tag)}&per_page=15&top=30`,
+      `https://dev.to/api/articles/latest?tag=${enc(tag)}&per_page=15`,
     )) as Record<string, unknown>[];
     for (const a of Array.isArray(data) ? data : []) {
       const user = (a.user ?? {}) as Record<string, unknown>;
@@ -171,8 +194,7 @@ async function fetchStackExchange(plan: SearchPlan): Promise<Candidate[]> {
   const out: Candidate[] = [];
   for (const q of plan.queries.slice(0, 2)) {
     const data = (await getJson(
-      `https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=activity` +
-        `&q=${enc(q)}&site=stackoverflow&pagesize=15&filter=withbody`,
+stackExchangeUrl(q, plan),
     )) as { items?: Record<string, unknown>[] };
     for (const item of data.items ?? []) {
       const owner = (item.owner ?? {}) as Record<string, unknown>;
@@ -197,7 +219,7 @@ async function fetchBluesky(plan: SearchPlan): Promise<Candidate[]> {
   const out: Candidate[] = [];
   for (const q of plan.queries.slice(0, 2)) {
     const data = (await getJson(
-      `https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${enc(q)}&limit=15&sort=latest`,
+      blueskySearchUrl(q, plan),
     )) as { posts?: Record<string, unknown>[] };
     for (const post of data.posts ?? []) {
       const author = (post.author ?? {}) as Record<string, unknown>;
@@ -224,7 +246,8 @@ async function fetchRemoteOk(plan: SearchPlan): Promise<Candidate[]> {
   // One feed fetch per run; filter locally. Attribution: source is named in
   // the UI and every lead links back to the Remote OK posting.
   const data = (await getJson('https://remoteok.com/api')) as Record<string, unknown>[];
-  const jobs = Array.isArray(data) ? data.filter((j) => j && j.position) : [];
+  const jobs = (Array.isArray(data) ? data.filter((j) => j && j.position) : [])
+    .sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')));
   const out: Candidate[] = [];
   for (const job of jobs) {
     const haystack =

@@ -12,7 +12,7 @@ test('suggestions derived from keywords/pains/who/geography with why', () => {
       pains: 'staff burnout, low morale', geographies: 'Nigeria, Ghana',
     },
   });
-  assert.ok(s.length >= 6 && s.length <= 14);
+  assert.ok(s.length >= 6 && s.length <= 16);
   assert.match(s[0].goal, /HR managers asking for staff wellbeing tools in Nigeria/);
   assert.equal(s[0].mode, 'users');
   assert.match(s[0].why, /staff wellbeing/);

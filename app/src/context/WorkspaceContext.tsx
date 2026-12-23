@@ -15,7 +15,11 @@ interface WorkspaceState {
   loading: boolean;
   error: string | null;
   selectWorkspace: (id: string) => void;
-  refresh: () => Promise<void>;
+  /** Reload from DB; preferId selects that workspace (e.g. just created). */
+  refresh: (preferId?: string) => Promise<void>;
+  /** Show a just-saved workspace immediately, then verify via refresh. */
+  addWorkspace: (ws: Workspace) => void;
+  addBusiness: (b: Business) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceState | null>(null);
@@ -32,7 +36,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (preferId?: string) => {
     if (!user) {
       setWorkspaces([]);
       setBusinesses([]);
@@ -67,10 +71,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         .order('created_at', { ascending: true });
       if (wErr) throw wErr;
       const list = (ws ?? []) as Workspace[];
+      if (list.length === 0) {
+        // Membership exists but no workspace row is visible: a permissions
+        // (RLS) problem, not "you have no workspace". Say so plainly.
+        throw new Error(
+          'Your workspace membership exists but the workspace itself is not visible — ' +
+          'this is a database permission issue. Reload; if it stays, run migration 0002 in Supabase.',
+        );
+      }
       setWorkspaces(list);
 
       setCurrentId((prev) => {
-        const next = prev && list.some((w) => w.id === prev) ? prev : list[0]?.id ?? null;
+        const next =
+          preferId && list.some((w) => w.id === preferId) ? preferId
+          : prev && list.some((w) => w.id === prev) ? prev
+          : list[0]?.id ?? null;
         if (next) localStorage.setItem(STORAGE_KEY, next);
         return next;
       });
@@ -121,6 +136,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     selectWorkspace(id) {
       setCurrentId(id);
       localStorage.setItem(STORAGE_KEY, id);
+    },
+    addWorkspace(ws) {
+      setWorkspaces((prev) => (prev.some((w) => w.id === ws.id) ? prev : [...prev, ws]));
+      setRoles((prev) => ({ ...prev, [ws.id]: prev[ws.id] ?? 'owner' }));
+      setCurrentId(ws.id);
+      localStorage.setItem(STORAGE_KEY, ws.id);
+    },
+    addBusiness(b) {
+      setBusinesses((prev) => (prev.some((x) => x.id === b.id) ? prev : [...prev, b]));
     },
     refresh,
   };
