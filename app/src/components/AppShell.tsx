@@ -15,6 +15,7 @@ const NAV = [
   { to: '/analyser', label: 'Website analyser', end: false },
   { to: '/growth', label: 'Growth', end: false },
   { to: '/pipeline', label: 'Pipeline', end: false },
+  { to: '/integrations', label: 'Integrations', end: false },
   { to: '/pricing', label: 'Pricing', end: false },
   { to: '/settings', label: 'Settings', end: false },
 ];
