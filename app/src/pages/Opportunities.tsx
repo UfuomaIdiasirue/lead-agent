@@ -1,0 +1,231 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Button, Card, EmptyState, ErrorNote, Field } from '../components/ui';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { errorMessage } from '../lib/errors';
+import { requireSupabase } from '../lib/supabase';
+import { downloadText, exportFilename, toCsv } from '../lib/s4';
+import {
+  OPPORTUNITIES, OPP_CHECKED, parseDeadline, daysLeft, oppKey, filterOpps,
+  sortOpps, closingSoonOpps, oppNextAction, buildCalendar, oppExportRows,
+  OPP_EXPORT_COLUMNS, type Opportunity, type OppCountry, type OppKind, type OppSort,
+} from '../lib/opportunities';
+
+type Tab = 'all' | OppKind | 'calendar';
+const STAGES = ['', 'pre-seed', 'seed', 'early', 'angel'];
+const FOCUS = ['', 'AI', 'developer', 'wellbeing', 'productivity', 'Africa', 'SaaS'];
+
+export default function OpportunitiesPage() {
+  const { current } = useWorkspace();
+  const [tab, setTab] = useState<Tab>('all');
+  const [query, setQuery] = useState('');
+  const [country, setCountry] = useState<OppCountry>('all');
+  const [stage, setStage] = useState('');
+  const [focus, setFocus] = useState('');
+  const [openOnly, setOpenOnly] = useState(true);
+  const [trackedOnly, setTrackedOnly] = useState(false);
+  const [sort, setSort] = useState<OppSort>('deadline');
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [tracked, setTracked] = useState<Set<string>>(new Set());
+  const [trackedGrants, setTrackedGrants] = useState<Set<string>>(new Set());
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const loadTracked = useCallback(async () => {
+    if (!current) return;
+    const { data, error: qErr } = await requireSupabase()
+      .from('leads').select('dedup_key, classification')
+      .eq('workspace_id', current.id).is('deleted_at', null)
+      .in('classification', ['investor', 'accelerator', 'grant']);
+    if (qErr) setError(qErr.message);
+    else {
+      const rows = data ?? [];
+      setTracked(new Set(rows.filter((r) => r.classification !== 'grant')
+        .map((r) => r.dedup_key as string).filter(Boolean)));
+      setTrackedGrants(new Set(rows.filter((r) => r.classification === 'grant')
+        .map((r) => r.dedup_key as string).filter(Boolean)));
+    }
+  }, [current]);
+  useEffect(() => { void loadTracked(); }, [loadTracked]);
+
+  const visible = useMemo(() => sortOpps(filterOpps(OPPORTUNITIES, {
+    tab: tab === 'calendar' ? 'all' : tab, query, country, stage, focus, openOnly, trackedOnly,
+  }, tracked), sort), [tab, query, country, stage, focus, openOnly, trackedOnly, tracked, sort]);
+  const urgent = useMemo(() => closingSoonOpps(OPPORTUNITIES, 30), []);
+  const calendar = useMemo(() => buildCalendar(OPPORTUNITIES, tracked, undefined, trackedGrants),
+    [tracked, trackedGrants]);
+  const counts = {
+    investor: OPPORTUNITIES.filter((o) => o.kind === 'investor').length,
+    accelerator: OPPORTUNITIES.filter((o) => o.kind === 'accelerator').length,
+  };
+  if (!current) return null;
+
+  async function track(o: Opportunity) {
+    if (!current) return;
+    setBusyKey(oppKey(o)); setError(null); setNotice(null);
+    try {
+      const db = requireSupabase();
+      const { data: lead, error: insErr } = await db.from('leads').insert({
+        workspace_id: current.id, kind: 'opportunity', classification: o.kind,
+        name: `${o.name} — ${o.org}`.slice(0, 200), website_url: o.url,
+        dedup_key: oppKey(o), stage: 'new', score: o.fit * 20,
+        source_keys: ['opportunity-radar'],
+        metadata: { amount: o.amount, deadline: o.deadline, stage: o.stage, focus: o.focus,
+          country: o.country, date_checked: o.date_checked, next_action: oppNextAction(o) },
+      }).select('id').single();
+      if (insErr || !lead) throw insErr ?? new Error('Could not track opportunity.');
+      await db.from('evidence').upsert({
+        workspace_id: current.id, lead_id: lead.id, source_key: 'opportunity-radar',
+        url: o.url, quote: (o.fit_notes || o.focus).slice(0, 300),
+        signal_type: o.kind, published_at: null,
+      }, { onConflict: 'lead_id,url', ignoreDuplicates: true });
+      setNotice(`Tracking “${o.name}” on your leads board.`);
+      await loadTracked();
+    } catch (e) { setError(errorMessage(e, 'Could not track this opportunity.')); }
+    finally { setBusyKey(null); }
+  }
+
+  function exportCsv() {
+    downloadText(exportFilename('opportunities', 'csv'),
+      toCsv(oppExportRows(visible, tracked), OPP_EXPORT_COLUMNS), 'text/csv');
+    setNotice(`Exported ${visible.length} opportunities as CSV.`);
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-bold">Opportunity Radar</h1>
+        <p className="mt-1 text-sm text-mist-300">
+          {counts.investor} investors + {counts.accelerator} accelerators for every country —
+          not Nigeria only — curated research checked {OPP_CHECKED}. Amounts/deadlines marked
+          unknown were not stated officially; verify on the official page before pitching.
+          Lead Agent never pitches or applies for you.
+        </p>
+      </header>
+
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Opportunity type">
+        {([['all', `All (${OPPORTUNITIES.length})`], ['investor', `Investors (${counts.investor})`],
+          ['accelerator', `Accelerators (${counts.accelerator})`], ['calendar', 'Calendar']] as [Tab, string][])
+          .map(([t, label]) => (
+            <Button key={t} variant={tab === t ? 'primary' : 'ghost'} onClick={() => setTab(t)}>{label}</Button>
+          ))}
+      </div>
+
+      {urgent.length && tab !== 'calendar' ? (
+        <Card className="border-amber-800">
+          <h2 className="font-semibold text-amber-300">Closing soon (next 30 days)</h2>
+          <ul className="mt-2 space-y-1 text-sm">
+            {urgent.map((o) => (
+              <li key={oppKey(o)}><strong>{o.name}</strong> ({o.kind}) — {o.deadline}
+                {' '}({daysLeft(parseDeadline(o.deadline))} days left) · {o.amount}</li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <ErrorNote message={error} />
+      {notice ? <Card className="border-teal-800"><p className="text-sm">{notice}{' '}
+        <Link className="font-semibold text-teal-glow hover:underline" to="/leads">Open leads board →</Link></p></Card> : null}
+
+      {tab === 'calendar' ? (
+        <div className="space-y-4">
+          <p className="text-sm text-mist-300">Deadlines from Opportunity Radar + Grant Radar, by month.
+            Tracked items are labelled. Rolling/unknown deadlines don’t appear here.</p>
+          {calendar.length === 0 ? <EmptyState title="No dated deadlines"
+            body="No concrete deadlines in the checked data right now — most investors are rolling." /> :
+            calendar.map(({ month, items }) => (
+              <Card key={month}>
+                <h2 className="font-semibold">{month} ({items.length})</h2>
+                <ul className="mt-2 space-y-2 text-sm">
+                  {items.map((it) => (
+                    <li key={it.key} className="flex flex-wrap gap-x-2">
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">{it.kind}</span>
+                      <a className="font-medium text-teal-glow hover:underline" href={it.url} target="_blank" rel="noreferrer">{it.title}</a>
+                      <span className="text-mist-400">{it.org} · {it.date.toISOString().slice(0, 10)} · {it.days < 0 ? `${-it.days} days ago` : `${it.days} days left`} · {it.amount}{it.tracked ? ' · Tracked' : ''}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))}
+        </div>
+      ) : (
+        <>
+          <Card>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Search"><input value={query} onChange={(e) => setQuery(e.target.value)}
+                placeholder="AI agents, wellbeing, Africa…" /></Field>
+              <Field label="Country eligibility">
+                <select value={country} onChange={(e) => setCountry(e.target.value as OppCountry)}>
+                  <option value="all">All countries ({OPPORTUNITIES.length})</option>
+                  <option value="worldwide">Worldwide / global / remote</option>
+                  <option value="africa">Africa incl. Nigeria</option>
+                  <option value="nigeria">Nigeria mentioned</option>
+                  <option value="unknown">Unknown — verify</option>
+                </select></Field>
+              <Field label="Stage"><select value={stage} onChange={(e) => setStage(e.target.value)}>
+                {STAGES.map((s) => <option key={s} value={s}>{s || 'Any stage'}</option>)}</select></Field>
+              <Field label="Focus"><select value={focus} onChange={(e) => setFocus(e.target.value)}>
+                {FOCUS.map((s) => <option key={s} value={s}>{s || 'Any focus'}</option>)}</select></Field>
+              <Field label="Sort by"><select value={sort} onChange={(e) => setSort(e.target.value as OppSort)}>
+                <option value="deadline">Deadline (soonest first)</option>
+                <option value="fit">Fit for you</option></select></Field>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-4 text-sm">
+              {([['Open / accepting', openOnly, setOpenOnly], ['Tracked by me', trackedOnly, setTrackedOnly]] as const)
+                .map(([label, val, set]) => (
+                  <label key={label} className="flex items-center gap-2">
+                    <input type="checkbox" className="w-auto" checked={val}
+                      onChange={(e) => set(e.target.checked)} /> {label}</label>
+                ))}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <p className="text-xs text-mist-400">Showing {visible.length} of {OPPORTUNITIES.length} · {tracked.size} tracked.</p>
+              <Button variant="ghost" disabled={visible.length === 0} onClick={exportCsv}>Export CSV</Button>
+            </div>
+          </Card>
+
+          {visible.length === 0 ? <EmptyState title="No opportunities match those filters"
+            body="Try All countries, Any stage, or turning off Open — many investors don't state status clearly." /> : (
+            <ul className="space-y-3">{visible.map((o) => {
+              const key = oppKey(o); const d = daysLeft(parseDeadline(o.deadline));
+              const isTracked = tracked.has(key);
+              return (
+                <li key={key}><Card className="p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div><p className="font-semibold">{o.name}</p>
+                      <p className="text-sm text-mist-300">{o.org} · {o.amount} · {o.stage}</p></div>
+                    <div className="flex gap-2 text-xs">
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{o.kind}</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5">Fit {o.fit}/5</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{o.status}</span>
+                      {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
+                    </div>
+                  </div>
+                  <p className="mt-2 text-sm text-mist-300">{o.deadline}
+                    {d !== null ? ` — ${d < 0 ? `${-d} days ago (verify new round)` : `${d} days left`}` : ''}
+                    {' · '}{o.focus}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button variant="ghost" onClick={() => setExpanded(expanded === key ? null : key)}>
+                      {expanded === key ? 'Hide details' : 'Details'}</Button>
+                    <a className="inline-flex items-center rounded-lg border border-navy-600 px-3 py-1.5 text-sm hover:bg-navy-700"
+                      href={o.url} target="_blank" rel="noreferrer">Official page ↗</a>
+                    <Button disabled={isTracked || busyKey === key} onClick={() => void track(o)}>
+                      {isTracked ? 'On leads board' : busyKey === key ? 'Tracking…' : 'Track in this workspace'}</Button>
+                  </div>
+                  {expanded === key ? (
+                    <div className="mt-4 space-y-2 text-sm text-mist-200">
+                      <p><strong>Eligibility:</strong> {o.eligibility} · Country: {o.country}</p>
+                      <p><strong>Fit notes:</strong> {o.fit_notes}</p>
+                      <p><strong>Checked:</strong> {o.date_checked}</p>
+                      <p className="text-teal-glow"><strong>Next action:</strong> {oppNextAction(o)}</p>
+                    </div>) : null}
+                </Card></li>
+              );
+            })}</ul>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

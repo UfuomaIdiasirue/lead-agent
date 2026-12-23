@@ -11,6 +11,7 @@ import LeadsPage from './pages/Leads';
 import { OnboardingBusinessPage, OnboardingWorkspacePage } from './pages/Onboarding';
 import SearchesPage from './pages/Searches';
 import GrantsPage from './pages/Grants';
+import OpportunitiesPage from './pages/Opportunities';
 import OutreachPage from './pages/Outreach';
 import AnalyserPage from './pages/Analyser';
 import SettingsPage from './pages/Settings';
@@ -69,6 +70,7 @@ export default function App() {
         <Route path="/leads" element={<LeadsPage />} />
         <Route path="/searches" element={<SearchesPage />} />
         <Route path="/grants" element={<GrantsPage />} />
+        <Route path="/opportunities" element={<OpportunitiesPage />} />
         <Route path="/outreach" element={<OutreachPage />} />
         <Route path="/analyser" element={<AnalyserPage />} />
         <Route path="/settings" element={<SettingsPage />} />

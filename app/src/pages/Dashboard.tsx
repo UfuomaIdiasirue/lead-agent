@@ -5,6 +5,7 @@ import { Card, EmptyState, ErrorNote } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { requireSupabase } from '../lib/supabase';
 import { GRANTS, grantKey, parseDeadline, daysLeft, isOpen } from '../lib/grants';
+import { OPPORTUNITIES, closingSoonOpps, oppKey } from '../lib/opportunities';
 import { buildAlerts, isDue, searchName, type AlertItem, type SearchRunRow } from '../lib/s4';
 import type { Lead, Search } from '../lib/types';
 
@@ -72,6 +73,7 @@ export default function DashboardPage() {
 
   if (!current) return null;
 
+  const closingOpps = closingSoonOpps(OPPORTUNITIES, 30).slice(0, 5);
   const closingGrants = GRANTS
     .map((g) => ({ g, d: daysLeft(parseDeadline(g.rolling_or_deadline)) }))
     .filter(({ g, d }) => isOpen(g) && d !== null && d >= 0 && d <= 21)
@@ -122,11 +124,15 @@ export default function DashboardPage() {
           )}
         </Card>
         <Card>
-          <h2 className="font-semibold">Grants closing soon ({closingGrants.length})</h2>
+          <h2 className="font-semibold">Grants + opportunities closing soon ({closingGrants.length + closingOpps.length})</h2>
           {closingGrants.length === 0 ? (
             <p className="mt-2 text-sm text-mist-400">No open grants close in the next 21 days in the checked data.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
+              {closingOpps.map((o) => (
+                <li key={oppKey(o)}><Link className="text-teal-glow hover:underline" to="/opportunities">{o.name}</Link>
+                  <span className="text-mist-400"> · {o.kind} · {daysLeft(parseDeadline(o.deadline))} days left</span></li>
+              ))}
               {closingGrants.map(({ g, d }) => (
                 <li key={grantKey(g)}><Link className="text-teal-glow hover:underline" to="/grants">{g.program}</Link>
                   <span className="text-mist-400"> · {d} days left</span></li>
@@ -152,7 +158,7 @@ export default function DashboardPage() {
       <Card>
         <h2 className="font-semibold">Alerts (in-app only)</h2>
         <p className="mt-1 text-xs text-mist-400">
-          Due searches, run results, new leads and closing grants. No email or push yet —
+          Due searches, run results, new leads, closing grants and opportunities. No email or push yet —
           alerts show here when you open Lead Agent.
         </p>
         {alerts.length === 0 ? (
