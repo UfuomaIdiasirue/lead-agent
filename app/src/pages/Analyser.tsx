@@ -44,7 +44,8 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
           <h2 className="text-xl font-bold">{heading}</h2>
           <p className="text-sm text-mist-300 break-all">{report.url} · analysed {new Date(report.analysedAt).toLocaleString()}</p>
           <p className="mt-1 text-xs text-mist-400">{report.sourceNote}</p>
-          {report.title ? <p className="mt-1 text-sm">Title: “{cleanInline(report.title)}”</p> : null}
+          {report.title ? <p className="mt-1 text-sm">Title ({report.title.length} chars): “{cleanInline(report.title)}”</p> : null}
+          {report.metaDescription ? <p className="mt-1 text-sm text-mist-300">Meta description ({report.metaDescription.length} chars): “{cleanInline(report.metaDescription)}”</p> : null}
           {report.keywords.length ? <p className="text-sm text-mist-300">Top terms: {report.keywords.join(', ')}</p> : null}
         </div>
         <div className="text-center">

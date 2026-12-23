@@ -32,6 +32,24 @@ const meta = (html: string, key: string) => {
 
 export interface ProbeResult { llms: boolean | null; robots: boolean | null; sitemap: boolean | null; robotsText?: string }
 
+const ALIGN_STOP = new Set(('the and for with your you our are that this from into per all any can will has have not but who what when how why get use using used help helps make made bestieconnect lead agent').split(' '));
+export function alignmentTerms(text: string): string[] {
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const w of text.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/)) {
+    const term = w.replace(/^-+|-+$/g, '');
+    if (term.length >= 4 && !ALIGN_STOP.has(term) && !seen.has(term)) { seen.add(term); out.push(term); }
+  }
+  return out;
+}
+/** Title/meta words vs H1/body words: matched + missing evidence terms. */
+export function keywordAlignment(title: string, metaDescription: string, h1s: string[], body: string) {
+  const headTerms = alignmentTerms(`${title} ${metaDescription}`);
+  const pageText = `${h1s.join(' ')} ${body}`.toLowerCase();
+  const matched = headTerms.filter((term) => pageText.includes(term));
+  const missing = headTerms.filter((term) => !pageText.includes(term));
+  return { headTerms, matched, missing };
+}
+
 export function analyseHtml(url: string, html: string, probes: ProbeResult, sourceNote: string, now = new Date()): SiteReport {
   const page = parseHtml(html);
   const checks: Check[] = [];
@@ -122,10 +140,15 @@ export function analyseHtml(url: string, html: string, probes: ProbeResult, sour
 
   const faqSchema = ldTypes.some((t) => /faq/i.test(t));
   const faqContent = /\b(faq|frequently asked|common questions)\b/i.test(page.text) || page.headings.some((h) => h.endsWith('?'));
-  add({ id: 'faq', category: 'AI-search readiness', label: 'FAQ content / schema', weight: 15, effort: 'medium',
-    status: unknownIf(faqSchema || faqContent) ?? 'warn',
-    evidence: faqSchema ? 'FAQPage schema present' : faqContent ? 'FAQ/question headings found, no FAQ schema' : 'No FAQ section found',
-    fix: 'Add a short FAQ answering real buyer questions; add FAQPage schema if it is a true FAQ.' });
+  const questionHeadings = page.headings.filter((h) => h.trim().endsWith('?')).length;
+  add({ id: 'faq', category: 'AI-search readiness', label: 'FAQ section (important for AI answers)', weight: 20, effort: 'medium',
+    status: !isHtml ? 'unknown' : faqSchema || faqContent ? 'pass' : 'fail',
+    evidence: faqSchema
+      ? `FAQPage schema present${questionHeadings ? `, ${questionHeadings} question heading(s)` : ''}`
+      : faqContent
+        ? `FAQ/question content found (${questionHeadings} question heading(s)), no FAQPage schema`
+        : 'No FAQ section, no question headings, no FAQPage schema found on this page',
+    fix: 'Add a visible FAQ answering 5-8 real buyer questions (what, who for, price, how to start, privacy), then FAQPage schema matching it word-for-word.' });
 
   const probe = (id: string, label: string, val: boolean | null, weight: number, fix: string, file: string) =>
     add({ id, category: 'AI-search readiness', label, weight, effort: 'quick',
@@ -149,6 +172,18 @@ export function analyseHtml(url: string, html: string, probes: ProbeResult, sour
     status: !isHtml ? 'unknown' : kwInHead.length >= 2 ? 'pass' : kwInHead.length === 1 ? 'warn' : 'fail',
     evidence: `Top page terms: ${keywords.slice(0, 6).join(', ') || 'none'}; in title/meta/H1: ${kwInHead.join(', ') || 'none'}`,
     fix: 'Make title, meta description and H1 use the same plain words your buyers would search.' });
+
+  const bodyOnly = page.text.split(page.title).join(' ').split(page.metaDescription).join(' ');
+  const align = keywordAlignment(page.title, page.metaDescription, h1s, bodyOnly);
+  add({ id: 'keyword-alignment', category: 'Content clarity',
+    label: 'Title/meta words match H1 + page words', weight: 30, effort: 'quick',
+    status: !isHtml || align.headTerms.length === 0 ? 'unknown'
+      : align.matched.length >= 3 && align.missing.length <= align.matched.length ? 'pass'
+      : align.matched.length >= 1 ? 'warn' : 'fail',
+    evidence: align.headTerms.length
+      ? `Title/meta terms: ${align.headTerms.slice(0, 10).join(', ')}. Also on page: ${align.matched.join(', ') || 'none'}. Not on page: ${align.missing.join(', ') || 'none'}. H1: ${h1s[0] ?? 'none'}`
+      : 'No title/meta terms to align (title/meta missing or unreadable)',
+    fix: 'Use the same plain words in title, meta description, H1 and first paragraph — if the title promises "burnout prevention", the page itself must say those words.' });
 
   const words = page.text.split(/\s+/).filter(Boolean).length;
   add({ id: 'content-depth', category: 'Content clarity', label: 'Enough explanatory content', weight: 25, effort: 'bigger',
@@ -242,7 +277,7 @@ async function fetchText(url: string, timeoutMs = 12000): Promise<{ ok: boolean;
   try {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), timeoutMs);
-    const res = await fetch(url, { signal: ctl.signal, redirect: 'follow' });
+    const res = await fetch(url, { signal: ctl.signal, redirect: 'follow', cache: 'no-store' });
     clearTimeout(timer);
     return { ok: res.ok, text: (await res.text()).slice(0, 800_000), status: res.status };
   } catch { return null; }
@@ -284,18 +319,18 @@ export async function analyseWebsite(input: string, pasted = ''): Promise<SiteRe
   }
   const direct = await fetchText(url, 15000);
   if (direct?.ok && /<html|<!doctype/i.test(direct.text)) {
-    return analyseHtml(url, direct.text, probes, `Read directly from ${url} on ${new Date().toDateString()}.`);
+    return analyseHtml(url, direct.text, probes, `Fetched fresh (no cache) from ${url} at ${new Date().toISOString()}. Title/meta below are the exact live values.`);
   }
   const readable = await fetchText(`https://r.jina.ai/${url}`, 20000);
   if (readable?.ok && readable.text.length > 200) {
     const title = readable.text.match(/^Title:\s*(.+)$/m)?.[1]?.trim() ?? '';
     const html = `<html><head><title>${title}</title></head><body>${readable.text}</body></html>`;
     const report = analyseHtml(url, html, probes,
-      'Site blocks direct browser reads; analysed readable text via a public service. HTML-only checks are marked unknown, not failed.');
+      `Site blocks direct browser reads; fetched readable text at ${new Date().toISOString()}. Title/meta/HTML-only checks are marked unknown, not failed — paste page source for exact title/meta.`);
     // Title came from readable service; HTML-only checks must not fail on synthetic shell.
     report.checks = report.checks.map((c) =>
-      ['canonical', 'viewport', 'lang', 'h1', 'img-alt', 'links', 'og', 'og-image', 'twitter-card', 'jsonld'].includes(c.id)
-        ? { ...c, status: 'unknown' as CheckStatus, evidence: 'Could not read page HTML from the browser — paste HTML to check this.' }
+      ['canonical', 'viewport', 'lang', 'h1', 'img-alt', 'links', 'og', 'og-image', 'twitter-card', 'jsonld', 'meta-desc', 'keyword-alignment', ...(title ? [] : ['title'])].includes(c.id)
+        ? { ...c, status: 'unknown' as CheckStatus, evidence: 'Could not read page HTML from the browser, so this is unknown (not missing) — paste page source to check the exact value.' }
         : c);
     report.categories = scoreCategories(report.checks);
     report.score = overallScore(report.categories);

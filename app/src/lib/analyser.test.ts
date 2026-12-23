@@ -70,3 +70,38 @@ test('export rows include github checks', () => {
   assert.ok(rows.some((x) => x.category === 'GitHub'));
   assert.ok(rows.every((x) => x.analysed_at && x.status));
 });
+
+test('present title/meta never reported missing; alignment + FAQ flagged', () => {
+  // Regression: live title/meta existed but page words did not match, no FAQ.
+  const title = 'BestieConnect: burnout prevention for remote teams';
+  assert.equal(title.length, 50);
+  const html = `<!doctype html><html lang="en"><head><title>${title}</title>
+  <meta name="description" content="BestieConnect helps companies prevent employee burnout with workload visibility and wellbeing check-ins for distributed teams.">
+  </head><body><h1>Feel closer to your people</h1>
+  <p>${'Our platform brings colleagues together with gratitude notes, mood check-ins, quests and friendly support every day. '.repeat(8)}</p>
+  </body></html>`;
+  const r = analyseHtml('https://example.com/', html, { llms: null, robots: null, sitemap: null }, 'test');
+  const titleCheck = r.checks.find((c) => c.id === 'title');
+  assert.equal(titleCheck?.status, 'pass');
+  assert.match(titleCheck?.evidence ?? '', /50 chars/);
+  assert.match(titleCheck?.evidence ?? '', /burnout prevention/);
+  const metaCheck = r.checks.find((c) => c.id === 'meta-desc');
+  assert.notEqual(metaCheck?.status, 'fail');
+  assert.match(metaCheck?.evidence ?? '', /chars/);
+  assert.ok(!/No meta description/.test(metaCheck?.evidence ?? ''));
+  const align = r.checks.find((c) => c.id === 'keyword-alignment');
+  assert.ok(align && align.status !== 'pass', `alignment ${align?.status}: ${align?.evidence}`);
+  assert.match(align?.evidence ?? '', /Not on page:/);
+  const faq = r.checks.find((c) => c.id === 'faq');
+  assert.equal(faq?.status, 'fail');
+  assert.ok(r.actions.some((a) => a.id === 'faq'));
+});
+
+test('keywordAlignment matched/missing terms', async () => {
+  const { keywordAlignment } = await import('./analyser');
+  const a = keywordAlignment('Burnout prevention for remote teams', 'Workload visibility',
+    ['Burnout prevention that works'], 'Remote teams use workload visibility daily.');
+  assert.ok(a.matched.includes('burnout'));
+  assert.ok(a.matched.includes('remote'));
+  assert.equal(a.missing.length, 0);
+});
