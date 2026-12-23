@@ -59,6 +59,8 @@ export interface Icp {
   notes?: string;
   /** Growth targets/campaigns JSON (lib/growth.ts) — no migration needed. */
   growth?: unknown;
+  /** Revenue engine JSON (lib/revenue.ts) — no migration needed. */
+  revenue?: unknown;
 }
 
 export interface Business {

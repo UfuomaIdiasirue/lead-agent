@@ -1,0 +1,482 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { errorMessage } from '../lib/errors';
+import { formatNumber } from '../lib/format';
+import { cleanInline } from '../lib/markdown';
+import {
+  ABANDONED_CADENCE, AFFILIATE_PLAYBOOK, REFERRAL_ASK, REVENUE_LEVERS, TESTIMONIAL_ASK,
+  affiliateTotals, checkoutLinks, conversionRevenue, dailyRevenue, experimentWinner,
+  hotLeads, offerSummary, priceLadder, readRevenue, revenueMath, sourceRoi, variantStats,
+  type RevenueState,
+} from '../lib/revenue';
+import { FREE_AD_CHANNELS, adDraft, adStats, postingPlan, utmLink } from '../lib/freeAds';
+import { requireSupabase } from '../lib/supabase';
+import type { Business, Lead } from '../lib/types';
+
+const num = (v: string) => Math.max(0, Number(v) || 0);
+const uid = () => Math.random().toString(36).slice(2, 10);
+interface DraftRow { id: string; lead_id: string; subject: string | null; body: string; status: string; created_at: string }
+
+export default function RevenuePage() {
+  const { current, businesses, refresh } = useWorkspace();
+  const { user } = useAuth();
+  const [bizId, setBizId] = useState('');
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [drafts, setDrafts] = useState<DraftRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [state, setState] = useState<RevenueState | null>(null);
+  const [entry, setEntry] = useState({ date: new Date().toISOString().slice(0, 10), amount: '', source: '', note: '' });
+  const [aff, setAff] = useState({ name: '', link: '', commissionPct: '' });
+  const [testi, setTesti] = useState({ name: '', quote: '', permission: false });
+  const [adKey, setAdKey] = useState('product_hunt');
+  const [adCat, setAdCat] = useState('');
+  const [adLink, setAdLink] = useState('');
+  const [adAudience, setAdAudience] = useState('');
+  const [adProof, setAdProof] = useState('');
+
+  const biz: Business | undefined = businesses.find((b) => b.id === bizId) ?? businesses[0];
+  useEffect(() => { if (biz && bizId !== biz.id) setBizId(biz.id); }, [biz, bizId]);
+  useEffect(() => { if (biz) setState(readRevenue(biz.icp)); }, [biz?.id]); // eslint-disable-line
+
+  const load = useCallback(async () => {
+    if (!current) return;
+    setLoading(true);
+    const db = requireSupabase();
+    const [leadRes, draftRes] = await Promise.all([
+      db.from('leads').select('*').eq('workspace_id', current.id).is('deleted_at', null).limit(500),
+      db.from('outreach_drafts').select('id,lead_id,subject,body,status,created_at')
+        .eq('workspace_id', current.id).eq('status', 'draft')
+        .order('created_at', { ascending: false }).limit(20),
+    ]);
+    if (leadRes.error) setError(leadRes.error.message);
+    else setLeads((leadRes.data ?? []) as Lead[]);
+    setDrafts((draftRes.data ?? []) as DraftRow[]);
+    setLoading(false);
+  }, [current]);
+  useEffect(() => { void load(); }, [load]);
+
+  const bizLeads = useMemo(
+    () => (biz ? leads.filter((l) => !l.business_id || l.business_id === biz.id) : leads),
+    [leads, biz],
+  );
+
+  async function save(next: RevenueState, msg: string) {
+    if (!biz) return;
+    setState(next);
+    const icp = { ...(biz.icp ?? {}), revenue: next };
+    const { error: upErr } = await requireSupabase().from('businesses').update({ icp }).eq('id', biz.id);
+    if (upErr) { setError(errorMessage(upErr, 'Could not save revenue data.')); return; }
+    const { data: check } = await requireSupabase().from('businesses').select('icp').eq('id', biz.id).maybeSingle();
+    const saved = readRevenue((check as { icp?: unknown } | null)?.icp);
+    setNotice(JSON.stringify(saved) === JSON.stringify(next)
+      ? `${msg} Verified in the database — survives reload.`
+      : `${msg} Saved, but read-back differed — reload to check.`);
+    await refresh(current?.id);
+  }
+
+  async function approveDraft(d: DraftRow) {
+    const { error: upErr } = await requireSupabase().from('outreach_drafts')
+      .update({ status: 'approved', approved_by: user?.id ?? null, approved_at: new Date().toISOString() })
+      .eq('id', d.id);
+    if (upErr) { setError(errorMessage(upErr, 'Could not approve draft.')); return; }
+    setDrafts((prev) => prev.filter((x) => x.id !== d.id));
+    setNotice('Approved. Copy/send it yourself from Outreach drafts — nothing auto-sends.');
+  }
+
+  if (!current) return null;
+  if (businesses.length === 0) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold">Revenue</h1>
+        <EmptyState title="Add a business first" body="Your offer, checkout links and daily revenue log are per business." />
+        <Link to="/settings" className="font-semibold text-teal-glow hover:underline">Go to Settings →</Link>
+      </div>
+    );
+  }
+  if (!biz || !state) return <Spinner label="Loading revenue…" />;
+
+  const math = revenueMath(state.dailyTarget, state.calc.price || state.offer.price, state.calc.replyRatePct, state.calc.closeRatePct);
+  const daily = dailyRevenue(state.log, state.dailyTarget);
+  const hot = hotLeads(bizLeads);
+  const roi = sourceRoi(bizLeads);
+  const links = checkoutLinks(state.offer);
+  const affTotals = affiliateTotals(state.affiliates);
+  const leadName = (id: string) => cleanInline(leads.find((l) => l.id === id)?.name ?? 'Lead');
+  const set = (patch: Partial<RevenueState>) => setState({ ...state, ...patch });
+  const setOffer = (patch: Partial<RevenueState['offer']>) => set({ offer: { ...state.offer, ...patch } });
+
+  return (
+    <div className="space-y-5">
+      <header>
+        <h1 className="text-2xl font-bold">Revenue — your ${formatNumber(state.dailyTarget)}/day engine</h1>
+        <p className="mt-1 text-sm text-mist-300">
+          Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a day.</strong> What
+          this page does is the math, the offer, the checkout links, the hot-lead list and the daily
+          scoreboard — so every day you know exactly how many sales, conversations and messages stand
+          between you and the target. Money counted is only what you record.
+        </p>
+      </header>
+      <ErrorNote message={error} />
+      {notice ? <p role="status" className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{notice}</p> : null}
+
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Business">
+          <select value={biz.id} onChange={(e) => setBizId(e.target.value)} className="block">
+            {businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </Field>
+        {loading ? <span className="text-sm text-mist-400">Loading leads…</span> : null}
+      </div>
+
+      {/* Daily dashboard */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {[
+          ['Today', `$${formatNumber(daily.today)} / $${formatNumber(state.dailyTarget)}`],
+          ['Today progress', `${daily.todayPct}%`],
+          ['Gap today', `$${formatNumber(daily.gapToday)}`],
+          ['Last 7 days avg/day', `$${formatNumber(daily.last7Avg)}`],
+          ['Best day', daily.bestDay ? `$${formatNumber(daily.bestDay.amount)} (${daily.bestDay.date})` : '—'],
+        ].map(([k, v]) => (
+          <Card key={k}><p className="text-xs uppercase tracking-wide text-mist-400">{k}</p><p className="text-xl font-bold">{v}</p></Card>
+        ))}
+      </div>
+      <div className="h-3 overflow-hidden rounded-full bg-navy-800" role="progressbar" aria-valuenow={daily.todayPct} aria-valuemin={0} aria-valuemax={100} aria-label="Today revenue progress">
+        <div className="h-full bg-teal-500" style={{ width: `${daily.todayPct}%` }} />
+      </div>
+      <p className="text-sm text-mist-300">
+        Recorded lead-conversion revenue (all time): ${formatNumber(conversionRevenue(bizLeads))}.
+        {daily.bySource.length ? ` Log by source: ${daily.bySource.map((s) => `${s.source} $${formatNumber(s.amount)}`).join(' · ')}` : ''}
+      </p>
+
+      <Card>
+        <h2 className="font-semibold">Log today’s revenue (only real money received)</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-4">
+          <Field label="Date"><input type="date" className="w-full" value={entry.date} onChange={(e) => setEntry({ ...entry, date: e.target.value })} /></Field>
+          <Field label="Amount ($)"><input type="number" min="0" className="w-full" value={entry.amount} placeholder="You enter this" onChange={(e) => setEntry({ ...entry, amount: e.target.value })} /></Field>
+          <Field label="Source"><input className="w-full" value={entry.source} placeholder="Paystack / partner / outreach…" onChange={(e) => setEntry({ ...entry, source: e.target.value })} /></Field>
+          <Field label="Note"><input className="w-full" value={entry.note} onChange={(e) => setEntry({ ...entry, note: e.target.value })} /></Field>
+        </div>
+        <Button className="mt-3" disabled={!entry.date || !(num(entry.amount) > 0)}
+          onClick={() => void save({ ...state, log: [{ id: uid(), date: entry.date, amount: num(entry.amount), source: entry.source.trim(), note: entry.note.trim() }, ...state.log] }, 'Revenue logged.')}>
+          Log revenue
+        </Button>
+        {state.log.length > 0 && (
+          <ul className="mt-3 space-y-1 text-sm">
+            {state.log.slice(0, 8).map((e) => (
+              <li key={e.id} className="flex flex-wrap gap-2">
+                <span>{e.date} — ${formatNumber(e.amount)}{e.source ? ` via ${cleanInline(e.source)}` : ''}{e.note ? ` (${cleanInline(e.note)})` : ''}</span>
+                <button type="button" className="text-red-300 hover:underline" onClick={() => void save({ ...state, log: state.log.filter((x) => x.id !== e.id) }, 'Entry removed.')}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {/* Calculator */}
+      <Card>
+        <h2 className="font-semibold">The math — what ${formatNumber(state.dailyTarget)}/day actually takes</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-4">
+          <Field label="Daily target ($)" hint="You stated 500 — change it any time.">
+            <input type="number" min="0" className="w-full" value={state.dailyTarget || ''} onChange={(e) => set({ dailyTarget: num(e.target.value) })} />
+          </Field>
+          <Field label="Your price ($)" hint="Per sale. You set this.">
+            <input type="number" min="0" className="w-full" value={state.calc.price || ''} placeholder="You set this" onChange={(e) => set({ calc: { ...state.calc, price: num(e.target.value) } })} />
+          </Field>
+          <Field label="Reply rate %" hint="Of outreach that gets a reply.">
+            <input type="number" min="0" max="100" className="w-full" value={state.calc.replyRatePct || ''} placeholder="e.g. your real rate" onChange={(e) => set({ calc: { ...state.calc, replyRatePct: num(e.target.value) } })} />
+          </Field>
+          <Field label="Close rate %" hint="Of conversations that buy.">
+            <input type="number" min="0" max="100" className="w-full" value={state.calc.closeRatePct || ''} placeholder="e.g. your real rate" onChange={(e) => set({ calc: { ...state.calc, closeRatePct: num(e.target.value) } })} />
+          </Field>
+        </div>
+        <Button className="mt-3" onClick={() => void save(state, 'Calculator saved.')}>Save calculator</Button>
+        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {[
+            ['Sales / day', math.salesPerDay], ['Conversations / day', math.conversationsPerDay],
+            ['Outreach / day', math.outreachPerDay], ['Fresh leads / day', math.leadsPerDay],
+            ['Pipeline in play ($)', math.pipelineValueNeeded],
+          ].map(([k, v]) => (
+            <div key={String(k)} className="rounded-xl bg-navy-800 p-3">
+              <p className="text-xs uppercase tracking-wide text-mist-400">{k}</p>
+              <p className="text-xl font-bold">{v === null ? '—' : formatNumber(Number(v))}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-sm">{math.verdict}</p>
+        <p className="mt-1 text-sm text-mist-300">
+          Monthly target: ${formatNumber(math.monthlyTarget)}. Price ladder (arithmetic only):
+          {' '}{priceLadder(state.dailyTarget).map((r) => `$${r.price} → ${r.salesPerDay} sale${r.salesPerDay === 1 ? '' : 's'}/day`).join(' · ')}.
+          Higher price = fewer buyers needed. That is the single biggest lever.
+        </p>
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{REVENUE_LEVERS.map((x) => <li key={x}>{x}</li>)}</ul>
+      </Card>
+
+      {/* Hot leads + approve queue */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <h2 className="font-semibold">Hot leads today ({hot.length})</h2>
+          <p className="text-sm text-mist-300">Intent + recency + fit. Work these before any cold search.</p>
+          {hot.length === 0 ? <p className="mt-2 text-sm">No open leads yet — run a search, then they rank here.</p> : (
+            <ol className="mt-2 space-y-2 text-sm">
+              {hot.map((h) => (
+                <li key={h.lead.id} className="rounded-xl border border-navy-700 p-3">
+                  <Link to="/leads" className="font-semibold text-teal-glow hover:underline">{cleanInline(h.lead.name)}</Link>
+                  <span className="text-mist-400"> · hot {h.hotScore} · {h.lead.stage}</span>
+                  <p className="text-mist-300">{h.reasons.join(' · ') || 'Open lead'}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+        <Card>
+          <h2 className="font-semibold">Approve outreach queue ({drafts.length})</h2>
+          <p className="text-sm text-mist-300">One click approves. You still copy/send yourself — nothing auto-sends.</p>
+          {drafts.length === 0 ? <p className="mt-2 text-sm">No drafts waiting. Generate drafts from Leads / Outreach.</p> : (
+            <ul className="mt-2 space-y-2 text-sm">
+              {drafts.map((d) => (
+                <li key={d.id} className="rounded-xl border border-navy-700 p-3">
+                  <p className="font-semibold">{leadName(d.lead_id)}{d.subject ? ` — ${cleanInline(d.subject)}` : ''}</p>
+                  <p className="mt-1 line-clamp-3 text-mist-300">{cleanInline(d.body)}</p>
+                  <Button className="mt-2" onClick={() => void approveDraft(d)}>Approve</Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3 className="mt-4 font-semibold">Source ROI — double down here</h3>
+          {roi.length === 0 ? <p className="text-sm">No recorded conversions yet.</p> : (
+            <ul className="mt-1 space-y-1 text-sm">
+              {roi.slice(0, 8).map((r) => <li key={r.source}>{r.source}: {r.leads} leads, {r.customers} customers, ${formatNumber(r.revenue)} recorded</li>)}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      {/* Offer builder */}
+      <Card>
+        <h2 className="font-semibold">Offer builder + checkout links</h2>
+        <p className="text-sm text-mist-300">Price is yours. Urgency only if it is true — no fake deadlines. Paste checkout links you created (Stripe / Paystack / Flutterwave / Gumroad); Lead Agent never charges anyone.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Field label="Product / offer"><input className="w-full" value={state.offer.product} placeholder="What they get" onChange={(e) => setOffer({ product: e.target.value })} /></Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Price"><input type="number" min="0" className="w-full" value={state.offer.price || ''} placeholder="You set this" onChange={(e) => setOffer({ price: num(e.target.value) })} /></Field>
+            <Field label="Currency"><input className="w-full" value={state.offer.currency} placeholder="USD" onChange={(e) => setOffer({ currency: e.target.value })} /></Field>
+          </div>
+          <Field label="Guarantee"><input className="w-full" value={state.offer.guarantee} placeholder="Only what you will honour" onChange={(e) => setOffer({ guarantee: e.target.value })} /></Field>
+          <Field label="Bonus"><input className="w-full" value={state.offer.bonus} onChange={(e) => setOffer({ bonus: e.target.value })} /></Field>
+          <Field label="Urgency (true only)"><input className="w-full" value={state.offer.urgency} placeholder="e.g. 3 onboarding slots this week — if true" onChange={(e) => setOffer({ urgency: e.target.value })} /></Field>
+          <Field label="Upsell"><input className="w-full" value={state.offer.upsell} placeholder="Bigger/faster version" onChange={(e) => setOffer({ upsell: e.target.value })} /></Field>
+          <Field label="Upsell price"><input type="number" min="0" className="w-full" value={state.offer.upsellPrice || ''} onChange={(e) => setOffer({ upsellPrice: num(e.target.value) })} /></Field>
+          <Field label="Cross-sell"><input className="w-full" value={state.offer.crossSell} placeholder="Goes well with…" onChange={(e) => setOffer({ crossSell: e.target.value })} /></Field>
+          <Field label="Stripe checkout link"><input className="w-full" value={state.offer.checkoutStripe} placeholder="https://buy.stripe.com/…" onChange={(e) => setOffer({ checkoutStripe: e.target.value })} /></Field>
+          <Field label="Paystack checkout link"><input className="w-full" value={state.offer.checkoutPaystack} placeholder="https://paystack.com/pay/…" onChange={(e) => setOffer({ checkoutPaystack: e.target.value })} /></Field>
+          <Field label="Flutterwave checkout link"><input className="w-full" value={state.offer.checkoutFlutterwave} placeholder="https://flutterwave.com/pay/…" onChange={(e) => setOffer({ checkoutFlutterwave: e.target.value })} /></Field>
+          <Field label="Gumroad link"><input className="w-full" value={state.offer.checkoutGumroad} placeholder="https://…gumroad.com/l/…" onChange={(e) => setOffer({ checkoutGumroad: e.target.value })} /></Field>
+        </div>
+        {links.some((l) => !l.valid) && <p className="mt-2 text-sm text-red-300">Some checkout links are not valid https links — fix them before sharing.</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button onClick={() => void save(state, 'Offer saved.')}>Save offer</Button>
+          <Button variant="ghost" onClick={() => { void navigator.clipboard.writeText(offerSummary(state.offer, biz.name)); setNotice('Offer summary copied — paste it into approved messages/posts.'); }}>Copy offer summary</Button>
+          {links.filter((l) => l.valid).map((l) => (
+            <a key={l.provider} href={l.url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-navy-600 px-4 py-2 text-sm hover:border-teal-glow">Test {l.provider} link</a>
+          ))}
+        </div>
+        <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-navy-800 p-3 text-sm">{offerSummary(state.offer, biz.name)}</pre>
+      </Card>
+
+      {/* Affiliates + experiment */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <h2 className="font-semibold">Affiliate / partner tracker</h2>
+          <p className="text-sm text-mist-300">{affTotals.sales} sales · ${formatNumber(affTotals.revenue)} revenue · ${formatNumber(affTotals.owed)} commission owed.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <Field label="Partner name"><input className="w-full" value={aff.name} onChange={(e) => setAff({ ...aff, name: e.target.value })} /></Field>
+            <Field label="Their tracked link"><input className="w-full" value={aff.link} placeholder="https://…" onChange={(e) => setAff({ ...aff, link: e.target.value })} /></Field>
+            <Field label="Commission %"><input type="number" min="0" max="100" className="w-full" value={aff.commissionPct} onChange={(e) => setAff({ ...aff, commissionPct: e.target.value })} /></Field>
+          </div>
+          <Button className="mt-3" disabled={!aff.name.trim()} onClick={() => {
+            void save({ ...state, affiliates: [...state.affiliates, { id: uid(), name: aff.name.trim(), link: aff.link.trim(), commissionPct: num(aff.commissionPct), sales: 0, revenue: 0, paid: 0 }] }, 'Partner added.');
+            setAff({ name: '', link: '', commissionPct: '' });
+          }}>Add partner</Button>
+          <ul className="mt-3 space-y-2 text-sm">
+            {state.affiliates.map((a) => (
+              <li key={a.id} className="rounded-xl border border-navy-700 p-3">
+                <p className="font-semibold">{cleanInline(a.name)} <span className="font-normal text-mist-400">{a.commissionPct}% commission</span></p>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {(['sales', 'revenue', 'paid'] as const).map((k) => (
+                    <label key={k} className="capitalize">{k}
+                      <input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={a[k] || ''}
+                        onChange={(e) => set({ affiliates: state.affiliates.map((x) => x.id === a.id ? { ...x, [k]: num(e.target.value) } : x) })} />
+                    </label>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {state.affiliates.length > 0 && <Button className="mt-2" onClick={() => void save(state, 'Partner numbers saved.')}>Save partner numbers</Button>}
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{AFFILIATE_PLAYBOOK.map((x) => <li key={x}>{x}</li>)}</ul>
+        </Card>
+
+        <Card>
+          <h2 className="font-semibold">Pricing experiment A/B</h2>
+          <Field label="Experiment name"><input className="w-full" value={state.experiment.name} placeholder="e.g. $50 vs $100" onChange={(e) => set({ experiment: { ...state.experiment, name: e.target.value } })} /></Field>
+          {(['a', 'b'] as const).map((key) => {
+            const v = state.experiment[key]; const s = variantStats(v);
+            const patch = (p: Partial<typeof v>) => set({ experiment: { ...state.experiment, [key]: { ...v, ...p } } });
+            return (
+              <div key={key} className="mt-3 rounded-xl border border-navy-700 p-3">
+                <p className="font-semibold">Variant {v.label} — {s.conversionPct}% conversion · ${s.revenuePerVisitor}/visitor · ${formatNumber(s.revenue)}</p>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
+                  <label>Price<input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={v.price || ''} onChange={(e) => patch({ price: num(e.target.value) })} /></label>
+                  <label>Visitors<input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={v.visitors || ''} onChange={(e) => patch({ visitors: num(e.target.value) })} /></label>
+                  <label>Sales<input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={v.sales || ''} onChange={(e) => patch({ sales: num(e.target.value) })} /></label>
+                </div>
+              </div>
+            );
+          })}
+          <p className="mt-2 text-sm">{experimentWinner(state.experiment.a, state.experiment.b)}</p>
+          <Button className="mt-2" onClick={() => void save(state, 'Experiment saved.')}>Save experiment</Button>
+
+          <h3 className="mt-5 font-semibold">Abandoned-checkout follow-up</h3>
+          <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
+            {ABANDONED_CADENCE.map((s) => <li key={s.when}><strong>{s.when}:</strong> {s.action}</li>)}
+          </ol>
+        </Card>
+      </div>
+
+      {/* Referral + testimonials */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <h2 className="font-semibold">Referral ask (after every win)</h2>
+          <p className="mt-1 text-sm">{REFERRAL_ASK}</p>
+          <Button variant="ghost" className="mt-2" onClick={() => { void navigator.clipboard.writeText(REFERRAL_ASK); setNotice('Referral ask copied.'); }}>Copy</Button>
+          <h3 className="mt-4 font-semibold">Testimonial ask</h3>
+          <p className="mt-1 text-sm">{TESTIMONIAL_ASK}</p>
+          <Button variant="ghost" className="mt-2" onClick={() => { void navigator.clipboard.writeText(TESTIMONIAL_ASK); setNotice('Testimonial ask copied.'); }}>Copy</Button>
+        </Card>
+        <Card>
+          <h2 className="font-semibold">Testimonial collector</h2>
+          <p className="text-sm text-mist-300">Only publish quotes marked permission = yes. Never invent testimonials.</p>
+          <div className="mt-3 grid gap-3">
+            <Field label="Name / company"><input className="w-full" value={testi.name} onChange={(e) => setTesti({ ...testi, name: e.target.value })} /></Field>
+            <Field label="Their exact words"><textarea className="w-full" rows={3} value={testi.quote} onChange={(e) => setTesti({ ...testi, quote: e.target.value })} /></Field>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={testi.permission} onChange={(e) => setTesti({ ...testi, permission: e.target.checked })} />
+              They said yes to publishing with their name
+            </label>
+          </div>
+          <Button className="mt-3" disabled={!testi.name.trim() || !testi.quote.trim()} onClick={() => {
+            void save({ ...state, testimonials: [{ id: uid(), ...testi, at: new Date().toISOString().slice(0, 10) }, ...state.testimonials] }, 'Testimonial saved.');
+            setTesti({ name: '', quote: '', permission: false });
+          }}>Save testimonial</Button>
+          <ul className="mt-3 space-y-2 text-sm">
+            {state.testimonials.map((t) => (
+              <li key={t.id} className="rounded-xl border border-navy-700 p-3">
+                “{cleanInline(t.quote)}” — {cleanInline(t.name)}
+                <span className={t.permission ? 'text-teal-glow' : 'text-red-300'}> · {t.permission ? 'permission yes' : 'NO permission — do not publish'}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      {/* Free Ads Finder */}
+      <Card>
+        <h2 className="font-semibold">Free Ads Finder — post where buyers already are, for free</h2>
+        <p className="text-sm text-mist-300">
+          Researched directory (checked 23 Dec 2026 — verify rules/prices on each site).
+          Honest: free posting is distribution, <strong>not a sales guarantee</strong>. Draft here,
+          approve, then post it yourself and follow each community’s rules. No spam, no bought votes.
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-4">
+          <Field label="Category">
+            <select className="w-full" value={adCat} onChange={(e) => setAdCat(e.target.value)}>
+              <option value="">All categories</option>
+              {[...new Set(FREE_AD_CHANNELS.map((c) => c.category))].map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Field>
+          <Field label="Your landing/checkout link (https)"><input className="w-full" value={adLink} placeholder="https://…" onChange={(e) => setAdLink(e.target.value)} /></Field>
+          <Field label="Audience"><input className="w-full" value={adAudience} placeholder="Who is it for?" onChange={(e) => setAdAudience(e.target.value)} /></Field>
+          <Field label="True proof (optional)"><input className="w-full" value={adProof} placeholder="Only facts you can back up" onChange={(e) => setAdProof(e.target.value)} /></Field>
+        </div>
+        {(() => {
+          const stats = adStats(state.adPosts);
+          return <p className="mt-2 text-sm">Tracker: {stats.posted} posted · {formatNumber(stats.clicks)} clicks · {stats.sales} sales · ${formatNumber(stats.revenue)} revenue{stats.best ? ` · best: ${FREE_AD_CHANNELS.find((c) => c.key === stats.best!.channelKey)?.name ?? stats.best.channelKey}` : ''}</p>;
+        })()}
+        <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          {FREE_AD_CHANNELS.filter((c) => !adCat || c.category === adCat).map((c) => {
+            const utm = utmLink(adLink, c.key, 'free-ad', biz.name);
+            const draft = adDraft(c, {
+              bizName: biz.name, product: state.offer.product || biz.description || '',
+              audience: adAudience, priceLine: state.offer.price > 0 ? `Price: ${state.offer.currency} ${state.offer.price}.` : '',
+              link: utm, proof: adProof,
+            });
+            const approved = state.approvedAds.includes(c.key);
+            const post = state.adPosts.find((x) => x.channelKey === c.key);
+            return (
+              <div key={c.key} className="rounded-xl border border-navy-700 p-3 text-sm">
+                <p className="font-semibold">
+                  <a href={c.url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">{c.name}</a>
+                  <span className="font-normal text-mist-400"> · {c.category} · {c.cost}</span>
+                </p>
+                <p className="text-mist-300">Audience: {c.audience}. Best for: {c.bestFor}.</p>
+                <p className="text-mist-400">Rules: {c.rules}</p>
+                {adKey === c.key && (
+                  <div className="mt-2 rounded-lg bg-navy-800 p-3">
+                    <p className="font-semibold">{draft.title}</p>
+                    <p className="mt-1">{draft.body}</p>
+                    {utm ? <p className="mt-1 break-all text-xs text-mist-400">UTM link: {utm}</p> : <p className="mt-1 text-xs text-mist-400">Add your https link above to build a tracked UTM link.</p>}
+                  </div>
+                )}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button variant="ghost" onClick={() => setAdKey(adKey === c.key ? '' : c.key)}>{adKey === c.key ? 'Hide draft' : 'Draft my ad'}</Button>
+                  <Button variant="ghost" onClick={() => void save({ ...state, approvedAds: approved ? state.approvedAds.filter((k) => k !== c.key) : [...state.approvedAds, c.key] }, approved ? 'Approval removed.' : 'Ad approved — post it yourself on the site.')}>
+                    {approved ? 'Approved ✓ (undo)' : 'Approve draft'}
+                  </Button>
+                  <Button variant="ghost" disabled={!approved} title={approved ? '' : 'Approve first'}
+                    onClick={() => { void navigator.clipboard.writeText(`${draft.title}\n\n${draft.body}`); setNotice('Ad copied. Post it yourself — Lead Agent never auto-posts.'); }}>
+                    {approved ? 'Copy ad' : 'Copy (approve first)'}
+                  </Button>
+                  {!post && (
+                    <Button variant="ghost" onClick={() => void save({ ...state, adPosts: [...state.adPosts, { id: uid(), channelKey: c.key, date: new Date().toISOString().slice(0, 10), url: '', status: 'planned', clicks: 0, sales: 0, revenue: 0 }] }, 'Added to posting tracker.')}>Track posting</Button>
+                  )}
+                </div>
+                {post && (
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                    <label>Status
+                      <select className="w-full rounded-lg bg-navy-900 p-2" value={post.status}
+                        onChange={(e) => set({ adPosts: state.adPosts.map((x) => x.id === post.id ? { ...x, status: e.target.value as typeof post.status } : x) })}>
+                        <option value="planned">Planned</option><option value="posted">Posted</option><option value="live">Live</option>
+                      </select>
+                    </label>
+                    <label>Date<input type="date" className="w-full rounded-lg bg-navy-900 p-2" value={post.date}
+                      onChange={(e) => set({ adPosts: state.adPosts.map((x) => x.id === post.id ? { ...x, date: e.target.value } : x) })} /></label>
+                    {(['clicks', 'sales', 'revenue'] as const).map((k) => (
+                      <label key={k} className="capitalize">{k}
+                        <input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={post[k] || ''}
+                          onChange={(e) => set({ adPosts: state.adPosts.map((x) => x.id === post.id ? { ...x, [k]: num(e.target.value) } : x) })} />
+                      </label>
+                    ))}
+                    <label className="col-span-2 sm:col-span-5">Post URL
+                      <input className="w-full rounded-lg bg-navy-900 p-2" value={post.url} placeholder="https://…"
+                        onChange={(e) => set({ adPosts: state.adPosts.map((x) => x.id === post.id ? { ...x, url: e.target.value } : x) })} />
+                    </label>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {state.adPosts.length > 0 && <Button className="mt-3" onClick={() => void save(state, 'Posting tracker saved.')}>Save posting tracker</Button>}
+        <h3 className="mt-4 font-semibold">Posting calendar (stagger — never blast everywhere at once)</h3>
+        <ul className="mt-1 space-y-1 text-sm">
+          {postingPlan(FREE_AD_CHANNELS).map((r) => <li key={r.day}><strong>{r.day}:</strong> {r.channels.join(', ')} — {r.note}</li>)}
+        </ul>
+      </Card>
+    </div>
+  );
+}
