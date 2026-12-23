@@ -24,16 +24,16 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 export function Button({ variant = 'primary', className = '', type = 'button', ...props }: ButtonProps) {
   const styles = {
     primary:
-      'bg-teal-500 text-navy-950 hover:bg-teal-glow font-semibold disabled:opacity-50',
+      'bg-teal-glow text-[#04211c] shadow-[0_6px_18px_rgba(45,212,191,0.22)] hover:brightness-110 active:scale-[0.99] disabled:opacity-50 disabled:shadow-none',
     ghost:
-      'border border-navy-600 text-mist-200 hover:border-teal-glow hover:text-mist-100 disabled:opacity-50',
+      'border border-navy-600 bg-navy-800/50 text-mist-200 hover:border-teal-glow/60 hover:bg-navy-800 hover:text-mist-100 active:scale-[0.99] disabled:opacity-50',
     danger:
-      'border border-red-900 text-red-300 hover:border-red-500 disabled:opacity-50',
+      'border border-red-900/80 bg-red-950/30 text-red-300 hover:border-red-500 active:scale-[0.99] disabled:opacity-50',
   }[variant];
   return (
     <button
       type={type}
-      className={`inline-flex min-h-11 items-center justify-center rounded-xl px-5 py-2.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-glow focus-visible:ring-offset-2 focus-visible:ring-offset-navy-950 disabled:cursor-not-allowed ${styles} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-glow focus-visible:ring-offset-2 focus-visible:ring-offset-navy-950 disabled:cursor-not-allowed ${styles} ${className}`}
       {...props}
     />
   );
@@ -41,7 +41,7 @@ export function Button({ variant = 'primary', className = '', type = 'button', .
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-navy-700/80 bg-navy-900/80 p-5 sm:p-6 ${className}`}>
+    <section className={`rounded-2xl border border-navy-700/60 bg-navy-900/90 p-5 sm:p-7 ${className}`}>
       {children}
     </section>
   );
@@ -50,7 +50,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 export function ErrorNote({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-lg border border-red-800 bg-red-950/50 px-3 py-2 text-sm text-red-200">
+    <p role="alert" className="rounded-xl border border-red-800/70 bg-red-950/50 px-4 py-3 text-sm text-red-200">
       {cleanInline(message)}
     </p>
   );
@@ -58,7 +58,7 @@ export function ErrorNote({ message }: { message: string | null }) {
 
 export function EmptyState({ title, body }: { title: string; body: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-navy-600 px-4 py-8 text-center">
+    <div className="rounded-2xl border border-dashed border-navy-600/80 bg-navy-900/40 px-4 py-10 text-center">
       <p className="font-semibold text-mist-100">{cleanInline(title)}</p>
       <p className="mx-auto mt-1 max-w-md text-sm text-mist-400">{cleanInline(body)}</p>
     </div>
@@ -66,7 +66,12 @@ export function EmptyState({ title, body }: { title: string; body: string }) {
 }
 
 export function Spinner({ label = 'Loading…' }: { label?: string }) {
-  return <p role="status" aria-live="polite" className="py-10 text-center text-sm text-mist-300" >{cleanInline(label)}</p>;
+  return (
+    <p role="status" aria-live="polite" className="flex items-center justify-center gap-3 py-12 text-center text-sm text-mist-300">
+      <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-navy-600 border-t-teal-glow" />
+      {cleanInline(label)}
+    </p>
+  );
 }
 
 export function Field({

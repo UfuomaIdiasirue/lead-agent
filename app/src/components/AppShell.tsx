@@ -59,7 +59,7 @@ export default function AppShell() {
     <div className="min-h-screen lg:flex">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-teal-500 focus:px-4 focus:py-2 focus:font-semibold focus:text-navy-950">Skip to main content</a>
       {menuOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={()=>setMenuOpen(false)} /> : null}
-      <aside aria-label="Sidebar" className={`fixed inset-y-0 left-0 z-40 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-navy-700 bg-navy-900 transition-transform lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:shrink-0 lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside aria-label="Sidebar" className={`fixed inset-y-0 left-0 z-40 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-navy-700 bg-[#081a29]/95 backdrop-blur transition-transform lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-[17rem] lg:shrink-0 lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-4"><Logo /><button type="button" className="rounded-lg border border-navy-600 px-3 text-sm lg:hidden" aria-label="Close menu" onClick={()=>setMenuOpen(false)}>Close</button></div>
 
         <div className="px-4 pb-3">
@@ -109,13 +109,13 @@ export default function AppShell() {
         <nav className="flex flex-col gap-4 px-3 pb-4" aria-label="Main">
           {NAV_GROUPS.map((group) => (
             <div key={group.heading}>
-              <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-mist-400">{group.heading}</p>
+              <p className="px-3.5 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-[0.16em] text-mist-400/80">{group.heading}</p>
               <div className="flex flex-col gap-0.5">
               {group.items.map((item) => (
                 <NavLink key={item.to} to={item.to} end={item.end}
                   className={({ isActive }) =>
                     `flex min-h-11 items-center rounded-xl px-3 py-2 text-[15px] font-medium transition ${
-                      isActive ? 'bg-teal-500/15 text-teal-glow' : 'text-mist-300 hover:bg-navy-800 hover:text-mist-100'
+                      isActive ? 'bg-teal-500/12 font-semibold text-teal-glow shadow-[inset_3px_0_0_#2dd4bf]' : 'text-mist-300 hover:bg-navy-800/70 hover:text-mist-100'
                     }`}>
                   {cleanInline(String(item.label ?? ''))}
                 </NavLink>
@@ -134,12 +134,12 @@ export default function AppShell() {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-navy-700 bg-navy-950/95 px-4 py-2 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-navy-700/60 bg-navy-950/90 px-4 py-2 backdrop-blur-md lg:hidden">
           <button type="button" className="min-h-11 rounded-lg border border-navy-600 px-3 text-sm font-semibold" aria-expanded={menuOpen} aria-label="Open menu" onClick={()=>setMenuOpen(true)}>☰ Menu</button>
           <Logo />
           <span className="ml-auto hidden min-w-0 truncate text-sm text-mist-300 min-[480px]:block">{cleanInline(current?.name ?? '')}</span>
         </header>
-        <main id="main-content" className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6">
+        <main id="main-content" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
           <Outlet />
         </main>
       </div>
