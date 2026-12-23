@@ -10,6 +10,7 @@ import {
 import { dailyDigest, staleWarning } from '../lib/freshness';
 import PartialsPanel from '../components/PartialsPanel';
 import DeepenPanel from '../components/DeepenPanel';
+import Partials2Panel from '../components/Partials2Panel';
 import { parseDeadline } from '../lib/grants';
 import {
   REMINDER_CHOICES, deadlineReminders, appStoreSearchUrl, appStoreReviewsUrl,
@@ -261,6 +262,8 @@ export default function ExtrasPage() {
       <PartialsPanel />
 
       <DeepenPanel />
+
+      <Partials2Panel />
 
       <Card>
         <h2 className="font-semibold">What needs setup — exact steps</h2>

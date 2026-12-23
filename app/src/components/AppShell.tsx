@@ -21,6 +21,7 @@ const NAV_GROUPS: { heading: string; items: { to: string; label: string; end: bo
     { to: '/revenue', label: 'Revenue', end: false },
     { to: '/sell', label: 'Sell', end: false },
     { to: '/credits', label: 'Free credits', end: false },
+    { to: '/jobs', label: 'Jobs and data annotation', end: false },
     { to: '/growth', label: 'Growth targets', end: false },
   ]},
   { heading: 'Reach out', items: [
