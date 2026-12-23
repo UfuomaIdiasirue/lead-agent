@@ -6,7 +6,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { PLANNED_SOURCES, SOURCES, planQueries, type SearchPlan, type SourceKey } from '../lib/discovery';
 import { runDiscovery, type RunSummary } from '../lib/runDiscovery';
 import { requireSupabase } from '../lib/supabase';
-import { SEARCH_MODES, type Search, type SearchMode } from '../lib/types';
+import { DB_MODE, SEARCH_MODES, type Search, type SearchMode } from '../lib/types';
 import SuggestedSearches from '../components/SuggestedSearches';
 import type { SuggestedSearch } from '../lib/suggest';
 import { isDue, isPaused, nextDue, savedMeta, scheduleOf, searchName, type Schedule } from '../lib/s4';
@@ -120,7 +120,7 @@ export default function SearchesPage() {
       workspace_id: current.id,
       business_id: business?.id ?? null,
       goal_text: goal.trim(),
-      mode,
+      mode: DB_MODE[mode],
       is_saved: true,
       schedule: schedule === 'off' ? null : schedule,
       plan: plan as unknown as Record<string, unknown>,
@@ -224,7 +224,7 @@ export default function SearchesPage() {
     if (runPlan.tooVague) { useSuggestion(s); return; }
     const { data, error: saveErr } = await requireSupabase().from('searches').insert({
       workspace_id: current.id, business_id: business?.id ?? null,
-      goal_text: s.goal, mode: s.mode, is_saved: true, schedule: null,
+      goal_text: s.goal, mode: DB_MODE[s.mode], is_saved: true, schedule: null,
       status: 'draft', plan: runPlan as unknown as Record<string, unknown>,
     }).select('*').single();
     if (saveErr || !data) { setError(`Could not save suggested search: ${saveErr?.message ?? 'unknown'}`); return; }

@@ -5,7 +5,7 @@
  */
 import { parseDeadline, daysLeft, grantKey, isOpen as grantOpen, type Grant } from './grants';
 
-export type OppKind = 'investor' | 'accelerator';
+export type OppKind = 'investor' | 'accelerator' | 'grant_giver' | 'tender_portal';
 export interface Opportunity {
   kind: OppKind; name: string; org: string; focus: string; stage: string;
   amount: string; deadline: string; eligibility: string; country: string;

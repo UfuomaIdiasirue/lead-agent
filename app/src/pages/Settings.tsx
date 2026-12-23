@@ -205,6 +205,38 @@ export default function SettingsPage() {
         ) : null}
       </Card>
       <Card>
+        <h2 className="font-semibold">Team invites & roles</h2>
+        <p className="mt-1 text-sm text-mist-300">
+          Roles already enforced: owner/admin manage, member works, viewer reads only.
+          Invite flow: teammate signs up first, then an owner/admin adds them.
+          One-click email invites need the invites table (migration 0004 in repo) —
+          until that SQL is run, use the email draft below; nothing is sent automatically.
+        </p>
+        <a className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline"
+          href={`mailto:?subject=${encodeURIComponent('Join my Lead Agent workspace')}&body=${encodeURIComponent('Sign up at https://lead-agent.pages.dev then tell me your email so I can add you to the workspace.')}`}>
+          Draft invite email (you send it) →
+        </a>
+      </Card>
+
+      <Card>
+        <h2 className="font-semibold">Billing readiness</h2>
+        <p className="mt-1 text-sm text-mist-300">
+          Free early access today. Planned tiers: Starter, Pro (server search + scheduled runs),
+          Agency (multi-workspace). No live charging yet — checkout stays off until a payment
+          provider (e.g. Stripe/Paystack) is connected and prices are approved by you.
+        </p>
+      </Card>
+
+      <Card>
+        <h2 className="font-semibold">Domain & email alerts readiness</h2>
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-mist-300">
+          <li>Domain: when bought, point root to the marketing site and app subdomain to Cloudflare Pages, then update Supabase auth redirect URLs. App links are relative, so no code change.</li>
+          <li>Email alerts: in-app alerts work now. Email needs a sender (Resend + domain DNS) and a scheduled function secret — setup-dependent, not claimed live.</li>
+          <li>Daily auto-runs: need the discover function deployed + CRON_SECRET + pg_cron steps in its README.</li>
+        </ul>
+      </Card>
+
+      <Card>
         <h2 className="font-semibold">Server search (Brave / Exa / Reddit)</h2>
         <p className="mt-1 text-sm text-mist-300">
           Optional upgrade: web search runs on Supabase with secret keys, plus

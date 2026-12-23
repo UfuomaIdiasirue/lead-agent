@@ -1,5 +1,6 @@
 import RichText from '../components/RichText';
 import { cleanInline } from '../lib/markdown';
+import { enrichFromPage, predictLead } from '../lib/insights';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, EmptyState, ErrorNote, Spinner } from '../components/ui';
@@ -72,6 +73,32 @@ export default function LeadsPage() {
     if (upErr) {
       setError(upErr.message);
       await load();
+    }
+  }
+
+  async function enrich(lead: Lead) {
+    if (!lead.website_url) { setNotice('No public page URL on this lead to enrich from.'); return; }
+    setNotice(`Reading public page for ${cleanInline(lead.name)}…`);
+    try {
+      let text = '';
+      try {
+        const res = await fetch(lead.website_url, { cache: 'no-store' });
+        if (res.ok) text = await res.text();
+      } catch { /* fall through to readable service */ }
+      if (!text) {
+        const res = await fetch(`https://r.jina.ai/${lead.website_url}`, { cache: 'no-store' });
+        if (res.ok) text = await res.text();
+      }
+      if (!text) throw new Error('page could not be read from the browser');
+      const found = enrichFromPage(text);
+      const metadata = { ...(lead.metadata ?? {}), enrichment: { ...found, at: new Date().toISOString() } };
+      const { error: upErr } = await requireSupabase().from('leads')
+        .update({ metadata }).eq('id', lead.id);
+      if (upErr) throw upErr;
+      setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, metadata } : l)));
+      setNotice(`Enriched from its public page: ${found.description || found.title || 'no description stated'}${found.emails.length ? ` · public email(s): ${found.emails.join(', ')}` : ' · no public email stated (none guessed)'}.`);
+    } catch (e) {
+      setNotice(`Enrichment failed: ${e instanceof Error ? e.message : 'could not read page'}. Nothing was guessed or saved.`);
     }
   }
 
@@ -198,6 +225,10 @@ export default function LeadsPage() {
                               lead.source_keys.map((k) => SOURCES.find((s) => s.key === k)?.label ?? ({brave:'Brave Search',exa:'Exa',reddit:'Reddit'} as Record<string,string>)[k] ?? k).join(', ')]
                               .filter(Boolean).join(' · ')}
                           </p>
+                          {(() => { const pred = predictLead({ score: lead.score, evidenceCount: ev.length, sourceCount: lead.source_keys.length, lastSeenAt: lead.last_seen_at }); return (
+                            <p className="mt-1 text-xs text-mist-400" title={pred.reason}>
+                              Prediction: <strong className="text-mist-200">{pred.label}</strong> · confidence {pred.confidence} (not a guarantee)
+                            </p> ); })()}
                           {ev[0] ? (
                             <blockquote className="mt-2 border-l-2 border-teal-800 pl-2 text-xs text-mist-300">
                               <RichText text={ev[0].quote} />
@@ -246,6 +277,11 @@ export default function LeadsPage() {
                                   </a>
                                 </div>
                               ))}
+                              {lead.metadata?.enrichment ? (
+                                <p className="text-mist-400">
+                                  Enrichment (public page): {cleanInline(String((lead.metadata.enrichment as {description?: string}).description ?? '')) || 'no description stated'}
+                                </p>
+                              ) : null}
                               <p className="text-mist-500">
                                 Links open in a new tab. If a source site (e.g. Hacker News)
                                 rate-limits you, wait a minute and reload that page.
@@ -259,6 +295,8 @@ export default function LeadsPage() {
                                   onClick={() => void feedback(lead, 'wrong_audience')}>Wrong audience</Button>
                                 <Button variant="danger" className="px-2 py-1 text-xs"
                                   onClick={() => void doNotContact(lead)}>Do not contact</Button>
+                                <Button variant="ghost" className="px-2 py-1 text-xs"
+                                  onClick={() => void enrich(lead)}>Enrich from public page</Button>
                                 <Link to={`/outreach?lead=${lead.id}`}
                                   className="rounded-lg border border-teal-800 px-2 py-1 text-xs font-semibold text-teal-glow hover:bg-teal-950/40">
                                   Draft outreach

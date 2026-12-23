@@ -160,6 +160,18 @@ export default function AnalyserPage() {
       toCsv(analyserExportRows(report), ANALYSER_EXPORT_COLUMNS), 'text/csv');
   }
 
+  const watchKey = current ? `lead-agent:competitor-watch:${current.id}` : '';
+  const [watch, setWatch] = useState<{ url: string; score: number | null; at: string }[]>(() => {
+    try { return JSON.parse(localStorage.getItem(watchKey) || '[]'); } catch { return []; }
+  });
+  function saveWatch() {
+    if (!competitorUrl.trim() || !competitor) return;
+    const next = [{ url: competitor.url, score: competitor.score, at: competitor.analysedAt },
+      ...watch.filter((w) => w.url !== competitor.url)].slice(0, 10);
+    setWatch(next);
+    try { localStorage.setItem(watchKey, JSON.stringify(next)); } catch { /* private mode */ }
+    setNotice('Competitor added to watch list — re-analyse later to see score change.');
+  }
   if (loading) return <Spinner label="Loading analyser…" />;
   return (
     <div className="space-y-6">
@@ -238,12 +250,22 @@ export default function AnalyserPage() {
             <p className="mt-2 text-xs text-mist-400">Checklist comparison only — not a ranking or traffic claim.</p>
           </Card>
           <ReportView report={competitor} heading="Competitor report" />
+          <Button variant="ghost" onClick={saveWatch}>Watch this competitor</Button>
         </div>
       ) : null}
 
       {saved.length ? (
         <Card>
-          <h2 className="font-semibold">Saved reports in this workspace</h2>
+          <h2 className="font-semibold">Competitor watch</h2>
+          {watch.length ? (
+            <ul className="mt-2 space-y-1 text-sm text-mist-300">
+              {watch.map((w) => (
+                <li key={w.url}>{w.url} — score {w.score ?? '—'}/100 on {new Date(w.at).toLocaleDateString()}.
+                  Re-analyse to compare; changes are checklist changes, not ranking promises.</li>
+              ))}
+            </ul>
+          ) : <p className="mt-1 text-sm text-mist-400">No competitors watched yet. Analyse with a competitor URL, then press Watch.</p>}
+          <h2 className="mt-4 font-semibold">Saved reports in this workspace</h2>
           <ul className="mt-2 space-y-2 text-sm">
             {saved.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-navy-700 p-3">

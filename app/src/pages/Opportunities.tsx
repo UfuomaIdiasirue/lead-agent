@@ -60,6 +60,8 @@ export default function OpportunitiesPage() {
   const counts = {
     investor: OPPORTUNITIES.filter((o) => o.kind === 'investor').length,
     accelerator: OPPORTUNITIES.filter((o) => o.kind === 'accelerator').length,
+    grant_giver: OPPORTUNITIES.filter((o) => o.kind === 'grant_giver').length,
+    tender_portal: OPPORTUNITIES.filter((o) => o.kind === 'tender_portal').length,
   };
   if (!current) return null;
 
@@ -69,7 +71,7 @@ export default function OpportunitiesPage() {
     try {
       const db = requireSupabase();
       const { data: lead, error: insErr } = await db.from('leads').insert({
-        workspace_id: current.id, kind: 'opportunity', classification: o.kind,
+        workspace_id: current.id, kind: 'opportunity', classification: o.kind === 'investor' || o.kind === 'accelerator' ? o.kind : 'grant',
         name: `${o.name} — ${o.org}`.slice(0, 200), website_url: o.url,
         dedup_key: oppKey(o), stage: 'new', score: o.fit * 20,
         source_keys: ['opportunity-radar'],
@@ -99,7 +101,7 @@ export default function OpportunitiesPage() {
       <header>
         <h1 className="text-2xl font-bold">Opportunity Radar</h1>
         <p className="mt-1 text-sm text-mist-300">
-          {counts.investor} investors + {counts.accelerator} accelerators for every country —
+          {counts.investor} investors + {counts.accelerator} accelerators + {counts.grant_giver} grant-givers + {counts.tender_portal} tender portals for every country —
           not Nigeria only — curated research checked {OPP_CHECKED}. Amounts/deadlines marked
           unknown were not stated officially; verify on the official page before pitching.
           Lead Agent never pitches or applies for you.
@@ -108,7 +110,7 @@ export default function OpportunitiesPage() {
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Opportunity type">
         {([['all', `All (${OPPORTUNITIES.length})`], ['investor', `Investors (${counts.investor})`],
-          ['accelerator', `Accelerators (${counts.accelerator})`], ['calendar', 'Calendar']] as [Tab, string][])
+          ['accelerator', `Accelerators (${counts.accelerator})`], ['grant_giver', `Grant-givers (${counts.grant_giver})`], ['tender_portal', `Bids/Tenders (${counts.tender_portal})`], ['calendar', 'Calendar']] as [Tab, string][])
           .map(([t, label]) => (
             <Button key={t} variant={tab === t ? 'primary' : 'ghost'} onClick={() => setTab(t)}>{label}</Button>
           ))}

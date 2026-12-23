@@ -46,6 +46,11 @@ export const PLANNED_SOURCES: { label: string; status: 'key-needed' | 'planned' 
   { label: 'YC directory', status: 'planned', note: 'No public API/CORS. Next: server-side fetch respecting robots/terms, or manual import.' },
   { label: 'Indie Hackers', status: 'planned', note: 'No verified public search API/CORS feed. Next: check official feed/API terms.' },
   { label: 'YouTube', status: 'key-needed', note: 'Search needs Data API key + quota. Next: key in server settings.' },
+  { label: 'TED (EU tenders)', status: 'planned', note: 'Official EU tender portal/API exists; needs server-side connector + query mapping. Next: Edge Function connector, deadlines evidenced per notice.' },
+  { label: 'UK Contracts Finder', status: 'planned', note: 'Public OCDS API; browser CORS/endpoint shape unverified. Next: server connector, verify live notices.' },
+  { label: 'SAM.gov (US tenders)', status: 'key-needed', note: 'Contract opportunities API needs a SAM.gov API key. Next: key in Supabase secrets, server connector.' },
+  { label: 'UNGM (UN tenders)', status: 'planned', note: 'UN procurement portal; no verified public API. Next: check official feed/API terms, never scrape logged-in.' },
+  { label: 'University / school directories', status: 'planned', note: 'No single public API. Route today: Brave/Exa server search for university grant/pilot pages + curated Opportunity Radar entries.' },
   { label: 'Common Crawl', status: 'planned', note: 'Index is URL lookup, not keyword search; slow. Not a lead source for now.' },
 ];
 
@@ -134,6 +139,11 @@ const INTENT_BY_MODE: Record<string, string[]> = {
   conversations: ['looking for', 'need help', 'recommend'],
   emerging: ['launching', 'new', 'announcing'],
   grants: ['grant', 'funding', 'deadline'],
+  universities: ['university grant', 'campus pilot', 'student wellbeing programme'],
+  communities: ['community', 'forum', 'looking for'],
+  grant_givers: ['grant programme', 'funding call', 'applications open'],
+  bids_tenders: ['tender', 'request for proposals', 'bid deadline'],
+  campus_customers: ['students looking for', 'campus', 'university pilot'],
 };
 
 /** Template query planner (plan §3.2). Visible + editable in the UI. */
@@ -296,7 +306,7 @@ export type Classification =
   | 'decision_maker' | 'influencer' | 'seller' | 'partner';
 
 export function classify(candidate: Candidate, score: ScoreBreakdown, mode: string): Classification {
-  if (mode === 'partners') return 'partner';
+  if (mode === 'partners' || mode === 'universities' || mode === 'communities') return 'partner';
   if (mode === 'sellers') return 'seller';
   if (candidate.sourceKey === 'remote_ok') return 'potential';
   if (score.intent >= 25) return 'active_buyer';

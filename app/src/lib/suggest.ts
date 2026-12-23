@@ -17,7 +17,7 @@ export interface BusinessLike {
 export interface SuggestedSearch {
   goal: string;
   mode: SearchMode;
-  group: 'Users' | 'Customers' | 'Partners' | 'Grants' | 'Investors';
+  group: 'Users' | 'Customers' | 'Partners' | 'Grants' | 'Investors' | 'Universities & Schools' | 'Communities' | 'Grant-givers' | 'Bids & Tenders' | 'Campus';
   geography: string;
   why: string;
   sources: SourceKey[];
@@ -45,6 +45,11 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
     Partners: ['bluesky', 'lemmy', 'mastodon', 'devto', 'github'],
     Grants: ['hn_algolia', 'bluesky', 'lemmy'],
     Investors: ['hn_algolia', 'bluesky', 'lemmy', 'devto'],
+    'Universities & Schools': ['hn_algolia', 'bluesky', 'lemmy', 'devto'],
+    Communities: ['bluesky', 'lemmy', 'mastodon', 'devto'],
+    'Grant-givers': ['hn_algolia', 'bluesky', 'lemmy'],
+    'Bids & Tenders': ['hn_algolia', 'bluesky'],
+    Campus: ['bluesky', 'lemmy', 'mastodon', 'devto'],
   };
   const add = (s: Omit<SuggestedSearch, 'sources'>) => {
     const full: SuggestedSearch = { ...s, sources: SOURCES_BY_GROUP[s.group] };
@@ -92,6 +97,23 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
       why: `Investor angle on your top keyword “${keywords[0]}”.`,
     });
   }
+  if (keywords[0]) {
+    add({ goal: `universities and schools offering grants or pilots for ${keywords[0]}${geoSuffix}`,
+      mode: 'universities', group: 'Universities & Schools', geography,
+      why: `Campus angle on “${keywords[0]}”: universities/schools can be grant-givers, partners and customers.` });
+    add({ goal: `${keywords[0]} communities asking for help${geoSuffix}`,
+      mode: 'communities', group: 'Communities', geography,
+      why: `Community angle on “${keywords[0]}” — forums/groups where users gather.` });
+    add({ goal: `grant-givers funding ${keywords[0]} including universities and foundations`,
+      mode: 'grant_givers', group: 'Grant-givers', geography: '',
+      why: `Grant-giver angle on “${keywords[0]}” — also check Grant + Opportunity Radar.` });
+    add({ goal: `bids and tenders for ${keywords[0]} services${geoSuffix}`,
+      mode: 'bids_tenders', group: 'Bids & Tenders', geography,
+      why: `Tender angle on “${keywords[0]}” — verify deadlines on the official portal.` });
+    add({ goal: `students and campus teams looking for ${keywords[0]} tools${geoSuffix}`,
+      mode: 'campus_customers', group: 'Campus', geography,
+      why: `Campus-customer angle on “${keywords[0]}”.` });
+  }
   for (const comp of (biz.competitors ?? []).map(clean).filter(Boolean).slice(0, 2)) {
     add({
       goal: `people unhappy with ${comp} looking for alternatives${geoSuffix}`,
@@ -99,5 +121,5 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
       why: `From competitor in your profile: “${comp}”.`,
     });
   }
-  return out.slice(0, 10);
+  return out.slice(0, 14);
 }

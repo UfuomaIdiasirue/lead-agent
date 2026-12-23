@@ -109,7 +109,19 @@ export interface Lead {
 
 export type SearchMode =
   | 'customers' | 'users' | 'sellers' | 'partners' | 'conversations'
-  | 'emerging' | 'grants';
+  | 'emerging' | 'grants' | 'universities' | 'communities'
+  | 'grant_givers' | 'bids_tenders' | 'campus_customers';
+
+/** DB searches.mode check constraint predates audience modes; map to a
+ *  stored value, keep the real mode in plan.mode. Works without SQL. */
+export const DB_MODE: Record<SearchMode, string> = {
+  customers: 'customers', users: 'users', sellers: 'sellers',
+  partners: 'partners', conversations: 'conversations',
+  emerging: 'emerging', grants: 'grants',
+  universities: 'partners', communities: 'users',
+  grant_givers: 'grants', bids_tenders: 'grants',
+  campus_customers: 'customers',
+};
 
 export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
   { value: 'customers', label: 'Customers / buyers' },
@@ -119,6 +131,11 @@ export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
   { value: 'conversations', label: 'Conversations asking for help' },
   { value: 'emerging', label: 'Emerging signals' },
   { value: 'grants', label: 'Grants / opportunities' },
+  { value: 'universities', label: 'Universities & schools' },
+  { value: 'communities', label: 'Communities' },
+  { value: 'grant_givers', label: 'Grant-givers (incl. universities/schools)' },
+  { value: 'bids_tenders', label: 'Bids / tenders' },
+  { value: 'campus_customers', label: 'Campus customers / users' },
 ];
 
 export interface Search {
