@@ -14,11 +14,12 @@ import {
 export { classifyInvokeError, parseRunSummary, parseServerStatus };
 export type { ServerStatus };
 
-export type ServerSourceKey = 'brave' | 'exa' | 'reddit';
+export type ServerSourceKey = 'brave' | 'exa' | 'exa-mcp' | 'reddit';
 
 export const SERVER_SOURCE_INFO: { key: ServerSourceKey; label: string; note: string }[] = [
   { key: 'brave', label: 'Brave Search', note: 'Web search (needs BRAVE_API_KEY secret)' },
-  { key: 'exa', label: 'Exa', note: 'Web search (needs EXA_API_KEY secret)' },
+  { key: 'exa', label: 'Exa API', note: 'Web search (needs EXA_API_KEY secret)' },
+  { key: 'exa-mcp', label: 'Exa MCP', note: 'Hosted web search, key optional — free rate limit; EXA_API_KEY lifts it' },
   { key: 'reddit', label: 'Reddit', note: 'Official OAuth API (needs Reddit app secrets + approval)' },
 ];
 
@@ -65,13 +66,13 @@ export async function checkServerStatus(): Promise<ServerStatus> {
     if (parsed) return parsed;
     return {
       deployed: false,
-      connectors: { brave: false, exa: false, reddit: false, scheduled: false },
+      connectors: { brave: false, exa: false, 'exa-mcp': false, reddit: false, scheduled: false },
       message: 'Server function answered but status was unreadable.',
     };
   } catch (e) {
     return {
       deployed: false,
-      connectors: { brave: false, exa: false, reddit: false, scheduled: false },
+      connectors: { brave: false, exa: false, 'exa-mcp': false, reddit: false, scheduled: false },
       message: e instanceof Error ? e.message : 'Server search not deployed yet.',
     };
   }

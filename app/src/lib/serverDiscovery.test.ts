@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Edge Function pure logic, tested with fixtures (no network, no secrets).
 import {
-  fetchBrave, fetchExa, fetchReddit, filterCandidates, isSearchDue,
-  pacedQueries, parseBrave, parseExa, parseReddit, redditAccessToken,
+  fetchBrave, fetchExa, fetchExaMcp, fetchReddit, filterCandidates, isSearchDue,
+  pacedQueries, parseBrave, parseExa, parseExaMcp, parseReddit, redditAccessToken,
   validateDiscoverRequest,
 } from '../../../supabase/functions/discover/lib';
 import {
@@ -151,7 +151,7 @@ test('client: classifyInvokeError + status/summary parsing', () => {
   assert.equal(classifyInvokeError('You are not a member'), 'other');
   assert.deepEqual(
     parseServerStatus({ deployed: true, connectors: { brave: true, exa: false } })?.connectors,
-    { brave: true, exa: false, reddit: false, scheduled: false });
+    { brave: true, exa: false, 'exa-mcp': false, reddit: false, scheduled: false });
   const s = parseRunSummary({ summary: {
     runId: 'r1', status: 'partial', found: 10, kept: 3, newLeads: 2,
     perSource: { brave: { found: 10, error: null }, exa: { found: 0, error: 'HTTP 429' } },
@@ -159,4 +159,20 @@ test('client: classifyInvokeError + status/summary parsing', () => {
   assert.equal(s?.status, 'partial');
   assert.equal(s?.perSource.exa.error, 'HTTP 429');
   assert.equal(parseRunSummary({}), null);
+});
+
+test('parseExaMcp + fetchExaMcp: JSON-RPC tools/call, key optional header', async () => {
+  const payload = { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text',
+    text: 'Title: Acme wellbeing\nURL: https://acme.example/blog\nPublished: 2026-12-01\nText: HR teams looking for wellbeing tools.' }] } };
+  const parsed = parseExaMcp(payload);
+  assert.equal(parsed[0].sourceKey, 'exa-mcp');
+  assert.equal(parsed[0].url, 'https://acme.example/blog');
+  let seen: Record<string, string> = {}; let body = '';
+  const out = await fetchExaMcp('wellbeing tools', '', async (url, init) => {
+    assert.equal(url, 'https://mcp.exa.ai/mcp'); seen = init?.headers ?? {}; body = init?.body ?? '';
+    return { ok: true, status: 200, json: async () => payload, text: async () => JSON.stringify(payload) };
+  });
+  assert.equal(out.length, 1);
+  assert.equal(seen['x-api-key'], undefined);
+  assert.match(body, /web_search_exa/);
 });

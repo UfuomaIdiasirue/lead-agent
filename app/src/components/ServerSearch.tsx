@@ -42,7 +42,7 @@ export function ServerSearchPanel(props: {
           <input type="radio" className="w-auto" name="engine" value="server"
             checked={props.engine === 'server'}
             onChange={() => props.onEngineChange('server')} />
-          Server search (Brave / Exa / Reddit)
+          Server search (Brave / Exa / Exa MCP / Reddit)
         </label>
         <Button type="button" variant="ghost" disabled={checking} onClick={() => void check()}>
           {checking ? 'Checking…' : 'Check server status'}
@@ -57,7 +57,7 @@ export function ServerSearchPanel(props: {
                 (status.connectors.scheduled
                   ? ' Scheduled daily runs are configured.'
                   : ' Scheduled runs not configured yet (see checklist).')
-              : 'Server function is deployed, but no Brave/Exa/Reddit secrets are set yet — add them in Supabase (checklist below). Browser sources will be used until then.'
+              : 'Server function is deployed, Redeploy the discover function to enable Exa MCP (key optional), or add Brave/Exa secrets in Supabase (checklist below).'
             : `Server search is not deployed yet. ${status.message ?? ''} Browser sources keep working.`}
         </p>
       ) : (
@@ -100,7 +100,8 @@ export function ServerSetupChecklist() {
         <li>Edge Functions → <strong>Secrets</strong> → add only the keys you have: <strong>BRAVE_API_KEY</strong> and/or <strong>EXA_API_KEY</strong>. (Brave/Exa free tiers exist; keys stay in Supabase, never in this app or chat.)</li>
         <li>Reddit (optional, needs approval): create a Reddit app, then add <strong>REDDIT_CLIENT_ID</strong>, <strong>REDDIT_CLIENT_SECRET</strong>, <strong>REDDIT_USER_AGENT</strong> (and username/password for a script app) as secrets. Official API only — no scraping.</li>
         <li>Back here, press <strong>Check server status</strong>. It should say which sources are ready (it never shows key values).</li>
-        <li>Choose <strong>Server search</strong>, tick Brave/Exa/Reddit, run a search. Leads save to this workspace with evidence, same as browser runs.</li>
+        <li>Exa MCP needs no key to try: tick <strong>Exa MCP</strong> for hosted web search at Exa's free rate limit. Adding <strong>EXA_API_KEY</strong> lifts it to your plan. Advanced Exa search is opt-in and not enabled here.</li>
+        <li>Choose <strong>Server search</strong>, tick Brave/Exa/Exa MCP/Reddit, run a search. Leads save to this workspace with evidence, same as browser runs.</li>
         <li>Scheduled daily runs (optional): add a <strong>CRON_SECRET</strong> secret (any long random text you invent), then follow the pg_cron steps in <strong>supabase/functions/discover/README.md</strong>. Until then, daily/weekly searches only flag as due in-app — nothing auto-runs.</li>
         <li>Craigslist is not included: its terms restrict automated access, so Lead Agent does not scrape it.</li>
       </ol>

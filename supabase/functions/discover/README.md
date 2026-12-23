@@ -105,3 +105,34 @@ To stop it: `select cron.unschedule('lead-agent-discovery-hourly');`
 Notes: free-tier projects pause after inactivity, which also pauses
 cron. Scheduled runs spend Brave/Exa quota — the function caps each
 source at 3 queries per search and paces requests.
+
+## Exa MCP (key optional)
+
+Verified 23 Dec 2026 at https://exa.ai/docs/get-started/exa-mcp :
+hosted MCP server `https://mcp.exa.ai/mcp`; `web_search_exa` and
+`web_fetch_exa` are enabled by default; no API key is needed to try
+search/fetch at a free rate limit; adding the `x-api-key` header uses
+your Exa plan and lifts the limit; `web_search_advanced_exa` is opt-in
+and is not enabled in Lead Agent. Keyless access can return 403 on
+IPv6/proxied networks and 429 at the free limit — add `EXA_API_KEY`
+in Supabase secrets in either case. EU residency uses a different
+host and always requires authentication; Lead Agent uses the global host.
+
+Lead Agent calls it server-side only (JSON-RPC `tools/call`), so no key
+ever reaches the browser. Redeploy this function after updating to
+enable the Exa MCP source, then tick **Exa MCP** in Server search.
+
+Config snippet for other MCP clients (Staycai / Lead Agent docs):
+
+```json
+{
+  "mcpServers": {
+    "exa": {
+      "url": "https://mcp.exa.ai/mcp",
+      "headers": { "x-api-key": "YOUR_EXA_API_KEY" }
+    }
+  }
+}
+```
+
+Omit the headers block to try it keyless at the free rate limit.

@@ -3,15 +3,15 @@
  * Shared by the Edge Function (index.ts) and unit tests (node --test via
  * esbuild from app/src/lib/serverDiscovery.test.ts).
  *
- * Connectors: Brave Search API, Exa, Reddit official OAuth API.
+ * Connectors: Brave Search API, Exa API, Exa MCP (hosted, key optional), Reddit official OAuth API.
  * Craigslist is deliberately NOT here: its terms restrict automated access
  * and search RSS is blocked — registry note only, never scraped/bypassed.
  * Every candidate must carry a quoted evidence snippet + source URL;
  * dates are taken from the source or left null, never invented.
  */
 
-export type ServerSourceKey = 'brave' | 'exa' | 'reddit';
-export const SERVER_SOURCES: ServerSourceKey[] = ['brave', 'exa', 'reddit'];
+export type ServerSourceKey = 'brave' | 'exa' | 'exa-mcp' | 'reddit';
+export const SERVER_SOURCES: ServerSourceKey[] = ['brave', 'exa', 'exa-mcp', 'reddit'];
 
 export interface ServerCandidate {
   sourceKey: ServerSourceKey;
@@ -76,7 +76,7 @@ export function validateDiscoverRequest(body: unknown): Validation {
     ))]
     : [];
   if (sources.length === 0) {
-    return { ok: false, error: 'Pick at least one server source: brave, exa or reddit.' };
+    return { ok: false, error: 'Pick at least one server source: brave, exa, exa-mcp or reddit.' };
   }
   const geography = typeof b.geography === 'string' ? b.geography.trim().slice(0, 80) : '';
   return {
@@ -182,6 +182,49 @@ export function parseExa(json: unknown): ServerCandidate[] {
       author: typeof r.author === 'string' ? r.author : null,
       location: null,
     });
+  }
+  return out;
+}
+
+/** Exa MCP tools/call result: JSON-RPC (JSON or SSE) with text content.
+ * Verified 23 Dec 2026 at exa.ai/docs/get-started/exa-mcp: hosted
+ * https://mcp.exa.ai/mcp, web_search_exa/web_fetch_exa default, keyless
+ * free rate limit, x-api-key header uses your plan, advanced is opt-in. */
+export function parseExaMcp(payload: unknown): ServerCandidate[] {
+  let root = payload as Record<string, unknown> | null;
+  if (typeof payload === 'string') {
+    const dataLines = payload.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim());
+    const raw = dataLines.length ? dataLines[dataLines.length - 1] : payload;
+    try { root = JSON.parse(raw); } catch { root = null; }
+  }
+  const result = (root?.result ?? root) as Record<string, unknown> | null;
+  const content = Array.isArray(result?.content) ? result.content : [];
+  const text = content.map((c) => {
+    const item = c as Record<string, unknown>;
+    return typeof item.text === 'string' ? item.text : '';
+  }).join('\n');
+  const out: ServerCandidate[] = []; const seen = new Set<string>();
+  const blocks = text.split(/\n(?=Title:\s)/i);
+  for (const block of blocks) {
+    const title = block.match(/Title:\s*(.+)/i)?.[1]?.trim() ?? '';
+    const url = block.match(/URL:\s*(https?:\/\/\S+)/i)?.[1]?.replace(/[),.]+$/, '') ?? '';
+    const body = block.replace(/Title:\s*.+/i, '').replace(/URL:\s*\S+/i, '')
+      .replace(/^(?:Text|Highlights?|Summary):\s*/im, '');
+    const quote = truncateQuote(body);
+    if (!url || !title || !quote || seen.has(url)) continue;
+    seen.add(url);
+    const date = block.match(/(?:Published(?: Date)?|Date):\s*([^\n]+)/i)?.[1] ?? null;
+    out.push({ sourceKey: 'exa-mcp', name: hostOf(url), kind: 'organisation',
+      title: stripHtml(title), quote, url, publishedAt: isoOrNull(date), author: null, location: null });
+  }
+  if (out.length) return out;
+  for (const m of text.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)\s*[-—:]?\s*([^\n]*)/g)) {
+    const [, title, url, rest] = m;
+    const quote = truncateQuote(rest || title);
+    if (seen.has(url) || !quote) continue;
+    seen.add(url);
+    out.push({ sourceKey: 'exa-mcp', name: hostOf(url), kind: 'organisation',
+      title: stripHtml(title), quote, url, publishedAt: null, author: null, location: null });
   }
   return out;
 }
@@ -314,7 +357,7 @@ export function filterCandidates(
 
 export type FetchFn = (url: string, init?: {
   method?: string; headers?: Record<string, string>; body?: string;
-}) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+}) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown>; text?: () => Promise<string> }>;
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -366,6 +409,38 @@ export async function fetchExa(
     }),
   }, 'Exa');
   return parseExa(json);
+}
+
+/** Exa MCP JSON-RPC tools/call. Key optional: keyless uses Exa's free
+ * rate limit (429 possible; keyless also needs direct IPv4 per docs).
+ * With EXA_API_KEY set, x-api-key lifts it to your plan. Advanced tool is
+ * opt-in only and deliberately not enabled here. */
+export async function fetchExaMcp(
+  query: string, apiKey: string, fetchFn: FetchFn,
+): Promise<ServerCandidate[]> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+  };
+  if (apiKey) headers['x-api-key'] = apiKey;
+  const init = {
+    method: 'POST', headers,
+    body: JSON.stringify({
+      jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'web_search_exa', arguments: { query } },
+    }),
+  };
+  let res = await fetchFn('https://mcp.exa.ai/mcp', init);
+  if (res.status === 429) { await sleep(2500); res = await fetchFn('https://mcp.exa.ai/mcp', init); }
+  if (!res.ok) {
+    throw new Error(res.status === 429
+      ? 'Exa MCP free rate limit reached (429) — add EXA_API_KEY in Supabase secrets to use your plan'
+      : `Exa MCP HTTP ${res.status}${apiKey ? '' : ' (keyless access can be blocked on some networks — add EXA_API_KEY)'}`);
+  }
+  const payload = res.text ? await res.text() : await res.json();
+  const parsed = parseExaMcp(payload);
+  if (!parsed.length) throw new Error('Exa MCP returned no readable results');
+  return parsed;
 }
 
 export interface RedditCreds {

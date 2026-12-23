@@ -19,7 +19,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import {
-  classify, dedupKeyFor, fetchBrave, fetchExa, fetchReddit, filterCandidates,
+  classify, dedupKeyFor, fetchBrave, fetchExa, fetchExaMcp, fetchReddit, filterCandidates,
   isSearchDue, pacedQueries, redditAccessToken, signalType,
   validateDiscoverRequest,
   type DiscoverRequest, type FetchFn, type ServerCandidate, type ServerSourceKey,
@@ -46,6 +46,7 @@ function connectorStatus() {
   return {
     brave: Boolean(env('BRAVE_API_KEY')),
     exa: Boolean(env('EXA_API_KEY')),
+    'exa-mcp': true, // keyless free rate limit; EXA_API_KEY lifts it
     reddit: Boolean(env('REDDIT_CLIENT_ID') && env('REDDIT_CLIENT_SECRET')),
     scheduled: Boolean(env('CRON_SECRET')),
   };
@@ -56,7 +57,7 @@ const fetchFn: FetchFn = async (url, init) => {
   const timer = setTimeout(() => ctrl.abort(), 15_000);
   try {
     const res = await fetch(url, { ...init, signal: ctrl.signal });
-    return { ok: res.ok, status: res.status, json: () => res.json() };
+    return { ok: res.ok, status: res.status, json: () => res.json(), text: () => res.text() };
   } finally {
     clearTimeout(timer);
   }
@@ -105,6 +106,7 @@ async function executeRun(db: any, req: DiscoverRequest, triggeredBy: 'manual' |
         const batches = await pacedQueries(queries, 700, async (q) => {
           if (source === 'brave') return fetchBrave(q, env('BRAVE_API_KEY'), fetchFn);
           if (source === 'exa') return fetchExa(q, env('EXA_API_KEY'), fetchFn);
+          if (source === 'exa-mcp') return fetchExaMcp(q, env('EXA_API_KEY'), fetchFn);
           if (!redditToken) {
             redditToken = await redditAccessToken({
               clientId: env('REDDIT_CLIENT_ID'),
@@ -275,7 +277,7 @@ Deno.serve(async (req: Request) => {
         keywords: plan.keywords ?? [], queries: plan.queries ?? [],
         // Scheduled runs use whichever server connectors are configured.
         sources: (Object.entries(connectorStatus())
-          .filter(([k, v]) => v && ['brave', 'exa', 'reddit'].includes(k))
+          .filter(([k, v]) => v && ['brave', 'exa', 'exa-mcp', 'reddit'].includes(k))
           .map(([k]) => k)) as ServerSourceKey[],
         geography: plan.geography ?? '',
       });

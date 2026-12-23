@@ -6,7 +6,7 @@ import type { RunSummary } from './runDiscovery';
 
 export interface ServerStatus {
   deployed: boolean;
-  connectors: { brave: boolean; exa: boolean; reddit: boolean; scheduled: boolean };
+  connectors: { brave: boolean; exa: boolean; 'exa-mcp': boolean; reddit: boolean; scheduled: boolean };
   message: string | null;
 }
 
@@ -28,6 +28,7 @@ export function parseServerStatus(data: unknown): ServerStatus | null {
     connectors: {
       brave: d.connectors.brave === true,
       exa: d.connectors.exa === true,
+      'exa-mcp': d.connectors['exa-mcp'] === true,
       reddit: d.connectors.reddit === true,
       scheduled: d.connectors.scheduled === true,
     },
