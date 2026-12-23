@@ -10,6 +10,7 @@ import DashboardPage from './pages/Dashboard';
 import LeadsPage from './pages/Leads';
 import { OnboardingBusinessPage, OnboardingWorkspacePage } from './pages/Onboarding';
 import SearchesPage from './pages/Searches';
+import GrantsPage from './pages/Grants';
 import SettingsPage from './pages/Settings';
 
 /** Requires a signed-in user; sends everyone else to /login. */
@@ -65,6 +66,7 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="/leads" element={<LeadsPage />} />
         <Route path="/searches" element={<SearchesPage />} />
+        <Route path="/grants" element={<GrantsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

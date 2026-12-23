@@ -1,0 +1,111 @@
+/**
+ * S3 Grant Radar v1 logic: curated seed data (checked 2026-12-22),
+ * deadline parsing, filters, sorting. Pure functions, unit-tested.
+ * Honest by design: unknown stays unknown, stale data is labelled.
+ */
+import seed from './grants.json';
+
+export interface Grant {
+  rank: string; tier: string; program: string; funder: string;
+  focus: string; amount: string; decision_timeline: string;
+  rolling_or_deadline: string; eligibility: string;
+  nigeria_eligible: string; individual_eligible: string;
+  application_effort: string; fit_for_ufuoma: string;
+  fit_notes: string; url: string; date_checked: string;
+  status_open_closed_unknown: string;
+}
+
+export const GRANTS = seed as Grant[];
+export const GRANTS_CHECKED = '2026-12-22';
+
+const MONTHS: Record<string, number> = {
+  jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+  jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+};
+
+/** Parse a concrete deadline date from free text, or null if none/rolling. */
+export function parseDeadline(text: string): Date | null {
+  const t = text.toLowerCase();
+  const iso = t.match(/(20\d{2})-(\d{2})-(\d{2})/);
+  if (iso) return new Date(Date.UTC(+iso[1], +iso[2] - 1, +iso[3]));
+  const dmy = t.match(/(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(20\d{2})/);
+  if (dmy) return new Date(Date.UTC(+dmy[3], MONTHS[dmy[2]], +dmy[1]));
+  const mdy = t.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2}),?\s+(20\d{2})/);
+  if (mdy) return new Date(Date.UTC(+mdy[3], MONTHS[mdy[1]], +mdy[2]));
+  return null;
+}
+
+export function daysLeft(deadline: Date | null, today = new Date()): number | null {
+  if (!deadline) return null;
+  const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  return Math.round((deadline.getTime() - start) / 86_400_000);
+}
+
+export const isOpen = (g: Grant) => g.status_open_closed_unknown === 'open';
+export const nigeriaOk = (g: Grant) => /^yes/i.test(g.nigeria_eligible.trim());
+/** Fast decision: tier A/B or timeline mentions days / 1-2 weeks. */
+export const isFast = (g: Grant) =>
+  g.tier === 'A' || g.tier === 'B' ||
+  /\b(days?|1\s*week|one week|2\s*weeks?)\b/i.test(g.decision_timeline);
+export const fitScore = (g: Grant) => {
+  const n = parseInt(g.fit_for_ufuoma, 10);
+  return Number.isFinite(n) ? n : 0;
+};
+/** Rough max amount in USD for sorting/filtering; null if unstated. */
+export function amountUsd(g: Grant): number | null {
+  const m = g.amount.replace(/,/g, '').match(/\$\s?([\d.]+)\s*(k|m)?/i);
+  if (!m) return null;
+  const mult = m[2]?.toLowerCase() === 'k' ? 1_000 : m[2]?.toLowerCase() === 'm' ? 1_000_000 : 1;
+  return parseFloat(m[1]) * mult;
+}
+
+export interface GrantFilters {
+  query: string; openOnly: boolean; nigeriaOnly: boolean;
+  fastOnly: boolean; minAmount: number; trackedOnly: boolean;
+}
+
+export function filterGrants(
+  grants: Grant[], f: GrantFilters, trackedKeys: Set<string>,
+): Grant[] {
+  const q = f.query.trim().toLowerCase();
+  return grants.filter((g) => {
+    if (f.openOnly && !isOpen(g)) return false;
+    if (f.nigeriaOnly && !nigeriaOk(g)) return false;
+    if (f.fastOnly && !isFast(g)) return false;
+    if (f.minAmount > 0) {
+      const a = amountUsd(g);
+      if (a === null || a < f.minAmount) return false;
+    }
+    if (f.trackedOnly && !trackedKeys.has(grantKey(g))) return false;
+    if (q && !`${g.program} ${g.funder} ${g.focus} ${g.fit_notes}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+export type GrantSort = 'deadline' | 'fit' | 'amount';
+export function sortGrants(grants: Grant[], sort: GrantSort, today = new Date()): Grant[] {
+  const arr = [...grants];
+  if (sort === 'fit') return arr.sort((a, b) => fitScore(b) - fitScore(a) || a.program.localeCompare(b.program));
+  if (sort === 'amount') return arr.sort((a, b) => (amountUsd(b) ?? -1) - (amountUsd(a) ?? -1));
+  // deadline: soonest known future deadline first, then rolling/open, then rest
+  return arr.sort((a, b) => {
+    const da = daysLeft(parseDeadline(a.rolling_or_deadline), today);
+    const db = daysLeft(parseDeadline(b.rolling_or_deadline), today);
+    const ka = da === null ? 9999 : da < 0 ? 9000 - da : da;
+    const kb = db === null ? 9999 : db < 0 ? 9000 - db : db;
+    return ka - kb || fitScore(b) - fitScore(a);
+  });
+}
+
+export function grantKey(g: Grant): string {
+  return 'grant:' + `${g.funder}-${g.program}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 120);
+}
+
+export function nextAction(g: Grant, today = new Date()): string {
+  const d = daysLeft(parseDeadline(g.rolling_or_deadline), today);
+  if (!isOpen(g)) return 'Not open at last check — verify on the programme page before spending time.';
+  if (d !== null && d < 0) return 'Deadline date has passed since last check — verify if a new round opened.';
+  if (d !== null && d <= 14) return `Urgent: about ${d} day${d === 1 ? '' : 's'} left. Verify eligibility today, then draft.`;
+  if (/rolling/i.test(g.rolling_or_deadline)) return 'Rolling — apply when your evidence pack is ready; verify still open first.';
+  return 'Verify deadline and eligibility on the programme page, then draft.';
+}

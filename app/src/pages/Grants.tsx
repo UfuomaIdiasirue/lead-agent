@@ -1,0 +1,226 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Button, Card, EmptyState, ErrorNote, Field } from '../components/ui';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { errorMessage } from '../lib/errors';
+import {
+  GRANTS, GRANTS_CHECKED, parseDeadline, daysLeft, isOpen, nigeriaOk,
+  fitScore, filterGrants, sortGrants, grantKey, nextAction,
+  type Grant, type GrantSort,
+} from '../lib/grants';
+import { requireSupabase } from '../lib/supabase';
+
+export default function GrantsPage() {
+  const { current } = useWorkspace();
+  const [query, setQuery] = useState('');
+  const [openOnly, setOpenOnly] = useState(true);
+  const [nigeriaOnly, setNigeriaOnly] = useState(false);
+  const [fastOnly, setFastOnly] = useState(false);
+  const [minAmount, setMinAmount] = useState(0);
+  const [trackedOnly, setTrackedOnly] = useState(false);
+  const [sort, setSort] = useState<GrantSort>('deadline');
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [tracked, setTracked] = useState<Set<string>>(new Set());
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const loadTracked = useCallback(async () => {
+    if (!current) return;
+    const { data, error: qErr } = await requireSupabase()
+      .from('leads').select('dedup_key')
+      .eq('workspace_id', current.id).eq('classification', 'grant')
+      .is('deleted_at', null);
+    if (qErr) setError(qErr.message);
+    else setTracked(new Set((data ?? []).map((r) => r.dedup_key as string).filter(Boolean)));
+  }, [current]);
+
+  useEffect(() => { void loadTracked(); }, [loadTracked]);
+
+  const visible = useMemo(
+    () => sortGrants(
+      filterGrants(GRANTS, { query, openOnly, nigeriaOnly, fastOnly, minAmount, trackedOnly }, tracked),
+      sort,
+    ),
+    [query, openOnly, nigeriaOnly, fastOnly, minAmount, trackedOnly, tracked, sort],
+  );
+
+  const urgent = useMemo(
+    () => GRANTS.filter((g) => {
+      const d = daysLeft(parseDeadline(g.rolling_or_deadline));
+      return isOpen(g) && d !== null && d >= 0 && d <= 21;
+    }).sort((a, b) =>
+      (daysLeft(parseDeadline(a.rolling_or_deadline)) ?? 999) -
+      (daysLeft(parseDeadline(b.rolling_or_deadline)) ?? 999)),
+    [],
+  );
+
+  if (!current) return null;
+
+  async function track(g: Grant) {
+    if (!current) return;
+    setBusyKey(grantKey(g));
+    setError(null);
+    setNotice(null);
+    try {
+      const db = requireSupabase();
+      const { data: lead, error: insErr } = await db.from('leads').insert({
+        workspace_id: current.id,
+        kind: 'opportunity',
+        classification: 'grant',
+        name: `${g.program} — ${g.funder}`.slice(0, 200),
+        website_url: g.url,
+        dedup_key: grantKey(g),
+        stage: 'new',
+        score: fitScore(g) * 20,
+        source_keys: ['grant-radar'],
+        metadata: {
+          amount: g.amount, deadline: g.rolling_or_deadline,
+          decision_timeline: g.decision_timeline, tier: g.tier,
+          nigeria_eligible: g.nigeria_eligible, date_checked: g.date_checked,
+          next_action: nextAction(g),
+        },
+      }).select('id').single();
+      if (insErr || !lead) throw insErr ?? new Error('Could not track grant.');
+      await db.from('evidence').upsert({
+        workspace_id: current.id, lead_id: lead.id, source_key: 'grant-radar',
+        url: g.url, quote: g.fit_notes.slice(0, 300) || g.focus.slice(0, 300),
+        signal_type: 'grant', published_at: null,
+      }, { onConflict: 'lead_id,url', ignoreDuplicates: true });
+      setNotice(`Tracking “${g.program}” on your leads board.`);
+      await loadTracked();
+    } catch (e) {
+      setError(errorMessage(e, 'Could not track this grant.'));
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-bold">Grant Radar</h1>
+        <p className="mt-1 text-sm text-mist-300">
+          {GRANTS.length} programmes from curated research, data checked {GRANTS_CHECKED}.
+          Deadlines and eligibility change — always verify on the programme page before applying.
+          Lead Agent never applies or contacts funders for you.
+        </p>
+      </header>
+
+      {urgent.length ? (
+        <Card className="border-amber-800">
+          <h2 className="font-semibold text-amber-300">Closing soon (next 21 days)</h2>
+          <ul className="mt-2 space-y-1 text-sm">
+            {urgent.map((g) => (
+              <li key={grantKey(g)}>
+                <strong>{g.program}</strong> — {g.rolling_or_deadline}
+                {' '}({daysLeft(parseDeadline(g.rolling_or_deadline))} days left) · {g.amount}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <ErrorNote message={error} />
+      {notice ? (
+        <Card className="border-teal-800">
+          <p className="text-sm">{notice} <Link className="font-semibold text-teal-glow hover:underline" to="/leads">Open leads board →</Link></p>
+        </Card>
+      ) : null}
+
+      <Card>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Search">
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="AI safety, Africa, fellowship…" />
+          </Field>
+          <Field label="Minimum amount (USD, where stated)">
+            <select value={minAmount} onChange={(e) => setMinAmount(Number(e.target.value))}>
+              <option value={0}>Any / unstated</option>
+              <option value={1000}>$1,000+</option>
+              <option value={5000}>$5,000+</option>
+              <option value={10000}>$10,000+</option>
+            </select>
+          </Field>
+          <Field label="Sort by">
+            <select value={sort} onChange={(e) => setSort(e.target.value as GrantSort)}>
+              <option value="deadline">Deadline (soonest first)</option>
+              <option value="fit">Fit for you</option>
+              <option value="amount">Amount</option>
+            </select>
+          </Field>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-4 text-sm">
+          {([
+            ['Open now', openOnly, setOpenOnly],
+            ['Nigeria eligible', nigeriaOnly, setNigeriaOnly],
+            ['Fast decision', fastOnly, setFastOnly],
+            ['Tracked by me', trackedOnly, setTrackedOnly],
+          ] as const).map(([label, val, set]) => (
+            <label key={label} className="flex items-center gap-2">
+              <input type="checkbox" className="w-auto" checked={val}
+                onChange={(e) => set(e.target.checked)} /> {label}
+            </label>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-mist-400">Showing {visible.length} of {GRANTS.length} programmes.</p>
+      </Card>
+
+      {visible.length === 0 ? (
+        <EmptyState title="No grants match those filters"
+          body="Try turning off a filter — many programmes don't state an amount or Nigeria eligibility clearly." />
+      ) : (
+        <ul className="space-y-3">
+          {visible.map((g) => {
+            const key = grantKey(g);
+            const d = daysLeft(parseDeadline(g.rolling_or_deadline));
+            const isTracked = tracked.has(key);
+            return (
+              <li key={key}>
+                <Card className="p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">{g.program}</p>
+                      <p className="text-sm text-mist-300">{g.funder} · {g.amount}</p>
+                    </div>
+                    <div className="flex gap-2 text-xs">
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5">Tier {g.tier}</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5">Fit {fitScore(g)}/5</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{g.status_open_closed_unknown}</span>
+                      {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
+                    </div>
+                  </div>
+                  <p className="mt-2 text-sm text-mist-300">
+                    {g.rolling_or_deadline}
+                    {d !== null ? ` — ${d < 0 ? `${-d} days ago (verify new round)` : `${d} days left`}` : ''}
+                    {' · '}Decision: {g.decision_timeline}
+                    {' · '}Nigeria: {g.nigeria_eligible}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button variant="ghost" onClick={() => setExpanded(expanded === key ? null : key)}>
+                      {expanded === key ? 'Hide details' : 'Details'}
+                    </Button>
+                    <a className="inline-flex items-center rounded-lg border border-navy-600 px-3 py-1.5 text-sm hover:bg-navy-700"
+                      href={g.url} target="_blank" rel="noreferrer">Programme page ↗</a>
+                    <Button disabled={isTracked || busyKey === key} onClick={() => void track(g)}>
+                      {isTracked ? 'On leads board' : busyKey === key ? 'Tracking…' : 'Track in this workspace'}
+                    </Button>
+                  </div>
+                  {expanded === key ? (
+                    <div className="mt-4 space-y-2 text-sm text-mist-200">
+                      <p><strong>Focus:</strong> {g.focus}</p>
+                      <p><strong>Eligibility:</strong> {g.eligibility} · Individuals: {g.individual_eligible}</p>
+                      <p><strong>Fit notes:</strong> {g.fit_notes}</p>
+                      <p><strong>Effort:</strong> {g.application_effort} · <strong>Checked:</strong> {g.date_checked}</p>
+                      <p className="text-teal-glow"><strong>Next action:</strong> {nextAction(g)}</p>
+                      {nigeriaOk(g) ? null : <p className="text-amber-300">Nigeria eligibility is not confirmed “yes” in the data — verify first.</p>}
+                    </div>
+                  ) : null}
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
