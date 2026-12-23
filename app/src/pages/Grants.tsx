@@ -5,8 +5,8 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
 import {
   GRANTS, GRANTS_CHECKED, parseDeadline, daysLeft, isOpen, nigeriaOk,
-  fitScore, filterGrants, sortGrants, grantKey, nextAction,
-  type Grant, type GrantSort,
+  isWorldwide, countryUnknown, fitScore, filterGrants, sortGrants,
+  grantKey, nextAction, type Grant, type GrantSort, type CountryFilter,
 } from '../lib/grants';
 import { requireSupabase } from '../lib/supabase';
 
@@ -14,7 +14,7 @@ export default function GrantsPage() {
   const { current } = useWorkspace();
   const [query, setQuery] = useState('');
   const [openOnly, setOpenOnly] = useState(true);
-  const [nigeriaOnly, setNigeriaOnly] = useState(false);
+  const [country, setCountry] = useState<CountryFilter>('all');
   const [fastOnly, setFastOnly] = useState(false);
   const [minAmount, setMinAmount] = useState(0);
   const [trackedOnly, setTrackedOnly] = useState(false);
@@ -39,10 +39,10 @@ export default function GrantsPage() {
 
   const visible = useMemo(
     () => sortGrants(
-      filterGrants(GRANTS, { query, openOnly, nigeriaOnly, fastOnly, minAmount, trackedOnly }, tracked),
+      filterGrants(GRANTS, { query, openOnly, country, fastOnly, minAmount, trackedOnly }, tracked),
       sort,
     ),
-    [query, openOnly, nigeriaOnly, fastOnly, minAmount, trackedOnly, tracked, sort],
+    [query, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, sort],
   );
 
   const urgent = useMemo(
@@ -101,7 +101,8 @@ export default function GrantsPage() {
       <header>
         <h1 className="text-2xl font-bold">Grant Radar</h1>
         <p className="mt-1 text-sm text-mist-300">
-          {GRANTS.length} programmes from curated research, data checked {GRANTS_CHECKED}.
+          {GRANTS.length} programmes for every country — not Nigeria only — from curated
+          research, data checked {GRANTS_CHECKED}. Country filter defaults to All countries.
           Deadlines and eligibility change — always verify on the programme page before applying.
           Lead Agent never applies or contacts funders for you.
         </p>
@@ -129,9 +130,17 @@ export default function GrantsPage() {
       ) : null}
 
       <Card>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Search">
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="AI safety, Africa, fellowship…" />
+          </Field>
+          <Field label="Country eligibility">
+            <select value={country} onChange={(e) => setCountry(e.target.value as CountryFilter)}>
+              <option value="all">All countries ({GRANTS.length})</option>
+              <option value="worldwide">Worldwide / global ({GRANTS.filter(isWorldwide).length})</option>
+              <option value="nigeria">Nigeria eligible ({GRANTS.filter(nigeriaOk).length})</option>
+              <option value="unknown">Unknown — verify ({GRANTS.filter(countryUnknown).length})</option>
+            </select>
           </Field>
           <Field label="Minimum amount (USD, where stated)">
             <select value={minAmount} onChange={(e) => setMinAmount(Number(e.target.value))}>
@@ -152,7 +161,6 @@ export default function GrantsPage() {
         <div className="mt-4 flex flex-wrap gap-4 text-sm">
           {([
             ['Open now', openOnly, setOpenOnly],
-            ['Nigeria eligible', nigeriaOnly, setNigeriaOnly],
             ['Fast decision', fastOnly, setFastOnly],
             ['Tracked by me', trackedOnly, setTrackedOnly],
           ] as const).map(([label, val, set]) => (
@@ -167,7 +175,7 @@ export default function GrantsPage() {
 
       {visible.length === 0 ? (
         <EmptyState title="No grants match those filters"
-          body="Try turning off a filter — many programmes don't state an amount or Nigeria eligibility clearly." />
+          body="Try All countries or turning off a filter — many programmes don't state an amount or country eligibility clearly." />
       ) : (
         <ul className="space-y-3">
           {visible.map((g) => {
@@ -186,6 +194,7 @@ export default function GrantsPage() {
                       <span className="rounded-full bg-navy-700 px-2 py-0.5">Tier {g.tier}</span>
                       <span className="rounded-full bg-navy-700 px-2 py-0.5">Fit {fitScore(g)}/5</span>
                       <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{g.status_open_closed_unknown}</span>
+                      {isWorldwide(g) ? <span className="rounded-full bg-navy-700 px-2 py-0.5">Worldwide</span> : null}
                       {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
                     </div>
                   </div>
@@ -193,7 +202,7 @@ export default function GrantsPage() {
                     {g.rolling_or_deadline}
                     {d !== null ? ` — ${d < 0 ? `${-d} days ago (verify new round)` : `${d} days left`}` : ''}
                     {' · '}Decision: {g.decision_timeline}
-                    {' · '}Nigeria: {g.nigeria_eligible}
+                    {' · '}Country: {isWorldwide(g) ? 'worldwide/global · ' : ''}Nigeria: {g.nigeria_eligible}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button variant="ghost" onClick={() => setExpanded(expanded === key ? null : key)}>

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   GRANTS, parseDeadline, daysLeft, filterGrants, sortGrants,
-  amountUsd, grantKey, nextAction, type Grant,
+  amountUsd, grantKey, nextAction, countryMatches, type Grant,
 } from './grants';
 
 const base = GRANTS[0];
@@ -27,7 +27,7 @@ test('filters', () => {
     mk({ program: 'A', status_open_closed_unknown: 'open', nigeria_eligible: 'yes', tier: 'A', amount: '$5,000' }),
     mk({ program: 'B', status_open_closed_unknown: 'closed', nigeria_eligible: 'no', tier: 'C', amount: 'unknown', decision_timeline: '3 months' }),
   ];
-  const f = { query: '', openOnly: true, nigeriaOnly: true, fastOnly: true, minAmount: 1000, trackedOnly: false };
+  const f = { query: '', openOnly: true, country: 'nigeria' as const, fastOnly: true, minAmount: 1000, trackedOnly: false };
   assert.deepEqual(filterGrants(gs, f, new Set()).map((g) => g.program), ['A']);
   assert.equal(amountUsd(mk({ amount: 'Up to $20k' })), 20000);
   assert.equal(amountUsd(mk({ amount: 'unknown' })), null);
@@ -46,4 +46,27 @@ test('next action urgent + key stable', () => {
   const g = mk({ status_open_closed_unknown: 'open', rolling_or_deadline: 'Deadline 31 Dec 2026' });
   assert.match(nextAction(g, today), /Urgent/);
   assert.equal(grantKey(g), grantKey({ ...g }));
+});
+
+test('country filter defaults to every country', () => {
+  const gs = [
+    mk({ program: 'NG', nigeria_eligible: 'yes', eligibility: 'Individuals in Nigeria' }),
+    mk({ program: 'WW', nigeria_eligible: 'unknown', eligibility: 'Individuals worldwide' }),
+    mk({ program: 'UNK', nigeria_eligible: 'unknown', eligibility: 'Individuals' }),
+  ];
+  const f = { query: '', openOnly: false, fastOnly: false, minAmount: 0, trackedOnly: false };
+  // Default 'all' must include every country, not Nigeria only.
+  assert.deepEqual(
+    filterGrants(gs, { ...f, country: 'all' }, new Set()).map((g) => g.program),
+    ['NG', 'WW', 'UNK'],
+  );
+  assert.deepEqual(
+    filterGrants(gs, { ...f, country: 'worldwide' }, new Set()).map((g) => g.program),
+    ['WW'],
+  );
+  assert.deepEqual(
+    filterGrants(gs, { ...f, country: 'unknown' }, new Set()).map((g) => g.program),
+    ['WW', 'UNK'],
+  );
+  assert.equal(countryMatches(gs[0], 'all'), true);
 });

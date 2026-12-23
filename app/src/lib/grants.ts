@@ -43,6 +43,24 @@ export function daysLeft(deadline: Date | null, today = new Date()): number | nu
 
 export const isOpen = (g: Grant) => g.status_open_closed_unknown === 'open';
 export const nigeriaOk = (g: Grant) => /^yes/i.test(g.nigeria_eligible.trim());
+/**
+ * Country eligibility is for every country, not Nigeria only.
+ * 'all' (default) = no country filter at all. 'worldwide' = the research
+ * explicitly says worldwide/global/any-country. 'unknown' = country
+ * eligibility was not confirmed in the data, so verify first.
+ */
+export type CountryFilter = 'all' | 'nigeria' | 'worldwide' | 'unknown';
+export const isWorldwide = (g: Grant) =>
+  /\b(worldwide|global|any country|all countries|any nationality|anywhere|most countries)\b/i
+    .test(`${g.eligibility} ${g.nigeria_eligible}`) ||
+  /sanctions countries only excluded/i.test(g.nigeria_eligible);
+export const countryUnknown = (g: Grant) => /^unknown/i.test(g.nigeria_eligible.trim());
+export function countryMatches(g: Grant, country: CountryFilter): boolean {
+  if (country === 'nigeria') return nigeriaOk(g);
+  if (country === 'worldwide') return isWorldwide(g);
+  if (country === 'unknown') return countryUnknown(g);
+  return true; // 'all' — every country eligible to view
+}
 /** Fast decision: tier A/B or timeline mentions days / 1-2 weeks. */
 export const isFast = (g: Grant) =>
   g.tier === 'A' || g.tier === 'B' ||
@@ -60,7 +78,7 @@ export function amountUsd(g: Grant): number | null {
 }
 
 export interface GrantFilters {
-  query: string; openOnly: boolean; nigeriaOnly: boolean;
+  query: string; openOnly: boolean; country: CountryFilter;
   fastOnly: boolean; minAmount: number; trackedOnly: boolean;
 }
 
@@ -70,7 +88,7 @@ export function filterGrants(
   const q = f.query.trim().toLowerCase();
   return grants.filter((g) => {
     if (f.openOnly && !isOpen(g)) return false;
-    if (f.nigeriaOnly && !nigeriaOk(g)) return false;
+    if (!countryMatches(g, f.country)) return false;
     if (f.fastOnly && !isFast(g)) return false;
     if (f.minAmount > 0) {
       const a = amountUsd(g);
