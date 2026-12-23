@@ -3,8 +3,7 @@
  * Finder + opportunities calendar. Curated seed checked 2026-12-23.
  * All countries by default; unknown amounts/deadlines stay unknown.
  */
-import seed from './opportunities.json';
-import { parseDeadline, daysLeft, GRANTS, grantKey, isOpen as grantOpen, type Grant } from './grants';
+import { parseDeadline, daysLeft, grantKey, isOpen as grantOpen, type Grant } from './grants';
 
 export type OppKind = 'investor' | 'accelerator';
 export interface Opportunity {
@@ -12,7 +11,6 @@ export interface Opportunity {
   amount: string; deadline: string; eligibility: string; country: string;
   status: string; fit: number; fit_notes: string; url: string; date_checked: string;
 }
-export const OPPORTUNITIES = seed as Opportunity[];
 export const OPP_CHECKED = '2026-12-23';
 export { parseDeadline, daysLeft };
 
@@ -79,7 +77,7 @@ export interface CalendarItem {
 }
 export function buildCalendar(
   opps: Opportunity[], trackedOppKeys: Set<string>,
-  grants: Grant[] = GRANTS, trackedGrantKeys: Set<string> = new Set(),
+  grants: Grant[] = [], trackedGrantKeys: Set<string> = new Set(),
   today = new Date(),
 ): { month: string; items: CalendarItem[] }[] {
   const items: CalendarItem[] = [];

@@ -36,7 +36,7 @@ export default function LeadsPage() {
       .eq('workspace_id', current.id)
       .is('deleted_at', null)
       .order('score', { ascending: false, nullsFirst: false })
-      .limit(300);
+      .limit(200);
     if (qErr) {
       setError(qErr.message);
       setLoading(false);

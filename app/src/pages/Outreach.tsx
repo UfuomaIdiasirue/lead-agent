@@ -50,10 +50,10 @@ export default function OutreachPage() {
     const db = requireSupabase();
     const [leadRes, bizRes, draftRes, dncRes, profileRes] = await Promise.all([
       db.from('leads').select('*').eq('workspace_id', current.id).is('deleted_at', null)
-        .order('score', { ascending: false, nullsFirst: false }).limit(300),
+        .order('score', { ascending: false, nullsFirst: false }).limit(200),
       db.from('businesses').select('*').eq('workspace_id', current.id).order('created_at'),
       db.from('outreach_drafts').select('*').eq('workspace_id', current.id)
-        .order('created_at', { ascending: false }).limit(300),
+        .order('created_at', { ascending: false }).limit(100),
       db.from('do_not_contact').select('match_type, value').eq('workspace_id', current.id),
       user ? db.from('profiles').select('display_name').eq('id', user.id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),

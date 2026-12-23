@@ -5,10 +5,11 @@ import { Button, Card, EmptyState, ErrorNote, Field } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
 import {
-  GRANTS, GRANTS_CHECKED, parseDeadline, daysLeft, isOpen, nigeriaOk,
+  GRANTS_CHECKED, parseDeadline, daysLeft, isOpen, nigeriaOk,
   isWorldwide, countryUnknown, fitScore, filterGrants, sortGrants,
   grantKey, nextAction, type Grant, type GrantSort, type CountryFilter,
 } from '../lib/grants';
+import { GRANTS } from '../lib/grantsData';
 import { requireSupabase } from '../lib/supabase';
 import {
   GRANT_EXPORT_COLUMNS, downloadText, exportFilename, grantExportRows, toCsv, type DncRow,

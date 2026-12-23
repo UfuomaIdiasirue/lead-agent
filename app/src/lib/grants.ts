@@ -3,7 +3,6 @@
  * deadline parsing, filters, sorting. Pure functions, unit-tested.
  * Honest by design: unknown stays unknown, stale data is labelled.
  */
-import seed from './grants.json';
 
 export interface Grant {
   rank: string; tier: string; program: string; funder: string;
@@ -15,7 +14,6 @@ export interface Grant {
   status_open_closed_unknown: string;
 }
 
-export const GRANTS = seed as Grant[];
 export const GRANTS_CHECKED = '2026-12-22';
 
 const MONTHS: Record<string, number> = {

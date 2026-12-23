@@ -4,7 +4,8 @@ import {
   buildAlerts, csvCell, grantExportRows, isDoNotContact, isDue,
   leadExportRows, nextDue, searchName, toCsv, withSavedMeta,
 } from './s4';
-import { GRANTS, grantKey } from './grants';
+import {  grantKey } from './grants';
+import { GRANTS } from './grantsData';
 import type { Evidence, Lead, Search } from './types';
 
 const mkSearch = (p: Partial<Search>): Search => ({

@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  GRANTS, parseDeadline, daysLeft, filterGrants, sortGrants,
+   parseDeadline, daysLeft, filterGrants, sortGrants,
   amountUsd, grantKey, nextAction, countryMatches, type Grant,
 } from './grants';
+import { GRANTS } from './grantsData';
 
 const base = GRANTS[0];
 const mk = (p: Partial<Grant>): Grant => ({ ...base, ...p });

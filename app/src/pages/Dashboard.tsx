@@ -5,8 +5,8 @@ import { Link } from 'react-router-dom';
 import { Card, EmptyState, ErrorNote } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { requireSupabase } from '../lib/supabase';
-import { GRANTS, grantKey, parseDeadline, daysLeft, isOpen } from '../lib/grants';
-import { OPPORTUNITIES, closingSoonOpps, oppKey } from '../lib/opportunities';
+import { grantKey, parseDeadline, daysLeft, isOpen, type Grant } from '../lib/grants';
+import { closingSoonOpps, oppKey, type Opportunity } from '../lib/opportunities';
 import { buildAlerts, isDue, searchName, type AlertItem, type SearchRunRow } from '../lib/s4';
 import type { Lead, Search } from '../lib/types';
 
@@ -21,8 +21,19 @@ export default function DashboardPage() {
   const [counts, setCounts] = useState<Counts | null>(null);
   const [countError, setCountError] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [alertInputs, setAlertInputs] = useState<{searches: Search[]; runs: SearchRunRow[]; leads: Lead[]; tracked: Set<string>} | null>(null);
   const [dueSearches, setDueSearches] = useState<Search[]>([]);
   const [newLeads, setNewLeads] = useState<Lead[]>([]);
+  const [grants, setGrants] = useState<Grant[]>([]);
+  const [opps, setOpps] = useState<Opportunity[]>([]);
+  // Seed JSON (grants/opportunities) loads lazily, off the first paint.
+  useEffect(() => {
+    let live = true;
+    void Promise.all([import('../lib/grantsData'), import('../lib/opportunitiesData')])
+      .then(([g, o]) => { if (live) { setGrants(g.GRANTS); setOpps(o.OPPORTUNITIES); } })
+      .catch(() => { /* closing-soon widgets simply stay empty */ });
+    return () => { live = false; };
+  }, []);
 
   useEffect(() => {
     if (!current) return;
@@ -35,8 +46,8 @@ export default function DashboardPage() {
       db.from('searches').select('*').eq('workspace_id', current.id),
       db.from('search_runs').select('*').eq('workspace_id', current.id)
         .order('created_at', { ascending: false }).limit(30),
-      db.from('leads').select('*').eq('workspace_id', current.id).is('deleted_at', null)
-        .order('first_seen_at', { ascending: false }).limit(200),
+      db.from('leads').select('id, name, classification, dedup_key, score, first_seen_at, stage, source_keys').eq('workspace_id', current.id).is('deleted_at', null)
+        .order('first_seen_at', { ascending: false }).limit(100),
     ])
       .then(([leads, searches, members, searchRows, runRows, leadRows]) => {
         if (!cancelled && !searchRows.error && !leadRows.error) {
@@ -47,11 +58,10 @@ export default function DashboardPage() {
           setDueSearches(searchList.filter((x) => isDue(x)));
           setNewLeads(leadList.filter((l) => l.classification !== 'grant' &&
             Date.now() - new Date(l.first_seen_at).getTime() <= 7 * 86_400_000).slice(0, 5));
-          setAlerts(buildAlerts({
-            searches: searchList,
-            runs: (runRows.data ?? []) as SearchRunRow[],
-            leads: leadList, grants: GRANTS, trackedGrantKeys: tracked,
-          }));
+          setAlertInputs({
+            searches: searchList, runs: (runRows.data ?? []) as SearchRunRow[],
+            leads: leadList, tracked,
+          });
         }
         if (cancelled) return;
         const firstError = leads.error ?? searches.error ?? members.error;
@@ -72,10 +82,19 @@ export default function DashboardPage() {
     };
   }, [current]);
 
+  useEffect(() => {
+    if (alertInputs) {
+      setAlerts(buildAlerts({
+        searches: alertInputs.searches, runs: alertInputs.runs,
+        leads: alertInputs.leads, grants, trackedGrantKeys: alertInputs.tracked,
+      }));
+    }
+  }, [alertInputs, grants]);
+
   if (!current) return null;
 
-  const closingOpps = closingSoonOpps(OPPORTUNITIES, 30).slice(0, 5);
-  const closingGrants = GRANTS
+  const closingOpps = closingSoonOpps(opps, 30).slice(0, 5);
+  const closingGrants = grants
     .map((g) => ({ g, d: daysLeft(parseDeadline(g.rolling_or_deadline)) }))
     .filter(({ g, d }) => isOpen(g) && d !== null && d >= 0 && d <= 21)
     .sort((a, b) => (a.d ?? 999) - (b.d ?? 999)).slice(0, 5);

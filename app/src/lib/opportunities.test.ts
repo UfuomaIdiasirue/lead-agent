@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  OPPORTUNITIES, filterOpps, sortOpps, closingSoonOpps, buildCalendar,
+   filterOpps, sortOpps, closingSoonOpps, buildCalendar,
   oppKey, oppExportRows, type Opportunity,
 } from './opportunities';
+import { OPPORTUNITIES } from './opportunitiesData';
 import type { Grant } from './grants';
 
 const base = { tab: 'all' as const, query: '', country: 'all' as const, stage: '', focus: '', openOnly: false, trackedOnly: false };

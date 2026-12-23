@@ -7,10 +7,11 @@ import { errorMessage } from '../lib/errors';
 import { requireSupabase } from '../lib/supabase';
 import { downloadText, exportFilename, toCsv } from '../lib/s4';
 import {
-  OPPORTUNITIES, OPP_CHECKED, parseDeadline, daysLeft, oppKey, filterOpps,
+   OPP_CHECKED, parseDeadline, daysLeft, oppKey, filterOpps,
   sortOpps, closingSoonOpps, oppNextAction, buildCalendar, oppExportRows,
   OPP_EXPORT_COLUMNS, type Opportunity, type OppCountry, type OppKind, type OppSort,
 } from '../lib/opportunities';
+import { OPPORTUNITIES } from '../lib/opportunitiesData';
 
 type Tab = 'all' | OppKind | 'calendar';
 const STAGES = ['', 'pre-seed', 'seed', 'early', 'angel'];

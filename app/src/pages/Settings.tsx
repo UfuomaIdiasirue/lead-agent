@@ -24,18 +24,38 @@ export default function SettingsPage() {
     if (!user || !current) return;
     setLoading(true);
     const db = requireSupabase();
+    // No embedded join: workspace_members.user_id has no FK to profiles.id
+    // in the schema cache, so PostgREST cannot embed. Fetch + merge here.
     const [p, m] = await Promise.all([
       db.from('profiles').select('*').eq('id', user.id).maybeSingle(),
-      db
-        .from('workspace_members')
-        .select('*, profiles(display_name, email)')
+      db.from('workspace_members').select('*')
         .eq('workspace_id', current.id)
         .order('joined_at', { ascending: true }),
     ]);
-    if (p.error) setError(p.error.message);
+    if (p.error) setError(`Could not load your profile: ${p.error.message}`);
     else setProfile(p.data as Profile | null);
-    if (m.error) setError(m.error.message);
-    else setMembers((m.data ?? []) as WorkspaceMember[]);
+    if (m.error) {
+      setError(`Could not load team members: ${m.error.message}`);
+    } else {
+      const rows = (m.data ?? []) as WorkspaceMember[];
+      const ids = [...new Set(rows.map((r) => r.user_id))];
+      if (ids.length) {
+        const { data: profs, error: profErr } = await db.from('profiles')
+          .select('id, display_name, email').in('id', ids);
+        if (profErr) {
+          setError(`Members loaded, but names could not be loaded: ${profErr.message}`);
+        } else {
+          const byId = new Map((profs ?? []).map((x) => [x.id as string, x]));
+          for (const r of rows) {
+            const prof = byId.get(r.user_id);
+            r.profiles = prof
+              ? { display_name: prof.display_name as string | null, email: prof.email as string | null }
+              : null;
+          }
+        }
+      }
+      setMembers(rows);
+    }
     setLoading(false);
   }, [user, current]);
 

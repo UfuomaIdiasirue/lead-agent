@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Suspense, lazy, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import AppShell from './components/AppShell';
 import { Spinner } from './components/ui';
@@ -6,15 +6,30 @@ import { useAuth } from './context/AuthContext';
 import { useWorkspace } from './context/WorkspaceContext';
 import { isSupabaseConfigured } from './lib/supabase';
 import { LoginPage, SetupNeededPage, SignupPage } from './pages/AuthPages';
-import DashboardPage from './pages/Dashboard';
-import LeadsPage from './pages/Leads';
+const DashboardPage = lazy(() => import('./pages/Dashboard'));
+const LeadsPage = lazy(() => import('./pages/Leads'));
 import { OnboardingBusinessPage, OnboardingWorkspacePage } from './pages/Onboarding';
-import SearchesPage from './pages/Searches';
-import GrantsPage from './pages/Grants';
-import OpportunitiesPage from './pages/Opportunities';
-import OutreachPage from './pages/Outreach';
-import AnalyserPage from './pages/Analyser';
-import SettingsPage from './pages/Settings';
+const SearchesPage = lazy(() => import('./pages/Searches'));
+const GrantsPage = lazy(() => import('./pages/Grants'));
+const OpportunitiesPage = lazy(() => import('./pages/Opportunities'));
+const OutreachPage = lazy(() => import('./pages/Outreach'));
+const AnalyserPage = lazy(() => import('./pages/Analyser'));
+const SettingsPage = lazy(() => import('./pages/Settings'));
+
+/** Skeleton while a lazy route chunk loads (fast first paint). */
+function PageSkeleton() {
+  return (
+    <div className="space-y-4" aria-label="Loading page">
+      <div className="h-8 w-56 animate-pulse rounded-lg bg-navy-800" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-24 animate-pulse rounded-2xl bg-navy-800" />
+        ))}
+      </div>
+      <div className="h-48 animate-pulse rounded-2xl bg-navy-800" />
+    </div>
+  );
+}
 
 /** Requires a signed-in user; sends everyone else to /login. */
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -66,14 +81,14 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<DashboardPage />} />
-        <Route path="/leads" element={<LeadsPage />} />
-        <Route path="/searches" element={<SearchesPage />} />
-        <Route path="/grants" element={<GrantsPage />} />
-        <Route path="/opportunities" element={<OpportunitiesPage />} />
-        <Route path="/outreach" element={<OutreachPage />} />
-        <Route path="/analyser" element={<AnalyserPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
+        <Route index element={<Suspense fallback={<PageSkeleton />}><DashboardPage /></Suspense>} />
+        <Route path="/leads" element={<Suspense fallback={<PageSkeleton />}><LeadsPage /></Suspense>} />
+        <Route path="/searches" element={<Suspense fallback={<PageSkeleton />}><SearchesPage /></Suspense>} />
+        <Route path="/grants" element={<Suspense fallback={<PageSkeleton />}><GrantsPage /></Suspense>} />
+        <Route path="/opportunities" element={<Suspense fallback={<PageSkeleton />}><OpportunitiesPage /></Suspense>} />
+        <Route path="/outreach" element={<Suspense fallback={<PageSkeleton />}><OutreachPage /></Suspense>} />
+        <Route path="/analyser" element={<Suspense fallback={<PageSkeleton />}><AnalyserPage /></Suspense>} />
+        <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}><SettingsPage /></Suspense>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
