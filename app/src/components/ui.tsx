@@ -32,7 +32,7 @@ export function Button({ variant = 'primary', className = '', type = 'button', .
   return (
     <button
       type={type}
-      className={`inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-glow focus-visible:ring-offset-2 focus-visible:ring-offset-navy-950 disabled:cursor-not-allowed ${styles} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-glow focus-visible:ring-offset-2 focus-visible:ring-offset-navy-950 disabled:cursor-not-allowed ${styles} ${className}`}
       {...props}
     />
   );
@@ -40,7 +40,7 @@ export function Button({ variant = 'primary', className = '', type = 'button', .
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-navy-700 bg-navy-900/70 p-5 ${className}`}>
+    <section className={`rounded-2xl border border-navy-700 bg-navy-900/70 p-4 sm:p-5 ${className}`}>
       {children}
     </section>
   );

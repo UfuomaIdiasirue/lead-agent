@@ -44,3 +44,23 @@ a, button { -webkit-tap-highlight-color: transparent; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* Responsive sync: same features/data on mobile, tablet, desktop */
+*,*::before,*::after{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+body{min-width:0}
+img,svg,video,canvas{max-width:100%;height:auto}
+main{min-width:0}
+main :where(p,li,h1,h2,h3,h4,td,th,a,span){overflow-wrap:anywhere}
+main :where(pre,code){white-space:pre-wrap;overflow-wrap:anywhere}
+main table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+button,a[href]{min-height:44px}
+button{touch-action:manipulation}
+input,select,textarea{min-height:44px;max-width:100%}
+@media (max-width:1023px){
+  main{padding-left:1rem;padding-right:1rem}
+}
+@media (max-width:640px){
+  main{padding-top:1rem;padding-bottom:5rem}
+  h1{font-size:1.5rem;line-height:1.2}
+}

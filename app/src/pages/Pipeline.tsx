@@ -62,7 +62,7 @@ export default function PipelinePage() {
       </div>
       <ErrorNote message={error} />
       {notice && <p role="status" className="rounded-xl bg-navy-800 p-3 text-sm">{notice}</p>}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[['Open deals', f.openDeals], ['Open value', f.openValue], ['Weighted forecast', f.weighted], ['Won value', f.wonValue], ['Overdue next steps', f.overdueNextSteps]].map(([k, v]) => (
           <Card key={String(k)}><p className="text-xs uppercase tracking-wide text-mist-400">{k}</p><p className="text-2xl font-bold">{v}</p></Card>
         ))}

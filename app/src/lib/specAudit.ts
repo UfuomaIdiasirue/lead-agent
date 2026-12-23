@@ -1,0 +1,92 @@
+export type SpecStatus = 'done' | 'partial' | 'missing' | 'setup';
+export interface SpecItem { area: string; feature: string; status: SpecStatus; note: string }
+export const SPEC_AUDIT: SpecItem[] = [
+  // §1-3 foundation
+  {area:'Foundation',feature:'Sign up, workspaces, website → ICP/keywords draft, edit before save',status:'done',note:'Onboarding + Settings, evidence quotes, nothing auto-saved'},
+  {area:'Foundation',feature:'Plain-words goal → query plan → multi-source search',status:'done',note:'Searches, editable plan, suggested searches'},
+  {area:'Foundation',feature:'Read & score 0–100 with evidence quote, link, date, reasons',status:'done',note:'Transparent rubric, unknown dates labelled'},
+  {area:'Foundation',feature:'Lead board stages, dedup, do-not-contact, feedback',status:'done',note:'New/Sent/Replied/Interested/Customer/Not interested'},
+  {area:'Foundation',feature:'Export CSV/JSON + Excel (.xls) + print/PDF reports',status:'done',note:'Leads, grants, pipeline CRM, analyser print'},
+  {area:'Foundation',feature:'Saved searches daily/weekly, alerts, only-new leads',status:'partial',note:'In-app due alerts live; server auto-run needs cron secret + pg_cron setup'},
+  {area:'Sources',feature:'HN, GitHub, Dev.to, Stack Exchange, Bluesky, Remote OK + 7 more free sources',status:'done',note:'13+ live browser sources incl Lemmy/Mastodon/job feeds/DevHunt'},
+  {area:'Sources',feature:'Brave / Exa / Tavily web search (provider-independent)',status:'setup',note:'Exa MCP + Brave connectors built; redeploy discover function, key optional for Exa'},
+  {area:'Sources',feature:'Company websites, enrichment, page-stated contacts only',status:'done',note:'No guessed emails'},
+  {area:'Sources',feature:'YC directory, university list, charity registers, industry directories',status:'partial',note:'Campus/grant-giver modes + registry; dedicated directory connectors planned'},
+  {area:'Sources',feature:'Reddit, Craigslist, Telegram public channels',status:'setup',note:'Reddit needs OAuth approval; Craigslist blocks automation (manual only); Telegram needs authorised bot/public channel access — never scraped'},
+  {area:'Competitors',feature:'Unhappy competitor users, switching, review mining (G2 etc)',status:'done',note:'Review-platform site: search via Exa, blocked sites never scraped'},
+  {area:'Competitors',feature:'Who uses a competitor (widgets/logos/jobs/reviews), interest over time',status:'partial',note:'Competitor watch + mentions; widget detection and Wikipedia/GitHub-star trends not built'},
+  {area:'Competitors',feature:'App Store / WordPress.org / Product Hunt review feeds',status:'partial',note:'Product Hunt key-needed; App Store + WordPress.org feeds planned'},
+  {area:'Outreach',feature:'Drafts in user voice, approve each, opt-out, daily cap',status:'done',note:'Copy/send locked until approved; cap user-set'},
+  {area:'Outreach',feature:'Send from connected email (Titan/Gmail/Outlook), follow-up after 5 days',status:'setup',note:'Titan send-email function built; deploy + secrets to activate; cadence planner live'},
+  {area:'Outreach',feature:'Reply detection',status:'setup',note:'IMAP readiness; needs Titan secrets + deployed function'},
+  // §4 opportunities
+  {area:'Opportunities',feature:'Grant Radar (amount, eligibility, deadline, fit, official link)',status:'done',note:'101 programmes, all-countries default, checked date shown'},
+  {area:'Opportunities',feature:'Investor Radar + Accelerator Finder',status:'done',note:'62 curated entries, filters, track in workspace'},
+  {area:'Opportunities',feature:'Opportunities calendar + reminders 30/14/7/1 days',status:'partial',note:'Calendar + closing-soon live; configurable reminder schedule not built'},
+  {area:'Opportunities',feature:'F6S, Grants.gov, EU portal, FundsforNGOs, Devex, VC4A, Crunchbase, OpenVC, Wellfound',status:'partial',note:'Bids/grant-giver portals in registry; live connectors per source planned'},
+  {area:'Opportunities',feature:'Upcoming/recurring grant windows, confirmed vs inferred separation',status:'partial',note:'Status labelled; historical-cycle inference is prediction-labelled only'},
+  // §5 demand
+  {area:'Demand',feature:'Demand Finder: classifieds, forums, communities, buying intent',status:'done',note:'Modes + ads/newspaper/campus card; Gumtree/Jiji via web search'},
+  {area:'Demand',feature:'Telegram Lead Finder with alerts',status:'missing',note:'Needs authorised bot + public channel list; not built'},
+  // §6 SEO/SEM
+  {area:'SEO/SEM',feature:'SEO prospecting + SEM/ad-library prospecting',status:'done',note:'Analyser + Meta/Google/TikTok ad-library angles'},
+  {area:'SEO/SEM',feature:'Search Console / Analytics / Semrush / Ahrefs / PageSpeed integrations',status:'missing',note:'Need owner OAuth / paid keys; readiness only, no fake data'},
+  // §7 predictions
+  {area:'Predictions',feature:'Confidence-labelled predictions, revenue scenarios, assumptions',status:'done',note:'Growth/Revenue calculators, user-set targets, no guarantees'},
+  {area:'Predictions',feature:'Learning lead score from customer outcomes',status:'partial',note:'Feedback + conversion/ROI tracked; model re-weighting not built'},
+  {area:'Predictions',feature:'Funding/market/competitor trend forecasts with evidence',status:'partial',note:'Signals + competitor watch; long-horizon forecasting limited by data'},
+  // §8 website
+  {area:'Website',feature:'AI Website Analyst: technical, SEO, conversion, competitor compare',status:'done',note:'Dated report, evidence, fixes, shareable report'},
+  {area:'Website',feature:'Continuous monitoring + change alerts',status:'partial',note:'Saved reports + re-check; scheduled monitoring needs server cron'},
+  // §9-10 workspaces
+  {area:'Workspaces',feature:'Multi-business workspaces, separate data, roles/invites',status:'done',note:'RLS isolation; second-email test still recommended before inviting'},
+  {area:'Workspaces',feature:'Master dashboard across workspaces',status:'partial',note:'Workspace switcher + per-workspace dashboard; cross-workspace aggregate not built'},
+  {area:'Safeguards',feature:'No logged-in scraping, no private groups, no guessed contacts, no auto bulk',status:'done',note:'Enforced in sources, outreach and registry labels'},
+  // §13-22 universal
+  {area:'Universal',feature:'All business models B2B…G2C, marketplace, SaaS',status:'done',note:'Modes + plain-words, no forced category'},
+  {area:'Universal',feature:'Prospect types: active/high-intent/potential/future, users, deciders, partners',status:'done',note:'Classification on every lead'},
+  {area:'Universal',feature:'Six search modes + campus/community/bids/grant-giver modes',status:'done',note:'Searches mode picker'},
+  {area:'Universal',feature:'Explainable multi-dimension scoring',status:'done',note:'7-dimension rubric with reasons'},
+  {area:'Universal',feature:'Lookalike, migration/churn, buyer keywords, geo demand, audience size, referral/community/demand-gap finders',status:'done',note:'Spec audit page intelligence tools + suggested searches'},
+  {area:'Universal',feature:'Customer retention predictor from usage data',status:'missing',note:'Needs connected product-usage data'},
+  {area:'Universal',feature:'Workspace-aware learning + anonymised-learning control',status:'partial',note:'Feedback stored per workspace; learning controls not built'},
+  // §23-26 BestieConnect
+  {area:'BestieConnect',feature:'Team/task/project integration, secure linking, idempotent sync',status:'missing',note:'BestieConnect parked by owner; integration deferred until resumed'},
+  // v2.3 AI search
+  {area:'AI visibility',feature:'AI standings improver: llms.txt, FAQ/schema, title/meta, crawlers',status:'done',note:'Analyser action plan, copy-paste snippets'},
+  {area:'AI visibility',feature:'Repeatable AI-search query tracking over time',status:'done',note:'Spec audit visibility tracker (sampled, manual checks, CSV export)'},
+  {area:'AI visibility',feature:'GitHub discoverability audit + monitoring',status:'partial',note:'Repo audit in Analyser; scheduled monitoring not built'},
+  {area:'AI visibility',feature:'Visibility action centre + dated PDF/CSV reporting',status:'done',note:'Analyser + shareable reports + tracker CSV'},
+  {area:'Platform',feature:'MCP connector for other AI agents + agency mode',status:'missing',note:'Exa MCP consumed as source; Lead Agent as MCP server not built'},
+  {area:'Platform',feature:'Billing / paid plans',status:'setup',note:'Pricing page honest early access; payment provider + prices user-set later'},
+  {area:'Platform',feature:'Custom domain',status:'setup',note:'Domain-ready; buy domain then DNS + auth redirects'},
+];
+export function specSummary(items: SpecItem[] = SPEC_AUDIT) {
+  const c = { done: 0, partial: 0, missing: 0, setup: 0, total: items.length };
+  for (const i of items) c[i.status]++;
+  return c;
+}
+/** Buyer-keyword intelligence: phrases buyers use, from a seed term. */
+export function buyerKeywords(seed: string): string[] {
+  const s = seed.trim().toLowerCase(); if (!s) return [];
+  return [`looking for ${s}`, `need ${s}`, `${s} alternative`, `best ${s} for`, `${s} pricing`, `switching from ${s}`, `${s} reviews`, `recommend ${s}`, `${s} for small teams`, `hire ${s} expert`];
+}
+export function lookalikeQueries(customer: string, trait: string): string[] {
+  const c = customer.trim(), t = trait.trim(); if (!c) return [];
+  return [`companies like ${c}${t ? ' ' + t : ''}`, `${c} competitors${t ? ' ' + t : ''}`, `alternatives to ${c}`, `${t || c} companies hiring`, `${t || c} startups funding`];
+}
+/** Transparent audience estimate: only from user inputs, labelled estimate. */
+export function audienceEstimate(reachable: number, matchPct: number, intentPct: number) {
+  const r = Math.max(0, reachable), m = Math.min(100, Math.max(0, matchPct)) / 100, i = Math.min(100, Math.max(0, intentPct)) / 100;
+  return { matched: Math.round(r * m), inMarket: Math.round(r * m * i) };
+}
+export interface VisibilityCheck { query: string; platform: string; mentioned: boolean; date: string; note: string }
+export function visibilityCsv(checks: VisibilityCheck[]): string {
+  const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  return ['query,platform,mentioned,date,note', ...checks.map(c => [esc(c.query), esc(c.platform), c.mentioned ? 'yes' : 'no', c.date, esc(c.note)].join(','))].join('\n');
+}
+export function geoDemand<T extends { country?: string | null }>(leads: T[]): { country: string; count: number }[] {
+  const m = new Map<string, number>();
+  for (const l of leads) { const k = (l.country || 'Unknown').trim() || 'Unknown'; m.set(k, (m.get(k) ?? 0) + 1); }
+  return [...m.entries()].map(([country, count]) => ({ country, count })).sort((a, b) => b.count - a.count);
+}

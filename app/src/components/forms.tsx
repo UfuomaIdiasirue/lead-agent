@@ -201,7 +201,7 @@ export function CreateBusinessForm({
         <div className="flex flex-wrap gap-2">
           <input
             type="url" value={draftUrl} onChange={(e) => setDraftUrl(e.target.value)}
-            placeholder="https://staycai.lifestyle" className="min-w-56 flex-1"
+            placeholder="https://staycai.lifestyle" className="min-w-0 flex-1"
             aria-label="Website to draft from"
           />
           <Button type="button" disabled={drafting} onClick={draftFromWebsite}>

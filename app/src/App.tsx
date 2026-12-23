@@ -20,6 +20,7 @@ const PipelinePage = lazy(() => import('./pages/Pipeline'));
 const PricingPage = lazy(() => import('./pages/Pricing'));
 const IntegrationsPage = lazy(() => import('./pages/Integrations'));
 const RevenuePage = lazy(() => import('./pages/Revenue'));
+const SpecPage = lazy(() => import('./pages/Spec'));
 
 /** Skeleton while a lazy route chunk loads (fast first paint). */
 function PageSkeleton() {
@@ -55,7 +56,7 @@ function RequireWorkspace({ children }: { children: ReactNode }) {
 const TITLES: Record<string, string> = {
   '/': 'Dashboard', '/leads': 'Leads', '/searches': 'Searches', '/grants': 'Grant Radar',
   '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
-  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/pricing': 'Pricing and early access', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
+  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/pricing': 'Pricing and early access', '/spec': 'Spec audit and intelligence', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
   '/onboarding': 'Create your workspace', '/onboarding/business': 'Add your business',
 };
 export default function App() {
@@ -107,6 +108,7 @@ export default function App() {
         <Route path="/pipeline" element={<Suspense fallback={<PageSkeleton />}><PipelinePage /></Suspense>} />
         <Route path="/revenue" element={<Suspense fallback={<PageSkeleton />}><RevenuePage /></Suspense>} />
         <Route path="/integrations" element={<Suspense fallback={<PageSkeleton />}><IntegrationsPage /></Suspense>} />
+        <Route path="/spec" element={<Suspense fallback={<PageSkeleton />}><SpecPage /></Suspense>} />
         <Route path="/pricing" element={<Suspense fallback={<PageSkeleton />}><PricingPage /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}><SettingsPage /></Suspense>} />
       </Route>

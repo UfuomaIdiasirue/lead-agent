@@ -134,7 +134,7 @@ export default function RevenuePage() {
       </div>
 
       {/* Daily dashboard */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[
           ['Today', `$${formatNumber(daily.today)} / $${formatNumber(state.dailyTarget)}`],
           ['Today progress', `${daily.todayPct}%`],
@@ -195,7 +195,7 @@ export default function RevenuePage() {
           </Field>
         </div>
         <Button className="mt-3" onClick={() => void save(state, 'Calculator saved.')}>Save calculator</Button>
-        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {[
             ['Sales / day', math.salesPerDay], ['Conversations / day', math.conversationsPerDay],
             ['Outreach / day', math.outreachPerDay], ['Fresh leads / day', math.leadsPerDay],
@@ -306,7 +306,7 @@ export default function RevenuePage() {
             {state.affiliates.map((a) => (
               <li key={a.id} className="rounded-xl border border-navy-700 p-3">
                 <p className="font-semibold">{cleanInline(a.name)} <span className="font-normal text-mist-400">{a.commissionPct}% commission</span></p>
-                <div className="mt-2 grid grid-cols-3 gap-2">
+                <div className="mt-2 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
                   {(['sales', 'revenue', 'paid'] as const).map((k) => (
                     <label key={k} className="capitalize">{k}
                       <input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={a[k] || ''}
@@ -330,7 +330,7 @@ export default function RevenuePage() {
             return (
               <div key={key} className="mt-3 rounded-xl border border-navy-700 p-3">
                 <p className="font-semibold">Variant {v.label} — {s.conversionPct}% conversion · ${s.revenuePerVisitor}/visitor · ${formatNumber(s.revenue)}</p>
-                <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
+                <div className="mt-2 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3 text-sm">
                   <label>Price<input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={v.price || ''} onChange={(e) => patch({ price: num(e.target.value) })} /></label>
                   <label>Visitors<input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={v.visitors || ''} onChange={(e) => patch({ visitors: num(e.target.value) })} /></label>
                   <label>Sales<input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={v.sales || ''} onChange={(e) => patch({ sales: num(e.target.value) })} /></label>

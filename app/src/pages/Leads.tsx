@@ -140,10 +140,12 @@ export default function LeadsPage() {
     );
   }
 
-  function exportLeads(format: 'csv' | 'json') {
+  function exportLeads(format: 'csv' | 'json' | 'xls') {
     const rows = leadExportRows(visible, evidence, dnc);
     if (format === 'csv') {
       downloadText(exportFilename('leads', 'csv'), toCsv(rows, LEAD_EXPORT_COLUMNS), 'text/csv');
+    } else if (format === 'xls') {
+      downloadText(exportFilename('leads', 'xls'), toCsv(rows, LEAD_EXPORT_COLUMNS), 'application/vnd.ms-excel');
     } else {
       downloadText(exportFilename('leads', 'json'),
         JSON.stringify({ exported_at: new Date().toISOString(), workspace: current?.name, leads: rows }, null, 2),
@@ -222,6 +224,7 @@ export default function LeadsPage() {
         <div className="flex gap-2">
           <Button variant="ghost" disabled={visible.length === 0} onClick={() => exportLeads('csv')}>Export CSV</Button>
           <Button variant="ghost" disabled={visible.length === 0} onClick={() => exportLeads('json')}>Export JSON</Button>
+          <Button variant="ghost" disabled={visible.length === 0} onClick={() => exportLeads('xls')}>Export Excel</Button>
         </div>
       </div>
       <p className="text-xs text-mist-400">
