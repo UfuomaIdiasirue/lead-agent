@@ -102,12 +102,9 @@ export default function OpportunitiesPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">Opportunity Radar</h1>
+        <h1>Investors and more</h1>
         <p className="mt-1 text-sm text-mist-300">
-          {counts.investor} investors + {counts.accelerator} accelerators + {counts.grant_giver} grant-givers + {counts.tender_portal} tender portals + {counts.scholarship} scholarships + {counts.embassy_grant} embassy grants for every country —
-          not Nigeria only — curated research checked {OPP_CHECKED}. Amounts/deadlines marked
-          unknown were not stated officially; verify on the official page before pitching.
-          Lead Agent never pitches or applies for you.
+Investors, accelerators, scholarships, embassy grants and tenders for every country, checked {OPP_CHECKED}. Always confirm on the official page. We never pitch or apply for you.
         </p>
       </header>
 
@@ -124,15 +121,15 @@ export default function OpportunitiesPage() {
           <h2 className="font-semibold text-amber-300">Closing soon (next 30 days)</h2>
           <ul className="mt-2 space-y-1 text-sm">
             {urgent.map((o) => (
-              <li key={oppKey(o)}><strong>{o.name}</strong> ({o.kind}) — {o.deadline}
-                {' '}({daysLeft(parseDeadline(o.deadline))} days left) · {o.amount}</li>
+              <li key={oppKey(o)}><strong>{cleanInline(String(o.name ?? ''))}</strong> ({cleanInline(String(o.kind ?? ''))}) — {cleanInline(String(o.deadline ?? ''))}
+                {' '}({daysLeft(parseDeadline(o.deadline))} days left) · {cleanInline(String(o.amount ?? ''))}</li>
             ))}
           </ul>
         </Card>
       ) : null}
 
       <ErrorNote message={error} />
-      {notice ? <Card className="border-teal-800"><p className="text-sm">{notice}{' '}
+      {notice ? <Card className="border-teal-800"><p className="text-sm">{cleanInline(notice ?? '')}{' '}
         <Link className="font-semibold text-teal-glow hover:underline" to="/leads">Open leads board →</Link></p></Card> : null}
 
       {tab === 'calendar' ? (
@@ -147,9 +144,9 @@ export default function OpportunitiesPage() {
                 <ul className="mt-2 space-y-2 text-sm">
                   {items.map((it) => (
                     <li key={it.key} className="flex flex-wrap gap-x-2">
-                      <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">{it.kind}</span>
-                      <a className="font-medium text-teal-glow hover:underline" href={it.url} target="_blank" rel="noreferrer">{it.title}</a>
-                      <span className="text-mist-400">{it.org} · {formatDate(it.date)} · {it.days < 0 ? `${-it.days} days ago` : `${it.days} days left`} · {it.amount}{it.tracked ? ' · Tracked' : ''}</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">{cleanInline(String(it.kind ?? ''))}</span>
+                      <a className="font-medium text-teal-glow hover:underline" href={it.url} target="_blank" rel="noreferrer">{cleanInline(String(it.title ?? ''))}</a>
+                      <span className="text-mist-400">{cleanInline(String(it.org ?? ''))} · {formatDate(it.date)} · {it.days < 0 ? `${-it.days} days ago` : `${it.days} days left`} · {cleanInline(String(it.amount ?? ''))}{it.tracked ? ' · Tracked' : ''}</span>
                     </li>
                   ))}
                 </ul>
@@ -200,18 +197,18 @@ export default function OpportunitiesPage() {
               return (
                 <li key={key}><Card className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div><p className="font-semibold">{o.name}</p>
-                      <p className="text-sm text-mist-300">{o.org} · {o.amount} · {o.stage}</p></div>
+                    <div><p className="font-semibold">{cleanInline(String(o.name ?? ''))}</p>
+                      <p className="text-sm text-mist-300">{cleanInline(String(o.org ?? ''))} · {cleanInline(String(o.amount ?? ''))} · {cleanInline(String(o.stage ?? ''))}</p></div>
                     <div className="flex gap-2 text-xs">
-                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{o.kind}</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{cleanInline(String(o.kind ?? ''))}</span>
                       <span className="rounded-full bg-navy-700 px-2 py-0.5">Fit {o.fit}/5</span>
-                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{o.status}</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{cleanInline(String(o.status ?? ''))}</span>
                       {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
                     </div>
                   </div>
-                  <p className="mt-2 text-sm text-mist-300">{o.deadline}
+                  <p className="mt-2 text-sm text-mist-300">{cleanInline(String(o.deadline ?? ''))}
                     {d !== null ? ` — ${d < 0 ? `${-d} days ago (verify new round)` : `${d} days left`}` : ''}
-                    {' · '}{o.focus}</p>
+                    {' · '}{cleanInline(String(o.focus ?? ''))}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button variant="ghost" onClick={() => setExpanded(expanded === key ? null : key)}>
                       {expanded === key ? 'Hide details' : 'Details'}</Button>
@@ -222,7 +219,7 @@ export default function OpportunitiesPage() {
                   </div>
                   {expanded === key ? (
                     <div className="mt-4 space-y-2 text-sm text-mist-200">
-                      <p><strong>Eligibility:</strong> {cleanInline(o.eligibility)} · Country: {o.country}</p>
+                      <p><strong>Eligibility:</strong> {cleanInline(o.eligibility)} · Country: {cleanInline(String(o.country ?? ''))}</p>
                       <p><strong>Fit notes:</strong> {cleanInline(o.fit_notes)}</p>
                       <p><strong>Checked:</strong> {o.date_checked}</p>
                       <p className="text-teal-glow"><strong>Next action:</strong> {oppNextAction(o)}</p>

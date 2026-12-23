@@ -1,4 +1,5 @@
 import RichText from '../components/RichText';
+import ApproachPlan from '../components/ApproachPlan';
 import { cleanInline } from '../lib/markdown';
 import { enrichFromPage, predictLead } from '../lib/insights';
 import { useCallback, useEffect, useState } from 'react';
@@ -17,7 +18,7 @@ import {
 interface Breakdown { reasons?: string[] }
 
 export default function LeadsPage() {
-  const { current } = useWorkspace();
+  const { current, businesses } = useWorkspace();
   const { user } = useAuth();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [evidence, setEvidence] = useState<Record<string, Evidence[]>>({});
@@ -30,6 +31,7 @@ export default function LeadsPage() {
   const [dnc, setDnc] = useState<DncRow[]>([]);
   const [dateFilter, setDateFilter] = useState<RecencyWindow>('any');
   const [sortBy, setSortBy] = useState<'score' | 'newest'>('score');
+  const [query, setQuery] = useState('');
   const [conv, setConv] = useState<Record<string, { type: 'user' | 'company'; value: string; currency: string }>>({});
 
   const load = useCallback(async () => {
@@ -119,6 +121,15 @@ export default function LeadsPage() {
     }
   }
 
+  async function deleteLead(lead: Lead) {
+    if (!window.confirm(`Delete “${cleanInline(lead.name)}” from your leads? This removes it from Leads and Sales pipeline.`)) return;
+    const { error: delErr } = await requireSupabase().from('leads')
+      .update({ deleted_at: new Date().toISOString() }).eq('id', lead.id);
+    if (delErr) { setError('Could not delete that lead. Please try again.'); return; }
+    setLeads((prev) => prev.filter((l) => l.id !== lead.id));
+    setNotice(`Deleted “${cleanInline(lead.name)}”.`);
+  }
+
   async function feedback(lead: Lead, label: 'interested' | 'not_interested' | 'wrong_audience') {
     if (!current || !user) return;
     const { error: fbErr } = await requireSupabase().from('feedback').insert({
@@ -163,6 +174,7 @@ export default function LeadsPage() {
   const visible = leads
     .filter(
       (l) =>
+        (!query.trim() || cleanInline(l.name).toLowerCase().includes(query.trim().toLowerCase())) &&
         (l.score ?? 0) >= minScore &&
         (!sourceFilter || l.source_keys.includes(sourceFilter)) &&
         (!cutoff || !newestEvidence(l) || new Date(newestEvidence(l) as string) >= cutoff),
@@ -177,21 +189,26 @@ export default function LeadsPage() {
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="text-2xl font-bold">Leads board</h1>
+        <h1>Leads</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Real leads from your searches — every one carries quoted evidence, a
-          source link and a date. Scores are a transparent rules rubric, not
-          AI guesses. Nothing is contacted automatically.
+Real people and companies from your searches. Each one shows proof: what they said, the link, and the date. Nobody is contacted automatically.
         </p>
       </header>
       <ErrorNote message={error} />
       {notice ? (
         <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">
-          {notice}
+          {cleanInline(notice ?? '')}
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-end gap-4">
+      <div>
+        <label className="sr-only" htmlFor="lead-search">Search leads</label>
+        <input id="lead-search" value={query} onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search leads by name…" className="max-w-md" />
+      </div>
+      <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-4 py-1">
+        <summary>Filter and export</summary>
+      <div className="flex flex-wrap items-end gap-4 pb-4">
         <label className="text-sm">
           Minimum score: {minScore}
           <input
@@ -204,13 +221,13 @@ export default function LeadsPage() {
           Source
           <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} className="block">
             <option value="">All sources</option>
-            {SOURCES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+            {SOURCES.map((s) => <option key={s.key} value={s.key}>{cleanInline(String(s.label ?? ''))}</option>)}
           </select>
         </label>
         <label className="text-sm">
           Evidence date
           <select value={dateFilter} onChange={(e) => setDateFilter(e.target.value as RecencyWindow)} className="block">
-            {RECENCY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {RECENCY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{cleanInline(String(o.label ?? ''))}</option>)}
           </select>
         </label>
         <label className="text-sm">
@@ -227,17 +244,15 @@ export default function LeadsPage() {
           <Button variant="ghost" disabled={visible.length === 0} onClick={() => exportLeads('xls')}>Export Excel</Button>
         </div>
       </div>
-      <p className="text-xs text-mist-400">
-        Export downloads the leads shown (filters apply) with evidence URLs/quotes, score, stage
-        and a do_not_contact flag. It stays on your device — nothing is sent anywhere.
-      </p>
+      <p className="pb-4 text-xs text-mist-400">Export stays on your device — nothing is sent anywhere.</p>
+      </details>
 
       {loading ? (
         <Spinner label="Loading leads…" />
       ) : leads.length === 0 ? (
         <EmptyState
           title="No leads yet"
-          body="Run a search and real, evidence-backed leads will appear here. Nothing on this board is sample data."
+          body="Run a recommended search and real leads with proof will appear here."
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -246,7 +261,7 @@ export default function LeadsPage() {
             return (
               <section key={stage.value} className="rounded-2xl border border-navy-700 bg-navy-900/50 p-3">
                 <h2 className="mb-3 flex items-center justify-between px-1 text-sm font-semibold uppercase tracking-wide text-mist-300">
-                  {stage.label}
+                  {cleanInline(String(stage.label ?? ''))}
                   <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs">{inStage.length}</span>
                 </h2>
                 {inStage.length === 0 ? (
@@ -268,7 +283,7 @@ export default function LeadsPage() {
                             ) : null}
                           </div>
                           <p className="mt-1 text-xs font-semibold text-teal-glow">
-                            Evidence: {dateLabel(newestEvidence(lead))}
+                            Proof: {dateLabel(newestEvidence(lead))}
                             {lead.metadata?.competitor_review ? ' · competitor complaint' : ''}
                             {leadConversion(lead) ? ` · converted ${leadConversion(lead)!.type} · ${leadConversion(lead)!.value} ${leadConversion(lead)!.currency}` : ''}
                           </p>
@@ -279,7 +294,7 @@ export default function LeadsPage() {
                           </p>
                           {(() => { const pred = predictLead({ score: lead.score, evidenceCount: ev.length, sourceCount: lead.source_keys.length, lastSeenAt: lead.last_seen_at }); return (
                             <p className="mt-1 text-xs text-mist-400" title={pred.reason}>
-                              Prediction: <strong className="text-mist-200">{pred.label}</strong> · confidence {pred.confidence} (not a guarantee)
+                              Prediction: <strong className="text-mist-200">{cleanInline(String(pred.label ?? ''))}</strong> · confidence {pred.confidence} (not a guarantee)
                             </p> ); })()}
                           {ev[0] ? (
                             <blockquote className="mt-2 border-l-2 border-teal-800 pl-2 text-xs text-mist-300">
@@ -294,16 +309,19 @@ export default function LeadsPage() {
                               className="w-auto px-2 py-1 text-xs"
                             >
                               {LEAD_STAGES.map((s) => (
-                                <option key={s.value} value={s.value}>{s.label}</option>
+                                <option key={s.value} value={s.value}>{cleanInline(String(s.label ?? ''))}</option>
                               ))}
                             </select>
                             <Button variant="ghost" className="px-2 py-1 text-xs"
                               onClick={() => setOpenId(open ? null : lead.id)}>
-                              {open ? 'Hide evidence' : `Evidence (${ev.length})`}
+                              {open ? 'Hide plan' : 'Approach plan'}
                             </Button>
                           </div>
                           {open ? (
                             <div className="mt-3 space-y-3 text-xs">
+                              <ApproachPlan lead={lead} evidence={ev}
+                                business={businesses.find((b) => b.id === lead.business_id) ?? businesses[0]}
+                                senderName={user?.email?.split('@')[0]} />
                               {reasons.length ? (
                                 <div>
                                   <p className="font-semibold text-mist-200">Why this score</p>
@@ -329,7 +347,7 @@ export default function LeadsPage() {
                               ))}
                               {lead.metadata?.enrichment ? (
                                 <p className="text-mist-400">
-                                  Enrichment (public page): {cleanInline(String((lead.metadata.enrichment as {description?: string}).description ?? '')) || 'no description stated'}
+                                  From their public page: {cleanInline(String((lead.metadata.enrichment as {description?: string}).description ?? '')) || 'no description stated'}
                                 </p>
                               ) : null}
                               <p className="text-mist-500">
@@ -337,7 +355,7 @@ export default function LeadsPage() {
                                 rate-limits you, wait a minute and reload that page.
                               </p>
                               <div className="rounded-lg border border-teal-900 p-2">
-                                <p className="font-semibold text-mist-200">Record conversion — counts toward Growth target</p>
+                                <p className="font-semibold text-mist-200">Record a sale or new user</p>
                                 <div className="mt-2 flex flex-wrap items-end gap-2">
                                   <label>Type
                                     <select className="block w-auto px-2 py-1"
@@ -355,7 +373,7 @@ export default function LeadsPage() {
                                       value={conv[lead.id]?.currency ?? leadConversion(lead)?.currency ?? 'USD'}
                                       onChange={(e) => setConv({ ...conv, [lead.id]: { type: conv[lead.id]?.type ?? leadConversion(lead)?.type ?? 'user', value: conv[lead.id]?.value ?? String(leadConversion(lead)?.value ?? 0), currency: e.target.value } })} /></label>
                                   <Button className="px-2 py-1 text-xs" onClick={() => void recordConversion(lead)}>
-                                    Save conversion
+                                    Save
                                   </Button>
                                 </div>
                               </div>
@@ -369,11 +387,9 @@ export default function LeadsPage() {
                                 <Button variant="danger" className="px-2 py-1 text-xs"
                                   onClick={() => void doNotContact(lead)}>Do not contact</Button>
                                 <Button variant="ghost" className="px-2 py-1 text-xs"
-                                  onClick={() => void enrich(lead)}>Enrich from public page</Button>
-                                <Link to={`/outreach?lead=${lead.id}`}
-                                  className="rounded-lg border border-teal-800 px-2 py-1 text-xs font-semibold text-teal-glow hover:bg-teal-950/40">
-                                  Draft outreach
-                                </Link>
+                                  onClick={() => void enrich(lead)}>Read their public page</Button>
+                                <Button variant="danger" className="px-2 py-1 text-xs"
+                                  onClick={() => void deleteLead(lead)}>Delete lead</Button>
                               </div>
                             </div>
                           ) : null}
@@ -389,7 +405,7 @@ export default function LeadsPage() {
       )}
       {leads.length === 0 && !loading ? (
         <Link to="/searches" className="inline-block text-sm font-semibold text-teal-glow hover:underline">
-          Run your first search →
+          Find people →
         </Link>
       ) : null}
     </div>

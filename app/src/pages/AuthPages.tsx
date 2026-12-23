@@ -15,7 +15,7 @@ function AuthLayout({ title, children }: { title: string; children: React.ReactN
         </Card>
         <p className="mt-4 text-center text-xs text-mist-400">
           Lead Agent finds customers, grants and partners from public sources —
-          every lead backed by evidence you can inspect.
+          every result backed by proof you can check.
         </p>
       </div>
     </div>
@@ -26,24 +26,16 @@ export function SetupNeededPage() {
   return (
     <AuthLayout title="Setup needed">
       <div className="space-y-3 text-sm text-mist-300">
-        <p>
-          This app is not connected to a database yet. That is expected on a
-          fresh copy — nothing is broken.
-        </p>
-        <ol className="list-decimal space-y-2 pl-5">
-          <li>Create a free Supabase project (separate from BestieConnect).</li>
-          <li>Run <code className="text-teal-glow">supabase/migrations/0001_s0_foundation.sql</code> in its SQL editor.</li>
-          <li>
-            Copy <code className="text-teal-glow">app/.env.example</code> to{' '}
-            <code className="text-teal-glow">app/.env.local</code> and fill in the project URL
-            and anon (public) key.
-          </li>
-          <li>Restart the dev server, or redeploy.</li>
-        </ol>
-        <p>
-          Full steps are in <code className="text-teal-glow">SETUP.md</code>. Never put the
-          service_role key in the frontend, and never paste secrets in chat.
-        </p>
+        <p>Lead Agent is not connected yet. Nothing is broken — it just needs its one-time setup.</p>
+        <details className="rounded-xl border border-navy-700 px-4 py-1">
+          <summary>Advanced setup steps</summary>
+          <ol className="list-decimal space-y-2 pb-3 pl-5">
+            <li>Create a free Supabase project (separate from BestieConnect).</li>
+            <li>Run the setup file in its SQL editor (see SETUP.md).</li>
+            <li>Add the project URL and public key to the app settings.</li>
+            <li>Restart or redeploy. Never paste secret keys in chat.</li>
+          </ol>
+        </details>
       </div>
     </AuthLayout>
   );

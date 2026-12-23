@@ -64,3 +64,14 @@ input,select,textarea{min-height:44px;max-width:100%}
   main{padding-top:1rem;padding-bottom:5rem}
   h1{font-size:1.5rem;line-height:1.2}
 }
+
+/* Professional, calm, easy to scan (Ufuoma feedback 23 Dec) */
+body{font-size:15.5px;letter-spacing:.01em}
+main h1{font-size:1.65rem;line-height:1.15;letter-spacing:-.02em}
+main h2{font-size:1.05rem;letter-spacing:-.01em}
+main section{box-shadow:0 1px 0 rgba(255,255,255,.03),0 10px 30px rgba(0,0,0,.18)}
+main details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.5rem;font-weight:600;color:#cfe5e1}
+main details>summary::marker{color:#2dd4bf}
+input,select,textarea{border-radius:.75rem;padding:.65rem .8rem}
+textarea{line-height:1.5}
+@media(max-width:640px){main h1{font-size:1.45rem}}

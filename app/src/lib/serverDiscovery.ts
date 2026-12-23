@@ -17,10 +17,10 @@ export type { ServerStatus };
 export type ServerSourceKey = 'brave' | 'exa' | 'exa-mcp' | 'reddit';
 
 export const SERVER_SOURCE_INFO: { key: ServerSourceKey; label: string; note: string }[] = [
-  { key: 'brave', label: 'Brave Search', note: 'Web search (needs BRAVE_API_KEY secret)' },
-  { key: 'exa', label: 'Exa API', note: 'Web search (needs EXA_API_KEY secret)' },
+  { key: 'brave', label: 'Brave Search', note: 'Wider web search' },
+  { key: 'exa', label: 'Exa API', note: 'Wider web search' },
   { key: 'exa-mcp', label: 'Exa MCP', note: 'Hosted web search, key optional — free rate limit; EXA_API_KEY lifts it' },
-  { key: 'reddit', label: 'Reddit', note: 'Official OAuth API (needs Reddit app secrets + approval)' },
+  { key: 'reddit', label: 'Reddit', note: 'Needs Reddit approval' },
 ];
 
 export class ServerUnavailableError extends Error {
@@ -39,8 +39,7 @@ async function invokeDiscover(body: Record<string, unknown>): Promise<unknown> {
     const kind = classifyInvokeError(message, status);
     if (kind === 'not-deployed') {
       throw new ServerUnavailableError(
-        'Server search is not deployed yet — using browser sources instead. ' +
-        'Deploy steps are in the Server search setup checklist.',
+        'Wider web search is not ready yet — using free sources instead.',
         'not-deployed',
       );
     }
@@ -73,7 +72,7 @@ export async function checkServerStatus(): Promise<ServerStatus> {
     return {
       deployed: false,
       connectors: { brave: false, exa: false, 'exa-mcp': false, reddit: false, scheduled: false },
-      message: e instanceof Error ? e.message : 'Server search not deployed yet.',
+      message: 'Wider web search is not ready yet.',
     };
   }
 }

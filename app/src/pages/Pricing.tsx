@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { cleanInline } from '../lib/markdown';
 import { Card, Field } from '../components/ui';
 
 export default function PricingPage() {
@@ -9,10 +10,9 @@ export default function PricingPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">Pricing and early access</h1>
+        <h1>Pricing</h1>
         <p className="mt-1 max-w-2xl text-sm text-mist-300">
-          Lead Agent is in honest early access. No price is set yet and nothing is charged today.
-          Prices will be published before any checkout opens — tell us what would work for you.
+Free in early access. No price set yet, nothing charged today.
         </p>
       </header>
       <div className="grid gap-4 md:grid-cols-3">
@@ -21,10 +21,10 @@ export default function PricingPage() {
           ['Pro', 'Price not set yet', 'Planned: server web search, scheduled runs and email alerts once setup is complete.'],
           ['Agency', 'Price not set yet', 'Planned: multiple workspaces and team roles for client work.'],
         ].map(([name, priceText, detail]) => (
-          <Card key={name}>
-            <h2 className="font-semibold">{name}</h2>
+          <Card key={cleanInline(name)}>
+            <h2 className="font-semibold">{cleanInline(name)}</h2>
             <p className="mt-2 text-xl font-bold text-teal-glow">{priceText}</p>
-            <p className="mt-2 text-sm text-mist-300">{detail}</p>
+            <p className="mt-2 text-sm text-mist-300">{cleanInline(detail)}</p>
           </Card>
         ))}
       </div>

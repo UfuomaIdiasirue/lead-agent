@@ -82,11 +82,11 @@ export function wellbeingAggregate(cohortSize: number, value: number): { cohortS
 export function readiness(link: BcLink, secretsSet: boolean) {
   const errs = validateLink(link);
   return [
-    { step: 'Link details + consent saved in Lead Agent', done: errs.length === 0, note: errs[0] ?? 'Saved and read-back verified' },
-    { step: 'BestieConnect tasks/projects API exists', done: false, note: 'Audit: no tasks/projects tables or API yet — needs BestieConnect Phase 0/1 approval' },
-    { step: 'API key + webhook secret in Supabase Secrets', done: secretsSet, note: BC_SECRET_NAMES.join(', ') + ' (never in chat)' },
-    { step: 'Deploy bestieconnect-sync Edge Function', done: false, note: 'Code in repo: supabase/functions/bestieconnect-sync' },
-    { step: 'Test sync one lead, check no duplicate on retry', done: false, note: 'Idempotency key must return the same task' },
+    { step: 'Link details + consent saved in Lead Agent', done: errs.length === 0, note: errs[0] ?? 'Saved' },
+    { step: 'BestieConnect can receive tasks', done: false, note: 'Needs BestieConnect task area built first, with your approval' },
+    { step: 'Secure connection set up', done: secretsSet, note: 'One-time setup in Settings, Advanced setup' },
+    { step: 'Sync switched on', done: false, note: 'After BestieConnect can receive tasks' },
+    { step: 'Test with one lead', done: false, note: 'Check it arrives once, never twice' },
   ];
 }
 export const BC_CONTRACT = [

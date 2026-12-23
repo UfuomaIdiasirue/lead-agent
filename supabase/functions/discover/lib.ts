@@ -106,7 +106,8 @@ export function truncateQuote(text: string, max = 300): string {
     .replace(/(\*\*|__)(.+?)\1/g, '$2')
     .replace(/(\*|_)([^*_]+?)\1/g, '$2')
     .replace(/`{1,3}([^`]*)`{1,3}/g, '$1')
-    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/(^|\s)#{1,6}\s*/g, '$1')
+    .replace(/[*`~]/g, '')
     .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '')
     .replace(/\s+/g, ' ').trim();
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
@@ -148,7 +149,7 @@ export function parseBrave(json: unknown): ServerCandidate[] {
   const out: ServerCandidate[] = [];
   for (const r of results as Record<string, unknown>[]) {
     const url = typeof r.url === 'string' ? r.url : '';
-    const title = typeof r.title === 'string' ? stripHtml(r.title) : '';
+    const title = typeof r.title === 'string' ? truncateQuote(r.title, 200) : '';
     const quote = truncateQuote(typeof r.description === 'string' ? r.description : '');
     if (!url || !title || !quote) continue;
     out.push({
@@ -168,7 +169,7 @@ export function parseExa(json: unknown): ServerCandidate[] {
   const out: ServerCandidate[] = [];
   for (const r of results as Record<string, unknown>[]) {
     const url = typeof r.url === 'string' ? r.url : '';
-    const title = typeof r.title === 'string' ? stripHtml(r.title) : '';
+    const title = typeof r.title === 'string' ? truncateQuote(r.title, 200) : '';
     const highlights = Array.isArray(r.highlights) ? r.highlights.join(' ') : '';
     const quote = truncateQuote(
       highlights || (typeof r.text === 'string' ? r.text : '') ||
@@ -215,7 +216,7 @@ export function parseExaMcp(payload: unknown): ServerCandidate[] {
     seen.add(url);
     const date = block.match(/(?:Published(?: Date)?|Date):\s*([^\n]+)/i)?.[1] ?? null;
     out.push({ sourceKey: 'exa-mcp', name: hostOf(url), kind: 'organisation',
-      title: stripHtml(title), quote, url, publishedAt: isoOrNull(date), author: null, location: null });
+      title: truncateQuote(title, 200), quote, url, publishedAt: isoOrNull(date), author: null, location: null });
   }
   if (out.length) return out;
   for (const m of text.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)\s*[-—:]?\s*([^\n]*)/g)) {
@@ -224,7 +225,7 @@ export function parseExaMcp(payload: unknown): ServerCandidate[] {
     if (seen.has(url) || !quote) continue;
     seen.add(url);
     out.push({ sourceKey: 'exa-mcp', name: hostOf(url), kind: 'organisation',
-      title: stripHtml(title), quote, url, publishedAt: null, author: null, location: null });
+      title: truncateQuote(title, 200), quote, url, publishedAt: null, author: null, location: null });
   }
   return out;
 }
@@ -237,7 +238,7 @@ export function parseReddit(json: unknown): ServerCandidate[] {
     const d = child?.data ?? {};
     const permalink = typeof d.permalink === 'string' ? d.permalink : '';
     const url = permalink ? `https://www.reddit.com${permalink}` : '';
-    const title = typeof d.title === 'string' ? stripHtml(d.title) : '';
+    const title = typeof d.title === 'string' ? truncateQuote(d.title, 200) : '';
     const selftext = typeof d.selftext === 'string' ? d.selftext : '';
     const quote = truncateQuote(selftext || title);
     if (!url || !title || !quote) continue;

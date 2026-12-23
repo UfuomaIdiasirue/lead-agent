@@ -47,7 +47,7 @@ export default function SearchesPage() {
     setEditingId(null); setGoal(goalText); setMode(angleMode);
     setEditedQueries(queries.join('\n')); setEngine('server');
     setServerSources(['exa-mcp', 'exa']);
-    setNotice('Angle search filled in with site: queries. Press Save and run — it uses Exa MCP server search (key optional, free rate limit; redeploy the discover function if status says not ready). Results link back to the public page with evidence and date when available.');
+    setNotice('Ready below. Press Run — results link back to the public page, with proof and date when available.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -88,11 +88,11 @@ export default function SearchesPage() {
     setRunningId(search.id);
     setError(null);
     setSummary(null);
-    setProgress(['Starting discovery…']);
+    setProgress(['Starting…']);
     try {
       if (engine === 'server') {
         try {
-          setProgress((prev) => [...prev, 'Running server search (Brave/Exa/Exa MCP/Reddit)…']);
+          setProgress((prev) => [...prev, 'Looking across the wider web…']);
           const result = await runServerDiscovery({
             workspaceId: current.id, businessId: search.business_id,
             searchId: search.id, mode: search.mode,
@@ -103,7 +103,7 @@ export default function SearchesPage() {
           return;
         } catch (e) {
           if (!(e instanceof ServerUnavailableError)) throw e;
-          setNotice(`${e.message} This run used browser sources.`);
+          setNotice('Wider web search was not ready, so this run used the free sources.');
           setProgress((prev) => [...prev, e.message]);
         }
       }
@@ -117,7 +117,7 @@ export default function SearchesPage() {
       });
       setSummary(result);
     } catch (e) {
-      setError(errorMessage(e, 'Discovery run failed.'));
+      setError(errorMessage(e, 'That search did not finish. Please try again.'));
     } finally {
       setRunningId(null);
       await load();
@@ -166,13 +166,11 @@ export default function SearchesPage() {
     setEditingPaused(false);
     if (run) {
       await execute(saved, plan);
-      setNotice(`Saved and ran “${searchName(saved)}” — it is in Saved searches below and survives reload.`);
+      setNotice(`Done — “${cleanInline(searchName(saved))}” is saved below.`);
     } else {
       setProgress([]);
       setNotice(
-        `Saved “${searchName(saved)}”${schedule === 'off' ? '' : ` on a ${schedule} schedule`} — verified in the database, survives reload. ` +
-        'The form is now a new search; use Edit on a saved search to change it. ' +
-        'Schedules flag due searches in-app only — press Run now when due.',
+        `Saved “${cleanInline(searchName(saved))}”${schedule === 'off' ? '' : ` (${schedule})`} — it will still be here when you come back.`, 
       );
       await load();
     }
@@ -242,7 +240,7 @@ export default function SearchesPage() {
     setEditingId(null); setGoal(s.goal); setMode(s.mode); setGeography(s.geography);
     if (s.sources.length) setSelectedSources(s.sources);
     setEditedQueries(null); setName('');
-    setNotice('Suggested search filled in — edit it, then Run or Save.');
+    setNotice('Filled in below — change anything, then press Run.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -261,20 +259,16 @@ export default function SearchesPage() {
     if (saveErr || !data) { setError(`Could not save suggested search: ${saveErr?.message ?? 'unknown'}`); return; }
     setSearches((prev) => [data as Search, ...prev.filter((x) => x.id !== (data as Search).id)]);
     if (run) await execute(data as Search, runPlan);
-    else { setNotice(`Saved suggested search “${s.goal}” — verified, survives reload.`); await load(); }
+    else { setNotice(`Saved “${cleanInline(s.goal)}” for later.`); await load(); }
   }
 
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">Searches</h1>
+        <h1>Find people</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Describe who you are looking for in plain words. Lead Agent builds a
-          query plan you can edit, runs it against free public sources, and
-          saves only leads with quoted evidence, a source link and a date.
-          Nothing is sent to anyone. Saved searches can carry a daily/weekly
-          schedule — due searches are flagged in-app (dashboard alerts);
-          there is no email, push or background run yet, so press Run now when due.
+          Pick a recommended search, or say who you want in plain words.
+          Every result shows proof. Nothing is sent to anyone.
         </p>
       </header>
 
@@ -290,19 +284,19 @@ export default function SearchesPage() {
               ? ` ${summary.saveErrors} save error(s) — first: ${summary.firstSaveError}`
               : ''}
             {summary.kept === 0
-              ? ' No matches this time — next action: make the goal sharper (audience + problem + place), check business keywords, or turn more sources on.'
-              : ' See them on the leads board, best score first.'}
+              ? ' No matches this time. Try sharper words: who + problem + place.'
+              : ' See them under Leads, best first.'}
             {summary.droppedOld > 0
-              ? ` ${summary.droppedOld} older posts were hidden by your date filter.`
+              ? ` ${summary.droppedOld} older posts were hidden by your date choice.`
               : ''}
             {summary.oldKept > 0
-              ? ` ${summary.oldKept} kept lead(s) have old evidence (labelled with year, ranked lower) — newer results come first.`
+              ? ` ${summary.oldKept} kept results are old (labelled with year, shown lower). Newer comes first.`
               : ''}
             {summary.weakLeads > 0
-              ? ` ${summary.weakLeads} are weak matches (labelled in their evidence) — strong matches were scarce.`
+              ? ` ${summary.weakLeads} are weak matches — strong matches were scarce.`
               : ''}
             {summary.newLeads === 0 && summary.kept > 0 && summary.saveErrors > 0
-              ? ' Leads were found but could not be saved — see the save error above; this is a database permission issue, not an empty market.'
+              ? ' People were found but could not be saved — please try again.'
               : ''}
           </p>
           <ul className="mt-2 space-y-1 text-xs text-mist-400">
@@ -314,13 +308,13 @@ export default function SearchesPage() {
             ))}
           </ul>
           <Link to="/leads" className="mt-3 inline-block text-sm font-semibold text-teal-glow hover:underline">
-            Open leads board →
+            See your leads →
           </Link>
         </Card>
       ) : null}
 
       {notice ? (
-        <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{notice}</p>
+        <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{cleanInline(notice ?? '')}</p>
       ) : null}
       <SuggestedSearches
         business={business}
@@ -329,18 +323,38 @@ export default function SearchesPage() {
         onSave={(s) => void saveSuggestion(s, false)}
         onRun={(s) => void saveSuggestion(s, true)}
       />
+      {!business?.keywords?.length ? (
+        <section aria-label="Starter searches">
+          <h2 className="text-xl font-bold">Recommended for you</h2>
+          <p className="mt-1 text-sm text-mist-300">Tap one to run it now. Add your business in Settings and these become personal.</p>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {([
+              ['Founders looking for lead generation tools', 'customers'],
+              ['HR managers asking for staff wellbeing tools', 'customers'],
+              ['Developers asking for MCP agent security tools', 'users'],
+              ['Small businesses looking for customer support help', 'customers'],
+              ['Companies looking for partners and distributors', 'partners'],
+              ['Startups looking for grants and funding', 'grants'],
+            ] as [string, SearchMode][]).map(([goalText, m]) => (
+              <li key={goalText} className="rounded-2xl border border-navy-700 bg-navy-900 p-4">
+                <p className="text-base font-semibold leading-snug">{goalText}</p>
+                <Button type="button" className="mt-3 px-5" disabled={runningId !== null}
+                  onClick={() => void saveSuggestion({ goal: goalText, mode: m, group: 'Customers', geography: '', why: '', sources: selectedSources }, true)}>
+                  {runningId ? 'Running…' : 'Run this search'}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
+      <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-4 py-2">
+        <summary>More ways to search — competitor reviews, ads, scholarships, partners and more</summary>
+        <div className="space-y-4 pb-4">
       <Card className="border-teal-900">
         <h2 className="font-semibold text-teal-glow">Competitor reviews — find unhappy users</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Like checking G2 bad reviews: find people publicly unhappy with a competitor,
-          switching away, or asking for alternatives — then approach them with an
-          evidence-based draft (you approve and send; nothing auto-sends).
-          Review platforms are searched through public indexed pages with Exa MCP
-          site: queries — G2, Capterra, Trustpilot, Product Hunt, Software Advice,
-          GetApp, SourceForge, AlternativeTo and SaaSHub. Blocked sites are never
-          scraped; direct APIs that need keys stay labelled in the registry.
-          Public complaints on Hacker News, GitHub, Bluesky, Lemmy and Mastodon also work.
+          Find people publicly unhappy with a competitor, switching away, or asking for alternatives. You approve any message before sending.
         </p>
         <fieldset className="mt-3">
           <legend className="text-sm font-medium">Review platforms to search</legend>
@@ -349,13 +363,13 @@ export default function SearchesPage() {
               <label key={platform.key} className="flex items-center gap-1 rounded-full border border-navy-600 px-2 py-1 text-xs" title={platform.note}>
                 <input type="checkbox" className="w-auto" checked={reviewPlatforms.includes(platform.key)}
                   onChange={(e) => setReviewPlatforms(e.target.checked ? [...reviewPlatforms, platform.key] : reviewPlatforms.filter((k) => k !== platform.key))} />
-                {platform.label}
+                {cleanInline(String(platform.label ?? ''))}
               </label>
             ))}
           </div>
           <p className="mt-2 text-xs text-mist-400">
             Direct: {REVIEW_PLATFORMS.map((platform) => (
-              <span key={platform.key}><a className="text-teal-glow hover:underline" href={platform.url} target="_blank" rel="noreferrer">{platform.label}</a>{' · '}</span>
+              <span key={platform.key}><a className="text-teal-glow hover:underline" href={platform.url} target="_blank" rel="noreferrer">{cleanInline(String(platform.label ?? ''))}</a>{' · '}</span>
             ))}
           </p>
         </fieldset>
@@ -363,7 +377,7 @@ export default function SearchesPage() {
           <ul className="mt-3 space-y-2">
             {business.competitors.map((comp) => (
               <li key={comp} className="flex flex-wrap items-center gap-2 text-sm">
-                <strong>{comp}</strong>
+                <strong>{cleanInline(comp)}</strong>
                 <Button type="button" variant="ghost" className="px-2 py-1 text-xs" disabled={runningId !== null}
                   onClick={() => useSuggestion({ goal: `users unhappy with ${comp} bad reviews switching`, mode: 'competitor_reviews', group: 'Competitor reviews', geography, why: '', sources: ['hn_algolia', 'github', 'bluesky', 'lemmy', 'mastodon'] })}>
                   Use search
@@ -377,7 +391,7 @@ export default function SearchesPage() {
                     `users unhappy with ${comp} bad reviews on review platforms`,
                     reviewQueries(comp, REVIEW_PLATFORMS.filter((x) => reviewPlatforms.includes(x.key))),
                     'competitor_reviews')}>
-                  Search review platforms
+                  Search review sites
                 </Button>
               </li>
             ))}
@@ -392,11 +406,7 @@ export default function SearchesPage() {
       <Card className="border-teal-900">
         <h2 className="font-semibold text-teal-glow">Ads, newspapers and campus media</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Find who is already advertising or being covered: Meta Ad Library, Google Ads
-          Transparency, TikTok Creative Center, local newspapers and classifieds,
-          campus newspapers and student unions. Searched through public indexed pages
-          with Exa MCP site: queries, evidence link and date when available.
-          Craigslist stays blocked and is never scraped.
+          Find who is already advertising or being covered in news and campus media.
         </p>
         <fieldset className="mt-3">
           <legend className="text-sm font-medium">Ad and news sources</legend>
@@ -406,7 +416,7 @@ export default function SearchesPage() {
                 <input type="checkbox" className="w-auto" disabled={source.key === 'craigslist'}
                   checked={adSources.includes(source.key)}
                   onChange={(e) => setAdSources(e.target.checked ? [...adSources, source.key] : adSources.filter((k) => k !== source.key))} />
-                {source.label}{source.key === 'craigslist' ? ' (blocked)' : ''}
+                {cleanInline(String(source.label ?? ''))}{source.key === 'craigslist' ? ' (blocked)' : ''}
               </label>
             ))}
           </div>
@@ -429,16 +439,13 @@ export default function SearchesPage() {
           </Button>
         </div>
         <p className="mt-2 text-xs text-mist-400">
-          Modes in the Mode dropdown below also include Scholarships, Partnerships,
-          Sell/buy data, Student research help, University boards and Embassy grants.
+          You can also pick these under Advanced options below.
         </p>
       </Card>
       <Card className="border-teal-900">
         <h2 className="font-semibold text-teal-glow">Scholarships, partnerships, data, students, boards and embassies</h2>
         <p className="mt-1 text-sm text-mist-300">
-          More ways to find people and money, searched through public indexed pages
-          with Exa MCP site: queries, evidence link and date when available.
-          Checked scholarship and embassy entries are also in Opportunity Radar tabs.
+          More ways to find people and money. Checked scholarships and embassy entries are also under Investors and more.
         </p>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-mist-400">
           <li>{ANGLE_GUARDRAILS.scholarships}</li>
@@ -465,51 +472,57 @@ export default function SearchesPage() {
           ))}
         </div>
       </Card>
+        </div>
+      </details>
       <Card>
-        <h2 className="mb-3 font-semibold">{editingId ? 'Edit saved search' : 'New search'}</h2>
+        <h2 className="mb-1 text-lg font-bold">{editingId ? 'Edit search' : 'Or describe who you want'}</h2>
+        <p className="mb-4 text-sm text-mist-300">Plain words work best: who + what problem + place.</p>
         <form onSubmit={saveAndRun} className="space-y-4">
           <ErrorNote message={error} />
           <Field
             label="Who are you looking for?"
-            hint="Example: developers asking for MCP agent security tools. Or: HR managers asking for staff-wellbeing tools."
+            hint="Example: HR managers in Nigeria asking for staff wellbeing tools."
           >
             <textarea
               required rows={2} value={goal} maxLength={500}
               onChange={(e) => { setGoal(e.target.value); setEditedQueries(null); }}
-              placeholder="Describe the target in plain words…"
+              placeholder="e.g. founders looking for lead generation tools"
             />
           </Field>
+          <details className="rounded-xl border border-navy-700 px-4 py-1">
+            <summary>Advanced options (optional)</summary>
+            <div className="space-y-4 pb-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Saved search name (optional)">
               <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. MCP security watch" />
             </Field>
-            <Field label="Schedule" hint="In-app due flag only — no email/push/background run yet.">
+            <Field label="Schedule" hint="We remind you here when it is due.">
               <select value={schedule} onChange={(e) => setSchedule(e.target.value as Schedule)}>
-                <option value="off">Off — run manually</option>
+                <option value="off">Only when I press Run</option>
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly</option>
               </select>
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Date" hint="Default: any date, newer first. Old results stay, labelled with their year and ranked lower. Pick a window to hide older posts.">
+            <Field label="How new?" hint="Newer results always come first. Old ones stay, labelled with their year.">
               <select value={recency} onChange={(e) => setRecency(e.target.value as RecencyWindow)}>
-                {RECENCY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {RECENCY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{cleanInline(String(o.label ?? ''))}</option>)}
               </select>
             </Field>
-            <Field label="Mode">
+            <Field label="Type of search">
               <select value={mode} onChange={(e) => setMode(e.target.value as SearchMode)}>
-                {SEARCH_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                {SEARCH_MODES.map((m) => <option key={m.value} value={m.value}>{cleanInline(String(m.label ?? ''))}</option>)}
               </select>
             </Field>
-            <Field label="Geography (optional)">
+            <Field label="Place (optional)">
               <input value={geography} onChange={(e) => setGeography(e.target.value)} placeholder="e.g. Nigeria" />
             </Field>
             <Field label="Business">
               <select value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
                 <option value="">{businesses[0] ? `${businesses[0].name} (default)` : 'No business yet'}</option>
-                {businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                {businesses.map((b) => <option key={b.id} value={b.id}>{cleanInline(String(b.name ?? ''))}</option>)}
               </select>
             </Field>
           </div>
@@ -519,7 +532,7 @@ export default function SearchesPage() {
             sources={serverSources} onSourcesChange={setServerSources}
           />
           <fieldset>
-            <legend className="text-sm font-medium">Source registry — free public sources (live)</legend>
+            <legend className="text-sm font-medium">Free sources</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {SOURCES.map((s) => (
                 <label key={s.key} className="flex items-start gap-2 text-sm">
@@ -532,42 +545,39 @@ export default function SearchesPage() {
                         e.target.checked ? [...prev, s.key] : prev.filter((k) => k !== s.key),
                       )}
                   />
-                  <span>{s.label} <span className="text-mist-400">— {s.note}</span></span>
+                  <span>{cleanInline(String(s.label ?? ''))} <span className="text-mist-400">— {cleanInline(String(s.note ?? ''))}</span></span>
                 </label>
               ))}
             </div>
             <details className="mt-3">
               <summary className="cursor-pointer text-sm font-medium text-mist-300">
-                Planned / key-needed sources (Reddit, Craigslist, Brave, Exa…)
+                More sources coming
               </summary>
               <ul className="mt-2 space-y-1 text-xs text-mist-400">
                 {PLANNED_SOURCES.map((s) => (
-                  <li key={s.label}><strong>{s.label}</strong> [{s.status}] — {s.note}</li>
+                  <li key={s.label}><strong>{cleanInline(String(s.label ?? ''))}</strong> [{s.status === 'key-needed' ? 'setup needed' : s.status}] — {cleanInline(String(s.note ?? ''))}</li>
                 ))}
               </ul>
-              <p className="mt-2 text-xs text-mist-400">
-                Keys are never stored in the browser. Brave/Exa/Reddit run server-side
-                once deployed — see the Server search setup checklist above. No paste-a-key box, ever.
-              </p>
+              <p className="mt-2 text-xs text-mist-400">These need a one-time setup in Settings, Advanced setup.</p>
             </details>
           </fieldset>
 
           {plan && plan.warnings.length > 0 ? (
             <div className="rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200" role="alert">
-              {plan.warnings.map((w, i) => <p key={i}>{w}</p>)}
+              {plan.warnings.map((w, i) => <p key={i}>{cleanInline(w)}</p>)}
               {plan.tooVague ? (
                 <p className="mt-1">
-                  Tip: add a business with keywords in{' '}
+                  Tip: add your business in{' '}
                   <Link to="/settings" className="font-semibold underline">Settings</Link>{' '}
-                  (or use “Draft from website”), then run again — discovery will use those keywords.
+                  then run again — we will use your business words.
                 </p>
               ) : null}
             </div>
           ) : null}
           {plan && !plan.tooVague ? (
             <Field
-              label="Query plan (edit before running)"
-              hint={`Keywords: ${plan.keywords.join(', ') || 'none extracted'}. One query per line, max 6.`}
+              label="Exact words we will search (you can edit)"
+              hint={`Key words: ${plan.keywords.join(', ') || 'none yet'}. One line each.`}
             >
               <textarea
                 rows={plan.queries.length}
@@ -577,14 +587,16 @@ export default function SearchesPage() {
             </Field>
           ) : null}
 
+            </div>
+          </details>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={runningId !== null || !goal.trim() || selectedSources.length === 0 || (plan?.tooVague ?? false)}>
-              {runningId ? 'Running discovery…' : editingId ? 'Save & run now' : 'Run discovery now'}
+              {runningId ? 'Searching…' : editingId ? 'Save and run' : 'Run search'}
             </Button>
             <Button type="button" variant="ghost"
               disabled={runningId !== null || !goal.trim() || selectedSources.length === 0 || (plan?.tooVague ?? false)}
               onClick={() => void persist(false)}>
-              {editingId ? 'Save changes' : 'Save search only'}
+              {editingId ? 'Save changes' : 'Save for later'}
             </Button>
             {editingId ? (
               <Button type="button" variant="ghost" onClick={newSearch}>New search instead</Button>
@@ -593,7 +605,7 @@ export default function SearchesPage() {
           {progress.length > 0 ? (
             <div className="rounded-lg border border-navy-700 bg-navy-950/40 p-3" aria-live="polite">
               <p className="text-xs font-semibold text-teal-glow">
-                {runningId ? 'Discovery progress' : 'Last run'}
+                {runningId ? 'Searching…' : 'Last search'}
               </p>
               <ul className="mt-1 space-y-0.5 text-xs text-mist-300">
                 {progress.map((step, i) => <li key={i}>• {step}</li>)}
@@ -607,8 +619,8 @@ export default function SearchesPage() {
         <Spinner label="Loading searches…" />
       ) : searches.length === 0 ? (
         <EmptyState
-          title="No searches yet"
-          body="Run your first search above. Re-running a saved search merges new evidence into existing leads instead of duplicating them."
+          title="No saved searches yet"
+          body="Run a recommended search above — it saves here automatically."
         />
       ) : (
         <div className="space-y-3">
@@ -624,10 +636,10 @@ export default function SearchesPage() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="font-medium">{cleanInline(searchName(s))}</p>
-                    {savedMeta(s).name ? <p className="text-sm text-mist-300">{s.goal_text}</p> : null}
+                    {savedMeta(s).name ? <p className="text-sm text-mist-300">{cleanInline(s.goal_text)}</p> : null}
                   </div>
                   <div className="flex flex-wrap gap-1 text-xs">
-                    <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{s.status}</span>
+                    <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{cleanInline(String(s.status ?? ''))}</span>
                     <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">
                       {scheduleOf(s) === 'off' ? 'manual' : scheduleOf(s)}
                     </span>

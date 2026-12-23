@@ -74,7 +74,7 @@ export default function RevenuePage() {
     const { data: check } = await requireSupabase().from('businesses').select('icp').eq('id', biz.id).maybeSingle();
     const saved = readRevenue((check as { icp?: unknown } | null)?.icp);
     setNotice(JSON.stringify(saved) === JSON.stringify(next)
-      ? `${msg} Verified in the database — survives reload.`
+      ? `${msg} Saved.`
       : `${msg} Saved, but read-back differed — reload to check.`);
     await refresh(current?.id);
   }
@@ -113,21 +113,18 @@ export default function RevenuePage() {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-2xl font-bold">Revenue — your ${formatNumber(state.dailyTarget)}/day engine</h1>
+        <h1>Revenue — ${formatNumber(state.dailyTarget)} a day</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a day.</strong> What
-          this page does is the math, the offer, the checkout links, the hot-lead list and the daily
-          scoreboard — so every day you know exactly how many sales, conversations and messages stand
-          between you and the target. Money counted is only what you record.
+Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a day.</strong> This page shows the math, your offer, hot leads and today's score.
         </p>
       </header>
       <ErrorNote message={error} />
-      {notice ? <p role="status" className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{notice}</p> : null}
+      {notice ? <p role="status" className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{cleanInline(notice ?? '')}</p> : null}
 
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Business">
           <select value={biz.id} onChange={(e) => setBizId(e.target.value)} className="block">
-            {businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {businesses.map((b) => <option key={b.id} value={b.id}>{cleanInline(String(b.name ?? ''))}</option>)}
           </select>
         </Field>
         {loading ? <span className="text-sm text-mist-400">Loading leads…</span> : null}
@@ -149,7 +146,7 @@ export default function RevenuePage() {
         <div className="h-full bg-teal-500" style={{ width: `${daily.todayPct}%` }} />
       </div>
       <p className="text-sm text-mist-300">
-        Recorded lead-conversion revenue (all time): ${formatNumber(conversionRevenue(bizLeads))}.
+        Money recorded from leads (all time): ${formatNumber(conversionRevenue(bizLeads))}.
         {daily.bySource.length ? ` Log by source: ${daily.bySource.map((s) => `${s.source} $${formatNumber(s.amount)}`).join(' · ')}` : ''}
       </p>
 
@@ -207,13 +204,13 @@ export default function RevenuePage() {
             </div>
           ))}
         </div>
-        <p className="mt-3 text-sm">{math.verdict}</p>
+        <p className="mt-3 text-sm">{cleanInline(math.verdict)}</p>
         <p className="mt-1 text-sm text-mist-300">
           Monthly target: ${formatNumber(math.monthlyTarget)}. Price ladder (arithmetic only):
           {' '}{priceLadder(state.dailyTarget).map((r) => `$${r.price} → ${r.salesPerDay} sale${r.salesPerDay === 1 ? '' : 's'}/day`).join(' · ')}.
           Higher price = fewer buyers needed. That is the single biggest lever.
         </p>
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{REVENUE_LEVERS.map((x) => <li key={x}>{x}</li>)}</ul>
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{REVENUE_LEVERS.map((x) => <li key={x}>{cleanInline(x)}</li>)}</ul>
       </Card>
 
       {/* Hot leads + approve queue */}
@@ -226,8 +223,8 @@ export default function RevenuePage() {
               {hot.map((h) => (
                 <li key={h.lead.id} className="rounded-xl border border-navy-700 p-3">
                   <Link to="/leads" className="font-semibold text-teal-glow hover:underline">{cleanInline(h.lead.name)}</Link>
-                  <span className="text-mist-400"> · hot {h.hotScore} · {h.lead.stage}</span>
-                  <p className="text-mist-300">{h.reasons.join(' · ') || 'Open lead'}</p>
+                  <span className="text-mist-400"> · hot {h.hotScore} · {cleanInline(String(h.lead.stage ?? ''))}</span>
+                  <p className="text-mist-300">{cleanInline(h.reasons.join(' · ')) || 'Open lead'}</p>
                 </li>
               ))}
             </ol>
@@ -250,7 +247,7 @@ export default function RevenuePage() {
           <h3 className="mt-4 font-semibold">Source ROI — double down here</h3>
           {roi.length === 0 ? <p className="text-sm">No recorded conversions yet.</p> : (
             <ul className="mt-1 space-y-1 text-sm">
-              {roi.slice(0, 8).map((r) => <li key={r.source}>{r.source}: {r.leads} leads, {r.customers} customers, ${formatNumber(r.revenue)} recorded</li>)}
+              {roi.slice(0, 8).map((r) => <li key={r.source}>{cleanInline(String(r.source ?? ''))}: {r.leads} leads, {r.customers} customers, ${formatNumber(r.revenue)} recorded</li>)}
             </ul>
           )}
         </Card>
@@ -318,7 +315,7 @@ export default function RevenuePage() {
             ))}
           </ul>
           {state.affiliates.length > 0 && <Button className="mt-2" onClick={() => void save(state, 'Partner numbers saved.')}>Save partner numbers</Button>}
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{AFFILIATE_PLAYBOOK.map((x) => <li key={x}>{x}</li>)}</ul>
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{AFFILIATE_PLAYBOOK.map((x) => <li key={x}>{cleanInline(x)}</li>)}</ul>
         </Card>
 
         <Card>
@@ -338,12 +335,12 @@ export default function RevenuePage() {
               </div>
             );
           })}
-          <p className="mt-2 text-sm">{experimentWinner(state.experiment.a, state.experiment.b)}</p>
+          <p className="mt-2 text-sm">{cleanInline(experimentWinner(state.experiment.a, state.experiment.b))}</p>
           <Button className="mt-2" onClick={() => void save(state, 'Experiment saved.')}>Save experiment</Button>
 
           <h3 className="mt-5 font-semibold">Abandoned-checkout follow-up</h3>
           <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
-            {ABANDONED_CADENCE.map((s) => <li key={s.when}><strong>{s.when}:</strong> {s.action}</li>)}
+            {ABANDONED_CADENCE.map((s) => <li key={s.when}><strong>{cleanInline(String(s.when ?? ''))}:</strong> {cleanInline(String(s.action ?? ''))}</li>)}
           </ol>
         </Card>
       </div>
@@ -352,10 +349,10 @@ export default function RevenuePage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold">Referral ask (after every win)</h2>
-          <p className="mt-1 text-sm">{REFERRAL_ASK}</p>
+          <p className="mt-1 text-sm">{cleanInline(REFERRAL_ASK)}</p>
           <Button variant="ghost" className="mt-2" onClick={() => { void navigator.clipboard.writeText(REFERRAL_ASK); setNotice('Referral ask copied.'); }}>Copy</Button>
           <h3 className="mt-4 font-semibold">Testimonial ask</h3>
-          <p className="mt-1 text-sm">{TESTIMONIAL_ASK}</p>
+          <p className="mt-1 text-sm">{cleanInline(TESTIMONIAL_ASK)}</p>
           <Button variant="ghost" className="mt-2" onClick={() => { void navigator.clipboard.writeText(TESTIMONIAL_ASK); setNotice('Testimonial ask copied.'); }}>Copy</Button>
         </Card>
         <Card>
@@ -420,15 +417,15 @@ export default function RevenuePage() {
             return (
               <div key={c.key} className="rounded-xl border border-navy-700 p-3 text-sm">
                 <p className="font-semibold">
-                  <a href={c.url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">{c.name}</a>
-                  <span className="font-normal text-mist-400"> · {c.category} · {c.cost}</span>
+                  <a href={c.url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">{cleanInline(String(c.name ?? ''))}</a>
+                  <span className="font-normal text-mist-400"> · {cleanInline(String(c.category ?? ''))} · {c.cost}</span>
                 </p>
-                <p className="text-mist-300">Audience: {c.audience}. Best for: {c.bestFor}.</p>
+                <p className="text-mist-300">Audience: {cleanInline(String(c.audience ?? ''))}. Best for: {c.bestFor}.</p>
                 <p className="text-mist-400">Rules: {c.rules}</p>
                 {adKey === c.key && (
                   <div className="mt-2 rounded-lg bg-navy-800 p-3">
-                    <p className="font-semibold">{draft.title}</p>
-                    <p className="mt-1">{draft.body}</p>
+                    <p className="font-semibold">{cleanInline(String(draft.title ?? ''))}</p>
+                    <p className="mt-1 whitespace-pre-line">{cleanInline(draft.body)}</p>
                     {utm ? <p className="mt-1 break-all text-xs text-mist-400">UTM link: {utm}</p> : <p className="mt-1 text-xs text-mist-400">Add your https link above to build a tracked UTM link.</p>}
                   </div>
                 )}
@@ -474,7 +471,7 @@ export default function RevenuePage() {
         {state.adPosts.length > 0 && <Button className="mt-3" onClick={() => void save(state, 'Posting tracker saved.')}>Save posting tracker</Button>}
         <h3 className="mt-4 font-semibold">Posting calendar (stagger — never blast everywhere at once)</h3>
         <ul className="mt-1 space-y-1 text-sm">
-          {postingPlan(FREE_AD_CHANNELS).map((r) => <li key={r.day}><strong>{r.day}:</strong> {r.channels.join(', ')} — {r.note}</li>)}
+          {postingPlan(FREE_AD_CHANNELS).map((r) => <li key={r.day}><strong>{r.day}:</strong> {r.channels.join(', ')} — {cleanInline(String(r.note ?? ''))}</li>)}
         </ul>
       </Card>
     </div>

@@ -5,10 +5,10 @@
 export interface AngleSource { key: string; label: string; domain: string; url: string; note: string }
 
 export const REVIEW_PLATFORMS: AngleSource[] = [
-  { key: 'g2', label: 'G2', domain: 'g2.com', url: 'https://www.g2.com/search', note: 'Direct scraping blocked; public indexed pages only, official API/partner access for more.' },
-  { key: 'capterra', label: 'Capterra', domain: 'capterra.com', url: 'https://www.capterra.com/search/', note: 'No public review API; indexed pages only.' },
-  { key: 'trustpilot', label: 'Trustpilot', domain: 'trustpilot.com', url: 'https://www.trustpilot.com/search', note: 'API needs a key/licence; indexed pages only today.' },
-  { key: 'producthunt', label: 'Product Hunt', domain: 'producthunt.com', url: 'https://www.producthunt.com/search', note: 'API needs a token; indexed pages only today.' },
+  { key: 'g2', label: 'G2', domain: 'g2.com', url: 'https://www.g2.com/search', note: 'Public pages only.' },
+  { key: 'capterra', label: 'Capterra', domain: 'capterra.com', url: 'https://www.capterra.com/search/', note: 'Public pages only.' },
+  { key: 'trustpilot', label: 'Trustpilot', domain: 'trustpilot.com', url: 'https://www.trustpilot.com/search', note: 'Public pages only today.' },
+  { key: 'producthunt', label: 'Product Hunt', domain: 'producthunt.com', url: 'https://www.producthunt.com/search', note: 'Public pages only today.' },
   { key: 'softwareadvice', label: 'Software Advice', domain: 'softwareadvice.com', url: 'https://www.softwareadvice.com/search/', note: 'Indexed pages only.' },
   { key: 'getapp', label: 'GetApp', domain: 'getapp.com', url: 'https://www.getapp.com/search/', note: 'Indexed pages only.' },
   { key: 'sourceforge', label: 'SourceForge', domain: 'sourceforge.net', url: 'https://sourceforge.net/directory/', note: 'Indexed pages only.' },

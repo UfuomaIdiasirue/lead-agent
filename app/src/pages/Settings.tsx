@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { cleanInline } from '../lib/markdown';
 import { formatDate } from '../lib/format';
 import { CreateBusinessForm } from '../components/forms';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
@@ -87,7 +88,7 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold">Settings</h1>
-        <p className="mt-1 text-sm text-mist-300">Profile, workspace and team for {current.name}.</p>
+        <p className="mt-1 text-sm text-mist-300">Your profile, workspace and team.</p>
       </header>
       <ErrorNote message={error} />
 
@@ -119,21 +120,20 @@ export default function SettingsPage() {
             </div>
           </form>
         ) : (
-          <EmptyState title="No profile row yet" body="Your profile is created automatically at signup. If this persists, check that the migration ran fully." />
+          <EmptyState title="Profile not ready yet" body="Your profile is created automatically when you sign up. Try refreshing." />
         )}
       </Card>
 
       <Card>
         <h2 className="mb-3 font-semibold">Workspace</h2>
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
-          <div><dt className="text-mist-400">Name</dt><dd className="font-medium">{current.name}</dd></div>
+          <div><dt className="text-mist-400">Name</dt><dd className="font-medium">{cleanInline(String(current.name ?? ''))}</dd></div>
           <div>
             <dt className="text-mist-400">Business model</dt>
             <dd className="font-medium">
               {BUSINESS_MODELS.find((m) => m.value === current.business_model)?.label ?? current.business_model}
             </dd>
           </div>
-          <div><dt className="text-mist-400">Slug</dt><dd className="font-medium">{current.slug}</dd></div>
           <div>
             <dt className="text-mist-400">Created</dt>
             <dd className="font-medium">{formatDate(current.created_at)}</dd>
@@ -161,8 +161,7 @@ export default function SettingsPage() {
           </ul>
         )}
         <p className="mt-3 text-xs text-mist-400">
-          Inviting teammates arrives with the team features; membership and roles
-          are already enforced by database security (RLS).
+Only people in this workspace can see its data.
         </p>
       </Card>
 
@@ -179,7 +178,7 @@ export default function SettingsPage() {
           <ul className="space-y-3">
             {businesses.map((b) => (
               <li key={b.id} className="rounded-xl border border-navy-700 p-3 text-sm">
-                <p className="font-medium">{b.name}</p>
+                <p className="font-medium">{cleanInline(String(b.name ?? ''))}</p>
                 {b.website_url ? (
                   <a href={b.website_url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">
                     {b.website_url}
@@ -187,7 +186,7 @@ export default function SettingsPage() {
                 ) : null}
                 {b.description ? <RichText text={b.description} className="mt-1 text-mist-300" /> : null}
                 {b.icp.who_decides ? (
-                  <p className="mt-1 text-xs text-mist-400">Decision-maker: {b.icp.who_decides}</p>
+                  <p className="mt-1 text-xs text-mist-400">Decision-maker: {cleanInline(String(b.icp.who_decides ?? ''))}</p>
                 ) : null}
               </li>
             ))}
@@ -209,10 +208,8 @@ export default function SettingsPage() {
       <Card>
         <h2 className="font-semibold">Team invites and roles</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Roles already enforced: owner/admin manage, member works, viewer reads only.
-          Invite flow: teammate signs up first, then an owner/admin adds them.
-          One-click email invites need the invites table (migration 0004 in repo) —
-          until that SQL is run, use the email draft below; nothing is sent automatically.
+          Owner and admin manage the team. Members can work. Viewers can only look.
+          To invite someone: they sign up first, then you add them. Use the email draft below — nothing sends automatically.
         </p>
         <a className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline"
           href={`mailto:?subject=${encodeURIComponent('Join my Lead Agent workspace')}&body=${encodeURIComponent('Sign up at https://lead-agent.pages.dev then tell me your email so I can add you to the workspace.')}`}>
@@ -221,14 +218,15 @@ export default function SettingsPage() {
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Billing readiness</h2>
+        <h2 className="font-semibold">Billing</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Free early access today. Planned tiers: Starter, Pro (server search + scheduled runs),
-          Agency (multi-workspace). No live charging yet — checkout stays off until a payment
-          provider (e.g. Stripe/Paystack) is connected and prices are approved by you.
+Free while in early access. No charging yet — prices will only start after you approve them.
         </p>
       </Card>
 
+      <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-2">
+        <summary>Advanced setup (technical — only when connecting services)</summary>
+        <div className="space-y-4 pb-4">
       <Card>
         <h2 className="font-semibold">Domain and email alerts</h2>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-mist-300">
@@ -241,11 +239,18 @@ export default function SettingsPage() {
       <Card>
         <h2 className="font-semibold">Server search (Brave / Exa / Reddit)</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Optional upgrade: web search runs on Supabase with secret keys, plus
-          scheduled daily runs. Browser sources keep working either way.
+          Optional upgrade for wider web search and daily auto-runs. Free sources keep working either way.
         </p>
         <ServerSetupChecklist />
+        <p className="mt-3 text-xs text-mist-400">
+          Other setup names (add only in Supabase Edge Functions Secrets, never in chat):
+          TITAN_SMTP_USER, TITAN_SMTP_PASS, OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY,
+          BESTIECONNECT_API_URL, BESTIECONNECT_API_KEY, BESTIECONNECT_WEBHOOK_SECRET,
+          plus each social platform's client ID and secret from its developer page.
+        </p>
       </Card>
+        </div>
+      </details>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { cleanInline } from '../lib/markdown';
 import { Button } from './ui';
 import {
   SERVER_SOURCE_INFO, checkServerStatus,
@@ -30,22 +31,22 @@ export function ServerSearchPanel(props: {
 
   return (
     <fieldset className="rounded-xl border border-navy-700 p-3">
-      <legend className="px-1 text-sm font-medium">Search engine</legend>
+      <legend className="px-1 text-sm font-medium">Where to look</legend>
       <div className="flex flex-wrap gap-4 text-sm">
         <label className="flex items-center gap-2">
           <input type="radio" className="w-auto" name="engine" value="browser"
             checked={props.engine === 'browser'}
             onChange={() => props.onEngineChange('browser')} />
-          Browser sources (13 free, works now)
+          Free sources (works now)
         </label>
         <label className="flex items-center gap-2">
           <input type="radio" className="w-auto" name="engine" value="server"
             checked={props.engine === 'server'}
             onChange={() => props.onEngineChange('server')} />
-          Server search (Brave / Exa / Exa MCP / Reddit)
+          Wider web search
         </label>
         <Button type="button" variant="ghost" disabled={checking} onClick={() => void check()}>
-          {checking ? 'Checking…' : 'Check server status'}
+          {checking ? 'Checking…' : 'Check wider search'}
         </Button>
       </div>
 
@@ -53,17 +54,14 @@ export function ServerSearchPanel(props: {
         <p className="mt-2 text-xs text-mist-300" aria-live="polite">
           {status.deployed
             ? ready.length
-              ? `Server search is live. Ready: ${ready.join(', ')}.` +
-                (status.connectors.scheduled
-                  ? ' Scheduled daily runs are configured.'
-                  : ' Scheduled runs not configured yet (see checklist).')
-              : 'Server function is deployed, Redeploy the discover function to enable Exa MCP (key optional), or add Brave/Exa secrets in Supabase (checklist below).'
-            : `Server search is not deployed yet. ${status.message ?? ''} Browser sources keep working.`}
+              ? `Wider web search is on. Ready: ${ready.join(', ')}.`
+              : 'Wider web search needs a one-time setup — see Settings, Advanced setup. Free sources keep working.'
+            : 'Wider web search is not set up yet. Free sources keep working.'}
         </p>
       ) : (
         <p className="mt-2 text-xs text-mist-400">
-          Server search runs on Supabase with secret keys (never in your browser).
-          If it is not deployed yet, runs fall back to browser sources automatically.
+          Wider web search looks across more of the internet.
+          If it is not ready, Lead Agent uses the free sources automatically.
         </p>
       )}
 
@@ -78,13 +76,11 @@ export function ServerSearchPanel(props: {
                     ? [...props.sources, s.key]
                     : props.sources.filter((k) => k !== s.key),
                 )} />
-              <span>{s.label} <span className="text-mist-400">— {s.note}</span></span>
+              <span>{cleanInline(String(s.label ?? ''))} <span className="text-mist-400">— {cleanInline(String(s.note ?? ''))}</span></span>
             </label>
           ))}
         </div>
       ) : null}
-
-      <ServerSetupChecklist />
     </fieldset>
   );
 }
@@ -93,7 +89,7 @@ export function ServerSetupChecklist() {
   return (
     <details className="mt-3">
       <summary className="cursor-pointer text-sm font-medium text-mist-300">
-        Server search setup checklist (one-time, in Supabase — never paste keys in chat)
+        Advanced setup (one-time technical steps — never paste keys in chat)
       </summary>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-mist-300">
         <li>Supabase dashboard → your <strong>lead-agent</strong> project → <strong>Edge Functions</strong> → Deploy a new function named exactly <strong>discover</strong>, using the code in the repo folder <strong>supabase/functions/discover</strong> (index.ts + lib.ts). Or with the Supabase CLI: <strong>supabase functions deploy discover</strong>.</li>

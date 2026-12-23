@@ -8,6 +8,7 @@
  * every stage reports progress, every source fetch times out, and every
  * database error is counted + surfaced — never silently swallowed.
  */
+import { cleanInline, stripMarkdown } from './markdown';
 import {
   classify, dedupKeyFor, filterCandidatesWithStats, signalType, SOURCES,
   type SearchPlan,
@@ -148,7 +149,7 @@ export async function runDiscovery(input: {
               workspace_id: workspaceId,
               business_id: businessId,
               kind: candidate.kind,
-              name: candidate.name.slice(0, 200),
+              name: cleanInline(candidate.name).slice(0, 200),
               website_url: candidate.url,
               dedup_key: dedupKey,
               country: candidate.location ?? null,
@@ -157,7 +158,7 @@ export async function runDiscovery(input: {
               score: score.total,
               score_breakdown: score as unknown as Record<string, unknown>,
               source_keys: [candidate.sourceKey],
-              metadata: { title: candidate.title, author: candidate.author ?? null, weak_match: score.weak ?? false, published_at: candidate.publishedAt, competitor_review: mode === 'competitor_reviews' },
+              metadata: { title: cleanInline(candidate.title), author: candidate.author ?? null, weak_match: score.weak ?? false, published_at: candidate.publishedAt, competitor_review: mode === 'competitor_reviews' },
             })
             .select('id')
             .single();
@@ -174,7 +175,7 @@ export async function runDiscovery(input: {
             search_run_id: runId,
             source_key: candidate.sourceKey,
             url: candidate.url,
-            quote: candidate.quote,
+            quote: stripMarkdown(candidate.quote),
             signal_type: signalType(candidate, score),
             published_at: candidate.publishedAt,
           },

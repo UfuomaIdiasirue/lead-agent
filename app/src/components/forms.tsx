@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { cleanInline } from '../lib/markdown';
 import { errorMessage } from '../lib/errors';
 import { requireSupabase } from '../lib/supabase';
 import { BUSINESS_MODELS, type Business, type BusinessModel, type Workspace } from '../lib/types';
@@ -34,7 +35,7 @@ export function CreateWorkspaceForm({
         if (checkErr || !check) {
           throw new Error(
             `Workspace was created but is not visible yet (${checkErr?.message ?? 'no row returned'}). ` +
-            'Reload the page — if it is still missing, this is a database permission issue (migration 0002).',
+            'Reload the page and try again.',
           );
         }
         onCreated(check as Workspace);
@@ -81,7 +82,7 @@ export function CreateWorkspaceForm({
       <Field label="Business model">
         <select value={model} onChange={(e) => setModel(e.target.value as BusinessModel)}>
           {BUSINESS_MODELS.map((m) => (
-            <option key={m.value} value={m.value}>{m.label}</option>
+            <option key={m.value} value={m.value}>{cleanInline(String(m.label ?? ''))}</option>
           ))}
         </select>
       </Field>
@@ -194,7 +195,7 @@ export function CreateBusinessForm({
           Draft from your website (S2)
         </legend>
         <p className="text-xs text-mist-400">
-          Paste your website and Lead Agent drafts the profile + ICP from words actually
+          Paste your website and Lead Agent drafts your profile from words actually
           on the page, with evidence quotes. It is a <strong>draft</strong> — nothing is
           saved until you edit it below and press Save business.
         </p>
@@ -230,11 +231,11 @@ export function CreateBusinessForm({
         {draft ? (
           <div className="space-y-2 rounded-lg border border-navy-700 p-3">
             <p className="text-xs font-semibold text-teal-glow">
-              DRAFT — {draft.sourceNote}
+              DRAFT — {cleanInline(String(draft.sourceNote ?? ''))}
             </p>
             <ul className="space-y-1 text-xs text-mist-300">
               {draft.evidence.map((e, i) => (
-                <li key={i}><strong>{e.field}:</strong> “{e.quote}”</li>
+                <li key={i}><strong>{cleanInline(String(e.field ?? ''))}:</strong> “{e.quote}”</li>
               ))}
             </ul>
             <p className="text-xs text-mist-400">
@@ -273,7 +274,7 @@ export function CreateBusinessForm({
       </div>
       <fieldset className="space-y-4 rounded-xl border border-navy-700 p-4">
         <legend className="px-1 text-sm font-semibold text-mist-200">
-          Ideal customer profile (ICP) — fill what you know, edit later
+          Your ideal customer — fill what you know, edit later
         </legend>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Who uses it?">

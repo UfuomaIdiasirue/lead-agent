@@ -102,7 +102,7 @@ export const ENRICHMENT_WATERFALL = [
   'Stop at the first verified public contact. Never guess patterns.',
 ];
 export const EMAIL_VERIFICATION_READINESS = [
-  'Use a verification provider (e.g. Hunter/NeverBounce class) via server secret when volume justifies it',
+  'Use an email-checking service when volume justifies it',
   'Check syntax + domain MX before sending; remove role/disposable addresses',
   'Never verify by sending test spam',
 ];
@@ -137,5 +137,5 @@ export const COMPETITORS: CompetitorRow[] = [
   { name: 'Lemlist', knownFor: 'Multichannel sequences + personalisation', leadAgent: 'Multichannel step planner, you send' },
   { name: 'HubSpot / Pipedrive', knownFor: 'CRM pipeline, forecast, tasks, booking', leadAgent: 'Pipeline board, weighted forecast, tasks, booking link, CRM export' },
   { name: 'Outreach / Salesloft', knownFor: 'Enterprise cadences + analytics', leadAgent: 'Cadence planner + funnel/campaign analytics for small teams' },
-  { name: 'ZoomInfo / Clearbit / Lusha / RocketReach / Hunter', knownFor: 'Firmographic/contact data + email finding/verification', leadAgent: 'ICP fit from public data; verification readiness, never guessed emails' },
+  { name: 'ZoomInfo / Clearbit / Lusha / RocketReach / Hunter', knownFor: 'Firmographic/contact data + email finding/verification', leadAgent: 'Customer fit from public data; never guessed emails' },
 ];

@@ -1,3 +1,4 @@
+import { cleanInline } from '../lib/markdown';
 import { cloneElement, isValidElement, useId, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 
 export function Logo() {
@@ -32,7 +33,7 @@ export function Button({ variant = 'primary', className = '', type = 'button', .
   return (
     <button
       type={type}
-      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-glow focus-visible:ring-offset-2 focus-visible:ring-offset-navy-950 disabled:cursor-not-allowed ${styles} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-xl px-5 py-2.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-glow focus-visible:ring-offset-2 focus-visible:ring-offset-navy-950 disabled:cursor-not-allowed ${styles} ${className}`}
       {...props}
     />
   );
@@ -40,7 +41,7 @@ export function Button({ variant = 'primary', className = '', type = 'button', .
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-navy-700 bg-navy-900/70 p-4 sm:p-5 ${className}`}>
+    <section className={`rounded-2xl border border-navy-700/80 bg-navy-900/80 p-5 sm:p-6 ${className}`}>
       {children}
     </section>
   );
@@ -50,7 +51,7 @@ export function ErrorNote({ message }: { message: string | null }) {
   if (!message) return null;
   return (
     <p role="alert" className="rounded-lg border border-red-800 bg-red-950/50 px-3 py-2 text-sm text-red-200">
-      {message}
+      {cleanInline(message)}
     </p>
   );
 }
@@ -58,14 +59,14 @@ export function ErrorNote({ message }: { message: string | null }) {
 export function EmptyState({ title, body }: { title: string; body: string }) {
   return (
     <div className="rounded-xl border border-dashed border-navy-600 px-4 py-8 text-center">
-      <p className="font-semibold text-mist-100">{title}</p>
-      <p className="mx-auto mt-1 max-w-md text-sm text-mist-400">{body}</p>
+      <p className="font-semibold text-mist-100">{cleanInline(title)}</p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-mist-400">{cleanInline(body)}</p>
     </div>
   );
 }
 
 export function Spinner({ label = 'Loading…' }: { label?: string }) {
-  return <p role="status" aria-live="polite" className="py-10 text-center text-sm text-mist-300">{label}</p>;
+  return <p role="status" aria-live="polite" className="py-10 text-center text-sm text-mist-300" >{cleanInline(label)}</p>;
 }
 
 export function Field({

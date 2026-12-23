@@ -56,7 +56,7 @@ export function buildAiVisibilityPlan(r: SiteReport, competitors: string[] = [])
       'Glossary page: define your category words the way buyers actually search them.',
     ],
     comparisonOutline: (competitors.length ? competitors : ['[competitor name]']).map((c) =>
-      `${name} vs ${c}: who each is for, features side by side, pricing, honest limits of both, migration steps. Only publish claims you can source and date.`),
+      `${name} vs ${c}: who each is for, features side by side, pricing, honest limits of both, switching steps. Only publish claims you can source and date.`),
     profileChecklist: [
       'G2 / Capterra: claim the profile if eligible; invite real users to review — never buy or invent reviews.',
       'Product Hunt + DevHunt: launch listing with the same name, description and screenshots as the site.',

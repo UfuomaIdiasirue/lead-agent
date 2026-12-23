@@ -39,6 +39,15 @@ test('parseInlineMarkdown styles bold/italic/code, strips the rest', () => {
 });
 
 test('cleanInline one-liners titles', () => {
-  assert.equal(cleanInline('**Hiring:** HR Manager #remote'), 'Hiring: HR Manager #remote');
+  assert.equal(cleanInline('**Hiring:** HR Manager #remote'), 'Hiring: HR Manager remote');
   assert.equal(cleanInline(''), '');
+});
+test('hashtags, no-space headings, html and unbalanced symbols never show', () => {
+  const clean = stripMarkdown('##Looking for **help\n<p>We need <b>support</b> #remote #hiring</p>\n*** sale ~~old~~ `x');
+  assert.ok(!/[#*`~<>]/.test(clean), clean);
+  assert.match(clean, /Looking for help/);
+  assert.match(clean, /remote hiring/);
+  assert.equal(cleanInline('## Title **bold'), 'Title bold');
+  const blocks = parseMarkdownBlocks('##NoSpace\n\nText #tag **bold**');
+  assert.equal(blocks[0].type, 'heading');
 });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { cleanInline } from '../lib/markdown';
 import { formatNumber, plural } from '../lib/format';
 import { growthShareSummary, shareHtml } from '../lib/shareReport';
 import { downloadText, exportFilename } from '../lib/s4';
@@ -61,7 +62,7 @@ export default function GrowthPage() {
       .from('businesses').select('icp').eq('id', biz.id).maybeSingle();
     const saved = readGrowth((check as { icp?: unknown } | null)?.icp);
     setNotice(JSON.stringify(saved) === JSON.stringify(next)
-      ? `${msg} Verified in the database — survives reload.`
+      ? `${msg} Saved.`
       : `${msg} Saved, but read-back differed — reload to check.`);
     await refresh(current?.id);
   }
@@ -70,7 +71,7 @@ export default function GrowthPage() {
   if (businesses.length === 0) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold">Growth</h1>
+        <h1>Growth targets</h1>
         <EmptyState title="Add a business first"
           body="Targets, campaigns and launch drafts are per business. Add one in Settings, then set your user, company and money target here." />
         <Link to="/settings" className="font-semibold text-teal-glow hover:underline">Go to Settings →</Link>
@@ -104,33 +105,31 @@ export default function GrowthPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">Growth</h1>
+        <h1>Growth targets</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Set a target, run campaigns where users already gather (DevHunt, Product Hunt,
-          Show HN…), work a daily action list, and record every conversion so you can see
-          which source actually brings users and money. Nothing auto-posts or auto-sends.
+You set the target. We show the daily steps and which source brings users and money.
         </p>
       </header>
       <ErrorNote message={error} />
-      {notice ? <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{notice}</p> : null}
+      {notice ? <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{cleanInline(notice ?? '')}</p> : null}
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">Business
           <select value={biz.id} onChange={(e) => setBizId(e.target.value)} className="block">
-            {businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {businesses.map((b) => <option key={b.id} value={b.id}>{cleanInline(String(b.name ?? ''))}</option>)}
           </select>
         </label>
         {loading ? <span className="text-sm text-mist-400">Loading leads…</span> : null}
       </div>
 
       <Card>
-        <h2 className="font-semibold">Next best actions</h2>
+        <h2 className="font-semibold">Do these next</h2>
         <ol className="mt-3 space-y-2">
           {actions.map((a, i) => (
             <li key={a.title} className="rounded-xl border border-navy-700 p-3 text-sm">
               <span className="mr-2 font-bold text-teal-glow">{i + 1}.</span>
-              <Link to={a.href} className="font-semibold text-teal-glow hover:underline">{a.title}</Link>
-              <p className="mt-1 text-mist-300">{a.detail}</p>
+              <Link to={a.href} className="font-semibold text-teal-glow hover:underline">{cleanInline(String(a.title ?? ''))}</Link>
+              <p className="mt-1 text-mist-300">{cleanInline(String(a.detail ?? ''))}</p>
             </li>
           ))}
         </ol>
@@ -177,7 +176,7 @@ export default function GrowthPage() {
               pace: progress.revenuePerWeek !== null ? `Need about ${progress.revenuePerWeek}/week` : '' },
           ].map((row) => (
             <div key={row.label} className="rounded-xl border border-navy-700 p-3">
-              <p className="text-sm font-semibold">{row.label}</p>
+              <p className="text-sm font-semibold">{cleanInline(String(row.label ?? ''))}</p>
               <p className="mt-1 text-2xl font-bold">{formatNumber(row.have)}<span className="text-sm text-mist-400"> / {row.target ? formatNumber(row.target) : 'no target'}</span></p>
               <div className="mt-2 h-2 rounded-full bg-navy-700" role="progressbar" aria-label={`${row.label} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.pct}>
                 <div className="h-2 rounded-full bg-teal-500" style={{ width: `${row.pct}%` }} />
@@ -220,7 +219,7 @@ export default function GrowthPage() {
             <ul className="mt-3 space-y-2 text-sm">
               {roi.slice(0, 8).map((r) => (
                 <li key={r.source} className="rounded-lg border border-navy-700 px-3 py-2">
-                  <strong>{r.source}</strong>
+                  <strong>{cleanInline(String(r.source ?? ''))}</strong>
                   <span className="text-mist-300"> · {plural(r.leads, 'lead')} · {plural(r.customers, 'customer')} · {formatNumber(r.revenue)}{savedT.currency ? ` ${savedT.currency}` : ''} recorded</span>
                 </li>
               ))}
@@ -233,7 +232,7 @@ export default function GrowthPage() {
       <Card>
         <h2 className="font-semibold">Daily action list</h2>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-mist-200">
-          {dailyActions(progress, funnel).map((a) => <li key={a}>{a}</li>)}
+          {dailyActions(progress, funnel).map((a) => <li key={a}>{cleanInline(a)}</li>)}
         </ul>
       </Card>
 
@@ -247,11 +246,11 @@ export default function GrowthPage() {
           {LAUNCH_CHANNELS.map((c) => (
             <div key={c.key} className="rounded-xl border border-navy-700 p-3 text-sm">
               <p className="font-semibold">
-                <a href={c.url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">{c.label}</a>
-                <span className="ml-2 rounded-full bg-navy-700 px-2 py-0.5 text-xs">{c.status}</span>
+                <a href={c.url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">{cleanInline(String(c.label ?? ''))}</a>
+                <span className="ml-2 rounded-full bg-navy-700 px-2 py-0.5 text-xs">{cleanInline(String(c.status ?? ''))}</span>
               </p>
-              <p className="mt-1 text-mist-300">{c.audience} · {c.cost}</p>
-              <p className="mt-1 text-mist-400">{c.note}</p>
+              <p className="mt-1 text-mist-300">{cleanInline(String(c.audience ?? ''))} · {c.cost}</p>
+              <p className="mt-1 text-mist-400">{cleanInline(String(c.note ?? ''))}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Link to={`/searches?goal=${encodeURIComponent(c.searchGoal)}`}
                   className="rounded-lg border border-teal-800 px-2 py-1 text-xs font-semibold text-teal-glow hover:bg-teal-950/40">
@@ -277,7 +276,7 @@ export default function GrowthPage() {
           <label className="text-sm">Channel
             <select value={camp.channel} onChange={(e) => setCamp({ ...camp, channel: e.target.value })}>
               <option value="">Choose a channel</option>
-              {LAUNCH_CHANNELS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+              {LAUNCH_CHANNELS.map((c) => <option key={c.key} value={c.key}>{cleanInline(String(c.label ?? ''))}</option>)}
               <option value="outreach">Direct outreach</option>
               <option value="partnerships">Partnerships</option>
               <option value="communities">Communities</option>
@@ -305,7 +304,7 @@ export default function GrowthPage() {
           const channel = LAUNCH_CHANNELS.find((x) => x.key === c.channel);
           return (
             <div key={c.id} className="mt-4 rounded-xl border border-navy-700 p-4">
-              <p className="font-semibold">{c.name}
+              <p className="font-semibold">{cleanInline(String(c.name ?? ''))}
                 <span className="ml-2 text-xs text-mist-400">
                   {channel?.label ?? c.channel}{c.audience ? ` · ${c.audience}` : ''}{c.goal ? ` · Goal: ${c.goal}` : ''}
                   {` · ${c.done.length}/${items.length} checklist done`}
@@ -317,7 +316,7 @@ export default function GrowthPage() {
                     <label className="flex cursor-pointer items-start gap-2">
                       <input type="checkbox" className="mt-1 w-auto"
                         checked={c.done.includes(item.id)} onChange={() => toggleDone(c, item.id)} />
-                      <span className={c.done.includes(item.id) ? 'text-mist-500 line-through' : ''}>{item.label}</span>
+                      <span className={c.done.includes(item.id) ? 'text-mist-500 line-through' : ''}>{cleanInline(String(item.label ?? ''))}</span>
                     </label>
                   </li>
                 ))}
@@ -326,8 +325,8 @@ export default function GrowthPage() {
                 <p className="text-sm font-semibold">Post drafts — approve, copy, post yourself (never auto-post)</p>
                 {drafts.map((d) => (
                   <div key={d.id} className="rounded-lg bg-navy-950/60 p-3 text-sm">
-                    <p className="font-medium">{d.title} <span className="text-xs text-mist-400">· {d.channel}</span></p>
-                    <p className="mt-1 text-mist-300">{d.body}</p>
+                    <p className="font-medium">{cleanInline(String(d.title ?? ''))} <span className="text-xs text-mist-400">· {d.channel}</span></p>
+                    <p className="mt-1 whitespace-pre-line text-mist-300">{cleanInline(d.body)}</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => toggleApproved(c, d.id)}>
                         {c.approvedDrafts.includes(d.id) ? 'Approved ✓ (tap to undo)' : 'Approve draft'}

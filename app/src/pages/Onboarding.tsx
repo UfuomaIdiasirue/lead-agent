@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { cleanInline } from '../lib/markdown';
 import { CreateBusinessForm, CreateWorkspaceForm } from '../components/forms';
 import { Card, Logo, Spinner } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -8,7 +9,7 @@ function Layout({ title, intro, children }: { title: string; intro: string; chil
     <div className="mx-auto min-h-screen max-w-2xl px-4 py-10">
       <div className="mb-6"><Logo /></div>
       <h1 className="text-2xl font-bold">{title}</h1>
-      <p className="mb-6 mt-2 text-sm text-mist-300">{intro}</p>
+      <p className="mb-6 mt-2 text-sm text-mist-300">{cleanInline(intro ?? '')}</p>
       <Card>{children}</Card>
     </div>
   );

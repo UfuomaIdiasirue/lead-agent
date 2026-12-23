@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { cleanInline } from '../lib/markdown';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -34,8 +35,8 @@ export default function SpecPage() {
   }
   return (
     <div className="space-y-5">
-      <div><h1 className="text-2xl font-bold">Spec audit & intelligence</h1>
-      <p className="text-sm text-mist-300">Feature-by-feature check against your specification PDF v2.3 — honest status, same on mobile, tablet and desktop.</p></div>
+      <div><h1>Feature check</h1>
+      <p className="text-sm text-mist-300">Honest status of every feature: done, partial, needs setup, or missing.</p></div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {([['Total features', s.total], ['Done', s.done], ['Partial', s.partial], ['Setup needed', s.setup], ['Missing', s.missing]] as const).map(([k, v]) => (
           <Card key={k}><p className="text-xs uppercase tracking-wide text-mist-400">{k}</p><p className="text-2xl font-bold">{v}</p></Card>))}
@@ -45,12 +46,12 @@ export default function SpecPage() {
           <Button key={f} variant={filter === f ? 'primary' : 'ghost'} onClick={() => setFilter(f)}>{f === 'all' ? 'All' : LABEL[f]}</Button>))}
       </div>
       <Card><div className="overflow-x-auto"><table className="w-full min-w-[36rem] text-left text-sm">
-        <caption className="sr-only">Specification features and status</caption>
+        <caption className="sr-only">Features and status</caption>
         <thead><tr><th scope="col" className="py-2 pr-3">Area</th><th scope="col" className="py-2 pr-3">Feature</th><th scope="col" className="py-2 pr-3">Status</th><th scope="col" className="py-2">Note</th></tr></thead>
         <tbody>{items.map(i => (<tr key={i.area + i.feature} className="border-t border-navy-700 align-top">
-          <td className="py-2 pr-3 font-medium">{i.area}</td><td className="py-2 pr-3">{i.feature}</td>
+          <td className="py-2 pr-3 font-medium">{cleanInline(i.area)}</td><td className="py-2 pr-3">{cleanInline(i.feature)}</td>
           <td className="py-2 pr-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${COLOR[i.status]}`}>{LABEL[i.status]}</span></td>
-          <td className="py-2 text-mist-300">{i.note}</td></tr>))}</tbody></table></div></Card>
+          <td className="py-2 text-mist-300">{cleanInline(String(i.note ?? ''))}</td></tr>))}</tbody></table></div></Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card><h2 className="font-semibold">Buyer keyword intelligence</h2>
@@ -62,7 +63,7 @@ export default function SpecPage() {
           <ul className="mt-3 space-y-1 text-sm">{lookalikeQueries(customer, trait).map(k => <li key={k}><Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(k)}`}>{k}</Link></li>)}</ul></Card>
 
         <Card><h2 className="font-semibold">Geographic demand (your leads)</h2>
-          {geo.length ? <ul className="mt-2 space-y-1 text-sm">{geo.slice(0, 12).map(g => <li key={g.country} className="flex justify-between gap-3"><span>{g.country}</span><strong>{g.count}</strong></li>)}</ul>
+          {geo.length ? <ul className="mt-2 space-y-1 text-sm">{geo.slice(0, 12).map(g => <li key={g.country} className="flex justify-between gap-3"><span>{cleanInline(String(g.country ?? ''))}</span><strong>{g.count}</strong></li>)}</ul>
           : <p className="mt-2 text-sm text-mist-300">No leads yet in this workspace.</p>}
           <h2 className="mt-5 font-semibold">Audience size estimator</h2>
           <p className="text-xs text-mist-400">Estimate from your inputs only — not measured market data.</p>

@@ -110,11 +110,13 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">{current.name}</h1>
-        <p className="mt-1 text-sm text-mist-300">
-          Describe a target in plain words; Lead Agent searches public sources and
-          returns leads with quoted evidence, source links and dates.
-        </p>
+        <h1>{cleanInline(current.name)}</h1>
+        <p className="mt-1 text-sm text-mist-300">What would you like to do today?</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link to="/searches" className="inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-5 py-2.5 text-sm font-semibold text-navy-950 hover:bg-teal-glow">Find people</Link>
+          <Link to="/leads" className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-5 py-2.5 text-sm font-semibold hover:border-teal-glow">See leads</Link>
+          <Link to="/grants" className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-5 py-2.5 text-sm font-semibold hover:border-teal-glow">Find grants</Link>
+        </div>
       </header>
 
       <ErrorNote message={error ?? countError} />
@@ -124,7 +126,7 @@ export default function DashboardPage() {
           <Link key={s.label} to={s.to}>
             <Card className="transition hover:border-teal-glow">
               <p className="text-3xl font-bold">{s.value ?? '–'}</p>
-              <p className="mt-1 text-sm text-mist-400">{s.label}</p>
+              <p className="mt-1 text-sm text-mist-400">{cleanInline(String(s.label ?? ''))}</p>
             </Card>
           </Link>
         ))}
@@ -147,13 +149,13 @@ export default function DashboardPage() {
         });
         return (
           <Card>
-            <h2 className="font-semibold">Next best actions — to get users</h2>
+            <h2 className="font-semibold">Do these next</h2>
             <ol className="mt-3 space-y-2">
-              {acts.map((a, i) => (
+              {acts.slice(0, 3).map((a, i) => (
                 <li key={a.title} className="rounded-xl border border-navy-700 p-3 text-sm">
                   <span className="mr-2 font-bold text-teal-glow">{i + 1}.</span>
-                  <Link to={a.href} className="font-semibold text-teal-glow hover:underline">{a.title}</Link>
-                  <p className="mt-1 text-mist-300">{a.detail}</p>
+                  <Link to={a.href} className="font-semibold text-teal-glow hover:underline">{cleanInline(a.title)}</Link>
+                  <p className="mt-1 text-mist-300">{cleanInline(a.detail)}</p>
                 </li>
               ))}
             </ol>
@@ -165,28 +167,28 @@ export default function DashboardPage() {
         <Card>
           <h2 className="font-semibold">Due saved searches ({dueSearches.length})</h2>
           {dueSearches.length === 0 ? (
-            <p className="mt-2 text-sm text-mist-400">None due. Schedules flag here in-app only — no email or background run yet.</p>
+            <p className="mt-2 text-sm text-mist-400">Nothing due right now.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
               {dueSearches.slice(0, 5).map((x) => (
-                <li key={x.id}><Link className="text-teal-glow hover:underline" to="/searches">{searchName(x)}</Link>
+                <li key={x.id}><Link className="text-teal-glow hover:underline" to="/searches">{cleanInline(searchName(x))}</Link>
                   <span className="text-mist-400"> · {x.schedule}</span></li>
               ))}
             </ul>
           )}
         </Card>
         <Card>
-          <h2 className="font-semibold">Grants + opportunities closing soon ({closingGrants.length + closingOpps.length})</h2>
+          <h2 className="font-semibold">Closing soon ({closingGrants.length + closingOpps.length})</h2>
           {closingGrants.length === 0 ? (
-            <p className="mt-2 text-sm text-mist-400">No open grants close in the next 21 days in the checked data.</p>
+            <p className="mt-2 text-sm text-mist-400">Nothing closing in the next 3 weeks.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
               {closingOpps.map((o) => (
-                <li key={oppKey(o)}><Link className="text-teal-glow hover:underline" to="/opportunities">{o.name}</Link>
-                  <span className="text-mist-400"> · {o.kind} · {daysLeft(parseDeadline(o.deadline))} days left</span></li>
+                <li key={oppKey(o)}><Link className="text-teal-glow hover:underline" to="/opportunities">{cleanInline(o.name)}</Link>
+                  <span className="text-mist-400"> · {cleanInline(String(o.kind ?? ''))} · {daysLeft(parseDeadline(o.deadline))} days left</span></li>
               ))}
               {closingGrants.map(({ g, d }) => (
-                <li key={grantKey(g)}><Link className="text-teal-glow hover:underline" to="/grants">{g.program}</Link>
+                <li key={grantKey(g)}><Link className="text-teal-glow hover:underline" to="/grants">{cleanInline(g.program)}</Link>
                   <span className="text-mist-400"> · {d} days left</span></li>
               ))}
             </ul>
@@ -199,7 +201,7 @@ export default function DashboardPage() {
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
               {newLeads.map((l) => (
-                <li key={l.id}><Link className="text-teal-glow hover:underline" to="/leads">{l.name}</Link>
+                <li key={l.id}><Link className="text-teal-glow hover:underline" to="/leads">{cleanInline(l.name)}</Link>
                   <span className="text-mist-400"> · {l.score ?? '–'}/100</span></li>
               ))}
             </ul>
@@ -207,12 +209,9 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <Card>
-        <h2 className="font-semibold">Alerts (in-app only)</h2>
-        <p className="mt-1 text-xs text-mist-400">
-          Due searches, run results, new leads, closing grants and opportunities. No email or push yet —
-          alerts show here when you open Lead Agent.
-        </p>
+      <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-2">
+        <summary>Alerts ({alerts.length})</summary>
+        <div className="pb-4">
         {alerts.length === 0 ? (
           <p className="mt-3 text-sm text-mist-400">Nothing needs attention right now.</p>
         ) : (
@@ -230,14 +229,15 @@ export default function DashboardPage() {
             ))}
           </ul>
         )}
-      </Card>
+        </div>
+      </details>
 
       {businesses.length === 0 ? (
         <Card>
           <h2 className="mb-2 font-semibold">Next step: add your business</h2>
           <p className="mb-3 text-sm text-mist-300">
             Discovery needs to know what you offer and who it is for. Add the
-            business profile and ideal customer profile (ICP) for this workspace.
+            what you offer and who it is for.
           </p>
           <Link
             to="/onboarding/business"
@@ -252,10 +252,10 @@ export default function DashboardPage() {
           <ul className="space-y-3">
             {businesses.map((b) => (
               <li key={b.id} className="rounded-xl border border-navy-700 p-3">
-                <p className="font-medium">{b.name}</p>
-                {b.description ? <p className="text-sm text-mist-300">{b.description}</p> : null}
+                <p className="font-medium">{cleanInline(b.name)}</p>
+                {b.description ? <p className="text-sm text-mist-300">{cleanInline(b.description)}</p> : null}
                 {b.keywords.length > 0 ? (
-                  <p className="mt-1 text-xs text-mist-400">{b.keywords.join(' · ')}</p>
+                  <p className="mt-1 text-xs text-mist-400">{cleanInline(b.keywords.join(' · '))}</p>
                 ) : null}
               </li>
             ))}
@@ -264,19 +264,19 @@ export default function DashboardPage() {
       )}
 
       <Card>
-        <h2 className="mb-2 font-semibold">Onboarding checklist</h2>
+        <h2 className="mb-2 font-semibold">Getting started</h2>
         <ol className="space-y-2 text-sm">
           {[
             { done: businesses.length > 0, label: 'Add your business and ideal customer', to: '/settings' },
-            { done: (counts?.searches ?? 0) > 0, label: 'Run your first plain-words search', to: '/searches' },
-            { done: (counts?.leads ?? 0) > 0, label: 'Review evidence on the leads board', to: '/leads' },
+            { done: (counts?.searches ?? 0) > 0, label: 'Run your first search', to: '/searches' },
+            { done: (counts?.leads ?? 0) > 0, label: 'Look at your leads', to: '/leads' },
             { done: false, label: 'Set your own user, company and money target', to: '/growth' },
-            { done: false, label: 'Analyse your website and improve AI visibility', to: '/analyser' },
+            { done: false, label: 'Check your website', to: '/analyser' },
             { done: (counts?.members ?? 0) > 1, label: 'Invite a teammate when ready', to: '/settings' },
           ].map((step) => (
             <li key={step.label} className="flex items-center gap-3 rounded-lg border border-navy-700 px-3 py-2">
               <span aria-hidden="true" className={step.done ? 'text-teal-glow' : 'text-mist-400'}>{step.done ? '✓' : '○'}</span>
-              <Link to={step.to} className="font-medium text-teal-glow hover:underline">{step.label}</Link>
+              <Link to={step.to} className="font-medium text-teal-glow hover:underline">{cleanInline(String(step.label ?? ''))}</Link>
               <span className="ml-auto text-xs text-mist-400">{step.done ? 'Done' : 'To do'}</span>
             </li>
           ))}
@@ -289,9 +289,11 @@ export default function DashboardPage() {
         ) : null}
       </Card>
 
-      <Card>
+      <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-2">
+        <summary>See a sample result</summary>
+        <div className="pb-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-semibold">Sample workspace preview</h2>
+          <h2 className="font-semibold">Sample preview</h2>
           <span className="rounded-full bg-amber-950 px-2 py-0.5 text-xs font-semibold text-amber-300">Sample data — not real leads</span>
         </div>
         <p className="mt-1 text-sm text-mist-300">See the shape of a result before you run a real search. Nothing here is saved to your workspace.</p>
@@ -308,8 +310,9 @@ export default function DashboardPage() {
             </div>
           ))}
         </div>
-        <Link to="/searches" className="mt-4 inline-block rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950 hover:bg-teal-glow">Run a real search</Link>
-      </Card>
+        <Link to="/searches" className="mt-4 inline-block rounded-xl bg-teal-500 px-5 py-2.5 text-sm font-semibold text-navy-950 hover:bg-teal-glow">Run a real search</Link>
+        </div>
+      </details>
     </div>
   );
 }

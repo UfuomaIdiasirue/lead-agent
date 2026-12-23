@@ -27,9 +27,9 @@ function CheckList({ checks }: { checks: Check[] }) {
       {checks.map((c) => (
         <li key={c.id} className="rounded-lg border border-navy-700 p-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`rounded px-2 py-0.5 text-xs font-semibold uppercase ${badge(c.status)}`}>{c.status}</span>
-            <span className="font-semibold">{c.label}</span>
-            <span className="text-xs text-mist-400">{c.category} · effort: {c.effort}</span>
+            <span className={`rounded px-2 py-0.5 text-xs font-semibold uppercase ${badge(c.status)}`}>{cleanInline(String(c.status ?? ''))}</span>
+            <span className="font-semibold">{cleanInline(String(c.label ?? ''))}</span>
+            <span className="text-xs text-mist-400">{cleanInline(String(c.category ?? ''))} · effort: {c.effort}</span>
           </div>
           <div className="mt-1 text-mist-300">Evidence: <RichText text={c.evidence} className="inline-block align-top" /></div>
           {c.status !== 'pass' && c.status !== 'unknown' ? <p className="mt-1">Fix: {cleanInline(c.fix)}</p> : null}
@@ -60,7 +60,7 @@ function AiPlan({ report }: { report: SiteReport }) {
   const list = (title: string, items: string[]) => (
     <div className="rounded-xl border border-navy-700 p-3">
       <h4 className="text-sm font-semibold">{title}</h4>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-mist-300">{items.map((x) => <li key={x}>{x}</li>)}</ul>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-mist-300">{items.map((x) => <li key={x}>{cleanInline(x)}</li>)}</ul>
     </div>
   );
   return (
@@ -95,7 +95,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
         <div>
           <h2 className="text-xl font-bold">{heading}</h2>
           <p className="text-sm text-mist-300 break-all">{report.url} · analysed {formatDateTime(report.analysedAt)}</p>
-          <p className="mt-1 text-xs text-mist-400">{report.sourceNote}</p>
+          <p className="mt-1 text-xs text-mist-400">{cleanInline(String(report.sourceNote ?? ''))}</p>
           {report.title ? <p className="mt-1 text-sm">Title ({report.title.length} chars): “{cleanInline(report.title)}”</p> : null}
           {report.metaDescription ? <p className="mt-1 text-sm text-mist-300">Meta description ({report.metaDescription.length} chars): “{cleanInline(report.metaDescription)}”</p> : null}
           {report.keywords.length ? <p className="text-sm text-mist-300">Top terms: {report.keywords.join(', ')}</p> : null}
@@ -108,7 +108,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {report.categories.map((c) => (
           <Card key={c.category} className="p-4">
-            <p className="text-sm font-semibold">{c.category}</p>
+            <p className="text-sm font-semibold">{cleanInline(String(c.category ?? ''))}</p>
             <p className="mt-1 text-2xl font-bold">{c.score ?? '—'}<span className="text-sm text-mist-400">/100</span></p>
             <div className="mt-2 h-2 rounded bg-navy-700">
               <div className="h-2 rounded bg-teal-500" style={{ width: `${c.score ?? 0}%` }} />
@@ -121,7 +121,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
           <h3 className="font-semibold text-amber-300">Do these first (prioritised)</h3>
           <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm">
             {report.actions.slice(0, 10).map((a) => (
-              <li key={a.id}><strong>{a.label}</strong> ({a.effort}) — {a.fix}<br />
+              <li key={a.id}><strong>{cleanInline(String(a.label ?? ''))}</strong> ({a.effort}) — {cleanInline(a.fix)}<br />
                 <span className="text-mist-400">Evidence: {cleanInline(a.evidence)}</span></li>
             ))}
           </ol>
@@ -129,12 +129,12 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
       ) : <Card className="border-teal-800"><p className="text-sm">No failed/warning checks. Keep content fresh and re-run after changes.</p></Card>}
       <AiPlan report={report} />
       <details>
-        <summary className="cursor-pointer text-sm font-semibold text-teal-glow">All checks with evidence ({report.checks.length})</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-teal-glow">All checks with proof ({report.checks.length})</summary>
         <div className="mt-3"><CheckList checks={report.checks} /></div>
       </details>
       {report.github ? (
         <Card>
-          <h3 className="font-semibold">GitHub discoverability — {report.github.repo} · {report.github.score ?? '—'}/100</h3>
+          <h3 className="font-semibold">GitHub page — {report.github.repo} · {report.github.score ?? '—'}/100</h3>
           <p className="mt-1 text-sm text-mist-300">
             {cleanInline(report.github.description ?? '') || 'No description'} · {report.github.stars} stars · {report.github.forks} forks
             {report.github.topics.length ? ` · topics: ${report.github.topics.join(', ')}` : ''}
@@ -229,16 +229,13 @@ export default function AnalyserPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Website analyser</h1>
+        <h1>Website check</h1>
         <p className="mt-1 text-sm text-mist-300">
-          SEO + AI-search visibility checklist with evidence: title/meta, Open Graph, structured data,
-          llms.txt, robots, sitemap, clarity — plus optional GitHub repo audit and competitor comparison.
-          Honest limits: this checks what is on the page. It does <strong>not</strong> guarantee rankings,
-          traffic or AI citations, and never invents endorsements.
+See how clear your website is to Google and AI search, with exact fixes. No ranking guarantees.
         </p>
       </div>
       <ErrorNote message={error} />
-      {notice ? <Card className="border-teal-800"><p className="text-sm">{notice}</p></Card> : null}
+      {notice ? <Card className="border-teal-800"><p className="text-sm">{cleanInline(notice ?? '')}</p></Card> : null}
       <Card>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Your website URL">
@@ -247,13 +244,13 @@ export default function AnalyserPage() {
           <Field label="Competitor URL (optional, side-by-side)">
             <input value={competitorUrl} onChange={(e) => setCompetitorUrl(e.target.value)} placeholder="https://competitor.example" />
           </Field>
-          <Field label="GitHub repo URL (optional)">
+          <Field label="GitHub page link (optional)">
             <input value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} placeholder="https://github.com/owner/repo" />
           </Field>
           <Field label="Link report to business (optional)">
             <select value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
               <option value="">No business</option>
-              {businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              {businesses.map((b) => <option key={b.id} value={b.id}>{cleanInline(String(b.name ?? ''))}</option>)}
             </select>
           </Field>
         </div>
@@ -267,7 +264,7 @@ export default function AnalyserPage() {
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => void run()} disabled={busy || !url.trim()}>
-            {busy ? 'Analysing…' : 'Analyse website'}
+            {busy ? 'Checking…' : 'Analyse website'}
           </Button>
           {report ? <>
             <Button variant="ghost" onClick={exportCsv}>Export CSV</Button>
@@ -279,7 +276,7 @@ export default function AnalyserPage() {
       </Card>
 
       {report ? <ReportView report={report} heading="Your report" /> : (
-        <EmptyState title="No report yet" body="Paste your website URL and press Analyse. Try staycai.lifestyle or your Lead Agent site." />
+        <EmptyState title="No report yet" body="Paste your website link and press Check." />
       )}
       {report && competitor ? (
         <div className="space-y-4">
@@ -295,7 +292,7 @@ export default function AnalyserPage() {
                   </tr>
                   {report.categories.map((c) => (
                     <tr key={c.category} className="border-t border-navy-700">
-                      <td className="py-1 pr-3">{c.category}</td>
+                      <td className="py-1 pr-3">{cleanInline(String(c.category ?? ''))}</td>
                       <td className="py-1 pr-3">{c.score ?? '—'}</td>
                       <td className="py-1">{competitor.categories.find((x) => x.category === c.category)?.score ?? '—'}</td>
                     </tr>

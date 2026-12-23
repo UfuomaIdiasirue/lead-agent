@@ -4,25 +4,34 @@ import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { CreateWorkspaceForm } from './forms';
 import { Button, Card, Logo } from './ui';
+import { cleanInline } from '../lib/markdown';
 
-const NAV = [
-  { to: '/', label: 'Dashboard', end: true },
-  { to: '/leads', label: 'Leads', end: false },
-  { to: '/searches', label: 'Searches', end: false },
-  { to: '/grants', label: 'Grant Radar', end: false },
-  { to: '/opportunities', label: 'Opportunity Radar', end: false },
-  { to: '/outreach', label: 'Outreach drafts', end: false },
-  { to: '/analyser', label: 'Website analyser', end: false },
-  { to: '/growth', label: 'Growth', end: false },
-  { to: '/pipeline', label: 'Pipeline', end: false },
-  { to: '/revenue', label: 'Revenue', end: false },
-  { to: '/integrations', label: 'Integrations', end: false },
-  { to: '/bestieconnect', label: 'BestieConnect', end: false },
-  { to: '/copilot', label: 'Lead Agent AI', end: false },
-  { to: '/spec', label: 'Spec audit', end: false },
-  { to: '/tools', label: 'Tools', end: false },
-  { to: '/pricing', label: 'Pricing', end: false },
-  { to: '/settings', label: 'Settings', end: false },
+const NAV_GROUPS: { heading: string; items: { to: string; label: string; end: boolean }[] }[] = [
+  { heading: 'Start', items: [
+    { to: '/', label: 'Home', end: true },
+    { to: '/searches', label: 'Find people', end: false },
+    { to: '/leads', label: 'Leads', end: false },
+    { to: '/copilot', label: 'Ask Lead Agent AI', end: false },
+  ]},
+  { heading: 'Money and opportunities', items: [
+    { to: '/grants', label: 'Grants', end: false },
+    { to: '/opportunities', label: 'Investors and more', end: false },
+    { to: '/pipeline', label: 'Sales pipeline', end: false },
+    { to: '/revenue', label: 'Revenue', end: false },
+    { to: '/growth', label: 'Growth targets', end: false },
+  ]},
+  { heading: 'Reach out', items: [
+    { to: '/outreach', label: 'Messages to approve', end: false },
+    { to: '/tools', label: 'Tools', end: false },
+    { to: '/integrations', label: 'Connected accounts', end: false },
+    { to: '/bestieconnect', label: 'BestieConnect', end: false },
+  ]},
+  { heading: 'Improve', items: [
+    { to: '/analyser', label: 'Website check', end: false },
+    { to: '/pricing', label: 'Pricing', end: false },
+    { to: '/spec', label: 'Feature check', end: false },
+    { to: '/settings', label: 'Settings', end: false },
+  ]},
 ];
 
 export default function AppShell() {
@@ -47,7 +56,7 @@ export default function AppShell() {
         <div className="flex items-center justify-between px-4 py-4"><Logo /><button type="button" className="rounded-lg border border-navy-600 px-3 text-sm lg:hidden" aria-label="Close menu" onClick={()=>setMenuOpen(false)}>Close</button></div>
 
         <div className="px-4 pb-3">
-          {wsError ? <p className="mb-2 rounded-lg border border-red-900 bg-red-950/40 px-2 py-1 text-xs text-red-200" role="alert">{wsError}</p> : null}
+          {wsError ? <p className="mb-2 rounded-lg border border-red-900 bg-red-950/40 px-2 py-1 text-xs text-red-200" role="alert">{cleanInline(wsError)}</p> : null}
           <label htmlFor="workspace-switcher">Workspace</label>
           <select
             id="workspace-switcher"
@@ -55,7 +64,7 @@ export default function AppShell() {
             onChange={(e) => selectWorkspace(e.target.value)}
           >
             {workspaces.map((w) => (
-              <option key={w.id} value={w.id}>{w.name}</option>
+              <option key={w.id} value={w.id}>{cleanInline(w.name)}</option>
             ))}
           </select>
           <div className="mt-2 flex items-center justify-between">
@@ -84,22 +93,22 @@ export default function AppShell() {
           ) : null}
         </div>
 
-        <nav className="flex flex-col gap-1 px-3 pb-3" aria-label="Main">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium transition ${
-                  isActive
-                    ? 'bg-navy-700 text-mist-100'
-                    : 'text-mist-300 hover:bg-navy-800 hover:text-mist-100'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
+        <nav className="flex flex-col gap-4 px-3 pb-4" aria-label="Main">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.heading}>
+              <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-mist-400">{group.heading}</p>
+              <div className="flex flex-col gap-0.5">
+              {group.items.map((item) => (
+                <NavLink key={item.to} to={item.to} end={item.end}
+                  className={({ isActive }) =>
+                    `flex min-h-11 items-center rounded-xl px-3 py-2 text-[15px] font-medium transition ${
+                      isActive ? 'bg-teal-500/15 text-teal-glow' : 'text-mist-300 hover:bg-navy-800 hover:text-mist-100'
+                    }`}>
+                  {cleanInline(String(item.label ?? ''))}
+                </NavLink>
+              ))}
+              </div>
+            </div>
           ))}
         </nav>
 
@@ -115,9 +124,9 @@ export default function AppShell() {
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-navy-700 bg-navy-950/95 px-4 py-2 backdrop-blur lg:hidden">
           <button type="button" className="min-h-11 rounded-lg border border-navy-600 px-3 text-sm font-semibold" aria-expanded={menuOpen} aria-label="Open menu" onClick={()=>setMenuOpen(true)}>☰ Menu</button>
           <Logo />
-          <span className="ml-auto hidden min-w-0 truncate text-sm text-mist-300 min-[480px]:block">{current?.name}</span>
+          <span className="ml-auto hidden min-w-0 truncate text-sm text-mist-300 min-[480px]:block">{cleanInline(current?.name ?? '')}</span>
         </header>
-        <main id="main-content" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+        <main id="main-content" className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6">
           <Outlet />
         </main>
       </div>

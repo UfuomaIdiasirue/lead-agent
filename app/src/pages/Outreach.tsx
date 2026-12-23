@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { cleanInline } from '../lib/markdown';
 import { formatDateTime } from '../lib/format';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, EmptyState, ErrorNote, Spinner } from '../components/ui';
@@ -179,16 +180,14 @@ export default function OutreachPage() {
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="text-2xl font-bold">Outreach drafts</h1>
+        <h1>Messages to approve</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Drafts only — <strong>you send it yourself</strong>. Lead Agent never sends
-          email or DMs, never guesses personal contacts, and every draft needs your
-          explicit approval before copy / mark-sent unlock.
+Drafts only — <strong>you approve, then you send</strong>. We never guess personal contacts.
         </p>
       </header>
       <ErrorNote message={error} />
       {notice ? (
-        <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{notice}</p>
+        <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{cleanInline(notice ?? '')}</p>
       ) : null}
       {counts.warning ? (
         <p className="rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
@@ -209,13 +208,13 @@ export default function OutreachPage() {
             <div className="flex flex-wrap gap-3">
               <label className="text-sm">Lead
                 <select value={leadId} onChange={(e) => setLeadId(e.target.value)} className="block max-w-xs">
-                  {leads.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                  {leads.map((l) => <option key={l.id} value={l.id}>{cleanInline(String(l.name ?? ''))}</option>)}
                 </select>
               </label>
               <label className="text-sm">Business
                 <select value={business?.id ?? ''} onChange={(e) => setBusinessId(e.target.value)} className="block">
                   {businesses.length === 0 ? <option value="">No business saved</option> : null}
-                  {businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  {businesses.map((b) => <option key={b.id} value={b.id}>{cleanInline(String(b.name ?? ''))}</option>)}
                 </select>
               </label>
               <label className="text-sm">Channel

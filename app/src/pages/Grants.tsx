@@ -133,12 +133,9 @@ export default function GrantsPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">Grant Radar</h1>
+        <h1>Grants</h1>
         <p className="mt-1 text-sm text-mist-300">
-          {GRANTS.length} programmes for every country — not Nigeria only — from curated
-          research, data checked {GRANTS_CHECKED}. Country filter defaults to All countries.
-          Deadlines and eligibility change — always verify on the programme page before applying.
-          Lead Agent never applies or contacts funders for you.
+{GRANTS.length} grants for every country, checked {GRANTS_CHECKED}. Always confirm on the official page before applying. We never apply for you.
         </p>
       </header>
 
@@ -148,8 +145,8 @@ export default function GrantsPage() {
           <ul className="mt-2 space-y-1 text-sm">
             {urgent.map((g) => (
               <li key={grantKey(g)}>
-                <strong>{g.program}</strong> — {g.rolling_or_deadline}
-                {' '}({daysLeft(parseDeadline(g.rolling_or_deadline))} days left) · {g.amount}
+                <strong>{cleanInline(String(g.program ?? ''))}</strong> — {g.rolling_or_deadline}
+                {' '}({daysLeft(parseDeadline(g.rolling_or_deadline))} days left) · {cleanInline(String(g.amount ?? ''))}
               </li>
             ))}
           </ul>
@@ -159,7 +156,7 @@ export default function GrantsPage() {
       <ErrorNote message={error} />
       {notice ? (
         <Card className="border-teal-800">
-          <p className="text-sm">{notice} <Link className="font-semibold text-teal-glow hover:underline" to="/leads">Open leads board →</Link></p>
+          <p className="text-sm">{cleanInline(notice ?? '')} <Link className="font-semibold text-teal-glow hover:underline" to="/leads">Open leads board →</Link></p>
         </Card>
       ) : null}
 
@@ -225,8 +222,8 @@ export default function GrantsPage() {
                 <Card className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="font-semibold">{g.program}</p>
-                      <p className="text-sm text-mist-300">{g.funder} · {g.amount}</p>
+                      <p className="font-semibold">{cleanInline(String(g.program ?? ''))}</p>
+                      <p className="text-sm text-mist-300">{cleanInline(String(g.funder ?? ''))} · {cleanInline(String(g.amount ?? ''))}</p>
                     </div>
                     <div className="flex gap-2 text-xs">
                       <span className="rounded-full bg-navy-700 px-2 py-0.5">Tier {g.tier}</span>
@@ -254,7 +251,7 @@ export default function GrantsPage() {
                   </div>
                   {expanded === key ? (
                     <div className="mt-4 space-y-2 text-sm text-mist-200">
-                      <p><strong>Focus:</strong> {g.focus}</p>
+                      <p><strong>Focus:</strong> {cleanInline(String(g.focus ?? ''))}</p>
                       <p><strong>Eligibility:</strong> {cleanInline(g.eligibility)} · Individuals: {g.individual_eligible}</p>
                       <p><strong>Fit notes:</strong> {cleanInline(g.fit_notes)}</p>
                       <p><strong>Effort:</strong> {g.application_effort} · <strong>Checked:</strong> {g.date_checked}</p>

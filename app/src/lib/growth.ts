@@ -109,7 +109,7 @@ export const LAUNCH_CHANNELS: LaunchChannel[] = [
     note: 'Search live here via its public tools sitemap. Launching is manual: sign in with GitHub/Google, Submit, paste website, pick a Tuesday launch week, maker comment pinned.',
     searchGoal: 'developer tools launching on DevHunt in my category' },
   { key: 'product_hunt', label: 'Product Hunt', url: 'https://www.producthunt.com', audience: 'Makers, early adopters', cost: 'Free launch', status: 'key-needed',
-    note: 'API needs a token (server secret) for search. Launching is manual: schedule, tagline, gallery, maker comment, reply all day. Never buy votes.',
+    note: 'Launching is manual: schedule, tagline, gallery, maker comment, reply all day. Never buy votes.',
     searchGoal: 'products launching for my audience this week' },
   { key: 'show_hn', label: 'Hacker News — Show HN', url: 'https://news.ycombinator.com/show', audience: 'Developers, founders', cost: 'Free', status: 'live-search',
     note: 'Search live via Hacker News source. Posting is manual and must be a real thing people can try; no vote rings.',
@@ -118,7 +118,7 @@ export const LAUNCH_CHANNELS: LaunchChannel[] = [
     note: 'Search live via Dev.to source. Post a useful build story, not an ad; reply to comments.',
     searchGoal: 'developers launching tools and asking for feedback' },
   { key: 'indie_hackers', label: 'Indie Hackers', url: 'https://www.indiehackers.com', audience: 'Bootstrapped founders', cost: 'Free', status: 'planned',
-    note: 'No verified public search API/CORS. Manual: product page + milestone posts with real numbers.',
+    note: 'Manual: product page and milestone posts with real numbers.',
     searchGoal: 'indie founders looking for first users' },
   { key: 'betalist', label: 'BetaList', url: 'https://betalist.com', audience: 'Early adopters', cost: 'Free queue / paid fast-track — verify', status: 'manual-launch',
     note: 'Manual submission for pre-launch/beta. Good for waitlist signups before public launch.',
@@ -130,7 +130,7 @@ export const LAUNCH_CHANNELS: LaunchChannel[] = [
     note: 'Manual launch listing. Reuse Product Hunt assets.',
     searchGoal: 'SaaS products launching this week' },
   { key: 'reddit_communities', label: 'Reddit communities', url: 'https://www.reddit.com', audience: 'Niche communities', cost: 'Free', status: 'key-needed',
-    note: 'Server connector needs Reddit app + API approval. Posting: read each subreddit rules, be a member first, no spam.',
+    note: 'Search needs Reddit approval. Posting: read each community rules, be a member first, no spam.',
     searchGoal: 'community members asking for tools like mine' },
 ];
 
