@@ -21,7 +21,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "esbuild src/lib/discovery.test.ts src/lib/icpExtract.test.ts src/lib/grants.test.ts src/lib/s4.test.ts src/lib/outreach.test.ts --bundle --platform=node --format=esm --outdir=/tmp/lead-tests && node --test /tmp/lead-tests/discovery.test.js /tmp/lead-tests/icpExtract.test.js /tmp/lead-tests/grants.test.js /tmp/lead-tests/s4.test.js /tmp/lead-tests/outreach.test.js"
+    "test": "esbuild src/lib/discovery.test.ts src/lib/icpExtract.test.ts src/lib/grants.test.ts src/lib/s4.test.ts src/lib/outreach.test.ts src/lib/suggest.test.ts --bundle --platform=node --format=esm --outdir=/tmp/lead-tests && node --test /tmp/lead-tests/discovery.test.js /tmp/lead-tests/icpExtract.test.js /tmp/lead-tests/grants.test.js /tmp/lead-tests/s4.test.js /tmp/lead-tests/outreach.test.js /tmp/lead-tests/suggest.test.js"
   },
   "type": "module",
   "version": "0.5.0"

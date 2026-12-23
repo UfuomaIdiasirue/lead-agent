@@ -4,6 +4,7 @@ import { requireSupabase } from '../lib/supabase';
 import { BUSINESS_MODELS, type Business, type BusinessModel, type Workspace } from '../lib/types';
 import { draftFromPastedText, fetchWebsiteDraft, type IcpDraft } from '../lib/icpExtract';
 import { Button, ErrorNote, Field } from './ui';
+import SuggestedSearches from './SuggestedSearches';
 
 export function CreateWorkspaceForm({
   onCreated,
@@ -226,6 +227,14 @@ export function CreateBusinessForm({
           </div>
         ) : null}
       </fieldset>
+      {draft ? (
+        <SuggestedSearches business={{
+          name: form.name, description: form.description,
+          keywords: splitList(form.keywords), competitors: splitList(form.competitors),
+          icp: { who_uses: form.whoUses, who_pays: form.whoPays,
+            who_decides: form.whoDecides, pains: form.pains, geographies: form.geographies },
+        }} />
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Business / product name">
           <input required value={form.name} onChange={set('name')} placeholder="BestieConnect" maxLength={120} />

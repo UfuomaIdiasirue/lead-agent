@@ -1,0 +1,93 @@
+/**
+ * Suggested searches: derived ONLY from business profile/ICP/keywords/
+ * pains/geographies (e.g. S2 website draft). No invented audience claims —
+ * if the profile has no keywords/pains/who-uses, returns [].
+ */
+import type { Icp, SearchMode } from './types';
+
+export interface BusinessLike {
+  name?: string | null;
+  description?: string | null;
+  keywords?: string[];
+  competitors?: string[];
+  icp?: Icp | null;
+}
+
+export interface SuggestedSearch {
+  goal: string;
+  mode: SearchMode;
+  group: 'Users' | 'Customers' | 'Partners' | 'Grants' | 'Investors';
+  geography: string;
+  why: string;
+}
+
+const clean = (s?: string | null) => (s ?? '').replace(/\s+/g, ' ').trim();
+const firstPhrase = (s?: string | null) =>
+  clean(s).split(/[,;]/)[0]?.trim() ?? '';
+
+export function suggestSearches(biz: BusinessLike | null | undefined): SuggestedSearch[] {
+  if (!biz) return [];
+  const keywords = [...new Set((biz.keywords ?? []).map(clean).filter(Boolean))].slice(0, 4);
+  const whoUses = firstPhrase(biz.icp?.who_uses);
+  const whoPays = firstPhrase(biz.icp?.who_pays);
+  const whoDecides = firstPhrase(biz.icp?.who_decides);
+  const pains = clean(biz.icp?.pains).split(/[,;]/).map((p) => p.trim()).filter(Boolean).slice(0, 2);
+  const geography = firstPhrase(biz.icp?.geographies);
+  if (keywords.length === 0 && pains.length === 0 && !whoUses) return [];
+
+  const out: SuggestedSearch[] = [];
+  const geoSuffix = geography ? ` in ${geography}` : '';
+  const add = (s: SuggestedSearch) => {
+    if (!out.some((o) => o.goal.toLowerCase() === s.goal.toLowerCase())) out.push(s);
+  };
+
+  for (const kw of keywords.slice(0, 3)) {
+    add({
+      goal: `${whoUses || 'people'} asking for ${kw} tools${geoSuffix}`,
+      mode: 'users', group: 'Users', geography,
+      why: whoUses
+        ? `From your profile: who uses it = “${whoUses}”, keyword = “${kw}”.`
+        : `From your keyword “${kw}”.`,
+    });
+  }
+  for (const pain of pains) {
+    add({
+      goal: `${whoUses || 'people'} struggling with ${pain}${geoSuffix}`,
+      mode: 'conversations', group: 'Users', geography,
+      why: `From the pain in your profile: “${pain}”.`,
+    });
+  }
+  const buyer = whoDecides || whoPays;
+  if (buyer && keywords[0]) {
+    add({
+      goal: `${buyer} looking for ${keywords[0]} solutions${geoSuffix}`,
+      mode: 'customers', group: 'Customers', geography,
+      why: `From your profile: ${whoDecides ? 'who decides' : 'who pays'} = “${buyer}”, keyword = “${keywords[0]}”.`,
+    });
+  }
+  if (keywords[0]) {
+    add({
+      goal: `${keywords[0]} communities and partners${geoSuffix}`,
+      mode: 'partners', group: 'Partners', geography,
+      why: `Partner angle on your top keyword “${keywords[0]}”.`,
+    });
+    add({
+      goal: `grants funding ${keywords[0]} projects`,
+      mode: 'grants', group: 'Grants', geography: '',
+      why: `Grant angle on your top keyword “${keywords[0]}” — also check Grant Radar.`,
+    });
+    add({
+      goal: `investors funding ${keywords[0]} startups`,
+      mode: 'partners', group: 'Investors', geography: '',
+      why: `Investor angle on your top keyword “${keywords[0]}”.`,
+    });
+  }
+  for (const comp of (biz.competitors ?? []).map(clean).filter(Boolean).slice(0, 2)) {
+    add({
+      goal: `people unhappy with ${comp} looking for alternatives${geoSuffix}`,
+      mode: 'conversations', group: 'Customers', geography,
+      why: `From competitor in your profile: “${comp}”.`,
+    });
+  }
+  return out.slice(0, 10);
+}

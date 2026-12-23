@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { errorMessage } from '../lib/errors';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { SOURCES, planQueries, type SearchPlan, type SourceKey } from '../lib/discovery';
 import { runDiscovery, type RunSummary } from '../lib/runDiscovery';
 import { requireSupabase } from '../lib/supabase';
 import { SEARCH_MODES, type Search, type SearchMode } from '../lib/types';
+import SuggestedSearches from '../components/SuggestedSearches';
+import type { SuggestedSearch } from '../lib/suggest';
 import { isDue, isPaused, nextDue, savedMeta, scheduleOf, searchName, type Schedule } from '../lib/s4';
 
 export default function SearchesPage() {
   const { current, businesses } = useWorkspace();
+  const [params] = useSearchParams();
   const [searches, setSearches] = useState<Search[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [goal, setGoal] = useState('');
-  const [mode, setMode] = useState<SearchMode>('users');
-  const [geography, setGeography] = useState('');
+  const [goal, setGoal] = useState(params.get('goal') ?? '');
+  const [mode, setMode] = useState<SearchMode>((params.get('mode') as SearchMode) || 'users');
+  const [geography, setGeography] = useState(params.get('geo') ?? '');
   const [businessId, setBusinessId] = useState<string>('');
   const [selectedSources, setSelectedSources] = useState<SourceKey[]>(SOURCES.map((s) => s.key));
   const [editedQueries, setEditedQueries] = useState<string | null>(null);
@@ -180,6 +183,30 @@ export default function SearchesPage() {
     await execute(search, runPlan);
   }
 
+  function useSuggestion(s: SuggestedSearch) {
+    setEditingId(null); setGoal(s.goal); setMode(s.mode); setGeography(s.geography);
+    setEditedQueries(null); setName('');
+    setNotice('Suggested search filled in — edit it, then Run or Save.');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function saveSuggestion(s: SuggestedSearch, run: boolean) {
+    if (!current) return;
+    const runPlan = planQueries({
+      goal: s.goal, mode: s.mode, geography: s.geography,
+      businessKeywords: business?.keywords ?? [], sources: selectedSources,
+    });
+    if (runPlan.tooVague) { useSuggestion(s); return; }
+    const { data, error: saveErr } = await requireSupabase().from('searches').insert({
+      workspace_id: current.id, business_id: business?.id ?? null,
+      goal_text: s.goal, mode: s.mode, is_saved: true, schedule: null,
+      status: 'draft', plan: runPlan as unknown as Record<string, unknown>,
+    }).select('*').single();
+    if (saveErr || !data) { setError(`Could not save suggested search: ${saveErr?.message ?? 'unknown'}`); return; }
+    if (run) await execute(data as Search, runPlan);
+    else { setNotice(`Saved suggested search “${s.goal}”.`); await load(); }
+  }
+
   return (
     <div className="space-y-6">
       <header>
@@ -232,6 +259,13 @@ export default function SearchesPage() {
       {notice ? (
         <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{notice}</p>
       ) : null}
+      <SuggestedSearches
+        business={business}
+        busy={runningId !== null}
+        onUse={useSuggestion}
+        onSave={(s) => void saveSuggestion(s, false)}
+        onRun={(s) => void saveSuggestion(s, true)}
+      />
       <Card>
         <h2 className="mb-3 font-semibold">{editingId ? 'Edit saved search' : 'New search'}</h2>
         <form onSubmit={saveAndRun} className="space-y-4">
