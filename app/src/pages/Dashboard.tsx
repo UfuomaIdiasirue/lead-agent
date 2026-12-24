@@ -1,4 +1,5 @@
 import { cleanInline } from '../lib/markdown';
+import StartWithWebsite from '../components/StartWithWebsite';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../lib/errors';
 import { Link } from 'react-router-dom';
@@ -184,6 +185,7 @@ export default function DashboardPage() {
         </div>
       </header>
 
+      <StartWithWebsite />
       {(() => {
         const brief = buildDailyBrief({
           leads: alertInputs?.leads ?? [], signals: predSignals,

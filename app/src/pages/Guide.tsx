@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '../components/ui';
+import StartWithWebsite from '../components/StartWithWebsite';
 import { EXAMPLE_SEARCHES, FIND_CHOICES, GUIDE_FEATURES, START_STEPS } from '../lib/guide';
 
 const WANT_CHOICES = [
@@ -26,6 +27,7 @@ export default function GuidePage() {
       <h1>How Lead Agent works</h1>
       <p className="mt-2 max-w-3xl text-mist-300">Lead Agent helps you find people who may buy, apply, fund or hire — then helps you contact them and follow up. It never sends or applies by itself. You approve first.</p>
     </header>
+      <StartWithWebsite />
     <Card>
       <h2 className="text-xl font-bold">What do you want to do?</h2>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
