@@ -16,6 +16,7 @@ import {
 } from '../lib/s4';
 import { requireSupabase } from '../lib/supabase';
 import type { Business, Evidence, Lead } from '../lib/types';
+import ListEmailSender from '../components/ListEmailSender';
 
 interface Draft {
   id: string; workspace_id: string; lead_id: string; channel: DraftChannel;
@@ -194,6 +195,8 @@ Drafts only. <strong>You approve, then you send.</strong>
           ⚠️ {counts.warning}
         </p>
       ) : null}
+      <ListEmailSender workspaceId={current?.id ?? null} businessName={businesses[0]?.name} senderName={senderName}
+        doNotContact={dnc.map((d) => d.value)} />
       <p className="text-xs text-mist-400">
         Today: {counts.createdToday} drafts created · {counts.approvedToday} approved.
       </p>

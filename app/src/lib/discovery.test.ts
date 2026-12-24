@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   classify, dateLabel, dedupKeyFor, extractKeywords, filterCandidates,
-  filterCandidatesWithStats, normalizeUrl, planQueries, recencyCutoff,
-  scoreCandidate, type Candidate,
+  filterCandidatesWithStats, isJunkCandidate, isNearDuplicate, normalizeUrl,
+  planQueries, recencyCutoff, recencyPoints, relevancePoints, scoreCandidate,
+  stemWord, titleSimilarity, type Candidate,
 } from './discovery';
 
 const NOW = new Date('2026-12-22T12:00:00Z');
@@ -146,4 +147,113 @@ test('grant page with one topic match + grant words is kept (Exa case)', () => {
   const kept = filterCandidates([exa], plan, NOW);
   assert.equal(kept.length, 1);
   assert.equal(classify(exa, kept[0].score, 'grants'), 'grant');
+});
+
+test('stemming: word forms match, lookalikes do not', () => {
+  assert.equal(stemWord('managers'), stemWord('managing'));
+  assert.equal(stemWord('hiring'), stemWord('hired'));
+  assert.equal(stemWord('hiring'), stemWord('hire'));
+  assert.equal(stemWord('companies'), stemWord('company'));
+  assert.equal(stemWord('grants'), stemWord('grant'));
+  assert.equal(stemWord('running'), stemWord('run'));
+  assert.notEqual(stemWord('customers'), stemWord('custom'));
+  assert.notEqual(stemWord('career'), stemWord('car'));
+  // Stemmed floor: "managing/hired" satisfies keywords manager/hiring.
+  const plan = planQueries({ goal: 'HR managers hiring wellbeing', mode: 'users' });
+  const kept = filterCandidates([
+    cand({ title: 'People team update', quote: 'Managing HR here, we hired two people and wellbeing is our focus.', url: 'https://example.com/stem' }),
+  ], plan, NOW);
+  assert.equal(kept.length, 1);
+});
+
+test('relevance: title-weighted + exact-phrase bonus', () => {
+  const kws = ['mcp', 'agent', 'security'];
+  const inTitle = relevancePoints('MCP agent security guide', 'Some text.', kws);
+  const inQuote = relevancePoints('Weekly roundup', 'Notes on mcp, agent and security topics.', kws);
+  const scatteredTitle = relevancePoints('Security for your agent and mcp setup', 'Some text.', kws);
+  assert.equal(inTitle.points, 25);
+  assert.ok(inTitle.points > scatteredTitle.points, `${inTitle.points} > ${scatteredTitle.points}`);
+  assert.ok(scatteredTitle.points > inQuote.points, `${scatteredTitle.points} > ${inQuote.points}`);
+  assert.deepEqual(inTitle.titleMatched, kws);
+  assert.deepEqual(inQuote.titleMatched, []);
+});
+
+test('recency buckets: unknown below dated-fresh, future clamped', () => {
+  assert.equal(recencyPoints('2026-12-22T00:00:00Z', NOW), 15);
+  assert.ok(recencyPoints(null, NOW) < recencyPoints('2026-12-12T12:00:00Z', NOW)); // unknown < 10d old
+  assert.ok(recencyPoints(null, NOW) < recencyPoints('2026-10-23T12:00:00Z', NOW)); // unknown < 60d old
+  assert.ok(recencyPoints(null, NOW) > recencyPoints('2024-01-01T00:00:00Z', NOW)); // unknown > old
+  assert.equal(recencyPoints('2027-06-01T00:00:00Z', NOW), recencyPoints(null, NOW)); // far future = unknown
+  assert.equal(recencyPoints('2026-12-23T12:00:00Z', NOW), 15); // 1d future = timezone/scheduled, clamped
+  assert.match(dateLabel('2027-06-01T00:00:00Z', NOW), /future date/);
+  // Finer buckets are strictly ordered.
+  const ages = [0, 2, 5, 10, 20, 45, 75, 120, 200, 300, 500, 900];
+  const pts = ages.map((d) => recencyPoints(new Date(NOW.getTime() - d * 86_400_000).toISOString(), NOW));
+  for (let i = 1; i < pts.length; i++) assert.ok(pts[i] <= pts[i - 1], `${ages[i]}d ${pts[i]} <= ${pts[i - 1]}`);
+  assert.ok(new Set(pts).size >= 8, `buckets ${pts.join(',')}`);
+});
+
+test('unknown date ranks below dated fresh with identical text', () => {
+  const plan = planQueries({ goal: 'MCP agent security', mode: 'users' });
+  const kept = filterCandidates([
+    cand({ url: 'https://a.example.com/undated', title: 'MCP agent security help wanted', quote: 'Looking for MCP agent security advice from founders.', publishedAt: null }),
+    cand({ url: 'https://b.example.com/fresh', title: 'MCP agent security question', quote: 'Looking for MCP agent security advice from founders today.', publishedAt: '2026-12-20T12:00:00Z' }),
+  ], plan, NOW);
+  assert.equal(kept.length, 2);
+  assert.equal(kept[0].candidate.url, 'https://b.example.com/fresh');
+});
+
+test('junk filter drops scams, keeps genuine posts', () => {
+  assert.ok(isJunkCandidate('MCP agent security', 'Crypto giveaway! Double your bitcoin, send 1 btc get 2 back. MCP agent security.', 'https://spam.example.com'));
+  assert.ok(isJunkCandidate('Buy followers cheap', 'Buy instagram followers and likes for your MCP agent security page.', 'https://spam.example.com/2'));
+  assert.ok(!isJunkCandidate('Casino software security', 'We build security tooling for casino operators and need an MCP agent review.', 'https://example.com/casino'));
+  const plan = planQueries({ goal: 'MCP agent security', mode: 'users' });
+  const stats = filterCandidatesWithStats([
+    cand({}),
+    cand({ url: 'https://spam.example.com/x', title: 'MCP agent security giveaway', quote: 'Crypto giveaway: double your bitcoin today, MCP agent security fans!' }),
+  ], plan, NOW);
+  assert.equal(stats.kept.length, 1);
+  assert.equal(stats.droppedJunk, 1);
+});
+
+test('near-duplicate titles dedup syndicated copies, keep distinct posts', () => {
+  const a = { title: 'Acme launches staff wellbeing tool for remote teams', quote: 'Acme today launched a staff wellbeing tool for remote teams with burnout alerts.', url: 'https://news-a.example.com/story', publishedAt: '2026-12-20T00:00:00Z' };
+  const b = { title: 'Acme launches staff wellbeing tool for remote teams!', quote: 'Acme today launched a staff wellbeing tool for remote teams with burnout alerts included.', url: 'https://news-b.example.com/story', publishedAt: '2026-12-21T00:00:00Z' };
+  assert.ok(titleSimilarity(a.title, b.title) >= 0.9);
+  assert.ok(isNearDuplicate(a, b));
+  // Same generic job title, different descriptions: both are real posts.
+  const job1 = { title: 'Customer Support Specialist', quote: 'Support our Shopify merchants by email from Lagos, Zendesk experience needed.', url: 'https://jobs.example.com/1', publishedAt: '2026-12-20T00:00:00Z' };
+  const job2 = { title: 'Customer Support Specialist', quote: 'Phone support for banking customers in Toronto, French required, night shifts.', url: 'https://jobs.example.com/2', publishedAt: '2026-12-20T00:00:00Z' };
+  assert.ok(!isNearDuplicate(job1, job2));
+  // Same title a year apart is a new edition: kept, old labelled below.
+  const oldEdition = { ...a, url: 'https://news-a.example.com/old', publishedAt: '2024-12-20T00:00:00Z' };
+  assert.ok(!isNearDuplicate(a, oldEdition));
+  const plan = planQueries({ goal: 'staff wellbeing burnout', mode: 'users' });
+  const kept = filterCandidates([
+    cand({ ...a, name: 'news-a.example.com' }),
+    cand({ ...b, name: 'news-b.example.com' }),
+  ], plan, NOW);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].candidate.url, 'https://news-b.example.com/story'); // newer copy kept
+});
+
+test('query order: exact phrase, intent, geography, current year first', () => {
+  const plan = planQueries({ goal: 'HR managers staff wellbeing burnout', mode: 'users', geography: 'Nigeria', now: NOW });
+  assert.ok(plan.queries.length <= 6);
+  assert.match(plan.queries[0], /^"/); // exact phrase first
+  assert.ok(plan.queries[1].includes('looking for')); // intent second
+  assert.ok(plan.queries[2].includes('Nigeria')); // geography third
+  assert.ok(plan.queries[3].includes('2026')); // current year fourth
+  // Server runs only the first 3, browser sources the first 2: best first.
+  const grants = planQueries({ goal: 'open source AI search', mode: 'grants', now: NOW });
+  assert.ok(grants.queries[0].includes('2026') && grants.queries[0].includes('applications open'));
+});
+
+test('geography aliases: Lagos counts for Nigeria, bulk is not UK', () => {
+  const plan = planQueries({ goal: 'staff wellbeing burnout', mode: 'users', geography: 'Nigeria' });
+  const lagos = scoreCandidate(cand({ title: 'Staff wellbeing', quote: 'Our Lagos team struggles with burnout.', location: null }), plan, NOW);
+  assert.equal(lagos.geography, 10);
+  const ukPlan = planQueries({ goal: 'staff wellbeing burnout', mode: 'users', geography: 'United Kingdom' });
+  const bulk = scoreCandidate(cand({ title: 'Staff wellbeing', quote: 'Bulk buying guide to fight burnout.', location: null }), ukPlan, NOW);
+  assert.equal(bulk.geography, 2);
 });

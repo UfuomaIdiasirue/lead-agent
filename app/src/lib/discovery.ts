@@ -110,6 +110,10 @@ export function dateLabel(publishedAt: string | null, now = new Date()): string 
   const days = evidenceAgeDays(publishedAt, now);
   if (days === null || !publishedAt) return 'Date unknown';
   const d = new Date(publishedAt);
+  // A date far in the future is a source error, not freshness — say so.
+  if (d.getTime() - now.getTime() > 2 * 86_400_000) {
+    return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} · future date — check source`;
+  }
   const when = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   if (days <= 30) return `${when} · ${days}d ago · recent`;
   if (days <= 365) return `${when} · ${Math.round(days / 30)}mo ago`;
@@ -173,8 +177,10 @@ export function extractKeywords(goal: string, businessKeywords: string[] = []): 
   const seen = new Set<string>();
   const out: string[] = [];
   for (const w of [...businessKeywords.map((k) => k.toLowerCase().trim()), ...fromGoal]) {
-    if (w && !seen.has(w)) {
-      seen.add(w);
+    // Dedupe by stem so "managers managing management" spends one slot.
+    const key = w.split(/\s+/).map(stemWord).join(' ');
+    if (w && !seen.has(key)) {
+      seen.add(key);
       out.push(w);
     }
     if (out.length >= 6) break;
@@ -219,7 +225,10 @@ const INTENT_BY_MODE: Record<string, string[]> = {
   signals: ['company hiring new team', 'startup raised funding announced', 'launches new website', 'unhappy switching alternative bad review'],
 };
 
-/** Template query planner (plan §3.2). Visible + editable in the UI. */
+/** Template query planner (plan §3.2). Visible + editable in the UI.
+ *  Queries are ordered best-first — exact phrase, intent, geography,
+ *  current year, then broader recall — because every source only runs
+ *  the first few (browser sources 2, server sources 3). */
 export function planQueries(input: {
   goal: string;
   mode: string;
@@ -227,6 +236,7 @@ export function planQueries(input: {
   geography?: string;
   sources?: SourceKey[];
   recency?: RecencyWindow;
+  now?: Date;
 }): SearchPlan {
   const keywords = extractKeywords(input.goal, input.businessKeywords ?? []);
   const core = keywords.slice(0, 3).join(' ');
@@ -252,20 +262,31 @@ export function planQueries(input: {
   }
   const grantFamily = ['grants', 'grant_givers', 'credits', 'ngo_grants'].includes(input.mode);
   const exactGoal = /site:|\bOR\b|"/.test(input.goal) ? input.goal.trim().slice(0, 200) : '';
+  const year = (input.now ?? new Date()).getFullYear();
   const everywhere = grantFamily ? [
-    `${core} ${input.mode === 'credits' ? 'credits' : 'grant'} applications open eligibility deadline${geo ? ` ${geo}` : ''}`,
+    `${core} ${input.mode === 'credits' ? 'credits' : 'grant'} applications open eligibility deadline ${year}${geo ? ` ${geo}` : ''}`,
     `site:x.com ${core} grant OR credits OR funding apply`,
     `"for startups" OR "for open source" ${core} credits grant apply eligibility`,
     `(site:f6s.com OR site:vc4a.com OR site:openvc.app OR site:wellfound.com OR site:github.com OR site:stripe.com) ${core} grant credits funding`,
     `(site:startupscredits.com OR site:creditforstartups.com OR site:grabaicredits.com OR site:fundsforngos.org) ${core} credits grant`,
     `${core} grant eligibility countries individual company NGO apply official page`,
   ] : [];
+  // Exact phrase first: quote the first two topic words (a multi-word
+  // business keyword is already a phrase), keep the third as a loose term.
+  const phraseQuery = keywords.length >= 3
+    ? `"${keywords.slice(0, 2).join(' ')}" ${keywords[2]}`
+    : keywords.length === 2
+      ? `"${keywords.join(' ')}"`
+      : core;
   const queries = tooVague ? [] : [
     ...(exactGoal ? [exactGoal] : []),
     ...(grantFamily ? everywhere : [
+      phraseQuery,
+      `${intents[0]} ${core}`,
+      ...(geo ? [`${core} ${geo}`] : [`${intents[1] ?? intents[0]} ${core}`]),
+      `${core} ${year}`,
+      ...intents.slice(1).map((i) => `${i} ${core}`),
       core,
-      ...intents.map((i) => `${i} ${core}`),
-      ...(geo ? [`${core} ${geo}`] : []),
       ...(keywords.length > 3 ? [keywords.slice(0, 4).join(' ')] : []),
     ]),
   ]
@@ -321,11 +342,262 @@ export function dedupKeyFor(candidate: Candidate): string {
   return `url:${normalizeUrl(candidate.url)}`;
 }
 
-const INTENT_STRONG = ['looking for', 'in search of', 'need a', 'need an', 'we need', 'i need', 'seeking', 'recommend', 'any recommendations', 'alternative to', 'switching from', 'budget for', 'willing to pay'];
-const INTENT_MEDIUM = ['how do you', 'how to', 'struggling', 'frustrated', 'problem with', 'issue with', 'help with', 'advice'];
-const PAIN_WORDS = ['pain', 'struggle', 'frustrat', 'manual', 'spreadsheet', 'burnout', 'overload', 'churn', 'retention', 'compliance', 'security', 'leak', 'risk', 'slow', 'expensive', 'broken'];
-const AUTHORITY_WORDS = ['founder', 'ceo', 'cto', 'head of', 'hr manager', 'people ops', 'operations manager', 'director', 'owner', 'lead'];
-const PURCHASE_WORDS = ['hiring', 'budget', 'procurement', 'paid', 'pricing', 'contract', 'vendor', 'rfp'];
+/* ---- Search quality helpers ------------------------------------------------
+ * MIRRORED in app/src/lib/discovery.ts and supabase/functions/discover/lib.ts.
+ * Keep both copies in sync so browser and server rank results the same way.
+ * --------------------------------------------------------------------------- */
+
+/** Light stemmer: managers/managing, hiring/hired/hire, companies/company
+ *  match each other; customers/custom and career/car deliberately do not. */
+const STEM_ER_EXCEPTIONS = new Set(['customer', 'founder', 'partner', 'server', 'leader', 'member', 'number', 'career']);
+export function stemWord(word: string): string {
+  let w = word.toLowerCase().replace(/[^a-z0-9+#]/g, '');
+  if (w.length <= 3) return w;
+  if (w.endsWith('ies') && w.length > 4) w = `${w.slice(0, -3)}y`;
+  else if (/(sses|xes|zes|ches|shes)$/.test(w)) w = w.slice(0, -2);
+  else if (w.endsWith('s') && !/(ss|us|is)$/.test(w) && w !== 'news') w = w.slice(0, -1);
+  let stripped = false;
+  if (w.endsWith('ing') && w.length > 5) { w = w.slice(0, -3); stripped = true; }
+  else if (w.endsWith('ed') && w.length > 4) { w = w.slice(0, -2); stripped = true; }
+  else if (w.endsWith('ly') && w.length > 5) w = w.slice(0, -2);
+  // running -> runn -> run, stopped -> stopp -> stop (not staffing -> staff)
+  if (stripped && /(bb|dd|gg|mm|nn|pp|rr|tt)$/.test(w)) w = w.slice(0, -1);
+  if (w.endsWith('er') && w.length >= 6 && !STEM_ER_EXCEPTIONS.has(w)) w = w.slice(0, -2);
+  if (w.endsWith('e') && w.length >= 4 && !w.endsWith('ee')) w = w.slice(0, -1);
+  return w;
+}
+
+/** Word tokens; hyphenated words yield parts + joined form, so both
+ *  "open source" and "wellbeing" match "open-source" / "well-being". */
+export function tokenize(text: string): string[] {
+  const out: string[] = [];
+  for (const chunk of text.toLowerCase().split(/[^a-z0-9+#-]+/)) {
+    if (!chunk) continue;
+    const parts = chunk.split('-').filter(Boolean);
+    out.push(...parts);
+    if (parts.length > 1) out.push(parts.join(''));
+  }
+  return out;
+}
+
+export function stemSet(text: string): Set<string> {
+  return new Set(tokenize(text).map(stemWord));
+}
+
+function keywordInStems(keyword: string, stems: Set<string>, rawLower: string): boolean {
+  const words = tokenize(keyword);
+  if (!words.length) return false;
+  if (words.every((w) => stems.has(stemWord(w)))) return true;
+  // Symbols/dots (c++, node.js, .net) cannot tokenize — substring fallback.
+  return /[^a-z0-9\s-]/.test(keyword) && rawLower.includes(keyword.toLowerCase());
+}
+
+/** Keywords present (stemmed) in title or quote. Multi-word keywords count
+ *  when all their words appear; exact-phrase adjacency earns bonus points. */
+export function matchedKeywords(title: string, quote: string, keywords: string[]): string[] {
+  const stems = stemSet(`${title} ${quote}`);
+  const raw = `${title} ${quote}`.toLowerCase();
+  return keywords.filter((k) => keywordInStems(k, stems, raw));
+}
+
+/** Relevance 0-25: title matches weigh 1.0, quote-only 0.65, plus an
+ *  exact-phrase bonus (full phrase in title +4, in quote +2.5; adjacent
+ *  first pair +2/+1). All topic words in the title = 25. */
+export function relevancePoints(
+  title: string, quote: string, keywords: string[],
+): { points: number; matched: string[]; titleMatched: string[] } {
+  if (!keywords.length) return { points: 0, matched: [], titleMatched: [] };
+  const titleStems = stemSet(title);
+  const quoteStems = stemSet(quote);
+  const titleRaw = title.toLowerCase();
+  const quoteRaw = quote.toLowerCase();
+  let weight = 0;
+  const matched: string[] = [];
+  const titleMatched: string[] = [];
+  for (const k of keywords) {
+    if (keywordInStems(k, titleStems, titleRaw)) {
+      weight += 1; matched.push(k); titleMatched.push(k);
+    } else if (keywordInStems(k, quoteStems, quoteRaw)) {
+      weight += 0.65; matched.push(k);
+    }
+  }
+  const denom = Math.min(keywords.length, 4);
+  let points = (Math.min(weight, denom) / denom) * 21;
+  const norm = (s: string) => s.toLowerCase().replace(/-/g, ' ').replace(/\s+/g, ' ');
+  const nt = norm(title);
+  const nq = norm(quote);
+  const phrase = keywords.slice(0, 3).join(' ').toLowerCase();
+  const pair = keywords.slice(0, 2).join(' ').toLowerCase();
+  const multiWord = keywords.filter((k) => k.includes(' ')).map((k) => k.toLowerCase());
+  if (keywords.length >= 2 && nt.includes(phrase)) points += 4;
+  else if (keywords.length >= 2 && nq.includes(phrase)) points += 2.5;
+  else if (keywords.length >= 2 && nt.includes(pair)) points += 2;
+  else if (keywords.length >= 2 && nq.includes(pair)) points += 1;
+  else if (multiWord.some((k) => nt.includes(k))) points += 2;
+  else if (multiWord.some((k) => nq.includes(k))) points += 1;
+  return { points: Math.min(25, Math.round(points)), matched, titleMatched };
+}
+
+/** True when the source date is implausibly in the future (>2 days), which
+ *  is a source error — treated like an unknown date, never as freshest. */
+export function isFutureDate(publishedAt: string | null, now: Date = new Date()): boolean {
+  if (!publishedAt) return false;
+  const t = new Date(publishedAt).getTime();
+  return !Number.isNaN(t) && t - now.getTime() > 2 * 86_400_000;
+}
+
+/** Recency 0-15, finer buckets. Unknown/future dates get 4: below any
+ *  dated-fresh result (<=180d scores 6+), above old results. Old results
+ *  are kept and labelled, never silently dropped (default 'any' window). */
+export function recencyPoints(publishedAt: string | null, now: Date = new Date()): number {
+  if (!publishedAt || isFutureDate(publishedAt, now)) return 4;
+  const t = new Date(publishedAt).getTime();
+  if (Number.isNaN(t)) return 4;
+  const d = Math.max(0, (now.getTime() - t) / 86_400_000);
+  return d <= 1 ? 15 : d <= 3 ? 14 : d <= 7 ? 13 : d <= 14 ? 12 : d <= 30 ? 11
+    : d <= 60 ? 9 : d <= 90 ? 8 : d <= 180 ? 6 : d <= 270 ? 4 : d <= 365 ? 3
+    : d <= 730 ? 1 : 0;
+}
+
+const JUNK_PATTERNS: [RegExp, string][] = [
+  [/\b(double your (bitcoin|btc|crypto)|crypto giveaway|send \d+ ?(btc|eth) (get|receive)|free bitcoin generator)\b/i, 'crypto giveaway scam'],
+  [/\b(online casino|free spins|betting bonus|casino bonus|slots bonus)\b/i, 'casino/betting spam'],
+  [/\b(buy (instagram |tiktok |youtube )?(followers|likes|views|subscribers)|cheap followers)\b/i, 'fake followers spam'],
+  [/\b(make|earn) \$?\d[\d,]* (a|per) (day|week) (from home|online) (no experience|guaranteed|easy)/i, 'get-rich-quick spam'],
+  [/\b(buy (an? )?essay|essay writing service|write my (essay|assignment|thesis) for (money|me))\b/i, 'essay-mill spam'],
+  [/\b(lorem ipsum|placeholder text|test test test)\b/i, 'placeholder junk'],
+  [/\b(wire (transfer )?(fee|money) to (claim|release) (your )?(grant|prize|funds)|pay .* processing fee to claim your grant)\b/i, 'grant-fee scam'],
+  [/\b(viagra|cialis|adult dating|hot singles in your area)\b/i, 'adult/pharma spam'],
+];
+
+/** Spam/junk detector. Scam-phrase specific (not topic words), so a legit
+ *  post about casino software or crypto tools is not dropped. Returns the
+ *  reason, or null when the result looks genuine. */
+export function junkReason(title: string, quote: string, url = ''): string | null {
+  const text = `${title} ${quote}`;
+  for (const [re, why] of JUNK_PATTERNS) if (re.test(text)) return why;
+  const hashtags = (text.match(/#/g) ?? []).length;
+  const urls = (text.match(/https?:\/\//g) ?? []).length;
+  if (hashtags >= 8 || urls >= 4) return 'hashtag/link spam';
+  const words = tokenize(quote);
+  if (words.length >= 12) {
+    const counts = new Map<string, number>();
+    for (const w of words) counts.set(w, (counts.get(w) ?? 0) + 1);
+    if (Math.max(...counts.values()) / words.length > 0.45) return 'keyword-stuffed junk';
+  }
+  if (title.length > 20 && title === title.toUpperCase() && (title.match(/!/g) ?? []).length >= 3) {
+    return 'shouting spam title';
+  }
+  try {
+    const host = new URL(url).hostname;
+    if (/\.(xyz|top|click|loan|win)$/.test(host) && /\b(free|win|prize|bonus|loan)\b/i.test(text)) {
+      return 'spammy domain';
+    }
+  } catch { /* unparseable URL is handled by evidence checks elsewhere */ }
+  return null;
+}
+
+export function isJunkCandidate(title: string, quote: string, url = ''): boolean {
+  return junkReason(title, quote, url) !== null;
+}
+
+const TITLE_STOPWORDS = new Set('a an the and or of to in for on with at by from is are was were be been this that it its as'.split(' '));
+
+export function titleFingerprint(title: string): Set<string> {
+  return new Set(tokenize(title).map(stemWord).filter((w) => w.length > 2 && !TITLE_STOPWORDS.has(w)));
+}
+
+function jaccard(a: Set<string>, b: Set<string>): number {
+  if (!a.size || !b.size) return 0;
+  let inter = 0;
+  for (const x of a) if (b.has(x)) inter += 1;
+  return inter / (a.size + b.size - inter);
+}
+
+/** 0-1 similarity of two titles' meaningful stemmed words. */
+export function titleSimilarity(a: string, b: string): number {
+  return jaccard(titleFingerprint(a), titleFingerprint(b));
+}
+
+function hostOfUrl(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./, '').toLowerCase(); } catch { return ''; }
+}
+
+/** Near-duplicate = same story reposted/syndicated: titles >=90% alike and
+ *  (same site or quotes >=50% alike). Short generic titles ("HR Manager")
+ *  only collapse when the quotes also match, so distinct job posts with
+ *  the same title but different descriptions are both kept. */
+export function isNearDuplicate(
+  a: { title: string; quote: string; url: string; publishedAt?: string | null },
+  b: { title: string; quote: string; url: string; publishedAt?: string | null },
+): boolean {
+  // Same title a year+ apart = a new edition, not a repost: keep both,
+  // old one labelled and ranked below (never silently dropped).
+  if (a.publishedAt && b.publishedAt) {
+    const gap = Math.abs(new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime());
+    if (!Number.isNaN(gap) && gap > 365 * 86_400_000) return false;
+  }
+  const fa = titleFingerprint(a.title);
+  const fb = titleFingerprint(b.title);
+  const sim = jaccard(fa, fb);
+  const hostA = hostOfUrl(a.url);
+  const sameHost = hostA !== '' && hostA === hostOfUrl(b.url);
+  const quoteSim = jaccard(stemSet(a.quote), stemSet(b.quote));
+  if (Math.min(fa.size, fb.size) <= 4) return sim === 1 && sameHost && quoteSim >= 0.5;
+  return sim >= 0.9 && (sameHost || quoteSim >= 0.5);
+}
+
+/** Drop near-duplicates from a best-first list, keeping the best copy. */
+export function dedupeNearDuplicates<
+  T extends { candidate: { title: string; quote: string; url: string } },
+>(items: T[]): T[] {
+  const kept: T[] = [];
+  for (const item of items) {
+    if (kept.some((k) => isNearDuplicate(k.candidate, item.candidate))) continue;
+    kept.push(item);
+  }
+  return kept;
+}
+
+const GEO_SCORE_ALIASES: Record<string, string[]> = {
+  'united states': ['united states', 'usa', 'u.s.a.', 'u.s.', 'america'],
+  'united kingdom': ['united kingdom', 'uk', 'u.k.', 'britain', 'england', 'scotland', 'wales'],
+  nigeria: ['nigeria', 'nigerian', 'lagos', 'abuja'],
+  ghana: ['ghana', 'accra'],
+  kenya: ['kenya', 'nairobi'],
+  canada: ['canada', 'toronto'],
+  india: ['india', 'bangalore', 'bengaluru', 'mumbai', 'delhi'],
+  europe: ['europe', 'european'],
+  africa: ['africa', 'african'],
+  remote: ['remote', 'worldwide', 'global'],
+};
+
+/** Geography match with aliases (USA, Lagos, UK...). Short aliases need
+ *  word boundaries so "uk" does not match inside "bulk". */
+export function geographyMatches(geography: string, text: string): boolean {
+  const aliases = GEO_SCORE_ALIASES[geography.toLowerCase()] ?? [geography.toLowerCase()];
+  const t = text.toLowerCase();
+  return aliases.some((a) => {
+    const esc = a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(^|[^a-z])${esc}([^a-z]|$)`).test(t) || (a.length > 4 && t.includes(a));
+  });
+}
+
+/** Signal-word hits: phrases need boundaries, single words match by stem
+ *  (so "paid" does not fire on "unpaid", "hiring" fires on "hired"). */
+export function signalHits(text: string, stems: Set<string>, words: string[]): string[] {
+  return words.filter((w) => {
+    if (!w.includes(' ')) return stems.has(stemWord(w));
+    const esc = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(^|[^a-z])${esc}([^a-z]|$)`).test(text);
+  });
+}
+
+const INTENT_STRONG = ['looking for', 'in search of', 'need a', 'need an', 'we need', 'i need', 'in need of', 'seeking', 'recommend', 'any recommendations', 'anyone know', 'what do you use', 'alternative to', 'switching from', 'budget for', 'willing to pay', 'looking to buy', 'looking to hire', 'we are hiring', 'now hiring', 'applications open', 'call for proposals', 'request for proposals', 'apply now'];
+const INTENT_MEDIUM = ['how do you', 'how to', 'struggling', 'frustrated', 'problem with', 'issue with', 'help with', 'advice', 'any advice', 'thoughts on', 'deadline', 'eligibility'];
+const PAIN_WORDS = ['pain', 'struggle', 'frustrat', 'manual', 'spreadsheet', 'burnout', 'overload', 'overwhelmed', 'churn', 'retention', 'compliance', 'security', 'leak', 'risk', 'slow', 'expensive', 'broken', 'backlog', 'waitlist', 'time-consuming', 'error-prone', 'short-staffed'];
+const AUTHORITY_WORDS = ['founder', 'ceo', 'cto', 'chief', 'head of', 'hr manager', 'hr director', 'people ops', 'operations manager', 'managing director', 'director', 'owner', 'leadership', 'lead'];
+const PURCHASE_WORDS = ['hiring', 'budget', 'procurement', 'paid', 'pricing', 'contract', 'vendor', 'rfp', 'tender', 'sponsor'];
 
 export interface ScoreBreakdown {
   relevance: number; intent: number; problem: number; recency: number;
@@ -335,56 +607,61 @@ export interface ScoreBreakdown {
   weak?: boolean;
 }
 
-/** Transparent rubric (plan §3.5): 25/25/15/15/10/5/5 = 100. Rules only. */
+/** Transparent rubric (plan §3.5): 25/25/15/15/10/5/5 = 100. Rules only.
+ *  Relevance is title-weighted with exact-phrase bonus + stemmed matching;
+ *  recency uses finer buckets and unknown/future dates rank below
+ *  dated-fresh results (mirrored on the server — keep in sync). */
 export function scoreCandidate(
   candidate: Candidate,
   plan: SearchPlan,
   now: Date = new Date(),
 ): ScoreBreakdown {
   const text = `${candidate.title} ${candidate.quote}`.toLowerCase();
+  const stems = stemSet(text);
   const reasons: string[] = [];
 
-  const matched = plan.keywords.filter((k) => text.includes(k.toLowerCase()));
-  const relevance = plan.keywords.length
-    ? Math.round((matched.length / Math.min(plan.keywords.length, 4)) * 25)
-    : 0;
-  const relevanceCapped = Math.min(25, relevance);
-  if (matched.length) reasons.push(`Relevance +${relevanceCapped}: matches ${matched.join(', ')}`);
+  const rel = relevancePoints(candidate.title, candidate.quote, plan.keywords);
+  if (rel.matched.length) {
+    reasons.push(
+      `Relevance +${rel.points}: matches ${rel.matched.join(', ')}` +
+      (rel.titleMatched.length ? ` (in title: ${rel.titleMatched.join(', ')})` : ' (in text only)'),
+    );
+  }
 
   let intent = 0;
-  if (INTENT_STRONG.some((p) => text.includes(p))) intent = 25;
-  else if (INTENT_MEDIUM.some((p) => text.includes(p))) intent = 14;
+  if (signalHits(text, stems, INTENT_STRONG).length) intent = 25;
+  else if (signalHits(text, stems, INTENT_MEDIUM).length) intent = 14;
   else if (candidate.sourceKey === 'remote_ok') intent = 8; // hiring = potential, labelled
   if (intent) reasons.push(`Intent +${intent}: ${intent === 25 ? 'explicit request language' : intent === 14 ? 'problem/help language' : 'hiring signal'}`);
 
-  const pains = PAIN_WORDS.filter((p) => text.includes(p));
+  const pains = signalHits(text, stems, PAIN_WORDS);
   const problem = Math.min(15, pains.length * 5);
   if (problem) reasons.push(`Problem +${problem}: ${pains.slice(0, 3).join(', ')}`);
 
-  let recency = 7; // unknown date = about half, labelled in UI
-  if (candidate.publishedAt) {
+  const recency = recencyPoints(candidate.publishedAt, now);
+  if (isFutureDate(candidate.publishedAt, now)) {
+    reasons.push(`Recency +${recency}: future date — treated as unknown, check the source`);
+  } else if (candidate.publishedAt) {
     const days = (now.getTime() - new Date(candidate.publishedAt).getTime()) / 86_400_000;
-    recency = days <= 7 ? 15 : days <= 30 ? 13 : days <= 90 ? 10 : days <= 180 ? 6 : days <= 365 ? 3 : 0;
     reasons.push(`Recency +${recency}: published ${dateLabel(candidate.publishedAt, now)}${days > 365 ? ' — old results rank below newer ones' : ''}`);
   } else {
-    reasons.push('Recency +7: date unknown');
+    reasons.push(`Recency +${recency}: date unknown — ranks below dated fresh results`);
   }
 
   let geography = 5; // unknown = neutral
   if (plan.geography) {
-    const loc = `${candidate.location ?? ''} ${text}`.toLowerCase();
-    geography = loc.includes(plan.geography.toLowerCase()) ? 10 : 2;
+    geography = geographyMatches(plan.geography, `${candidate.location ?? ''} ${text}`) ? 10 : 2;
     reasons.push(`Geography +${geography}: target ${plan.geography}`);
   }
 
-  const authority = AUTHORITY_WORDS.some((w) => text.includes(w)) ? 5 : 0;
+  const authority = signalHits(text, stems, AUTHORITY_WORDS).length ? 5 : 0;
   if (authority) reasons.push('Authority +5: decision-role words in public text');
-  const purchasing = PURCHASE_WORDS.some((w) => text.includes(w)) ? 5 : 0;
+  const purchasing = signalHits(text, stems, PURCHASE_WORDS).length ? 5 : 0;
   if (purchasing) reasons.push('Purchasing +5: budget/hiring/vendor signal');
 
-  const total = Math.min(100, relevanceCapped + intent + problem + recency + geography + authority + purchasing);
+  const total = Math.min(100, rel.points + intent + problem + recency + geography + authority + purchasing);
   return {
-    relevance: relevanceCapped, intent, problem, recency, geography,
+    relevance: rel.points, intent, problem, recency, geography,
     authority, purchasing, total, reasons,
   };
 }
@@ -430,11 +707,13 @@ export function filterCandidatesWithStats(
   candidates: Candidate[],
   plan: SearchPlan,
   now: Date = new Date(),
-): { kept: { candidate: Candidate; score: ScoreBreakdown }[]; droppedOld: number; oldKept: number } {
+): { kept: { candidate: Candidate; score: ScoreBreakdown }[]; droppedOld: number; oldKept: number; droppedJunk: number } {
   const cutoff = recencyCutoff(plan.recency, now);
   let droppedOld = 0;
+  let droppedJunk = 0;
   const inWindow = candidates.filter((c) => {
-    if (!cutoff || !c.publishedAt) return true; // unknown date: kept, labelled
+    // Unknown and future dates are kept + labelled, like unknown dates.
+    if (!cutoff || !c.publishedAt || isFutureDate(c.publishedAt, now)) return true;
     if (new Date(c.publishedAt).getTime() >= cutoff.getTime()) return true;
     droppedOld += 1;
     return false;
@@ -443,19 +722,25 @@ export function filterCandidatesWithStats(
     a: { candidate: Candidate; score: ScoreBreakdown },
     b: { candidate: Candidate; score: ScoreBreakdown },
   ) => {
-    // Recency-weighted: score first, then newest evidence, old sinks.
+    // Latest + most relevant first: total, then recency points, then
+    // newest evidence (unknown date sinks below any dated result).
     if (b.score.total !== a.score.total) return b.score.total - a.score.total;
-    const ta = a.candidate.publishedAt ? new Date(a.candidate.publishedAt).getTime() : 0;
-    const tb = b.candidate.publishedAt ? new Date(b.candidate.publishedAt).getTime() : 0;
-    return tb - ta;
+    if (b.score.recency !== a.score.recency) return b.score.recency - a.score.recency;
+    const ta = a.candidate.publishedAt && !isFutureDate(a.candidate.publishedAt, now)
+      ? new Date(a.candidate.publishedAt).getTime() : 0;
+    const tb = b.candidate.publishedAt && !isFutureDate(b.candidate.publishedAt, now)
+      ? new Date(b.candidate.publishedAt).getTime() : 0;
+    if (tb !== ta) return tb - ta;
+    return b.score.relevance - a.score.relevance;
   };
   const seen = new Map<string, { candidate: Candidate; score: ScoreBreakdown }>();
   for (const candidate of inWindow) {
     if (!candidate.url || !candidate.quote.trim() || !candidate.name.trim()) continue;
+    if (isJunkCandidate(candidate.title, candidate.quote, candidate.url)) { droppedJunk += 1; continue; }
     const score = scoreCandidate(candidate, plan, now);
     if (score.relevance === 0) continue;
     const text = `${candidate.title} ${candidate.quote}`.toLowerCase();
-    const matched = plan.keywords.filter((k) => text.includes(k.toLowerCase())).length;
+    const matched = matchedKeywords(candidate.title, candidate.quote, plan.keywords).length;
     // A real grant/credits page often never repeats the topic words
     // (e.g. Exa for Open Source) — one topic match + grant words is enough.
     const grantKeep = isGrantMode(plan.mode) && matched >= 1 && GRANT_SIGNAL.test(text);
@@ -464,10 +749,11 @@ export function filterCandidatesWithStats(
     const prev = seen.get(key);
     if (!prev || score.total > prev.score.total) seen.set(key, { candidate, score });
   }
-  const strong = [...seen.values()].sort(byRank);
+  const strong = dedupeNearDuplicates([...seen.values()].sort(byRank));
   const finish = (kept: { candidate: Candidate; score: ScoreBreakdown }[]) => ({
     kept,
     droppedOld,
+    droppedJunk,
     oldKept: kept.filter((k) => (evidenceAgeDays(k.candidate.publishedAt, now) ?? 0) > 365).length,
   });
   if (strong.length >= 10) return finish(strong);
@@ -476,6 +762,7 @@ export function filterCandidatesWithStats(
     if (!candidate.url || !candidate.quote.trim() || !candidate.name.trim()) continue;
     const key = dedupKeyFor(candidate);
     if (seen.has(key)) continue;
+    if (isJunkCandidate(candidate.title, candidate.quote, candidate.url)) continue; // already counted above if it was strong-eligible; never surface junk as weak
     const score = scoreCandidate(candidate, plan, now);
     if (score.relevance === 0) continue;
     score.weak = true;
@@ -483,7 +770,10 @@ export function filterCandidatesWithStats(
     const prev = weakSeen.get(key);
     if (!prev || score.total > prev.score.total) weakSeen.set(key, { candidate, score });
   }
-  const weak = [...weakSeen.values()].sort(byRank);
+  const weak = dedupeNearDuplicates(
+    [...weakSeen.values()].sort(byRank)
+      .filter((w) => !strong.some((s) => isNearDuplicate(s.candidate, w.candidate))),
+  );
   return finish([...strong, ...weak.slice(0, Math.max(0, 20 - strong.length))]);
 }
 

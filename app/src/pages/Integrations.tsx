@@ -1,86 +1,165 @@
 import { useEffect, useState } from 'react';
 import { Button, Card, Field } from '../components/ui';
-import { SOCIAL, SPACEMAIL } from '../lib/integrations';
+import { SOCIAL } from '../lib/integrations';
 import { cleanInline } from '../lib/markdown';
 import { requireSupabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
 import { testEmailProblem } from '../lib/testEmail';
+import { EMAIL_PROVIDERS, providerById, emailConnectProblem, emailConnectPayload, type SmtpSecurity } from '../lib/emailConnect';
+
+interface EmailStatus { connected: boolean; fromEmail?: string | null; provider?: string; setupPending?: boolean }
+
+async function invokeEmail(body: Record<string, unknown>) {
+  const { data, error } = await requireSupabase().functions.invoke('send-email', { body });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    const detail = ctx ? await ctx.clone().json().catch(() => null) : null;
+    throw new Error(detail?.error ?? error.message);
+  }
+  if (data?.error) throw new Error(String(data.error));
+  return data;
+}
 
 export default function IntegrationsPage() {
+  const [status, setStatus] = useState<EmailStatus | null>(null);
+  const [provider, setProvider] = useState('spacemail');
+  const [host, setHost] = useState(providerById('spacemail').host);
+  const [port, setPort] = useState('465');
+  const [security, setSecurity] = useState<SmtpSecurity>('ssl');
+  const [fromEmail, setFromEmail] = useState('');
+  const [fromName, setFromName] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [cap, setCap] = useState('');
-  const [from, setFrom] = useState('');
   const [approved, setApproved] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState('');
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const { data, error: fnErr } = await requireSupabase().functions.invoke('send-email', { body: { action: 'status' } });
-        if (fnErr) throw fnErr;
-        setStatus(data?.smtp ? 'Email setup found — ready to send a test.' : 'Email setup not finished yet.');
-      } catch {
-        setStatus('Could not check setup. You can still try the test.');
-      }
-    })();
-  }, []);
+  async function refresh() {
+    try { setStatus(await invokeEmail({ action: 'status' })); }
+    catch { setStatus(null); }
+  }
+  useEffect(() => { void refresh(); }, []);
+
+  function pickProvider(id: string) {
+    setProvider(id);
+    const p = providerById(id);
+    if (id !== 'custom') { setHost(p.host); setPort(String(p.port)); setSecurity(p.security); }
+  }
+
+  async function connect() {
+    const input = { provider, host, port: Number(port), security, fromEmail, fromName, username: username || fromEmail, password, dailyCap: cap };
+    const problem = emailConnectProblem(input);
+    if (problem) { setError(problem); setResult(null); return; }
+    setBusy('connect'); setError(null); setResult(null);
+    try {
+      const data = await invokeEmail(emailConnectPayload(input));
+      setPassword('');
+      setResult(`Connected: ${data?.fromEmail ?? fromEmail}. Approved emails now send from your mailbox.`);
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e, 'Could not connect that mailbox. Check the details and try again.'));
+    } finally { setBusy(''); }
+  }
+
+  async function disconnect() {
+    setBusy('disconnect'); setError(null); setResult(null);
+    try {
+      await invokeEmail({ action: 'disconnect' });
+      setResult('Email disconnected. The saved password was deleted.');
+      await refresh();
+    } catch (e) { setError(errorMessage(e, 'Could not disconnect.')); }
+    finally { setBusy(''); }
+  }
 
   async function sendTest() {
-    const problem = testEmailProblem(from, approved);
+    const to = (status?.fromEmail || fromEmail).trim();
+    const problem = testEmailProblem(to, approved);
     if (problem) { setError(problem); setResult(null); return; }
-    setSending(true); setError(null); setResult(null);
+    setBusy('test'); setError(null); setResult(null);
     try {
-      const { data, error: fnErr } = await requireSupabase().functions.invoke('send-email', {
-        body: { action: 'test', to: from.trim(), approved: true },
-      });
-      if (fnErr) {
-        // Edge function JSON error body, when present, is plainer than the wrapper.
-        const ctx = (fnErr as { context?: Response }).context;
-        const detail = ctx ? await ctx.clone().json().catch(() => null) : null;
-        throw new Error(detail?.error ?? fnErr.message);
-      }
-      if (data?.error) throw new Error(data.error);
-      setResult(`Test email sent to ${data?.sentTo ?? from.trim()}. Check that inbox (and spam) — subject: “Lead Agent test email”.`);
+      const data = await invokeEmail({ action: 'test', to, approved: true });
+      setResult(`Test email sent to ${data?.sentTo ?? to}. Check that inbox (and spam).`);
       setApproved(false);
-    } catch (e) {
-      setError(errorMessage(e, 'Test email did not send. Check the address.'));
-    } finally {
-      setSending(false);
-    }
+    } catch (e) { setError(errorMessage(e, 'Test email did not send.')); }
+    finally { setBusy(''); }
   }
 
   return (
     <div className="space-y-6">
       <header>
         <h1>Connected accounts</h1>
-        <p className="mt-1 max-w-2xl text-sm text-mist-300">Connect email and social accounts. Nothing sends without your approval.</p>
+        <p className="mt-1 max-w-2xl text-sm text-mist-300">Connect your own email. Approved messages send from your mailbox — nothing sends without your approval.</p>
       </header>
       <Card>
-        <h2 className="font-semibold">Your Spacemail</h2>
-        <p className="mt-1 text-sm text-mist-300">Send approved messages from your mailbox. {SPACEMAIL.limits}.</p>
-        <ul className="mt-2 list-disc pl-5 text-sm text-mist-300">{SPACEMAIL.notes.map((n) => <li key={n}>{cleanInline(n)}</li>)}</ul>
-        {status ? <p className="mt-3 rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100" aria-live="polite">{status}</p> : null}
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <Field label="Send test to (your own email)"><input value={from} onChange={(e) => setFrom(e.target.value)} placeholder="ufuoma@bestieconnect.com" /></Field>
-          <Field label="Daily send cap (you set it)"><input inputMode="numeric" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="Leave blank until you decide" /></Field>
+        <h2 className="font-semibold">Your email</h2>
+        {status?.connected ? (
+          <p className="mt-2 rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100" aria-live="polite">
+            Connected: {status.fromEmail}. On a lead with a public email, choose “Send for me” and it sends from this mailbox.
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-mist-300">Spacemail, Titan, Gmail, Outlook or any custom email. Your password is stored encrypted on the server and never shown again — use an app password where your provider offers one.</p>
+        )}
+        {status?.setupPending && !status.connected ? (
+          <p className="mt-2 text-sm text-amber-200">Email connect needs one database step by the site owner before new mailboxes can save. “I send myself” on leads still works.</p>
+        ) : null}
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Field label="Email provider">
+            <select value={provider} onChange={(e) => pickProvider(e.target.value)}>
+              {EMAIL_PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Your email address">
+            <input type="email" autoComplete="email" value={fromEmail} onChange={(e) => setFromEmail(e.target.value)} placeholder="you@yourcompany.com" />
+          </Field>
+          <Field label="Your name (shown as sender)">
+            <input value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="Your name" />
+          </Field>
+          <Field label="Username (usually your full email)">
+            <input autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Leave blank to use your email" />
+          </Field>
+          <Field label="Password or app password">
+            <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Never shared in chat" />
+          </Field>
+          <Field label="Daily send cap (you set it)">
+            <input inputMode="numeric" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="Blank = provider limit" />
+          </Field>
+          <Field label="Sending server (SMTP)">
+            <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="mail.spacemail.com" />
+          </Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Port"><input inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} /></Field>
+            <Field label="Security">
+              <select value={security} onChange={(e) => setSecurity(e.target.value as SmtpSecurity)}>
+                <option value="ssl">SSL (465)</option>
+                <option value="starttls">STARTTLS (587)</option>
+              </select>
+            </Field>
+          </div>
         </div>
-        <p className="mt-3 text-sm text-mist-300">Settings (checked 23 Dec 2026): sending server {SPACEMAIL.smtpHost} port {SPACEMAIL.smtpPort} SSL; receiving server {SPACEMAIL.imapHost} port {SPACEMAIL.imapPort} SSL. Username: {SPACEMAIL.username.toLowerCase()}.</p>
-        <ol className="mt-4 list-decimal pl-5 text-sm text-mist-300">
-          <li>Type your own email above.</li>
-          <li>Tick approval, then send one test email to yourself.</li>
-          <li>Real messages need approval each time and stop at your daily cap.</li>
-        </ol>
-        <label className="check-row mt-4">
-          <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} />
-          I approve sending one test email to the address above
-        </label>
+        <p className="mt-2 text-xs text-mist-400">{providerById(provider).hint}</p>
         {error ? <p className="mt-3 rounded-lg border border-red-900 bg-red-950/40 px-3 py-2 text-sm text-red-200" role="alert">{error}</p> : null}
         {result ? <p className="mt-3 rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100" aria-live="polite">{result}</p> : null}
-        <Button className="mt-4" disabled={sending} onClick={() => void sendTest()}>
-          {sending ? 'Sending test…' : 'Send test email to myself'}
-        </Button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button disabled={busy !== ''} onClick={() => void connect()}>
+            {busy === 'connect' ? 'Checking mailbox…' : status?.connected ? 'Reconnect / update email' : 'Connect my email'}
+          </Button>
+          {status?.connected ? (
+            <Button variant="ghost" disabled={busy !== ''} onClick={() => void disconnect()}>
+              {busy === 'disconnect' ? 'Disconnecting…' : 'Disconnect'}
+            </Button>
+          ) : null}
+        </div>
+        <div className="mt-6 border-t border-navy-700 pt-4">
+          <label className="check-row">
+            <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} />
+            I approve sending one test email to myself
+          </label>
+          <Button className="mt-3" disabled={busy !== ''} onClick={() => void sendTest()}>
+            {busy === 'test' ? 'Sending test…' : 'Send test email to myself'}
+          </Button>
+        </div>
       </Card>
       <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-2">
         <summary>Social accounts you can connect</summary>
@@ -89,14 +168,12 @@ export default function IntegrationsPage() {
             <Card key={s.id}>
               <h2 className="font-semibold">{cleanInline(String(s.name ?? ''))}</h2>
               <p className="mt-1 text-sm text-mist-300">{cleanInline(String(s.enables ?? ''))}.</p>
-              <p className="mt-1 text-sm text-mist-300">Search and mentions: {cleanInline(s.search)}.</p>
               <p className="mt-1 text-sm text-mist-300">Approval: {cleanInline(String(s.approval ?? ''))}.</p>
               <Button disabled className="mt-3 opacity-50">Connect {cleanInline(s.name)} (after setup)</Button>
             </Card>
           ))}
         </div>
       </details>
-      <p className="text-xs text-mist-400">Checked 23 Dec 2026. Check each platform's rules before applying.</p>
     </div>
   );
 }

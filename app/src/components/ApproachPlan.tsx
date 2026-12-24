@@ -28,7 +28,7 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
   const [emailResult, setEmailResult] = useState<string | null>(null);
   const applyUrl = evidence[0]?.url ?? lead.website_url ?? '';
 
-  async function sendViaSpacemail(apply: boolean) {
+  async function sendFromMailbox(apply: boolean) {
     const finalSubject = apply && !/^application/i.test(subject) ? `Application — ${lead.name}`.slice(0, 80) : subject;
     const problem = emailFlowProblem({ to, publicList: emails, approved, body: emailBody });
     if (problem) { setEmailResult(problem); return; }
@@ -44,17 +44,17 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
       const { data, error: fnErr } = await db.functions.invoke('send-email', {
         body: { action: 'send', workspaceId: current.id, draftId: draft.id, to },
       });
-      if (fnErr) throw new Error(fnErr.message);
+      if (fnErr) { const ctx=(fnErr as {context?:Response}).context; const detail=ctx?await ctx.clone().json().catch(()=>null):null; throw new Error(detail?.error??fnErr.message); }
       if (data?.error) throw new Error(String(data.error));
       await db.from('leads').update({ stage: 'sent' }).eq('id', lead.id);
-      setEmailResult(`Sent to ${to}. Lead moved to Sent.`);
+      setEmailResult(`Sent from your mailbox to ${to}. Lead moved to Sent.`);
     } catch (e) {
       setEmailResult(`Not sent: ${e instanceof Error ? e.message : 'something went wrong'}. Draft saved in Messages to approve.`);
     } finally { setSending(false); }
   }
   function choose(choice: EmailChoice) {
-    if (choice === 'send_for_me') void sendViaSpacemail(false);
-    else if (choice === 'apply_for_me') void sendViaSpacemail(true);
+    if (choice === 'send_for_me') void sendFromMailbox(false);
+    else if (choice === 'apply_for_me') void sendFromMailbox(true);
     else if (choice === 'send_myself') {
       const problem = emailFlowProblem({ to, publicList: emails, approved, body: emailBody });
       if (problem) { setEmailResult(problem); return; }
@@ -98,8 +98,8 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
       <p className="mt-1 whitespace-pre-line rounded-xl bg-navy-900 p-3 text-mist-200">{plan.draft}</p>
       {emails.length ? (
         <div className="mt-4 rounded-xl border border-teal-800 bg-navy-900/70 p-3">
-          <p className="font-semibold text-teal-glow">Public email found</p>
-          <p className="mt-1 text-xs text-mist-400">Only a published email. Nothing sends without your approval.</p>
+          <p className="font-semibold text-teal-glow">Public email found — do you want me to send this for you?</p>
+          <p className="mt-1 text-xs text-mist-400">Only a published email. Nothing sends without your approval. “Send for me” uses your connected email — connect it in Connected accounts first if you have not.</p>
           <label className="mt-3 block text-sm">Send to
             <select value={to} onChange={(e) => setTo(e.target.value)} className="mt-1 block w-full">
               {emails.map((e) => <option key={e} value={e}>{e}</option>)}

@@ -7,9 +7,9 @@ import type { Business, Evidence, Lead } from './types';
 
 export type EmailChoice = 'send_for_me' | 'send_myself' | 'apply_for_me' | 'apply_myself';
 export const EMAIL_CHOICES: { value: EmailChoice; label: string; hint: string }[] = [
-  { value: 'send_for_me', label: 'Send for me via Spacemail', hint: 'Lead Agent sends this approved email from your Spacemail mailbox' },
+  { value: 'send_for_me', label: 'Send for me from my mailbox', hint: 'Lead Agent sends this approved email from your connected email' },
   { value: 'send_myself', label: 'I send myself', hint: 'Opens your own email app with the draft filled in' },
-  { value: 'apply_for_me', label: 'Apply for me', hint: 'Sends this as an application email from your Spacemail mailbox' },
+  { value: 'apply_for_me', label: 'Apply for me', hint: 'Sends this as an application email from your connected email' },
   { value: 'apply_myself', label: 'I apply myself', hint: 'Opens their official page so you apply there' },
 ];
 
@@ -23,7 +23,7 @@ export function craftLeadEmail(lead: Lead, evidence: Evidence[], business: Busin
   const d = generateDraft({
     leadName: lead.name, evidenceQuote: evidence[0]?.quote, evidenceUrl: evidence[0]?.url ?? lead.website_url,
     businessName: business?.name, businessDescription: business?.description,
-    keywords: business?.keywords, senderName, tone: 'friendly', channel: 'email',
+    keywords: business?.keywords, senderName, tone: 'professional', channel: 'email',
   });
   return {
     subject: apply ? `Application — ${lead.name}`.slice(0, 80) : (d.subject ?? 'Hello'),

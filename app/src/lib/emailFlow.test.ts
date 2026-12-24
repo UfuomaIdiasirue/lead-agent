@@ -15,6 +15,6 @@ test('approve tick + opt-out required', () => {
 test('craft + choices + mailto', () => {
   const c = craftLeadEmail(lead, ev, null, 'Ufuoma', true);
   assert.match(c.subject, /Application/); assert.match(c.body, /no thanks/);
-  assert.deepEqual(EMAIL_CHOICES.map(x=>x.label), ['Send for me via Spacemail','I send myself','Apply for me','I apply myself']);
+  assert.deepEqual(EMAIL_CHOICES.map(x=>x.label), ['Send for me from my mailbox','I send myself','Apply for me','I apply myself']);
   assert.ok(mailtoHref('hello@acme.org','Hi there','Body').startsWith('mailto:hello@acme.org?subject=Hi%20there'));
 });

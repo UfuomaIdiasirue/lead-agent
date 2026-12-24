@@ -103,6 +103,9 @@ export async function runDiscovery(input: {
     if (filtered.droppedOld > 0) {
       progress(`${filtered.droppedOld} older posts hidden by your date filter.`);
     }
+    if (filtered.droppedJunk > 0) {
+      progress(`${filtered.droppedJunk} spam/junk results removed.`);
+    }
 
     let newLeads = 0;
     let updatedLeads = 0;

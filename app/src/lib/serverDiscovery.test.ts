@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Edge Function pure logic, tested with fixtures (no network, no secrets).
 import {
-  fetchBrave, fetchExa, fetchExaMcp, fetchReddit, filterCandidates, isSearchDue,
-  pacedQueries, parseBrave, parseExa, parseExaMcp, parseReddit, redditAccessToken,
-  validateDiscoverRequest,
+  fetchBrave, fetchExa, fetchExaMcp, fetchReddit, filterCandidates, isJunkCandidate,
+  isNearDuplicate, isSearchDue, pacedQueries, parseBrave, parseExa, parseExaMcp,
+  parseReddit, recencyPoints, redditAccessToken, relevancePoints, scoreCandidate,
+  stemWord, validateDiscoverRequest,
 } from '../../../supabase/functions/discover/lib';
 import {
   classifyInvokeError, parseRunSummary, parseServerStatus,
@@ -191,4 +192,36 @@ test('credits mode survives validation and grant pages are kept', () => {
       url: 'https://exa.ai/oss', publishedAt: null },
   ], ['open', 'source', 'search'], '', new Date(), 'credits');
   assert.equal(kept.length, 1);
+});
+
+test('server scoring mirrors client: title-weighted, stemmed, recency buckets', () => {
+  const now = new Date('2026-12-22T12:00:00Z');
+  assert.equal(stemWord('managers'), stemWord('managing'));
+  assert.equal(relevancePoints('MCP agent security guide', 'Some text.', ['mcp', 'agent', 'security']).points, 25);
+  assert.ok(recencyPoints(null, now) < recencyPoints('2026-12-12T12:00:00Z', now));
+  assert.equal(recencyPoints('2027-06-01T00:00:00Z', now), recencyPoints(null, now)); // future clamped
+  const undated = scoreCandidate(
+    { sourceKey: 'exa', name: 'a.com', kind: 'organisation', title: 'MCP agent security', quote: 'Looking for MCP agent security help', url: 'https://a.com/1', publishedAt: null },
+    ['mcp', 'agent', 'security'], '', now);
+  const fresh = scoreCandidate(
+    { sourceKey: 'exa', name: 'b.com', kind: 'organisation', title: 'MCP agent security', quote: 'Looking for MCP agent security help', url: 'https://b.com/1', publishedAt: '2026-12-20T12:00:00Z' },
+    ['mcp', 'agent', 'security'], '', now);
+  assert.ok(fresh.total > undated.total);
+  assert.ok(undated.reasons.some((r) => r.includes('date unknown')));
+});
+
+test('server filter: junk dropped, near-duplicates deduped, stemmed floor', () => {
+  const now = new Date('2026-12-22T12:00:00Z');
+  assert.ok(isJunkCandidate('Grant help', 'Wire transfer fee to claim your grant today', 'https://spam.example.com'));
+  const a = { title: 'Acme launches staff wellbeing tool for remote teams', quote: 'Acme launched a staff wellbeing tool for remote teams with burnout alerts.', url: 'https://news-a.example.com/s', publishedAt: '2026-12-20T00:00:00Z' };
+  const b = { title: 'Acme launches staff wellbeing tool for remote teams!', quote: 'Acme launched a staff wellbeing tool for remote teams with burnout alerts included.', url: 'https://news-b.example.com/s', publishedAt: '2026-12-21T00:00:00Z' };
+  assert.ok(isNearDuplicate(a, b));
+  const kept = filterCandidates([
+    { sourceKey: 'exa', name: 'news-a.example.com', kind: 'organisation', ...a },
+    { sourceKey: 'brave', name: 'news-b.example.com', kind: 'organisation', ...b },
+    { sourceKey: 'exa', name: 'spam.example.com', kind: 'organisation', title: 'Staff wellbeing burnout giveaway', quote: 'Crypto giveaway, double your bitcoin! Staff wellbeing burnout fans apply.', url: 'https://spam.example.com/x', publishedAt: '2026-12-21T00:00:00Z' },
+    { sourceKey: 'exa', name: 'hr.example.com', kind: 'organisation', title: 'People team', quote: 'Managing staff wellbeing here, hired to fight burnout.', url: 'https://hr.example.com/post', publishedAt: '2026-12-19T00:00:00Z' },
+  ], ['staff', 'wellbeing', 'burnout'], '', now);
+  assert.equal(kept.length, 2); // one syndicated copy + stemmed HR post; junk gone
+  assert.ok(!kept.some((k) => k.candidate.url.includes('spam.example.com')));
 });
