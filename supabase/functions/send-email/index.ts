@@ -57,9 +57,15 @@ Deno.serve(async(req)=>{
   if(!/opt.out|unsubscribe|reply stop/i.test(text))return json({error:'Draft needs an opt-out line'},422);
   const to=String(body.to??'');
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to))return json({error:'Valid recipient required'},422);
+  // No guessed emails: recipient must be publicly stated for this lead.
+  const {data:leadRow}=await db.from('leads').select('metadata').eq('id',draft.lead_id).maybeSingle();
+  const {data:evRows}=await db.from('evidence').select('quote').eq('lead_id',draft.lead_id);
+  const published=new Set<string>(((leadRow?.metadata?.enrichment?.emails??[]) as string[]).map((e)=>String(e).toLowerCase()));
+  for(const r of evRows??[])for(const m of String(r.quote??'').match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi)??[])published.add(m.toLowerCase());
+  if(!published.has(to.toLowerCase()))return json({error:'Recipient email was not published by this lead. Lead Agent never guesses emails.'},422);
   const {data:dnc}=await db.from('do_not_contact').select('id').eq('workspace_id',body.workspaceId).ilike('value',to).maybeSingle();
   if(dnc)return json({error:'Recipient is on do-not-contact list'},403);
   await smtpSend(to,String(draft.subject??'Hello'),text);
-  await db.from('outreach_drafts').update({status:'sent'}).eq('id',draft.id);
+  await db.from('outreach_drafts').update({status:'sent_manually'}).eq('id',draft.id);
   return json({ok:true,sentTo:to});
 });
