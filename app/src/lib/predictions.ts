@@ -45,3 +45,39 @@ export function salesActions(signals:Signal[]){
  if(!out.length)out.push('Run the searches, save signals, then act on the strongest area.');
  return out;
 }
+
+export interface PredictionMeta { topic: string; autoDaily: boolean; lastAutoDate: string }
+export const DEFAULT_PREDICTION_META: PredictionMeta = { topic: '', autoDaily: true, lastAutoDate: '' };
+
+export function signalKey(s: Signal): string {
+  return (s.url ? s.url.replace(/[?#].*$/, '') : s.title).trim().toLowerCase();
+}
+/** Merge fresh evidence into saved signals: dedupe by link/title,
+ *  newest first, capped so the account copy stays small. */
+export function mergeSignals(existing: Signal[], fresh: Signal[], cap = 120): { signals: Signal[]; added: number } {
+  const seen = new Set(existing.map(signalKey));
+  const added = fresh.filter((s) => s.title && !seen.has(signalKey(s)));
+  const signals = [...added, ...existing]
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+    .slice(0, cap);
+  return { signals, added: added.length };
+}
+/** Daily auto-refresh is due when enabled and not yet run today. */
+export function dailyRefreshDue(meta: PredictionMeta, today: string): boolean {
+  return meta.autoDaily && meta.lastAutoDate !== today;
+}
+/** Short search words per area for public news sources (HN/Dev.to). */
+export function predictionNewsQueries(topic: string): { area: PredictionArea; query: string }[] {
+  const t = cleanInline(topic) || 'business';
+  return [
+    { area: 'Markets', query: `${t} market funding growth` },
+    { area: 'Inflation', query: `inflation interest rates prices ${t}` },
+    { area: 'Takeovers', query: `${t} acquisition merger takeover` },
+    { area: 'Sales', query: `${t} hiring buyers demand` },
+    { area: 'World news', query: `economy policy ${t}` },
+    { area: 'Online signals', query: `${t} trending complaints reviews` },
+  ];
+}
+export function signalFromNews(title: string, source: string, url: string, date: string, area: PredictionArea): Signal {
+  return { title: cleanInline(title), source, url, date, area: classifySignal(title) === 'World news' ? area : classifySignal(title) };
+}

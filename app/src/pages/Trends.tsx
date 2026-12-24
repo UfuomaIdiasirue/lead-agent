@@ -1,11 +1,11 @@
-import {useEffect,useState} from 'react';import {Link} from 'react-router-dom';
+import {useState} from 'react';import {Link} from 'react-router-dom';
 import {Card,Field,Button} from '../components/ui';import {cleanInline} from '../lib/markdown';
 import {TREND_PLATFORMS,trendQueries,trendContentIdeas,CREDITS,creditCategories} from '../lib/trendsCredits';
-function useLocal<T>(k:string,v:T){const[x,setX]=useState<T>(()=>{try{return JSON.parse(localStorage.getItem(k)||'')??v}catch{return v}});useEffect(()=>localStorage.setItem(k,JSON.stringify(x)),[k,x]);return[x,setX] as const}
+import {useSyncedState} from '../lib/useSyncedState';
 export function TrendsPage(){
  const [topic,setTopic]=useState('');const [plats,setPlats]=useState(['tiktok','instagram','youtube']);
  const [trend,setTrend]=useState('');const [offer,setOffer]=useState('');
- const [saved,setSaved]=useLocal<string[]>('la-trends',[]);
+ const [saved,setSaved]=useSyncedState<string[]>('la-trends','trends',[]);
  const queries=trendQueries(topic,plats);
  return <div className="space-y-6"><header><h1 className="text-2xl font-bold">Trending tracker</h1><p className="mt-1 text-sm text-mist-300">Public indexed pages only. No logged-in scraping. Results show proof, source and date when available.</p></header>
  <Card><h2 className="font-semibold">What is trending?</h2><div className="mt-4"><Field label="Your topic"><input value={topic} onChange={e=>setTopic(e.target.value)} placeholder="e.g. burnout, AI agents, productivity"/></Field></div>
@@ -19,7 +19,7 @@ export function TrendsPage(){
  <ul className="mt-3 space-y-2">{saved.map((s,i)=><li key={i} className="flex gap-2 text-sm"><span>{cleanInline(s)}</span><Button variant="ghost" onClick={()=>confirm('Delete?')&&setSaved(saved.filter((_,j)=>j!==i))}>Delete</Button></li>)}</ul>
  <Link className="mt-2 inline-block text-sm text-teal-glow" to="/social">Add to social calendar</Link></Card></div>}
 export function CreditsPage(){
- const [cat,setCat]=useState('All');const [tracked,setTracked]=useLocal<string[]>('la-credits',[]);
+ const [cat,setCat]=useState('All');const [tracked,setTracked]=useSyncedState<string[]>('la-credits','credits',[]);
  const list=CREDITS.filter(c=>cat==='All'||c.category===cat);
  return <div className="space-y-6"><header><h1 className="text-2xl font-bold">Free credits finder</h1><p className="mt-1 text-sm text-mist-300">Cloud, AI, music and software credits. Checked Dec 2026 — always verify on the official page. Credits are not cash.</p></header>
  <div className="flex flex-wrap gap-2">{['All',...creditCategories()].map(c=><Button key={c} variant={cat===c?'primary':'ghost'} onClick={()=>setCat(c)}>{c}</Button>)}

@@ -11,13 +11,7 @@ import {
   type FollowUp, type ProofItem,
 } from '../lib/sprint';
 
-function useLocal<T>(key: string, initial: T) {
-  const [value, setValue] = useState<T>(() => {
-    try { return JSON.parse(localStorage.getItem(key) || '') ?? initial; } catch { return initial; }
-  });
-  useEffect(() => { localStorage.setItem(key, JSON.stringify(value)); }, [key, value]);
-  return [value, setValue] as const;
-}
+import { useSyncedState } from '../lib/useSyncedState';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const plusDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
@@ -29,9 +23,9 @@ export default function SprintPage() {
   const plan = sprintPlan(business?.name ?? current?.name ?? '', keyword);
   const wsKey = current?.id ?? 'none';
 
-  const [done, setDone] = useLocal<Record<string, boolean>>(`la-sprint-done-${wsKey}`, {});
-  const [followUps, setFollowUps] = useLocal<FollowUp[]>(`la-followups-${wsKey}`, []);
-  const [proof, setProof] = useLocal<ProofItem[]>(`la-proof-${wsKey}`, []);
+  const [done, setDone] = useSyncedState<Record<string, boolean>>(`la-sprint-done-${wsKey}`, 'sprintDone', {});
+  const [followUps, setFollowUps] = useSyncedState<FollowUp[]>(`la-followups-${wsKey}`, 'followUps', []);
+  const [proof, setProof] = useSyncedState<ProofItem[]>(`la-proof-${wsKey}`, 'proof', []);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [fu, setFu] = useState({ name: '', channel: 'email', dueAt: plusDays(3) });
   const [pr, setPr] = useState({ name: '', quote: '', result: '', kind: 'testimonial' as ProofItem['kind'], permission: false });

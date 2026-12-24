@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
@@ -9,22 +9,21 @@ import {
   type AnnotationStatus, type ApplicationItem,
 } from '../lib/jobsPortals';
 
-function useLocal<T>(k: string, v: T) {
-  const [x, setX] = useState<T>(() => { try { return JSON.parse(localStorage.getItem(k) || '') ?? v; } catch { return v; } });
-  useEffect(() => localStorage.setItem(k, JSON.stringify(x)), [k, x]);
-  return [x, setX] as const;
-}
+import { useSyncedState } from '../lib/useSyncedState';
+import { extractResumeText, makeResumeVersion, upsertResumeVersion, type ResumeVersion } from '../lib/resumeParse';
 const linkBtn = 'inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950';
 const ghostBtn = 'inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold';
 
 export default function JobsPage() {
-  const [role, setRole] = useState('customer support');
+  const [role, setRole, roleStatus] = useSyncedState('la-resume-role', 'resumeRole', 'customer support');
   const [small, setSmall] = useState(true);
   const [filter, setFilter] = useState<AnnotationStatus | 'all'>('all');
   const [portalFilter, setPortalFilter] = useState('all');
   const [scamText, setScamText] = useState('');
-  const [apps, setApps] = useLocal<ApplicationItem[]>('la-applications', []);
-  const [resumeText, setResumeText] = useLocal('la-resume-text', '');
+  const [apps, setApps, appsStatus] = useSyncedState<ApplicationItem[]>('la-applications', 'applications', []);
+  const [resumeText, setResumeText, resumeStatus] = useSyncedState('la-resume-text', 'resumeText', '');
+  const [versions, setVersions] = useSyncedState<ResumeVersion[]>('la-resume-versions', 'resumeVersions', []);
+  const [uploadNote, setUploadNote] = useState('');
   const [company, setCompany] = useState('');
   const [jobText, setJobText] = useState('');
   const [approved, setApproved] = useState(false);
@@ -34,7 +33,17 @@ export default function JobsPage() {
   const annMatches = useMemo(() => annotationMatches(profile.skills).slice(0, 8), [profile.skills]);
   const pack = useMemo(() => applicationPack(profile, role, company, jobText), [profile, role, company, jobText]);
   function downloadText(name: string, text: string) { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'})); a.download=name; a.click(); }
-  async function uploadResume(file: File | undefined) { if (!file) return; if (/text|markdown/.test(file.type) || /\.(txt|md)$/i.test(file.name)) setResumeText(await file.text()); else alert('For PDF/Word, open it, copy the text, and paste below. Plain text files upload directly.'); }
+  async function uploadResume(file: File | undefined) {
+    if (!file) return;
+    setUploadNote(`Reading ${file.name} on this device…`);
+    try {
+      const { text, kind } = await extractResumeText(file);
+      if (text.trim().length >= 40) { setResumeText(text); setUploadNote(`Read your ${kind.toUpperCase()} resume. Check the text below is correct.`); }
+      else if (kind === 'doc') setUploadNote('Old .doc files cannot be read here. Save as .docx or PDF, or paste the text below.');
+      else if (kind === 'pdf') setUploadNote('No text found in that PDF — it may be a scanned picture. Paste the text below instead.');
+      else setUploadNote('Could not read that file. Paste the resume text below instead.');
+    } catch { setUploadNote('Could not read that file. Paste the resume text below instead.'); }
+  }
   const queries = freshJobQueries(role, { small });
   const scam = useMemo(() => jobScamCheck(scamText), [scamText]);
   const summary = applicationSummary(apps);
@@ -58,11 +67,12 @@ export default function JobsPage() {
 
       <Card>
         <h2 className="font-semibold">1. Your resume — upload or paste</h2>
-        <p className="mt-1 text-sm text-mist-300">Saved only in this browser. We read your skills to match jobs. Check every line is true.</p>
+        <p className="mt-1 text-sm text-mist-300">PDF, Word (.docx) or text — read on this device, never uploaded. {resumeStatus}. Check every line is true.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Job you want"><input value={role} onChange={e => setRole(e.target.value)} placeholder="customer support, HR manager, data annotation…" /></Field>
-          <Field label="Upload resume (.txt)"><input type="file" accept=".txt,.md,text/plain" onChange={e => uploadResume(e.target.files?.[0])} /></Field>
+          <Field label="Upload resume (PDF, Word, text)"><input type="file" accept=".pdf,.docx,.doc,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" onChange={e => uploadResume(e.target.files?.[0])} /></Field>
         </div>
+        {uploadNote ? <p className="mt-3 text-sm text-mist-300" role="status">{uploadNote}</p> : null}
         <div className="mt-4"><Field label="Or paste resume text"><textarea rows={7} value={resumeText} onChange={e => setResumeText(e.target.value)} placeholder="Paste your resume here…" /></Field></div>
         {resumeText ? <div className="mt-4 rounded-xl border border-navy-700 p-4 text-sm">
           <p><strong>{profile.name || 'Name not found'}</strong>{profile.headline ? ` — ${profile.headline}` : ''}</p>
@@ -73,6 +83,20 @@ export default function JobsPage() {
             <Button variant="ghost" onClick={() => confirm('Delete saved resume text?') && setResumeText('')}>Delete resume</Button>
           </div>
           <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-xl bg-navy-800 p-3 text-xs">{builtResume}</pre>
+          <div className="mt-4">
+            <p className="font-semibold">Resume versions per role</p>
+            <p className="mt-1 text-sm text-mist-300">One saved version for each job type. {roleStatus}.</p>
+            <Button className="mt-2" onClick={() => setVersions(upsertResumeVersion(versions, makeResumeVersion(role, builtResume)))}>Save version for {role || 'this role'}</Button>
+            <ul className="mt-3 space-y-2">
+              {versions.map(v => <li key={v.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-navy-800 p-3">
+                <span className="font-semibold">{v.role}</span><span className="text-mist-400">saved {v.createdAt}</span>
+                <Button variant="ghost" onClick={() => downloadText(`resume-${v.role.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.txt`, v.text)}>Download</Button>
+                <Button variant="ghost" onClick={() => navigator.clipboard?.writeText(v.text)}>Copy</Button>
+                <Button variant="ghost" onClick={() => confirm(`Delete the ${v.role} version?`) && setVersions(versions.filter(x => x.id !== v.id))}>Delete</Button>
+              </li>)}
+              {versions.length === 0 ? <li className="text-mist-400">No versions yet — save one for this role, then change the job type and save another.</li> : null}
+            </ul>
+          </div>
         </div> : <p className="mt-3 text-sm text-mist-400">No resume yet? Paste what you have — even rough notes — and we will build a clean one.</p>}
       </Card>
 
@@ -200,7 +224,7 @@ export default function JobsPage() {
 
       <Card>
         <h2 className="font-semibold">Your applications tracker</h2>
-        <p className="mt-1 text-sm text-mist-300">{summary.note} Saved in this browser.</p>
+        <p className="mt-1 text-sm text-mist-300">{summary.note} {appsStatus}.</p>
         <ul className="mt-3 space-y-3">
           {apps.map(a => (
             <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">

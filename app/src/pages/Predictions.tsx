@@ -1,28 +1,69 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { predictionQueries, classifySignal, confidence, scenarios, salesActions, type Signal } from '../lib/predictions';
+import { predictionQueries, predictionNewsQueries, classifySignal, confidence, scenarios, salesActions, mergeSignals, dailyRefreshDue, signalFromNews, DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
+import { useSyncedState } from '../lib/useSyncedState';
 
-function useLocal<T>(k:string,v:T){const[x,setX]=useState<T>(()=>{try{return JSON.parse(localStorage.getItem(k)||'')??v}catch{return v}});useEffect(()=>localStorage.setItem(k,JSON.stringify(x)),[k,x]);return[x,setX] as const}
 
 export default function PredictionsPage(){
  const {businesses}=useWorkspace(); const biz=businesses[0];
  const [topic,setTopic]=useState('');
- const effective=topic||biz?.keywords?.slice(0,3).join(' ')||biz?.name||'';
- const [signals,setSignals]=useLocal<Signal[]>('la-prediction-signals',[]);
+ const [signals,setSignals,signalsStatus]=useSyncedState<Signal[]>('la-prediction-signals','predictionSignals',[]);
+ const [meta,setMeta]=useSyncedState<PredictionMeta>('la-prediction-meta','predictionMeta',DEFAULT_PREDICTION_META);
+ const [refreshNote,setRefreshNote]=useState('');
+ const [busy,setBusy]=useState(false);
+ const autoRan=useRef(false);
+ const today=new Date().toISOString().slice(0,10);
+ const effective=topic||meta.topic||biz?.keywords?.slice(0,3).join(' ')||biz?.name||'';
  const [form,setForm]=useState({title:'',source:'',url:'',date:new Date().toISOString().slice(0,10)});
  const queries=predictionQueries(effective);
  const conf=useMemo(()=>confidence(signals),[signals]);
  const grouped=useMemo(()=>{const m=new Map<string,Signal[]>();signals.forEach(s=>m.set(s.area,[...(m.get(s.area)??[]),s]));return [...m.entries()]},[signals]);
  function add(){if(!form.title.trim())return;setSignals([{title:form.title,source:form.source||'Manual',url:form.url,date:form.date,area:classifySignal(form.title)},...signals]);setForm({...form,title:'',url:''})}
+ async function refreshToday(manual=false){
+  if(busy||!effective) { if(manual&&!effective) setRefreshNote('Add a topic or business first, then refresh.'); return; }
+  setBusy(true); setRefreshNote('Checking fresh public news…');
+  const fresh:Signal[]=[]; let answered=0;
+  for(const q of predictionNewsQueries(effective)){
+   try{
+    const r=await fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(q.query)}&tags=story&hitsPerPage=5`);
+    if(!r.ok) continue; answered++;
+    const j=await r.json();
+    for(const h of j.hits??[]) if(h.url&&h.title) fresh.push(signalFromNews(h.title,'Hacker News',h.url,(h.created_at??today).slice(0,10),q.area));
+   }catch{ /* source down: others still count */ }
+  }
+  try{
+   const tag=effective.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ').filter(Boolean)[0]??'';
+   if(tag){ const r=await fetch(`https://dev.to/api/articles?tag=${tag}&per_page=8`);
+    if(r.ok){ answered++; const j=await r.json();
+     for(const a of j??[]) fresh.push(signalFromNews(a.title,'Dev.to',a.url,(a.published_at??today).slice(0,10),'Online signals')); } }
+  }catch{ /* ignore */ }
+  setBusy(false);
+  if(!answered){ setRefreshNote('News sources did not answer. Nothing changed — try again later.'); return; }
+  const merged=mergeSignals(signals,fresh);
+  setSignals(merged.signals);
+  setMeta({...meta,topic:effective,lastAutoDate:today});
+  setRefreshNote(merged.added?`Added ${merged.added} fresh signal(s) today. Outlook below is updated.`:'Checked today — no new signals beyond what you already saved.');
+ }
+ useEffect(()=>{
+  if(autoRan.current||!effective) return;
+  if(dailyRefreshDue(meta,today)){ autoRan.current=true; void refreshToday(); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[effective,meta.autoDaily,meta.lastAutoDate]);
  return <div className="space-y-6">
   <header><h1 className="text-2xl font-bold">Predictions — what may happen next</h1>
   <p className="mt-1 text-sm text-mist-300">Markets, inflation, takeovers, sales, world news and online signals — with evidence and confidence. Not financial advice. No guarantees.</p></header>
 
   <Card><h2 className="font-semibold">1. Choose market / topic</h2>
-   <div className="mt-4"><Field label="Topic (blank uses your business)"><input value={topic} onChange={e=>setTopic(e.target.value)} placeholder={effective||'e.g. SaaS customer support Nigeria'} /></Field></div>
+   <div className="mt-4"><Field label="Topic (blank uses your business)"><input value={topic} onChange={e=>setTopic(e.target.value)} onBlur={e=>e.target.value.trim()&&setMeta({...meta,topic:e.target.value.trim()})} placeholder={effective||'e.g. SaaS customer support Nigeria'} /></Field></div>
+   <div className="mt-4 flex flex-wrap items-center gap-3">
+     <label className="check-row"><input type="checkbox" checked={meta.autoDaily} onChange={e=>setMeta({...meta,autoDaily:e.target.checked})} /> Refresh predictions daily</label>
+     <Button variant="ghost" disabled={busy} onClick={()=>void refreshToday(true)}>{busy?'Checking news…':'Refresh today now'}</Button>
+     <span className="text-sm text-mist-400">{meta.lastAutoDate?`Last auto-refresh: ${meta.lastAutoDate}`:'Not auto-refreshed yet'} · runs when you open Lead Agent that day</span>
+   </div>
+   {refreshNote?<p className="mt-2 text-sm text-mist-300" role="status">{refreshNote}</p>:null}
    <div className="mt-4 grid gap-3 md:grid-cols-2">{queries.map(q=><div key={q.area} className="rounded-xl border border-navy-700 p-4">
      <p className="font-semibold">{q.area}</p><p className="mt-1 text-sm text-mist-300">{q.query}</p>
      <Link className="mt-2 inline-block font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}`}>Run fresh search</Link>
@@ -30,7 +71,7 @@ export default function PredictionsPage(){
   </Card>
 
   <Card><h2 className="font-semibold">2. Save evidence signals</h2>
-   <p className="mt-1 text-sm text-mist-300">Paste headline/news you found. We classify it and build the outlook. Always keep source + date.</p>
+   <p className="mt-1 text-sm text-mist-300">Fresh signals save themselves daily above. You can also paste headline/news you found. {signalsStatus}.</p>
    <div className="mt-4 grid gap-4 sm:grid-cols-2">
     <Field label="Headline / signal"><input value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Company X acquires Y, hiring support team…" /></Field>
     <Field label="Source"><input value={form.source} onChange={e=>setForm({...form,source:e.target.value})} placeholder="News site / HN / company page" /></Field>
@@ -44,7 +85,7 @@ export default function PredictionsPage(){
       <span className="text-mist-400">{cleanInline(s.source)} · {s.date}</span>
       <Button variant="ghost" onClick={()=>confirm('Delete signal?')&&setSignals(signals.filter(x=>x!==s))}>Delete</Button>
     </li>)}</ul></div>)}
-   {signals.length===0?<p className="text-sm text-mist-400">No signals yet. Run a search above, then save the strongest headlines here.</p>:null}</div>
+   {signals.length===0?<p className="text-sm text-mist-400">No signals yet. Daily refresh adds fresh evidence automatically, or run a search above and save headlines here.</p>:null}</div>
   </Card>
 
   <Card><h2 className="font-semibold">3. Outlook</h2>

@@ -63,6 +63,8 @@ export interface Icp {
   revenue?: unknown;
   /** BestieConnect link JSON (lib/bestieconnect.ts) — no migration needed. */
   bestieconnect?: unknown;
+  /** Cross-device sync JSON (lib/syncStore.ts) — no migration needed. */
+  sync?: unknown;
 }
 
 export interface Business {
