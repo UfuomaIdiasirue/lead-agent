@@ -79,7 +79,8 @@ export default function OpportunitiesPage() {
         dedup_key: oppKey(o), stage: 'new', score: o.fit * 20,
         source_keys: ['opportunity-radar'],
         metadata: { amount: o.amount, deadline: o.deadline, stage: o.stage, focus: o.focus,
-          country: o.country, date_checked: o.date_checked, next_action: oppNextAction(o) },
+          country: o.country, eligibility: o.eligibility, fit_notes: o.fit_notes,
+          status: o.status, date_checked: o.date_checked, next_action: oppNextAction(o) },
       }).select('id').single();
       if (insErr || !lead) throw insErr ?? new Error('Could not track opportunity.');
       await db.from('evidence').upsert({
@@ -206,14 +207,26 @@ Investors, accelerators, scholarships, embassy grants and tenders for every coun
                       {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
                     </div>
                   </div>
-                  <p className="mt-2 text-sm text-mist-300">{cleanInline(String(o.deadline ?? ''))}
-                    {d !== null ? ` — ${d < 0 ? `${-d} days ago (verify new round)` : `${d} days left`}` : ''}
-                    {' · '}{cleanInline(String(o.focus ?? ''))}</p>
+                  <dl className={`mt-3 grid gap-2 rounded-xl border-l-4 bg-navy-950/60 p-3 text-sm sm:grid-cols-2 ${o.kind === 'investor' || o.kind === 'accelerator' ? 'border-l-violet-400' : 'border-l-emerald-400'}`}>
+                    <div><dt className="font-semibold text-mist-400">{o.kind === 'investor' || o.kind === 'accelerator' ? 'Cheque size' : 'Amount'}</dt>
+                      <dd className="text-mist-100">{cleanInline(String(o.amount ?? '')) || 'Not stated — check the official page'}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">{o.kind === 'investor' || o.kind === 'accelerator' ? 'Stage' : 'Who it is for'}</dt>
+                      <dd className="text-mist-100">{cleanInline(String(o.stage ?? '')) || 'Not stated — check the official page'}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">Focus</dt>
+                      <dd className="text-mist-100">{cleanInline(String(o.focus ?? ''))}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">Geography / eligible countries</dt>
+                      <dd className="text-mist-100">{cleanInline(String(o.country ?? ''))} · {cleanInline(o.eligibility)}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">Deadline / cohort</dt>
+                      <dd className="text-mist-100">{cleanInline(String(o.deadline ?? ''))}
+                        {d !== null ? ` — ${d < 0 ? `${-d} days ago (verify new round)` : d === 0 ? 'closes today' : `${d} days left`}` : ''}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">Fit for you</dt>
+                      <dd className="text-mist-100">Fit {o.fit}/5 — {cleanInline(o.fit_notes)}</dd></div>
+                  </dl>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button variant="ghost" onClick={() => setExpanded(expanded === key ? null : key)}>
                       {expanded === key ? 'Hide details' : 'Details'}</Button>
                     <a className="inline-flex items-center rounded-lg border border-navy-600 px-3 py-1.5 text-sm hover:bg-navy-700"
-                      href={o.url} target="_blank" rel="noreferrer">Official page ↗</a>
+                      href={o.url} target="_blank" rel="noreferrer">{o.kind === 'investor' || o.kind === 'accelerator' ? 'Pitch on official page ↗' : 'Apply on official page ↗'}</a>
                     <Button disabled={isTracked || busyKey === key} onClick={() => void track(o)}>
                       {isTracked ? 'On leads board' : busyKey === key ? 'Tracking…' : 'Track in this workspace'}</Button>
                   </div>

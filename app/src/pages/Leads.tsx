@@ -13,6 +13,7 @@ import { LEAD_STAGES, type Evidence, type Lead, type LeadStage } from '../lib/ty
 import { leadConversion } from '../lib/growth';
 import { applyApprovedWeights } from '../lib/partials';
 import { LEAD_CATEGORIES, categoryCounts, salesView, sortSalesFirst, type LeadCategory } from '../lib/salesFocus';
+import { CATEGORY_FORMAT, grantCard, investorCard, jobCard, stageLabel } from '../lib/cardFormats';
 import {
   LEAD_EXPORT_COLUMNS, downloadText, exportFilename, leadExportRows, toCsv, type DncRow,
 } from '../lib/s4';
@@ -247,7 +248,7 @@ export default function LeadsPage() {
       <header>
         <h1>Leads</h1>
         <p className="mt-1 text-sm text-mist-300">
-Arranged for sales: hottest chances first. Pick a group — Sales, Grants, Investors, Jobs, Company, Individual, Competitor or News update. Grants, investors and jobs are kept out of Sales. Tick any you do not want and delete them together. Nobody is contacted automatically.
+Each group has its own format. Sales leads show heat and money angle. Grants show eligible countries and people, amount, deadline, requirements, fit and the apply link. Investors show cheque size, stage, focus and geography. Jobs show pay, location and apply link. Tick any you do not want and delete them together. Nobody is contacted automatically.
         </p>
       </header>
       <ErrorNote message={error} />
@@ -353,7 +354,7 @@ Arranged for sales: hottest chances first. Pick a group — Sales, Grants, Inves
             return (
               <section key={stage.value} className="rounded-2xl border border-navy-700 bg-navy-900/50 p-3">
                 <h2 className="mb-3 flex items-center justify-between px-1 text-sm font-semibold uppercase tracking-wide text-mist-300">
-                  {cleanInline(String(stage.label ?? ''))}
+                  {category === 'all' ? cleanInline(String(stage.label ?? '')) : stageLabel(category, stage.value)}
                   <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs">{inStage.length}</span>
                 </h2>
                 {inStage.length === 0 ? (
@@ -365,7 +366,7 @@ Arranged for sales: hottest chances first. Pick a group — Sales, Grants, Inves
                       const reasons = (lead.score_breakdown as Breakdown)?.reasons ?? [];
                       const open = openId === lead.id;
                       return (
-                        <li key={lead.id} className="rounded-xl border border-navy-700 bg-navy-900 p-3">
+                        <li key={lead.id} className={`rounded-xl border border-navy-700 bg-navy-900 p-3 ${CATEGORY_FORMAT[views.get(lead.id)!.category].accent}`}>
                           <div className="flex items-start justify-between gap-2">
                             <label className="flex items-start gap-2">
                               <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" aria-label={`Select ${cleanInline(lead.name)}`}
@@ -374,37 +375,89 @@ Arranged for sales: hottest chances first. Pick a group — Sales, Grants, Inves
                               <span className="font-medium">{cleanInline(lead.name)}</span>
                             </label>
                             {lead.score !== null ? (
-                              <span className="shrink-0 rounded-full bg-teal-950 px-2 py-0.5 text-xs font-semibold text-teal-glow">
-{lead.score}/100{(() => { try { const w = JSON.parse(localStorage.getItem(`lead-agent:approved-weights:${current?.id}`) ?? 'null'); const adj = applyApprovedWeights(lead.score, w, true); return w && adj !== lead.score ? ` · learned ${adj}` : ''; } catch { return ''; } })()}
+                              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${CATEGORY_FORMAT[views.get(lead.id)!.category].badge}`}>
+{['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category)
+  ? `Fit ${Math.max(0, Math.min(5, Math.round(lead.score / 20)))}/5`
+  : `${lead.score}/100${(() => { try { const w = JSON.parse(localStorage.getItem(`lead-agent:approved-weights:${current?.id}`) ?? 'null'); const adj = applyApprovedWeights(lead.score!, w, true); return w && adj !== lead.score ? ` · learned ${adj}` : ''; } catch { return ''; } })()}`}
                               </span>
                             ) : null}
                           </div>
-                          {(() => { const v = views.get(lead.id)!; return (
+                          {(() => { const v = views.get(lead.id)!; const fmt = CATEGORY_FORMAT[v.category];
+                            const rows: [string, string][] = v.category === 'grants'
+                              ? (() => { const g = grantCard(lead, ev); return [
+                                  ['Amount', g.amount], ['Deadline', g.deadline],
+                                  ['Eligible countries', g.eligibleCountries],
+                                  ['Who can apply', g.whoCanApply],
+                                  ['Applicant type', g.applicantTypes],
+                                  ['Requirements', g.requirements], ['Fit', g.fit],
+                                  ['Next step', g.nextStep]] as [string, string][]; })()
+                              : v.category === 'investors'
+                              ? (() => { const i = investorCard(lead, ev); return [
+                                  ['Cheque size', i.cheque], ['Stage', i.stage],
+                                  ['Focus', i.focus], ['Geography / eligible', i.geography],
+                                  ['Deadline / cohort', i.deadline],
+                                  ['What they want', i.requirements], ['Fit', i.fit],
+                                  ['Next step', i.nextStep]] as [string, string][]; })()
+                              : v.category === 'jobs'
+                              ? (() => { const j = jobCard(lead, ev); return [
+                                  ['Pay', j.pay], ['Location', j.location],
+                                  ['Requirements', j.requirements], ['Fit', j.fit],
+                                  ['Next step', j.nextStep]] as [string, string][]; })()
+                              : [];
+                            const actionUrl = v.category === 'grants' ? grantCard(lead, ev).applyUrl
+                              : v.category === 'investors' ? investorCard(lead, ev).pitchUrl
+                              : v.category === 'jobs' ? jobCard(lead, ev).applyUrl : '';
+                            const actionLabel = v.category === 'grants' ? 'Apply on official page'
+                              : v.category === 'investors' ? 'Pitch on official page'
+                              : 'Apply on official page';
+                            return (
                             <div className="mt-2 rounded-lg bg-navy-950/60 p-2 text-xs">
-                              <p className="font-semibold">
-                                <span className={v.heat === 'Hot' ? 'text-red-300' : v.heat === 'Warm' ? 'text-amber-200' : 'text-mist-300'}>
-                                  {v.heat} · sales score {v.salesScore}/100
-                                </span>
-                                <span className="capitalize text-mist-400"> · {v.category}</span>
-                              </p>
-                              <p className="mt-1 text-mist-300"><strong>Money angle:</strong> {v.moneyAngle}</p>
-                              <p className="mt-1 text-mist-300"><strong>Next action:</strong> {v.nextAction}</p>
-                              {v.reasons.length ? <p className="mt-1 text-mist-500">{v.reasons.join(' · ')}</p> : null}
+                              <p className="font-semibold text-mist-200">{fmt.title}</p>
+                              {rows.length ? (
+                                <>
+                                  <dl className="mt-1 space-y-1">
+                                    {rows.map(([k, val]) => (
+                                      <div key={k} className="flex gap-2">
+                                        <dt className="w-32 shrink-0 font-semibold text-mist-400">{k}</dt>
+                                        <dd className="text-mist-200">{val}</dd>
+                                      </div>
+                                    ))}
+                                  </dl>
+                                  {actionUrl ? (
+                                    <a href={actionUrl} target="_blank" rel="noreferrer"
+                                      className="mt-2 inline-flex min-h-9 items-center rounded-lg bg-teal-800 px-3 py-1.5 font-semibold text-white hover:bg-teal-700">
+                                      {actionLabel}
+                                    </a>
+                                  ) : <p className="mt-2 text-amber-200">No official link saved yet — open Details for the proof link.</p>}
+                                </>
+                              ) : (
+                                <>
+                                  <p className="mt-1 font-semibold">
+                                    <span className={v.heat === 'Hot' ? 'text-red-300' : v.heat === 'Warm' ? 'text-amber-200' : 'text-mist-300'}>
+                                      {v.heat} · sales score {v.salesScore}/100
+                                    </span>
+                                    <span className="capitalize text-mist-400"> · {v.category}</span>
+                                  </p>
+                                  <p className="mt-1 text-mist-300"><strong>Money angle:</strong> {v.moneyAngle}</p>
+                                  <p className="mt-1 text-mist-300"><strong>Next action:</strong> {v.nextAction}</p>
+                                  {v.reasons.length ? <p className="mt-1 text-mist-500">{v.reasons.join(' · ')}</p> : null}
+                                </>
+                              )}
                             </div> ); })()}
                           <p className="mt-1 text-xs font-semibold text-teal-glow">
                             Proof: {dateLabel(newestEvidence(lead))}
                             {lead.metadata?.competitor_review ? ' · competitor complaint' : ''}
-                            {leadConversion(lead) ? ` · converted ${leadConversion(lead)!.type} · ${leadConversion(lead)!.value} ${leadConversion(lead)!.currency}` : ''}
+                            {leadConversion(lead) && !['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? ` · converted ${leadConversion(lead)!.type} · ${leadConversion(lead)!.value} ${leadConversion(lead)!.currency}` : ''}
                           </p>
                           <p className="mt-1 text-xs capitalize text-mist-400">
                             {[lead.kind, lead.classification?.replaceAll('_', ' '),
                               lead.source_keys.map((k) => SOURCES.find((s) => s.key === k)?.label ?? ({brave:'Brave Search',exa:'Exa',reddit:'Reddit'} as Record<string,string>)[k] ?? k).join(', ')]
                               .filter(Boolean).join(' · ')}
                           </p>
-                          {(() => { const pred = predictLead({ score: lead.score, evidenceCount: ev.length, sourceCount: lead.source_keys.length, lastSeenAt: lead.last_seen_at }); return (
+                          {!['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? (() => { const pred = predictLead({ score: lead.score, evidenceCount: ev.length, sourceCount: lead.source_keys.length, lastSeenAt: lead.last_seen_at }); return (
                             <p className="mt-1 text-xs text-mist-400" title={pred.reason}>
                               Prediction: <strong className="text-mist-200">{cleanInline(String(pred.label ?? ''))}</strong> · confidence {pred.confidence} (not a guarantee)
-                            </p> ); })()}
+                            </p> ); })() : null}
                           {ev[0] ? (
                             <blockquote className="mt-2 border-l-2 border-teal-800 pl-2 text-xs text-mist-300">
                               <RichText text={ev[0].quote} />
@@ -418,19 +471,27 @@ Arranged for sales: hottest chances first. Pick a group — Sales, Grants, Inves
                               className="w-auto px-2 py-1 text-xs"
                             >
                               {LEAD_STAGES.map((s) => (
-                                <option key={s.value} value={s.value}>{cleanInline(String(s.label ?? ''))}</option>
+                                <option key={s.value} value={s.value}>{stageLabel(views.get(lead.id)!.category, s.value)}</option>
                               ))}
                             </select>
                             <Button variant="ghost" className="px-2 py-1 text-xs"
                               onClick={() => setOpenId(open ? null : lead.id)}>
-                              {open ? 'Hide plan' : 'Approach plan'}
+                              {open ? 'Hide details' : ['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? 'Details and proof' : 'Approach plan'}
                             </Button>
                           </div>
                           {open ? (
                             <div className="mt-3 space-y-3 text-xs">
-                              <ApproachPlan lead={lead} evidence={ev}
-                                business={businesses.find((b) => b.id === lead.business_id) ?? businesses[0]}
-                                senderName={user?.email?.split('@')[0]} />
+                              {!['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? (
+                                <ApproachPlan lead={lead} evidence={ev}
+                                  business={businesses.find((b) => b.id === lead.business_id) ?? businesses[0]}
+                                  senderName={user?.email?.split('@')[0]} />
+                              ) : (
+                                <p className="rounded-lg bg-navy-950/60 p-2 text-mist-300">
+                                  This is not a sales lead, so there is no sales approach plan.
+                                  Use the apply or pitch link on the card, and move the stage
+                                  above as you go.
+                                </p>
+                              )}
                               {reasons.length ? (
                                 <div>
                                   <p className="font-semibold text-mist-200">Why this score</p>
@@ -463,6 +524,7 @@ Arranged for sales: hottest chances first. Pick a group — Sales, Grants, Inves
                                 Links open in a new tab. If a source site (e.g. Hacker News)
                                 rate-limits you, wait a minute and reload that page.
                               </p>
+                              {!['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? (
                               <div className="rounded-lg border border-teal-900 p-2">
                                 <p className="font-semibold text-mist-200">Record a sale or new user</p>
                                 <div className="mt-2 flex flex-wrap items-end gap-2">
@@ -486,6 +548,7 @@ Arranged for sales: hottest chances first. Pick a group — Sales, Grants, Inves
                                   </Button>
                                 </div>
                               </div>
+                              ) : null}
                               <div className="flex flex-wrap gap-2">
                                 <Button variant="ghost" className="px-2 py-1 text-xs"
                                   onClick={() => void feedback(lead, 'interested')}>Relevant</Button>
@@ -493,10 +556,12 @@ Arranged for sales: hottest chances first. Pick a group — Sales, Grants, Inves
                                   onClick={() => void feedback(lead, 'not_interested')}>Not relevant</Button>
                                 <Button variant="ghost" className="px-2 py-1 text-xs"
                                   onClick={() => void feedback(lead, 'wrong_audience')}>Wrong audience</Button>
+                                {!['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? (<>
                                 <Button variant="danger" className="px-2 py-1 text-xs"
                                   onClick={() => void doNotContact(lead)}>Do not contact</Button>
                                 <Button variant="ghost" className="px-2 py-1 text-xs"
                                   onClick={() => void enrich(lead)}>Read their public page</Button>
+                                </>) : null}
                                 <Button variant="danger" className="px-2 py-1 text-xs"
                                   onClick={() => void deleteLead(lead)}>Delete lead</Button>
                               </div>

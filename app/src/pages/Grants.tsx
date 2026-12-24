@@ -17,6 +17,7 @@ import {
 import type { Evidence, Lead } from '../lib/types';
 import { DeepGrantsPanel } from '../components/GrowthPanels';
 import { grantExplainer } from '../lib/grantHelp';
+import { applicantTypes } from '../lib/cardFormats';
 
 export default function GrantsPage() {
   const { current } = useWorkspace();
@@ -113,6 +114,9 @@ export default function GrantsPage() {
         metadata: {
           amount: g.amount, deadline: g.rolling_or_deadline,
           decision_timeline: g.decision_timeline, tier: g.tier,
+          eligibility: g.eligibility, individual_eligible: g.individual_eligible,
+          focus: g.focus, application_effort: g.application_effort,
+          fit_notes: g.fit_notes, status: g.status_open_closed_unknown,
           nigeria_eligible: g.nigeria_eligible, date_checked: g.date_checked,
           next_action: nextAction(g),
         },
@@ -237,12 +241,24 @@ export default function GrantsPage() {
                       {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
                     </div>
                   </div>
-                  <p className="mt-2 text-sm text-mist-300">
-                    {g.rolling_or_deadline}
-                    {d !== null ? ` — ${d < 0 ? `${-d} days ago (verify new round)` : `${d} days left`}` : ''}
-                    {' · '}Decision: {g.decision_timeline}
-                    {' · '}Country: {isWorldwide(g) ? 'worldwide/global · ' : ''}Nigeria: {g.nigeria_eligible}
-                  </p>
+                  <dl className="mt-3 grid gap-2 rounded-xl border-l-4 border-l-emerald-400 bg-navy-950/60 p-3 text-sm sm:grid-cols-2">
+                    <div><dt className="font-semibold text-mist-400">Amount</dt>
+                      <dd className="text-mist-100">{cleanInline(g.amount) || 'Not stated — check the official page'}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">Deadline</dt>
+                      <dd className="text-mist-100">{g.rolling_or_deadline}
+                        {d !== null ? ` — ${d < 0 ? `${-d} days ago (verify new round)` : d === 0 ? 'closes today' : `${d} days left`}` : ''}
+                        {' · '}Decision: {g.decision_timeline}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">Eligible countries</dt>
+                      <dd className="text-mist-100">{isWorldwide(g) ? 'Worldwide / global · ' : ''}Nigeria: {g.nigeria_eligible}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">Who can apply</dt>
+                      <dd className="text-mist-100">{cleanInline(g.eligibility)} · Individuals: {g.individual_eligible}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">Applicant type</dt>
+                      <dd className="text-mist-100">{applicantTypes(`${g.eligibility} ${g.individual_eligible === 'yes' ? 'individuals' : ''} ${g.focus}`).join(' · ') || 'Not stated (person / company / NGO unclear) — check the official page'}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">Requirements / focus</dt>
+                      <dd className="text-mist-100">{cleanInline(g.focus)} · Effort: {g.application_effort}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">Fit for you</dt>
+                      <dd className="text-mist-100">Fit {fitScore(g)}/5 — {cleanInline(g.fit_notes)}</dd></div>
+                  </dl>
                   {(() => { const ex = grantExplainer(g); return (
                     <div className="mt-3 rounded-xl bg-navy-800 p-4 text-sm text-mist-200">
                       <p className="font-semibold">Before you click — plain explainer</p>
@@ -258,7 +274,7 @@ export default function GrantsPage() {
                       {expanded === key ? 'Hide details' : 'Details'}
                     </Button>
                     <a className="inline-flex items-center rounded-lg border border-navy-600 px-3 py-1.5 text-sm hover:bg-navy-700"
-                      href={g.url} target="_blank" rel="noreferrer">Programme page ↗</a>
+                      href={g.url} target="_blank" rel="noreferrer">Apply on official page ↗</a>
                     <Button disabled={isTracked || busyKey === key} onClick={() => void track(g)}>
                       {isTracked ? 'On leads board' : busyKey === key ? 'Tracking…' : 'Track in this workspace'}
                     </Button>
