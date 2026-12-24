@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { DirectoriesPanel, IndustryPacksPanel, WorldPacksPanel } from '../components/GrowthPanels';
 import { formatDateTime } from '../lib/format';
 import { errorMessage } from '../lib/errors';
@@ -18,6 +18,7 @@ import {
 } from '../lib/serverDiscovery';
 import { cleanInline } from '../lib/markdown';
 import { parseBudget, budgetCheck, recordSearchUse } from '../lib/partials';
+import { parseRunParams, groupForMode, emptyRunMessage, type SearchGroup } from '../lib/searchRun';
 import { AD_AND_NEWS_SOURCES, ANGLE_GUARDRAILS, REVIEW_PLATFORMS, adNewsQueries, angleQueries, reviewQueries, type AngleKind } from '../lib/discoveryAngles';
 
 export default function SearchesPage() {
@@ -26,12 +27,13 @@ export default function SearchesPage() {
   const [searches, setSearches] = useState<Search[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [goal, setGoal] = useState(params.get('goal') ?? '');
-  const [mode, setMode] = useState<SearchMode>((params.get('mode') as SearchMode) || 'users');
+  const runParams = useMemo(() => parseRunParams(params), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [goal, setGoal] = useState(runParams.goal);
+  const [mode, setMode] = useState<SearchMode>(runParams.mode as SearchMode);
   const [geography, setGeography] = useState(params.get('geo') ?? '');
   const [businessId, setBusinessId] = useState<string>('');
   const [selectedSources, setSelectedSources] = useState<SourceKey[]>(SOURCES.map((s) => s.key));
-  const [editedQueries, setEditedQueries] = useState<string | null>(null);
+  const [editedQueries, setEditedQueries] = useState<string | null>(runParams.autorun ? runParams.goal : null);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [summary, setSummary] = useState<RunSummary | null>(null);
   const [progress, setProgress] = useState<string[]>([]);
@@ -40,12 +42,12 @@ export default function SearchesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingPaused, setEditingPaused] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [engine, setEngine] = useState<'browser' | 'server'>('browser');
+  const [engine, setEngine] = useState<'browser' | 'server'>(runParams.engine);
   const [serverSources, setServerSources] = useState<ServerSourceKey[]>(['exa-mcp', 'exa']);
   const [recency, setRecency] = useState<RecencyWindow>('any');
   const [reviewPlatforms, setReviewPlatforms] = useState<string[]>(['g2', 'capterra', 'trustpilot', 'producthunt', 'alternativeto', 'saashub']);
   const [selectedSearches, setSelectedSearches] = useState<Set<string>>(new Set());
-  const [searchGroup, setSearchGroup] = useState<'sales'|'grants'|'investors'|'jobs'|'company'|'individual'|'competitor'|'news'>('sales');
+  const [searchGroup, setSearchGroup] = useState<SearchGroup>(runParams.group);
   const [adSources, setAdSources] = useState<string[]>(['meta-ads', 'google-ads', 'newspapers', 'campus-news', 'jiji']);
   function useAngleSearch(goalText: string, queries: string[], angleMode: SearchMode) {
     setEditingId(null); setGoal(goalText); setMode(angleMode);
@@ -94,6 +96,7 @@ export default function SearchesPage() {
     const check = budgetCheck(budget);
     if (!check.allowed) { setError(check.note); return; }
     localStorage.setItem(budgetKey, JSON.stringify(recordSearchUse(budget, new Date().toISOString())));
+    setSearchGroup(groupForMode(runPlan.mode || search.mode));
     setRunningId(search.id);
     setError(null);
     setSummary(null);
@@ -134,7 +137,16 @@ export default function SearchesPage() {
   }
 
   async function persist(run: boolean) {
-    if (!current || !plan || plan.queries.length === 0 || selectedSources.length === 0) return;
+    if (!current) { setError('No workspace selected yet — pick a workspace, then run again.'); return; }
+    if (!plan || plan.queries.length === 0) {
+      setError('Nothing to search yet: add a topic word (what the grant/project is about), then press Run search again.');
+      setProgress([]);
+      return;
+    }
+    if (selectedSources.length === 0 && engine !== 'server') {
+      setError('No sources are ticked. Tick at least one free source under Advanced options, then run again.');
+      return;
+    }
     setError(null);
     setNotice(null);
     setProgress([editingId ? 'Saving changes…' : 'Saving search…']);
@@ -189,6 +201,17 @@ export default function SearchesPage() {
     e.preventDefault();
     await persist(true);
   }
+
+  // Deep link from Grants etc. (?autorun=1): run immediately, visibly.
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!runParams.autorun || autoRan.current || !current) return;
+    autoRan.current = true;
+    setNotice(`Running your ${runParams.group} search now — watch the progress below. Results land under ${runParams.group} on Leads.`);
+    setProgress(['Starting your search…']);
+    void persist(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current]);
 
   function editSearch(search: Search) {
     const saved = search.plan as unknown as SearchPlan;
@@ -318,6 +341,51 @@ export default function SearchesPage() {
         </p>
       </header>
 
+      <div aria-live="polite" className="space-y-3">
+        <ErrorNote message={error} />
+        {notice ? (
+          <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{cleanInline(notice ?? '')}</p>
+        ) : null}
+        {progress.length > 0 ? (
+          <div className="rounded-lg border border-navy-700 bg-navy-950/40 p-3">
+            <p className="text-sm font-semibold text-teal-glow">{runningId ? 'Searching… please wait' : 'Last search'}</p>
+            <ul className="mt-1 space-y-0.5 text-sm text-mist-300">
+              {progress.map((step, i) => <li key={i}>• {step}</li>)}
+            </ul>
+          </div>
+        ) : null}
+        {summary ? (
+          <Card className="border-teal-800">
+            <h2 className="font-semibold text-teal-glow">
+              {summary.kept === 0
+                ? `Search finished — nothing kept under ${searchGroup} yet`
+                : `Done: ${summary.newLeads} new ${searchGroup} result${summary.newLeads === 1 ? '' : 's'}${summary.updatedLeads ? `, ${summary.updatedLeads} already known (merged)` : ''}`}
+            </h2>
+            <p className="mt-1 text-sm text-mist-300">
+              {summary.kept === 0
+                ? emptyRunMessage(searchGroup, summary.found)
+                : `Checked ${summary.found} public pages, kept ${summary.kept}. See them under Leads → ${searchGroup}, best first.`}
+              {summary.saveErrors > 0 ? ` ${summary.saveErrors} save error(s) — first: ${summary.firstSaveError}` : ''}
+              {summary.droppedOld > 0 ? ` ${summary.droppedOld} older posts were hidden by your date choice.` : ''}
+              {summary.oldKept > 0 ? ` ${summary.oldKept} kept results are old (labelled with year, shown lower).` : ''}
+              {summary.weakLeads > 0 ? ` ${summary.weakLeads} are weak matches — strong matches were scarce.` : ''}
+            </p>
+            <ul className="mt-2 space-y-1 text-xs text-mist-400">
+              {Object.entries(summary.perSource).map(([key, src]) => (
+                <li key={key}>
+                  {SOURCES.find((x) => x.key === key)?.label ?? ({ brave: 'Brave Search', exa: 'Exa API', 'exa-mcp': 'Exa MCP', reddit: 'Reddit' } as Record<string, string>)[key] ?? key}: {src.found} found
+                  {src.error ? ` — failed (${src.error}); other sources still ran` : ''}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
+              <Link to={`/leads?category=${searchGroup}`} className="text-teal-glow hover:underline">See {searchGroup} results on Leads →</Link>
+              {searchGroup === 'grants' ? <Link to="/grants" className="text-teal-glow hover:underline">Back to Grants list →</Link> : null}
+            </div>
+          </Card>
+        ) : null}
+      </div>
+
       <section aria-label="Search groups" className="rounded-2xl border border-navy-700 bg-navy-900/60 p-4">
         <h2 className="font-semibold">What are you looking for today?</h2>
         <p className="mt-1 text-sm text-mist-300">Pick a group. Sales is first — people ready to buy. Results land on Leads in the same group — grants, investors and jobs never mix into Sales.</p>
@@ -348,50 +416,6 @@ export default function SearchesPage() {
 
       <DirectoriesPanel />
 
-      {summary ? (
-        <Card className="border-teal-800">
-          <h2 className="font-semibold text-teal-glow">
-            Run {summary.status}: {summary.newLeads} new lead{summary.newLeads === 1 ? '' : 's'}
-            {summary.updatedLeads ? `, ${summary.updatedLeads} already known (merged)` : ''}
-          </h2>
-          <p className="mt-1 text-sm text-mist-300">
-            Checked {summary.found} public posts, kept {summary.kept} that match your goal.
-            {summary.saveErrors > 0
-              ? ` ${summary.saveErrors} save error(s) — first: ${summary.firstSaveError}`
-              : ''}
-            {summary.kept === 0
-              ? ' No matches this time. Try sharper words: who + problem + place.'
-              : ' See them under Leads in the same group, best first.'}
-            {summary.droppedOld > 0
-              ? ` ${summary.droppedOld} older posts were hidden by your date choice.`
-              : ''}
-            {summary.oldKept > 0
-              ? ` ${summary.oldKept} kept results are old (labelled with year, shown lower). Newer comes first.`
-              : ''}
-            {summary.weakLeads > 0
-              ? ` ${summary.weakLeads} are weak matches — strong matches were scarce.`
-              : ''}
-            {summary.newLeads === 0 && summary.kept > 0 && summary.saveErrors > 0
-              ? ' People were found but could not be saved — please try again.'
-              : ''}
-          </p>
-          <ul className="mt-2 space-y-1 text-xs text-mist-400">
-            {Object.entries(summary.perSource).map(([key, s]) => (
-              <li key={key}>
-                {SOURCES.find((x) => x.key === key)?.label ?? ({ brave: 'Brave Search', exa: 'Exa API', 'exa-mcp': 'Exa MCP', reddit: 'Reddit' } as Record<string, string>)[key] ?? key}: {s.found} found
-                {s.error ? ` — failed (${s.error}); other sources still ran` : ''}
-              </li>
-            ))}
-          </ul>
-          <Link to={`/leads?category=${searchGroup}`} className="mt-3 inline-block text-sm font-semibold text-teal-glow hover:underline">
-            See your leads →
-          </Link>
-        </Card>
-      ) : null}
-
-      {notice ? (
-        <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{cleanInline(notice ?? '')}</p>
-      ) : null}
       <SuggestedSearches
         business={business}
         busy={runningId !== null}
@@ -665,12 +689,17 @@ export default function SearchesPage() {
 
             </div>
           </details>
+          {plan?.tooVague ? (
+            <p className="rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200" role="alert">
+              Add a topic word first (what it is about) — then Run search will work.
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={runningId !== null || !goal.trim() || selectedSources.length === 0 || (plan?.tooVague ?? false)}>
+            <Button type="submit" disabled={runningId !== null || !goal.trim()}>
               {runningId ? 'Searching…' : editingId ? 'Save and run' : 'Run search'}
             </Button>
             <Button type="button" variant="ghost"
-              disabled={runningId !== null || !goal.trim() || selectedSources.length === 0 || (plan?.tooVague ?? false)}
+              disabled={runningId !== null || !goal.trim()}
               onClick={() => void persist(false)}>
               {editingId ? 'Save changes' : 'Save for later'}
             </Button>

@@ -5,6 +5,7 @@ import { DIRECTORY_CATEGORIES, directoryMatches } from '../lib/directories';
 import { deepGrantQueries, grantAnswerHelp } from '../lib/grantHelp';
 import { evolveScore, evolveSuggestions, type EvolveInput } from '../lib/evolve';
 import { useSyncedState } from '../lib/useSyncedState';
+import { runSearchHref } from '../lib/searchRun';
 
 export function DirectoriesPanel() {
   const [topic, setTopic] = useState('');
@@ -66,7 +67,8 @@ export function DeepGrantsPanel() {
                 <div key={q.label} className="rounded-xl border border-navy-700 p-4">
                   <p className="font-semibold">{q.label}</p>
                   <p className="mt-1 break-words text-sm text-mist-300">{q.query}</p>
-                  <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}`}>Run fresh search</Link>
+                  <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={runSearchHref(q.query, /investor|accelerator/i.test(g) ? 'investors' : 'grants')}>Run search now →</Link>
+                  <p className="mt-1 text-xs text-mist-400">Runs straight away. Results land under {/investor|accelerator/i.test(g) ? 'Investors' : 'Grants'} on Leads.</p>
                 </div>
               ))}
             </div>

@@ -1,6 +1,6 @@
 /**
  * Lead Agent — Spacemail send Edge Function (readiness).
- * Actions: {action:"status"} booleans only.
+ * Actions: {action:"status"} booleans only. {action:"test",to,approved:true} one test to self, no draft/business.
  * {action:"send", workspaceId, draftId, to} — signed-in workspace member,
  * draft must already be APPROVED in outreach_drafts, do-not-contact checked,
  * opt-out line required in body. No auto-send, no bulk loop: one recipient.
@@ -32,6 +32,19 @@ Deno.serve(async(req)=>{
   if(!user)return json({error:'Sign in required'},401);
   const body=await req.json().catch(()=>({}));
   if(body.action==='status')return json({provider:'spacemail',smtp:Boolean(env('SMTP_USER')&&env('SMTP_PASS')),smtpHost:env('SMTP_HOST')||'mail.spacemail.com',imapHost:'mail.spacemail.com',imapReady:Boolean(env('SMTP_USER'))});
+  if(body.action==='test'){
+    // Send test to self: no business/draft/workspace gate. Approval + self only, one email.
+    if(!env('SMTP_USER')||!env('SMTP_PASS'))return json({error:'Email setup not finished: SMTP_USER / SMTP_PASS missing in Supabase Secrets'},503);
+    if(body.approved!==true)return json({error:'Approve the test recipient first'},422);
+    const to=String(body.to??'').trim().toLowerCase();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to))return json({error:'Valid recipient required'},422);
+    const self=[env('SMTP_USER').toLowerCase(),String(user.email??'').toLowerCase()];
+    if(!self.includes(to))return json({error:'Test email can only go to yourself (your mailbox or sign-in email)'},403);
+    try{
+      await smtpSend(to,'Lead Agent test email','Hello,\n\nThis is one test email from Lead Agent through your Spacemail mailbox. If you can read this, sending works. Nothing else was sent.\n\nOpt out: reply STOP and no more messages will be sent.');
+    }catch(e){return json({error:'Test email failed: '+String((e as Error)?.message??e).slice(0,160)},502);}
+    return json({ok:true,sentTo:to,test:true});
+  }
   if(body.action!=='send')return json({error:'Unknown action'},400);
   if(!env('SMTP_USER')||!env('SMTP_PASS'))return json({error:'SMTP_USER / SMTP_PASS not set in Supabase Secrets'},503);
   const db=createClient(env('SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'));
