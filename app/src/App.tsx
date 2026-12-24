@@ -32,6 +32,7 @@ const TrendsPage = lazy(() => import('./pages/Trends').then(m=>({default:m.Trend
 const CreditsPage = lazy(() => import('./pages/Trends').then(m=>({default:m.CreditsPage})));
 const SprintPage = lazy(() => import('./pages/Sprint'));
 const JobsPage = lazy(() => import('./pages/Jobs'));
+const PredictionsPage = lazy(() => import('./pages/Predictions'));
 
 /** Skeleton while a lazy route chunk loads (fast first paint). */
 function PageSkeleton() {
@@ -67,7 +68,7 @@ function RequireWorkspace({ children }: { children: ReactNode }) {
 const TITLES: Record<string, string> = {
   '/': 'Dashboard', '/leads': 'Leads', '/searches': 'Searches', '/grants': 'Grant Radar',
   '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
-  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/sprint': '7-Day Customer Sprint', '/jobs': 'Jobs and data annotation', '/spec': 'Feature ideas from competitors', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
+  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/sprint': '7-Day Customer Sprint', '/jobs': 'Job Finder', '/predictions': 'Predictions', '/spec': 'Feature ideas from competitors', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
   '/onboarding': 'Your workspaces', '/onboarding/business': 'Add your business',
 };
 export default function App() {
@@ -130,6 +131,7 @@ export default function App() {
         <Route path="/credits" element={<Suspense fallback={<PageSkeleton />}><CreditsPage /></Suspense>} />
         <Route path="/sprint" element={<Suspense fallback={<PageSkeleton />}><SprintPage /></Suspense>} />
         <Route path="/jobs" element={<Suspense fallback={<PageSkeleton />}><JobsPage /></Suspense>} />
+        <Route path="/predictions" element={<Suspense fallback={<PageSkeleton />}><PredictionsPage /></Suspense>} />
         <Route path="/tools" element={<Suspense fallback={<PageSkeleton />}><ToolsPage /></Suspense>} />
         <Route path="/pricing" element={<Suspense fallback={<PageSkeleton />}><PricingPage /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}><SettingsPage /></Suspense>} />
