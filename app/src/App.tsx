@@ -67,7 +67,7 @@ function RequireWorkspace({ children }: { children: ReactNode }) {
 const TITLES: Record<string, string> = {
   '/': 'Dashboard', '/leads': 'Leads', '/searches': 'Searches', '/grants': 'Grant Radar',
   '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
-  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/sprint': '7-Day Customer Sprint', '/jobs': 'Jobs and data annotation', '/spec': 'Spec audit and intelligence', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
+  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/sprint': '7-Day Customer Sprint', '/jobs': 'Jobs and data annotation', '/spec': 'Feature ideas from competitors', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
   '/onboarding': 'Your workspaces', '/onboarding/business': 'Add your business',
 };
 export default function App() {

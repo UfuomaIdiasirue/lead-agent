@@ -1,0 +1,113 @@
+/**
+ * Sales-focused organisation of leads and searches.
+ * Categories Ufuoma asked for: Sales, News update, Individual, Company,
+ * Competitor. Pure functions so they are unit-tested; no data is invented —
+ * every signal comes from the lead/evidence already stored.
+ */
+import type { Evidence, Lead } from './types';
+
+export type LeadCategory = 'sales' | 'news' | 'individual' | 'company' | 'competitor';
+
+export const LEAD_CATEGORIES: { value: LeadCategory | 'all'; label: string; hint: string }[] = [
+  { value: 'all', label: 'All, sales first', hint: 'Everything, hottest sales chances at the top' },
+  { value: 'sales', label: 'Sales', hint: 'People showing buying intent — approach these first' },
+  { value: 'company', label: 'Company', hint: 'Organisations that could buy or partner' },
+  { value: 'individual', label: 'Individual', hint: 'Single people: users, buyers, creators' },
+  { value: 'competitor', label: 'Competitor', hint: 'Unhappy competitor users and rival signals' },
+  { value: 'news', label: 'News update', hint: 'Launches, funding, hiring and other fresh updates' },
+];
+
+const BUYING = /\b(looking for|need|needs|want|wants|buy|buying|purchase|price|pricing|cost|quote|budget|hire|hiring|switching|alternative|recommend|tool for|help with|struggling|frustrated|unhappy|sign up|trial|demo|book a call|get started)\b/i;
+const NEWSY = /\b(launch|launched|announc|funding|raised|acqui|partnership|partner with|new feature|released|expanding|opening|hiring|appointed|award|wins?|growth|revenue|customers?)\b/i;
+const COMPETITOR = /\b(unhappy|switching from|alternative to|bad review|complaint|frustrated with|cancel|refund|downtime|outage)\b/i;
+
+function textOf(lead: Lead, evidence: Evidence[]): string {
+  return [
+    lead.name, lead.classification ?? '', lead.industry ?? '',
+    String(lead.metadata?.title ?? ''),
+    ...evidence.map((e) => `${e.quote} ${e.signal_type ?? ''}`),
+  ].join(' ');
+}
+
+export function leadCategory(lead: Lead, evidence: Evidence[] = []): LeadCategory {
+  const text = textOf(lead, evidence);
+  if (lead.metadata?.competitor_review || lead.classification === 'competitor' || COMPETITOR.test(text) && /competitor|switching|alternative/i.test(text)) {
+    return 'competitor';
+  }
+  const cls = lead.classification ?? '';
+  if (cls === 'active_buyer' || cls === 'high_intent' || BUYING.test(text)) return 'sales';
+  if (evidence.some((e) => /news|funding|launch|hiring/i.test(e.signal_type ?? '')) || NEWSY.test(text)) return 'news';
+  if (lead.kind === 'organisation') return 'company';
+  if (lead.kind === 'person') return 'individual';
+  return 'news';
+}
+
+export interface SalesView {
+  category: LeadCategory;
+  /** 0-100 sales priority: intent + company + contact route + freshness. */
+  salesScore: number;
+  heat: 'Hot' | 'Warm' | 'Cold';
+  moneyAngle: string;
+  nextAction: string;
+  reasons: string[];
+}
+
+export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now = new Date()): SalesView {
+  const category = leadCategory(lead, evidence);
+  const text = textOf(lead, evidence);
+  const reasons: string[] = [];
+  let score = Math.round((lead.score ?? 40) * 0.45);
+  if (lead.classification === 'active_buyer') { score += 25; reasons.push('Actively looking to buy'); }
+  else if (lead.classification === 'high_intent') { score += 18; reasons.push('Strong buying intent'); }
+  else if (BUYING.test(text)) { score += 14; reasons.push('Words show a need or buying intent'); }
+  if (lead.kind === 'organisation') { score += 10; reasons.push('Company — can pay for a team'); }
+  if (lead.website_url || lead.domain) { score += 8; reasons.push('Has a public website to approach through'); }
+  const enrichment = lead.metadata?.enrichment as { emails?: string[] } | undefined;
+  if (enrichment?.emails?.length) { score += 8; reasons.push('Public contact email stated on their page'); }
+  if (evidence.length >= 2) { score += 5; reasons.push(`${evidence.length} pieces of proof`); }
+  const newest = evidence.reduce<string | null>(
+    (acc, e) => (e.published_at && (!acc || e.published_at > acc) ? e.published_at : acc), null);
+  if (newest) {
+    const days = (now.getTime() - new Date(newest).getTime()) / 86_400_000;
+    if (days <= 7) { score += 10; reasons.push('Fresh this week'); }
+    else if (days <= 30) { score += 5; reasons.push('Fresh this month'); }
+    else if (days > 365) { score -= 10; reasons.push('Old proof — check before approaching'); }
+  }
+  if (lead.stage === 'replied' || lead.stage === 'interested') { score += 12; reasons.push('Already replied / interested'); }
+  if (lead.stage === 'customer') { score = Math.max(score, 90); reasons.push('Already a customer — upsell / referral'); }
+  if (lead.stage === 'not_interested') score = Math.min(score, 20);
+  score = Math.max(0, Math.min(100, score));
+  const heat: SalesView['heat'] = score >= 70 ? 'Hot' : score >= 45 ? 'Warm' : 'Cold';
+  const offerText = offer.trim() ? `your ${offer.trim()}` : 'what you sell';
+  const moneyAngle =
+    category === 'competitor'
+      ? `They are unhappy with a rival — offer a simple switch to ${offerText}.`
+      : category === 'company'
+        ? `A company that could pay for ${offerText} for their team.`
+        : category === 'sales'
+          ? `Showing buying intent now — ${offerText} could solve the problem they stated.`
+          : category === 'news'
+            ? `Fresh update (launch, funding or hiring) — a good moment to pitch ${offerText}.`
+            : `One person who could start using ${offerText} and tell others.`;
+  const nextAction =
+    lead.stage === 'customer' ? 'Ask for a referral or a bigger plan.'
+    : lead.stage === 'replied' || lead.stage === 'interested' ? 'Reply today with price and a simple next step.'
+    : lead.stage === 'sent' ? 'Follow up once, short and helpful.'
+    : heat === 'Hot' ? 'Open Approach plan and send the draft today (you approve first).'
+    : heat === 'Warm' ? 'Read the proof, then send the approach draft this week.'
+    : 'Keep for later, or delete if it does not fit.';
+  return { category, salesScore: score, heat, moneyAngle, nextAction, reasons };
+}
+
+/** Sales-first ordering: heat/score, then newest proof. */
+export function sortSalesFirst<T extends { lead: Lead; view: SalesView; newest: string | null }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) =>
+    b.view.salesScore - a.view.salesScore ||
+    String(b.newest ?? '').localeCompare(String(a.newest ?? '')));
+}
+
+export function categoryCounts(views: SalesView[]): Record<LeadCategory, number> {
+  const counts: Record<LeadCategory, number> = { sales: 0, news: 0, individual: 0, company: 0, competitor: 0 };
+  for (const v of views) counts[v.category] += 1;
+  return counts;
+}

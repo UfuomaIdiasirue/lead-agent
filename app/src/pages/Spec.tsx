@@ -10,7 +10,7 @@ import { SPEC_AUDIT, audienceEstimate, buyerKeywords, geoDemand, lookalikeQuerie
 const LABEL: Record<SpecStatus, string> = { done: 'Done', partial: 'Partial', missing: 'Missing', setup: 'Setup needed' };
 const COLOR: Record<SpecStatus, string> = { done: 'bg-teal-900 text-teal-200', partial: 'bg-amber-900 text-amber-200', missing: 'bg-red-950 text-red-200', setup: 'bg-navy-700 text-mist-200' };
 
-export default function SpecPage() {
+function PdfAudit() {
   const { current } = useWorkspace();
   const [filter, setFilter] = useState<'all' | SpecStatus>('all');
   const [seed, setSeed] = useState(''); const [customer, setCustomer] = useState(''); const [trait, setTrait] = useState('');
@@ -35,8 +35,8 @@ export default function SpecPage() {
   }
   return (
     <div className="space-y-5">
-      <div><h1>Feature check</h1>
-      <p className="text-sm text-mist-300">Your PDF specification (v2.3) checked against the live product, 23 Dec 2026. Honest status of every feature: done, partial, needs setup, or missing. Partial and setup items say plainly what is left.</p></div>
+      <div><h2 className="text-lg font-bold">Lead Agent build check (for the owner)</h2>
+      <p className="text-sm text-mist-300">How much of the Lead Agent plan is built. This is not about your company — your feature ideas are above.</p></div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {([['Total features', s.total], ['Done', s.done], ['Partial', s.partial], ['Setup needed', s.setup], ['Missing', s.missing]] as const).map(([k, v]) => (
           <Card key={k}><p className="text-xs uppercase tracking-wide text-mist-400">{k}</p><p className="text-2xl font-bold">{v}</p></Card>))}
@@ -84,6 +84,204 @@ export default function SpecPage() {
         {checks.length ? <><ul className="mt-3 space-y-1 text-sm">{checks.slice(0, 20).map((c, i) => <li key={i}>{c.date} · {c.platform} · “{c.query}” — {c.mentioned ? 'mentioned' : 'not mentioned'}</li>)}</ul>
         <Button variant="ghost" className="mt-3" onClick={() => downloadText(exportFilename('visibility-checks', 'csv'), visibilityCsv(checks), 'text/csv')}>Export CSV</Button></> : null}
       </Card>
+    </div>
+  );
+}
+
+
+import { diffSnapshots, extractFeatures, fetchPageText, normaliseUrl, suggestFeatures, type FeatureChange, type SiteFeatures } from '../lib/featureIdeas';
+
+export default function SpecPage() {
+  const { current, businesses } = useWorkspace();
+  const business = businesses[0] ?? null;
+  const storeKey = `lead-agent:feature-watch:${current?.id ?? 'none'}`;
+  const [ownUrl, setOwnUrl] = useState(business?.website_url ?? '');
+  const [competitorText, setCompetitorText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [own, setOwn] = useState<SiteFeatures | null>(null);
+  const [rivals, setRivals] = useState<SiteFeatures[]>([]);
+  const [changes, setChanges] = useState<FeatureChange[]>([]);
+  const [lastChecked, setLastChecked] = useState<string | null>(null);
+  const [namedOnly, setNamedOnly] = useState<string[]>([]);
+
+  useEffect(() => { if (business?.website_url && !ownUrl) setOwnUrl(business.website_url); }, [business?.website_url]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storeKey) ?? 'null') as { at?: string; rivals?: SiteFeatures[]; own?: SiteFeatures; competitorText?: string } | null;
+      if (saved?.at) setLastChecked(saved.at);
+      if (saved?.rivals?.length) setRivals(saved.rivals);
+      if (saved?.own) setOwn(saved.own);
+      if (saved?.competitorText) setCompetitorText(saved.competitorText);
+    } catch { /* fresh start */ }
+  }, [storeKey]);
+
+  const suggestions = own && rivals.length ? suggestFeatures(own, rivals) : [];
+  const today = new Date().toISOString().slice(0, 10);
+  const checkedToday = lastChecked?.slice(0, 10) === today;
+
+  async function checkNow() {
+    const ownClean = normaliseUrl(ownUrl);
+    if (!ownClean) { setError('Add your company website first, for example bestieconnect.com'); return; }
+    const typed = competitorText.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
+    const fromBusiness = (business?.competitors ?? []).map((x) => x.trim()).filter(Boolean);
+    const all = [...new Set([...typed, ...fromBusiness])];
+    const rivalUrls: { name: string; url: string }[] = [];
+    const names: string[] = [];
+    for (const entry of all) {
+      const url = normaliseUrl(entry);
+      if (url && /\./.test(entry)) rivalUrls.push({ name: entry.replace(/^https?:\/\//, '').replace(/\/.*$/, ''), url });
+      else names.push(entry);
+    }
+    setNamedOnly(names);
+    if (!rivalUrls.length) {
+      setError(names.length
+        ? `We know these competitor names (${names.join(', ')}) but not their websites. Paste each competitor website above, one per line, then check again.`
+        : 'Add at least one competitor website above, one per line.');
+      return;
+    }
+    setBusy(true); setError(null);
+    try {
+      const previous = (() => {
+        try { return (JSON.parse(localStorage.getItem(storeKey) ?? 'null') as { rivals?: SiteFeatures[] } | null)?.rivals ?? []; }
+        catch { return []; }
+      })();
+      const ownText = await fetchPageText(ownClean);
+      const ownSite = extractFeatures(business?.name || 'Your company', ownClean, ownText);
+      const rivalSites: SiteFeatures[] = [];
+      const failed: string[] = [];
+      for (const r of rivalUrls.slice(0, 6)) {
+        try { rivalSites.push(extractFeatures(r.name, r.url, await fetchPageText(r.url))); }
+        catch { failed.push(r.name); }
+      }
+      if (!rivalSites.length) throw new Error('Competitor websites could not be read. Check the addresses and try again.');
+      setOwn(ownSite); setRivals(rivalSites);
+      setChanges(diffSnapshots(previous, rivalSites));
+      const at = new Date().toISOString();
+      setLastChecked(at);
+      localStorage.setItem(storeKey, JSON.stringify({ at, own: ownSite, rivals: rivalSites, competitorText }));
+      if (failed.length) setError(`Could not read: ${failed.join(', ')}. The rest are shown below.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Check failed. Please try again.');
+    } finally { setBusy(false); }
+  }
+
+  const groups = [
+    ['add', 'Add these features', 'Competitors show these on their website. Your page does not mention them.'],
+    ['improve', 'Improve / shout about these', 'You already mention these — make them clearer, or use them as your advantage.'],
+    ['remove', 'Remove these', 'Things on your page that can stop people buying.'],
+  ] as const;
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1>Feature ideas from competitors</h1>
+        <p className="mt-1 text-sm text-mist-300">
+          We read your company website and your competitors' public websites, then suggest features to
+          add, improve or remove. Check daily to see what competitors added or removed. Every idea shows
+          its source — nothing is guessed.
+        </p>
+        {lastChecked ? (
+          <p className="mt-1 text-xs text-mist-400">
+            Last checked {lastChecked.slice(0, 10)}{checkedToday ? ' (today)' : ' — check again today to catch competitor changes.'}
+          </p>
+        ) : null}
+      </div>
+
+      <Card>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Field label="Your company website" hint={business ? `From your business profile: ${business.name}` : 'Paste your website address.'}>
+            <input value={ownUrl} onChange={(e) => setOwnUrl(e.target.value)} placeholder="e.g. bestieconnect.com" />
+          </Field>
+          <Field label="Competitor websites (one per line)" hint="Paste the website of each competitor. Names from your business profile are used too, but we need their website to read them.">
+            <textarea rows={3} value={competitorText} onChange={(e) => setCompetitorText(e.target.value)}
+              placeholder={'e.g.\ncompetitor-one.com\ncompetitor-two.com'} />
+          </Field>
+        </div>
+        {business?.competitors?.length ? (
+          <p className="mt-2 text-xs text-mist-400">Competitors on your profile: {business.competitors.join(', ')}</p>
+        ) : (
+          <p className="mt-2 text-xs text-mist-400">No competitors on your business profile yet — add them in Settings, or paste their websites above.</p>
+        )}
+        {namedOnly.length ? <p className="mt-2 text-xs text-amber-200">Competitor names without a website yet: {namedOnly.join(', ')} — paste their websites above so we can read them.</p> : null}
+        {error ? <p className="mt-3 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200" role="alert">{error}</p> : null}
+        <Button className="mt-4" disabled={busy} onClick={() => void checkNow()}>
+          {busy ? 'Reading websites…' : checkedToday ? 'Check again now' : 'Check today — what changed?'}
+        </Button>
+      </Card>
+
+      {changes.length ? (
+        <Card className="border-teal-800">
+          <h2 className="font-semibold text-teal-glow">Competitor changes since last check</h2>
+          <ul className="mt-2 space-y-2 text-sm">
+            {changes.map((c) => (
+              <li key={c.url}>
+                <strong>{c.competitor}</strong> ({c.fromDate} to {c.toDate}):{' '}
+                {c.added.length ? <>added <strong>{c.added.join(', ')}</strong>. </> : null}
+                {c.removed.length ? <>removed <strong>{c.removed.join(', ')}</strong>. </> : null}
+                <a className="text-teal-glow hover:underline" href={c.url} target="_blank" rel="noreferrer">Source</a>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : rivals.length ? (
+        <p className="rounded-lg border border-navy-700 bg-navy-900/60 px-3 py-2 text-sm text-mist-300">
+          No competitor feature changes found since the last saved check. Check again tomorrow — changes will appear here with dates.
+        </p>
+      ) : null}
+
+      {own && rivals.length ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[own, ...rivals].map((site) => (
+              <Card key={site.url}>
+                <p className="font-semibold">{site.name}</p>
+                <a className="break-all text-xs text-teal-glow hover:underline" href={site.url} target="_blank" rel="noreferrer">{site.url}</a>
+                <p className="mt-1 text-xs text-mist-400">Checked {site.checkedAt.slice(0, 10)} · {site.features.length} features mentioned</p>
+              </Card>
+            ))}
+          </div>
+          {groups.map(([action, title, hint]) => {
+            const items = suggestions.filter((x) => x.action === action);
+            if (!items.length) return null;
+            return (
+              <section key={action} aria-label={title}>
+                <h2 className="text-lg font-bold">{title} ({items.length})</h2>
+                <p className="text-sm text-mist-400">{hint}</p>
+                <ul className="mt-3 grid gap-3 md:grid-cols-2">
+                  {items.map((item, i) => (
+                    <li key={`${item.feature}-${i}`} className="rounded-2xl border border-navy-700 bg-navy-900 p-4">
+                      <p className="font-semibold">{item.label}</p>
+                      <p className="mt-1 text-sm text-mist-300">{item.why}</p>
+                      {item.evidence ? <blockquote className="mt-2 border-l-2 border-teal-800 pl-2 text-xs text-mist-400">“{item.evidence}”</blockquote> : null}
+                      {item.sourceUrl ? (
+                        <a className="mt-2 inline-block text-xs font-semibold text-teal-glow hover:underline" href={item.sourceUrl} target="_blank" rel="noreferrer">
+                          See source website
+                        </a>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </>
+      ) : (
+        <Card>
+          <h2 className="font-semibold">How it works</h2>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-mist-300">
+            <li>Your website and competitor websites are read (public pages only).</li>
+            <li>Features each page mentions are compared: pricing, free trial, demo, integrations, AI, reports and more.</li>
+            <li>You get Add / Improve / Remove ideas with the source link.</li>
+            <li>Come back daily and press Check — new competitor features and removals are listed with dates.</li>
+          </ol>
+        </Card>
+      )}
+
+      <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-4 py-2">
+        <summary>Lead Agent build check (owner only)</summary>
+        <div className="pb-4 pt-2"><PdfAudit /></div>
+      </details>
     </div>
   );
 }

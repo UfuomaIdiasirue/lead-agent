@@ -43,6 +43,8 @@ export default function SearchesPage() {
   const [serverSources, setServerSources] = useState<ServerSourceKey[]>(['exa-mcp', 'exa']);
   const [recency, setRecency] = useState<RecencyWindow>('any');
   const [reviewPlatforms, setReviewPlatforms] = useState<string[]>(['g2', 'capterra', 'trustpilot', 'producthunt', 'alternativeto', 'saashub']);
+  const [selectedSearches, setSelectedSearches] = useState<Set<string>>(new Set());
+  const [searchGroup, setSearchGroup] = useState<'sales'|'company'|'individual'|'competitor'|'news'>('sales');
   const [adSources, setAdSources] = useState<string[]>(['meta-ads', 'google-ads', 'newspapers', 'campus-news', 'jiji']);
   function useAngleSearch(goalText: string, queries: string[], angleMode: SearchMode) {
     setEditingId(null); setGoal(goalText); setMode(angleMode);
@@ -221,16 +223,53 @@ export default function SearchesPage() {
     }
   }
 
-  async function deleteSearch(search: Search) {
-    if (!window.confirm(`Delete saved search “${searchName(search)}”? Leads already found stay on the board.`)) return;
-    const { error: delErr } = await requireSupabase()
-      .from('searches').delete().eq('id', search.id);
+  async function deleteSearch(search: Search, withLeads = false) {
+    const db = requireSupabase();
+    let leadIds: string[] = [];
+    if (withLeads && current) {
+      const { data } = await db.from('lead_searches').select('lead_id')
+        .eq('workspace_id', current.id).eq('search_id', search.id);
+      leadIds = [...new Set(((data ?? []) as { lead_id: string }[]).map((r) => r.lead_id))];
+    }
+    const question = withLeads
+      ? `Delete search “${searchName(search)}” AND its ${leadIds.length} lead${leadIds.length === 1 ? '' : 's'} from the board?`
+      : `Delete saved search “${searchName(search)}”? Leads already found stay on the board.`;
+    if (!window.confirm(question)) return;
+    if (leadIds.length) {
+      const { error: leadErr } = await db.from('leads')
+        .update({ deleted_at: new Date().toISOString() }).in('id', leadIds);
+      if (leadErr) { setError('Could not delete those leads. Nothing was deleted.'); return; }
+    }
+    const { error: delErr } = await db.from('searches').delete().eq('id', search.id);
     if (delErr) setError(delErr.message);
     else {
       if (editingId === search.id) newSearch();
-      setNotice(`Deleted “${searchName(search)}”.`);
+      setSelectedSearches((prev) => { const next = new Set(prev); next.delete(search.id); return next; });
+      setNotice(`Deleted “${searchName(search)}”${leadIds.length ? ` and its ${leadIds.length} leads` : ''}.`);
       await load();
     }
+  }
+
+  async function bulkDeleteSearches(withLeads: boolean) {
+    const chosen = searches.filter((x) => selectedSearches.has(x.id));
+    if (!chosen.length || !current) return;
+    if (!window.confirm(`Delete ${chosen.length} selected search${chosen.length === 1 ? '' : 'es'}${withLeads ? ' and all their leads' : ''}?`)) return;
+    const db = requireSupabase();
+    if (withLeads) {
+      const { data } = await db.from('lead_searches').select('lead_id')
+        .eq('workspace_id', current.id).in('search_id', chosen.map((x) => x.id));
+      const leadIds = [...new Set(((data ?? []) as { lead_id: string }[]).map((r) => r.lead_id))];
+      if (leadIds.length) {
+        const { error: leadErr } = await db.from('leads')
+          .update({ deleted_at: new Date().toISOString() }).in('id', leadIds);
+        if (leadErr) { setError('Could not delete those leads. Nothing was deleted.'); return; }
+      }
+    }
+    const { error: delErr } = await db.from('searches').delete().in('id', chosen.map((x) => x.id));
+    if (delErr) { setError(delErr.message); return; }
+    setSelectedSearches(new Set());
+    setNotice(`Deleted ${chosen.length} searches${withLeads ? ' and their leads' : ''}.`);
+    await load();
   }
 
   async function rerun(search: Search) {
@@ -277,6 +316,27 @@ export default function SearchesPage() {
           Every result shows proof. Nothing is sent to anyone.
         </p>
       </header>
+
+      <section aria-label="Search groups" className="rounded-2xl border border-navy-700 bg-navy-900/60 p-4">
+        <h2 className="font-semibold">What are you looking for today?</h2>
+        <p className="mt-1 text-sm text-mist-300">Pick a group. Sales is first — people ready to buy. Results land on Leads in the same groups, hottest first.</p>
+        <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Search category">
+          {([
+            ['sales', 'Sales', 'customers', 'companies and people looking to buy'],
+            ['company', 'Company', 'customers', 'companies that could buy or partner'],
+            ['individual', 'Individual', 'users', 'individual people who need this'],
+            ['competitor', 'Competitor', 'competitor_reviews', 'users unhappy with competitors switching'],
+            ['news', 'News update', 'signals', 'companies with fresh news hiring funding launching'],
+          ] as const).map(([key, label, m, goalText]) => (
+            <button key={key} type="button" role="tab" aria-selected={searchGroup === key}
+              onClick={() => { setSearchGroup(key); setMode(m as SearchMode); setGoal(`${goalText}${business?.keywords?.length ? ` ${business.keywords.slice(0, 3).join(' ')}` : ''}`); setEditedQueries(null); }}
+              className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${searchGroup === key ? 'border-teal-400 bg-teal-950 text-teal-glow' : 'border-navy-600 text-mist-200'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-mist-400">The search box below is filled for this group — change the words if you like, then press Run search.</p>
+      </section>
 
       {summary ? (
         <Card className="border-teal-800">
@@ -630,7 +690,18 @@ export default function SearchesPage() {
         />
       ) : (
         <div className="space-y-3">
-          <h2 className="font-semibold">Saved searches ({searches.length})</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-semibold">Saved searches ({searches.length})</h2>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" className="h-5 w-5"
+                checked={searches.length > 0 && searches.every((x) => selectedSearches.has(x.id))}
+                onChange={(e) => setSelectedSearches(e.target.checked ? new Set(searches.map((x) => x.id)) : new Set())} />
+              Select all
+            </label>
+            <span className="text-sm text-mist-400">{selectedSearches.size} selected</span>
+            <Button variant="danger" disabled={selectedSearches.size === 0} onClick={() => void bulkDeleteSearches(false)}>Delete selected searches</Button>
+            <Button variant="danger" disabled={selectedSearches.size === 0} onClick={() => void bulkDeleteSearches(true)}>Delete selected + their leads</Button>
+          </div>
           <ul className="space-y-3">
           {searches.map((s) => {
             const savedPlan = s.plan as unknown as SearchPlan;
@@ -640,9 +711,14 @@ export default function SearchesPage() {
             <li key={s.id}>
               <Card className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
+                  <div className="flex items-start gap-2">
+                    <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" aria-label={`Select search ${cleanInline(searchName(s))}`}
+                      checked={selectedSearches.has(s.id)}
+                      onChange={(e) => setSelectedSearches((prev) => { const next = new Set(prev); if (e.target.checked) next.add(s.id); else next.delete(s.id); return next; })} />
+                    <div>
                     <p className="font-medium">{cleanInline(searchName(s))}</p>
                     {savedMeta(s).name ? <p className="text-sm text-mist-300">{cleanInline(s.goal_text)}</p> : null}
+                    </div>
                   </div>
                   <div className="flex flex-wrap gap-1 text-xs">
                     <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{cleanInline(String(s.status ?? ''))}</span>
@@ -673,7 +749,8 @@ export default function SearchesPage() {
                       {isPaused(s) ? 'Resume' : 'Pause'}
                     </Button>
                   ) : null}
-                  <Button variant="danger" disabled={runningId !== null} onClick={() => void deleteSearch(s)}>Delete</Button>
+                  <Button variant="danger" disabled={runningId !== null} onClick={() => void deleteSearch(s)}>Delete search</Button>
+                  <Button variant="danger" disabled={runningId !== null} onClick={() => void deleteSearch(s, true)}>Delete search + its leads</Button>
                 </div>
               </Card>
             </li>

@@ -36,7 +36,7 @@ const NAV_GROUPS: { heading: string; items: { to: string; label: string; end: bo
   { heading: 'Improve', items: [
     { to: '/analyser', label: 'Website check', end: false },
     { to: '/pricing', label: 'Pricing', end: false },
-    { to: '/spec', label: 'Feature check', end: false },
+    { to: '/spec', label: 'Feature ideas', end: false },
     { to: '/extras', label: 'Setup and extras', end: false },
     { to: '/settings', label: 'Settings', end: false },
   ]},

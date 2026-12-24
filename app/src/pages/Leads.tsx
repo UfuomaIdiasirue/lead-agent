@@ -12,6 +12,7 @@ import { requireSupabase } from '../lib/supabase';
 import { LEAD_STAGES, type Evidence, type Lead, type LeadStage } from '../lib/types';
 import { leadConversion } from '../lib/growth';
 import { applyApprovedWeights } from '../lib/partials';
+import { LEAD_CATEGORIES, categoryCounts, salesView, sortSalesFirst, type LeadCategory } from '../lib/salesFocus';
 import {
   LEAD_EXPORT_COLUMNS, downloadText, exportFilename, leadExportRows, toCsv, type DncRow,
 } from '../lib/s4';
@@ -33,6 +34,11 @@ export default function LeadsPage() {
   const [dateFilter, setDateFilter] = useState<RecencyWindow>('any');
   const [sortBy, setSortBy] = useState<'score' | 'newest'>('score');
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<LeadCategory | 'all'>('all');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [undoIds, setUndoIds] = useState<string[]>([]);
+  const [searchNames, setSearchNames] = useState<Record<string, string>>({});
+  const [leadSearch, setLeadSearch] = useState<Record<string, string>>({});
   const [conv, setConv] = useState<Record<string, { type: 'user' | 'company'; value: string; currency: string }>>({});
 
   const load = useCallback(async () => {
@@ -55,6 +61,16 @@ export default function LeadsPage() {
     const { data: dncRows } = await db.from('do_not_contact')
       .select('match_type, value').eq('workspace_id', current.id);
     setDnc((dncRows ?? []) as DncRow[]);
+    const { data: searchRows } = await db.from('searches').select('id, goal_text, plan').eq('workspace_id', current.id);
+    const names: Record<string, string> = {};
+    for (const r of (searchRows ?? []) as { id: string; goal_text: string; plan: { saved?: { name?: string } } }[]) {
+      names[r.id] = r.plan?.saved?.name || r.goal_text;
+    }
+    setSearchNames(names);
+    const { data: lsRows } = await db.from('lead_searches').select('lead_id, search_id').eq('workspace_id', current.id).limit(1000);
+    const mapping: Record<string, string> = {};
+    for (const r of (lsRows ?? []) as { lead_id: string; search_id: string }[]) mapping[r.lead_id] = r.search_id;
+    setLeadSearch(mapping);
     if (list.length) {
       const { data: ev } = await db
         .from('evidence').select('*')
@@ -122,13 +138,48 @@ export default function LeadsPage() {
     }
   }
 
-  async function deleteLead(lead: Lead) {
-    if (!window.confirm(`Delete “${cleanInline(lead.name)}” from your leads? This removes it from Leads and Sales pipeline.`)) return;
+  async function deleteLeads(ids: string[], label: string) {
+    if (!ids.length) return;
     const { error: delErr } = await requireSupabase().from('leads')
-      .update({ deleted_at: new Date().toISOString() }).eq('id', lead.id);
-    if (delErr) { setError('Could not delete that lead. Please try again.'); return; }
-    setLeads((prev) => prev.filter((l) => l.id !== lead.id));
-    setNotice(`Deleted “${cleanInline(lead.name)}”.`);
+      .update({ deleted_at: new Date().toISOString() }).in('id', ids);
+    if (delErr) { setError('Could not delete. Please try again.'); return; }
+    setLeads((prev) => prev.filter((l) => !ids.includes(l.id)));
+    setSelected(new Set());
+    setUndoIds(ids);
+    setNotice(`Deleted ${label}. Tap Undo if that was a mistake.`);
+  }
+
+  async function deleteLead(lead: Lead) {
+    if (!window.confirm(`Delete “${cleanInline(lead.name)}” from your leads? You can undo right after.`)) return;
+    await deleteLeads([lead.id], `“${cleanInline(lead.name)}”`);
+  }
+
+  async function bulkDelete() {
+    const ids = [...selected];
+    if (!ids.length) return;
+    if (!window.confirm(`Delete ${ids.length} selected lead${ids.length === 1 ? '' : 's'}? You can undo right after.`)) return;
+    await deleteLeads(ids, `${ids.length} leads`);
+  }
+
+  async function deleteSearchAndLeads(searchId: string) {
+    const ids = leads.filter((l) => leadSearch[l.id] === searchId).map((l) => l.id);
+    const name = searchNames[searchId] ?? 'this search';
+    if (!window.confirm(`Delete search “${cleanInline(name)}” and its ${ids.length} lead${ids.length === 1 ? '' : 's'} on this board? Leads can be undone; the search itself cannot.`)) return;
+    if (ids.length) await deleteLeads(ids, `${ids.length} leads from “${cleanInline(name)}”`);
+    const { error: delErr } = await requireSupabase().from('searches').delete().eq('id', searchId);
+    if (delErr) { setError('Leads deleted, but the search could not be deleted. Try again from Find people.'); return; }
+    setSearchNames((prev) => { const next = { ...prev }; delete next[searchId]; return next; });
+    setNotice(`Deleted search “${cleanInline(name)}”${ids.length ? ` and its ${ids.length} leads. Tap Undo to bring the leads back.` : '.'}`);
+  }
+
+  async function undoDelete() {
+    if (!undoIds.length) return;
+    const { error: upErr } = await requireSupabase().from('leads')
+      .update({ deleted_at: null }).in('id', undoIds);
+    if (upErr) { setError('Undo failed. Reload the page and check your leads.'); return; }
+    setUndoIds([]);
+    setNotice('Brought back. Your leads are restored.');
+    await load();
   }
 
   async function feedback(lead: Lead, label: 'interested' | 'not_interested' | 'wrong_audience') {
@@ -153,7 +204,7 @@ export default function LeadsPage() {
   }
 
   function exportLeads(format: 'csv' | 'json' | 'xls') {
-    const rows = leadExportRows(visible, evidence, dnc);
+    const rows = leadExportRows(visibleSorted, evidence, dnc);
     if (format === 'csv') {
       downloadText(exportFilename('leads', 'csv'), toCsv(rows, LEAD_EXPORT_COLUMNS), 'text/csv');
     } else if (format === 'xls') {
@@ -172,27 +223,28 @@ export default function LeadsPage() {
       (l.metadata?.published_at as string | undefined) ?? null,
     );
   const cutoff = recencyCutoff(dateFilter);
+  const offer = businesses[0]?.keywords?.slice(0, 3).join(' ') ?? '';
+  const views = new Map(leads.map((l) => [l.id, salesView(l, evidence[l.id] ?? [], offer)]));
+  const counts = categoryCounts([...views.values()]);
   const visible = leads
     .filter(
       (l) =>
         (!query.trim() || cleanInline(l.name).toLowerCase().includes(query.trim().toLowerCase())) &&
         (l.score ?? 0) >= minScore &&
         (!sourceFilter || l.source_keys.includes(sourceFilter)) &&
-        (!cutoff || !newestEvidence(l) || new Date(newestEvidence(l) as string) >= cutoff),
-    )
-    .sort((a, b) =>
-      sortBy === 'newest'
-        ? String(newestEvidence(b) ?? '').localeCompare(String(newestEvidence(a) ?? ''))
-        : (b.score ?? 0) - (a.score ?? 0) ||
-          String(newestEvidence(b) ?? '').localeCompare(String(newestEvidence(a) ?? '')),
+        (!cutoff || !newestEvidence(l) || new Date(newestEvidence(l) as string) >= cutoff) &&
+        (category === 'all' || views.get(l.id)?.category === category),
     );
+  const visibleSorted = sortBy === 'newest'
+    ? [...visible].sort((a, b) => String(newestEvidence(b) ?? '').localeCompare(String(newestEvidence(a) ?? '')))
+    : sortSalesFirst(visible.map((lead) => ({ lead, view: views.get(lead.id)!, newest: newestEvidence(lead) }))).map((r) => r.lead);
 
   return (
     <div className="space-y-4">
       <header>
         <h1>Leads</h1>
         <p className="mt-1 text-sm text-mist-300">
-Real people and companies from your searches. Each one shows proof: what they said, the link, and the date. Nobody is contacted automatically.
+Arranged for sales: hottest chances first. Pick a group — Sales, Company, Individual, Competitor or News update. Tick any you do not want and delete them together. Nobody is contacted automatically.
         </p>
       </header>
       <ErrorNote message={error} />
@@ -202,6 +254,42 @@ Real people and companies from your searches. Each one shows proof: what they sa
         </p>
       ) : null}
 
+      {undoIds.length ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+          <span>{undoIds.length} lead{undoIds.length === 1 ? '' : 's'} deleted.</span>
+          <Button variant="ghost" className="px-3 py-1 text-xs" onClick={() => void undoDelete()}>Undo delete</Button>
+        </div>
+      ) : null}
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Lead groups">
+        {LEAD_CATEGORIES.map((c) => (
+          <button key={c.value} type="button" role="tab" aria-selected={category === c.value} title={c.hint}
+            onClick={() => setCategory(c.value)}
+            className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${category === c.value ? 'border-teal-400 bg-teal-950 text-teal-glow' : 'border-navy-600 text-mist-200'}`}>
+            {c.label}{c.value !== 'all' ? ` (${counts[c.value]})` : ` (${leads.length})`}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-navy-700 bg-navy-900/60 px-4 py-3">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" className="h-5 w-5" checked={visibleSorted.length > 0 && visibleSorted.every((l) => selected.has(l.id))}
+            onChange={(e) => setSelected(e.target.checked ? new Set(visibleSorted.map((l) => l.id)) : new Set())} />
+          Select all shown
+        </label>
+        <span className="text-sm text-mist-400">{selected.size} selected</span>
+        <Button variant="danger" disabled={selected.size === 0} onClick={() => void bulkDelete()}>
+          Delete selected
+        </Button>
+        {Object.keys(searchNames).length ? (
+          <span className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-mist-400">Delete a whole search:</span>
+            {Object.entries(searchNames).slice(0, 6).map(([id, name]) => (
+              <Button key={id} variant="ghost" className="px-2 py-1 text-xs" onClick={() => void deleteSearchAndLeads(id)}>
+                Delete “{cleanInline(name).slice(0, 40)}” + its leads
+              </Button>
+            ))}
+          </span>
+        ) : null}
+      </div>
       <div>
         <label className="sr-only" htmlFor="lead-search">Search leads</label>
         <input id="lead-search" value={query} onChange={(e) => setQuery(e.target.value)}
@@ -234,15 +322,15 @@ Real people and companies from your searches. Each one shows proof: what they sa
         <label className="text-sm">
           Sort
           <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'score' | 'newest')} className="block">
-            <option value="score">Best score (newer first on ties)</option>
+            <option value="score">Sales first (hot leads top)</option>
             <option value="newest">Newest evidence first</option>
           </select>
         </label>
-        <p className="text-sm text-mist-400">{visible.length} of {leads.length} leads shown</p>
+        <p className="text-sm text-mist-400">{visibleSorted.length} of {leads.length} leads shown</p>
         <div className="flex gap-2">
-          <Button variant="ghost" disabled={visible.length === 0} onClick={() => exportLeads('csv')}>Export CSV</Button>
-          <Button variant="ghost" disabled={visible.length === 0} onClick={() => exportLeads('json')}>Export JSON</Button>
-          <Button variant="ghost" disabled={visible.length === 0} onClick={() => exportLeads('xls')}>Export Excel</Button>
+          <Button variant="ghost" disabled={visibleSorted.length === 0} onClick={() => exportLeads('csv')}>Export CSV</Button>
+          <Button variant="ghost" disabled={visibleSorted.length === 0} onClick={() => exportLeads('json')}>Export JSON</Button>
+          <Button variant="ghost" disabled={visibleSorted.length === 0} onClick={() => exportLeads('xls')}>Export Excel</Button>
         </div>
       </div>
       <p className="pb-4 text-xs text-mist-400">Export stays on your device — nothing is sent anywhere.</p>
@@ -258,7 +346,7 @@ Real people and companies from your searches. Each one shows proof: what they sa
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {LEAD_STAGES.map((stage) => {
-            const inStage = visible.filter((l) => l.stage === stage.value);
+            const inStage = visibleSorted.filter((l) => l.stage === stage.value);
             return (
               <section key={stage.value} className="rounded-2xl border border-navy-700 bg-navy-900/50 p-3">
                 <h2 className="mb-3 flex items-center justify-between px-1 text-sm font-semibold uppercase tracking-wide text-mist-300">
@@ -276,13 +364,30 @@ Real people and companies from your searches. Each one shows proof: what they sa
                       return (
                         <li key={lead.id} className="rounded-xl border border-navy-700 bg-navy-900 p-3">
                           <div className="flex items-start justify-between gap-2">
-                            <p className="font-medium">{cleanInline(lead.name)}</p>
+                            <label className="flex items-start gap-2">
+                              <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" aria-label={`Select ${cleanInline(lead.name)}`}
+                                checked={selected.has(lead.id)}
+                                onChange={(e) => setSelected((prev) => { const next = new Set(prev); if (e.target.checked) next.add(lead.id); else next.delete(lead.id); return next; })} />
+                              <span className="font-medium">{cleanInline(lead.name)}</span>
+                            </label>
                             {lead.score !== null ? (
                               <span className="shrink-0 rounded-full bg-teal-950 px-2 py-0.5 text-xs font-semibold text-teal-glow">
 {lead.score}/100{(() => { try { const w = JSON.parse(localStorage.getItem(`lead-agent:approved-weights:${current?.id}`) ?? 'null'); const adj = applyApprovedWeights(lead.score, w, true); return w && adj !== lead.score ? ` · learned ${adj}` : ''; } catch { return ''; } })()}
                               </span>
                             ) : null}
                           </div>
+                          {(() => { const v = views.get(lead.id)!; return (
+                            <div className="mt-2 rounded-lg bg-navy-950/60 p-2 text-xs">
+                              <p className="font-semibold">
+                                <span className={v.heat === 'Hot' ? 'text-red-300' : v.heat === 'Warm' ? 'text-amber-200' : 'text-mist-300'}>
+                                  {v.heat} · sales score {v.salesScore}/100
+                                </span>
+                                <span className="capitalize text-mist-400"> · {v.category}</span>
+                              </p>
+                              <p className="mt-1 text-mist-300"><strong>Money angle:</strong> {v.moneyAngle}</p>
+                              <p className="mt-1 text-mist-300"><strong>Next action:</strong> {v.nextAction}</p>
+                              {v.reasons.length ? <p className="mt-1 text-mist-500">{v.reasons.join(' · ')}</p> : null}
+                            </div> ); })()}
                           <p className="mt-1 text-xs font-semibold text-teal-glow">
                             Proof: {dateLabel(newestEvidence(lead))}
                             {lead.metadata?.competitor_review ? ' · competitor complaint' : ''}
