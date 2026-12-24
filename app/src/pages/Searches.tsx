@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { DirectoriesPanel, IndustryPacksPanel, WorldPacksPanel } from '../components/GrowthPanels';
 import { formatDateTime } from '../lib/format';
 import { errorMessage } from '../lib/errors';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -337,6 +338,12 @@ export default function SearchesPage() {
         </div>
         <p className="mt-2 text-xs text-mist-400">The search box below is filled for this group — change the words if you like, then press Run search.</p>
       </section>
+
+      <IndustryPacksPanel />
+
+      <WorldPacksPanel />
+
+      <DirectoriesPanel />
 
       {summary ? (
         <Card className="border-teal-800">

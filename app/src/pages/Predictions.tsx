@@ -6,6 +6,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { predictionQueries, predictionNewsQueries, classifySignal, confidence, scenarios, salesActions, mergeSignals, dailyRefreshDue, signalFromNews, DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
 import { useSyncedState } from '../lib/useSyncedState';
 import { areaOutlook, predictionBrief } from '../lib/salesBoost';
+import { PREDICTION_SUGGESTIONS, seasonalNote, stockDirection } from '../lib/predictions';
 
 
 export default function PredictionsPage(){
@@ -18,6 +19,7 @@ export default function PredictionsPage(){
  const autoRan=useRef(false);
  const today=new Date().toISOString().slice(0,10);
  const effective=topic||meta.topic||biz?.keywords?.slice(0,3).join(' ')||biz?.name||'';
+ const [company,setCompany]=useState('');
  const [form,setForm]=useState({title:'',source:'',url:'',date:new Date().toISOString().slice(0,10)});
  const queries=predictionQueries(effective);
  const conf=useMemo(()=>confidence(signals),[signals]);
@@ -55,7 +57,7 @@ export default function PredictionsPage(){
  },[effective,meta.autoDaily,meta.lastAutoDate]);
  return <div className="space-y-6">
   <header><h1 className="text-2xl font-bold">Predictions — what may happen next</h1>
-  <p className="mt-1 text-sm text-mist-300">Markets, inflation, takeovers, sales, world news and online signals — with evidence and confidence. Not financial advice. No guarantees.</p></header>
+  <p className="mt-1 text-sm text-mist-300">Markets, inflation, takeovers, sales, hiring, funding, product, competitor, geography, seasonal and company stock direction from news — with evidence, confidence and scenarios. Not financial advice. No guarantees.</p><p className="mt-2 text-sm text-teal-glow">Seasonal note: {seasonalNote()}</p><div className="mt-3 flex flex-wrap gap-2">{PREDICTION_SUGGESTIONS.map(x=><span key={x} className="rounded-full border border-navy-600 px-3 py-1 text-xs">{x}</span>)}</div></header>
 
   <Card><h2 className="font-semibold">1. Choose market / topic</h2>
    <div className="mt-4"><Field label="Topic (blank uses your business)"><input value={topic} onChange={e=>setTopic(e.target.value)} onBlur={e=>e.target.value.trim()&&setMeta({...meta,topic:e.target.value.trim()})} placeholder={effective||'e.g. SaaS customer support Nigeria'} /></Field></div>
@@ -69,6 +71,19 @@ export default function PredictionsPage(){
      <p className="font-semibold">{q.area}</p><p className="mt-1 text-sm text-mist-300">{q.query}</p>
      <Link className="mt-2 inline-block font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}`}>Run fresh search</Link>
    </div>)}</div>
+  </Card>
+
+  <Card><h2 className="font-semibold">Company stock direction from news</h2>
+   <p className="mt-1 text-sm text-mist-300">Type a company. Direction comes only from saved news signals below. Not financial advice, no price prediction.</p>
+   <div className="mt-4"><Field label="Company name"><input value={company} onChange={e=>setCompany(e.target.value)} placeholder="e.g. Microsoft" /></Field></div>
+   {company.trim() ? (() => { const sd = stockDirection(company, signals); return <div className="mt-4 rounded-xl bg-navy-800 p-4 text-sm">
+     <p className="text-base font-bold">{sd.company}: {sd.direction}</p>
+     <p className="mt-1">Confidence {sd.confidenceLabel} ({sd.confidenceScore}/100) · positive signals {sd.upCount} · negative signals {sd.downCount}</p>
+     <p className="mt-2"><strong>Sales angle:</strong> {sd.salesAngle}</p>
+     <div className="mt-3 grid gap-3 md:grid-cols-3">{sd.scenarios.map(x=><div key={x.name} className="rounded-xl border border-navy-700 p-3"><p className="font-semibold">{x.name}</p><p className="mt-1 text-mist-300">{x.body}</p></div>)}</div>
+     {sd.evidence.length ? <ul className="mt-3 space-y-1">{sd.evidence.map((e,i)=><li key={i}>{e.url?<a className="text-teal-glow hover:underline" href={e.url} target="_blank" rel="noreferrer">{cleanInline(e.title)}</a>:cleanInline(e.title)} <span className="text-mist-400">· {cleanInline(e.source)} · {e.date}</span></li>)}</ul> : <p className="mt-3 text-mist-400">No saved signals for this company yet — refresh today or add headlines below.</p>}
+     <p className="mt-3 text-amber-300">{sd.disclaimer}</p>
+   </div>; })() : null}
   </Card>
 
   <Card><h2 className="font-semibold">2. Save evidence signals</h2>

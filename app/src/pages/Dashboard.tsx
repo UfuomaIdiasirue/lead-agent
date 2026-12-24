@@ -4,6 +4,7 @@ import { errorMessage } from '../lib/errors';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote } from '../components/ui';
 import { buildDailyBrief } from '../lib/dailyBrief';
+import { DailyUpdatePanel, EvolvePanel } from '../components/GrowthPanels';
 import { useSyncedState } from '../lib/useSyncedState';
 import { DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -215,6 +216,15 @@ export default function DashboardPage() {
       })()}
 
       <ErrorNote message={error ?? countError} />
+
+      <DailyUpdatePanel leads={alertInputs?.leads ?? []} signals={predSignals} dueSearches={dueSearches.length}
+        closingSoon={closingGrants.length + closingOpps.length} predictionLastRefresh={predMeta.lastAutoDate} />
+
+      <EvolvePanel input={{ leads: alertInputs?.leads ?? [], signals: predSignals, searchesRun: counts?.searches ?? 0, feedback: {
+        relevant: (alertInputs?.leads ?? []).filter((l) => l.stage === 'interested').length,
+        notRelevant: (alertInputs?.leads ?? []).filter((l) => l.stage === 'not_interested').length,
+        wrongAudience: 0,
+      } }} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((s) => (

@@ -15,6 +15,8 @@ import {
   GRANT_EXPORT_COLUMNS, downloadText, exportFilename, grantExportRows, toCsv, type DncRow,
 } from '../lib/s4';
 import type { Evidence, Lead } from '../lib/types';
+import { DeepGrantsPanel } from '../components/GrowthPanels';
+import { grantExplainer } from '../lib/grantHelp';
 
 export default function GrantsPage() {
   const { current } = useWorkspace();
@@ -153,6 +155,8 @@ export default function GrantsPage() {
         </Card>
       ) : null}
 
+      <DeepGrantsPanel />
+
       <ErrorNote message={error} />
       {notice ? (
         <Card className="border-teal-800">
@@ -239,6 +243,16 @@ export default function GrantsPage() {
                     {' · '}Decision: {g.decision_timeline}
                     {' · '}Country: {isWorldwide(g) ? 'worldwide/global · ' : ''}Nigeria: {g.nigeria_eligible}
                   </p>
+                  {(() => { const ex = grantExplainer(g); return (
+                    <div className="mt-3 rounded-xl bg-navy-800 p-4 text-sm text-mist-200">
+                      <p className="font-semibold">Before you click — plain explainer</p>
+                      <p className="mt-2"><strong>What:</strong> {ex.what}</p>
+                      <p><strong>Who can apply:</strong> {ex.who}</p>
+                      <p><strong>Amount:</strong> {ex.amount} · <strong>Deadline:</strong> {ex.deadline}</p>
+                      <p><strong>Fit for you:</strong> {ex.fit}</p>
+                      <p><strong>Country:</strong> {ex.country} · <strong>Effort:</strong> {ex.effort}</p>
+                      <p className="mt-1 text-amber-300">{ex.warning}</p>
+                    </div> ); })()}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button variant="ghost" onClick={() => setExpanded(expanded === key ? null : key)}>
                       {expanded === key ? 'Hide details' : 'Details'}

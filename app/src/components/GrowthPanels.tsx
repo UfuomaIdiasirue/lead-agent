@@ -1,0 +1,255 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Button, Card, Field } from './ui';
+import { DIRECTORY_CATEGORIES, directoryMatches } from '../lib/directories';
+import { deepGrantQueries, grantAnswerHelp } from '../lib/grantHelp';
+import { evolveScore, evolveSuggestions, type EvolveInput } from '../lib/evolve';
+import { useSyncedState } from '../lib/useSyncedState';
+
+export function DirectoriesPanel() {
+  const [topic, setTopic] = useState('');
+  const [cat, setCat] = useState('All');
+  const rows = useMemo(() => directoryMatches(topic, cat), [topic, cat]);
+  return (
+    <Card>
+      <h2 className="font-semibold">Search company directories</h2>
+      <p className="mt-1 text-sm text-mist-300">YC companies, Wellfound, Fortune 500 and other public directories. Type what you sell or who you want, pick a directory, run the search. Public pages only — nothing logged-in is scraped.</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field label="Who or what are you looking for?"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. HR software companies Nigeria" /></Field>
+        <Field label="Directory type">
+          <select value={cat} onChange={(e) => setCat(e.target.value)}>
+            {DIRECTORY_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Field>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map((r) => (
+          <div key={r.name} className="rounded-xl border border-navy-700 p-4">
+            <p className="font-semibold">{r.name}</p>
+            <p className="mt-1 text-xs text-mist-400">{r.category}</p>
+            <p className="mt-1 text-sm text-mist-300">{r.bestFor}</p>
+            <div className="mt-3 flex flex-wrap gap-3 text-sm font-semibold">
+              <Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(r.query)}`}>Run search</Link>
+              <a className="text-teal-glow hover:underline" href={r.url} target="_blank" rel="noreferrer">Open directory</a>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+export function DeepGrantsPanel() {
+  const [topic, setTopic] = useState('');
+  const [country, setCountry] = useState('');
+  const [question, setQuestion] = useState('');
+  const [facts, setFacts] = useState({ project: '', who: '', evidence: '', budget: '', timeline: '' });
+  const [approved, setApproved] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const queries = useMemo(() => deepGrantQueries(topic, country), [topic, country]);
+  const help = useMemo(() => grantAnswerHelp(question, facts), [question, facts]);
+  const groups = [...new Set(queries.map((q) => q.group))];
+  return (
+    <Card>
+      <h2 className="font-semibold">Deep grant and investor search</h2>
+      <p className="mt-1 text-sm text-mist-300">Embassies for all countries, UN agencies, private individuals and family foundations, hidden rolling grants, silent and small investors, OpenVC and big investors. Daily updating: save any search as Daily in Find customers and fresh results arrive each morning.</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field label="Your project / topic"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. AI safety tool for agent builders" /></Field>
+        <Field label="Country (blank = all countries)"><input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="All countries" /></Field>
+      </div>
+      <div className="mt-4 space-y-4">
+        {groups.map((g) => (
+          <div key={g}>
+            <h3 className="font-semibold">{g}</h3>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              {queries.filter((q) => q.group === g).map((q) => (
+                <div key={q.label} className="rounded-xl border border-navy-700 p-4">
+                  <p className="font-semibold">{q.label}</p>
+                  <p className="mt-1 break-words text-sm text-mist-300">{q.query}</p>
+                  <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}`}>Run fresh search</Link>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <h3 className="mt-6 font-semibold">Help me answer a grant question — truthfully</h3>
+      <p className="mt-1 text-sm text-mist-300">Paste the question and your true facts. Gaps stay visible; nothing is invented. You approve, then paste into the official form yourself.</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field label="Grant question"><input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Describe your project and its impact" /></Field>
+        <Field label="What your project does"><input value={facts.project} onChange={(e) => setFacts({ ...facts, project: e.target.value })} /></Field>
+        <Field label="Who it helps"><input value={facts.who} onChange={(e) => setFacts({ ...facts, who: e.target.value })} /></Field>
+        <Field label="Real evidence (users, results, links)"><input value={facts.evidence} onChange={(e) => setFacts({ ...facts, evidence: e.target.value })} /></Field>
+        <Field label="How the money will be used"><input value={facts.budget} onChange={(e) => setFacts({ ...facts, budget: e.target.value })} /></Field>
+        <Field label="Timeline"><input value={facts.timeline} onChange={(e) => setFacts({ ...facts, timeline: e.target.value })} /></Field>
+      </div>
+      <pre className="mt-4 whitespace-pre-wrap rounded-xl bg-navy-800 p-4 text-sm text-mist-200">{help.draft}</pre>
+      <p className="mt-2 text-sm text-mist-300">{help.note}</p>
+      <label className="check-row mt-3"><input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} /> I checked every fact is true and I approve this answer</label>
+      <Button className="mt-3" disabled={!approved || !help.ready} onClick={() => { void navigator.clipboard?.writeText(help.draft); setCopied(true); }}>
+        {copied ? 'Copied ✓' : 'Copy approved answer'}
+      </Button>
+    </Card>
+  );
+}
+
+export function EvolvePanel({ input }: { input: EvolveInput }) {
+  const suggestions = useMemo(() => evolveSuggestions(input), [input]);
+  const score = evolveScore(input);
+  const [approved, setApproved, status] = useSyncedState<string[]>('la-evolve-approved', 'evolveApproved', []);
+  const [done, setDone] = useSyncedState<string[]>('la-evolve-done', 'evolveDone', []);
+  const toggle = (list: string[], set: (v: string[]) => void, id: string) =>
+    set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  return (
+    <Card>
+      <h2 className="font-semibold">Lead Agent is learning and growing with you</h2>
+      <p className="mt-1 text-sm text-mist-300">Growth score {score.score}/100 — {score.label}. Suggestions come from your real leads, feedback and signals. Nothing changes until you approve it. {status}.</p>
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        {suggestions.map((s) => (
+          <div key={s.id} className="rounded-xl border border-navy-700 p-4">
+            <p className="font-semibold">{s.title}</p>
+            <p className="mt-1 text-sm text-mist-300">{s.why}</p>
+            <p className="mt-1 text-sm">{s.action}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" className="w-auto" checked={approved.includes(s.id)} onChange={() => toggle(approved, setApproved, s.id)} /> Approve</label>
+              <label className="flex items-center gap-2"><input type="checkbox" className="w-auto" checked={done.includes(s.id)} onChange={() => toggle(done, setDone, s.id)} /> Done</label>
+              <Link className="font-semibold text-teal-glow hover:underline" to={s.href}>Open</Link>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+import { INDUSTRIES, NEXT_RANKED, industryPack } from '../lib/industries';
+export function IndustryPacksPanel() {
+  const [name, setName] = useState(INDUSTRIES[0].name);
+  const [topic, setTopic] = useState('');
+  const pack = useMemo(() => industryPack(name, topic), [name, topic]);
+  const section = (title: string, rows: { label: string; query: string }[]) => (
+    <div>
+      <h3 className="font-semibold">{title}</h3>
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        {rows.map((r) => (
+          <div key={r.label} className="rounded-xl border border-navy-700 p-4">
+            <p className="font-semibold">{r.label}</p>
+            <p className="mt-1 break-words text-sm text-mist-300">{r.query}</p>
+            <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(r.query)}`}>Run search</Link>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <Card>
+      <h2 className="font-semibold">Industry packs — sales, predictions, grants and jobs</h2>
+      <p className="mt-1 text-sm text-mist-300">Pick your industry. Get ready searches, prediction signals, grant sources (including Web3 grants), job boards, directories and pitch angles for that industry.</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field label="Industry">
+          <select value={name} onChange={(e) => setName(e.target.value)}>
+            {INDUSTRIES.map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Your offer / topic (optional)"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={pack.industry.keywords} /></Field>
+      </div>
+      <p className="mt-3 text-sm text-mist-300"><strong>Buyers:</strong> {pack.industry.buyers}. <strong>Pains:</strong> {pack.industry.pains.join(', ')}.</p>
+      <div className="mt-5 space-y-6">
+        {section('Sales searches', pack.searches)}
+        {section('Prediction signals to watch', pack.predictions)}
+        {section('Grants and funding sources', pack.grants)}
+        {section('Jobs in this industry', pack.jobs)}
+        {section('Directories', pack.directories)}
+        <div>
+          <h3 className="font-semibold">Pitch angles for this industry</h3>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            {pack.templates.map((t) => (
+              <div key={t.title} className="rounded-xl bg-navy-800 p-4">
+                <p className="font-semibold">{t.title}</p>
+                <p className="mt-1 text-sm text-mist-200">{t.body}</p>
+                <Button className="mt-3" variant="ghost" onClick={() => void navigator.clipboard?.writeText(t.body)}>Copy</Button>
+              </div>
+            ))}
+          </div>
+        </div>
+        <details className="rounded-xl border border-navy-700 p-4">
+          <summary className="font-semibold">What should be added next (ranked)</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-mist-300">
+            {NEXT_RANKED.map((n) => <li key={n}>{n}</li>)}
+          </ol>
+        </details>
+      </div>
+    </Card>
+  );
+}
+
+import { worldPack } from '../lib/worldPacks';
+export function WorldPacksPanel() {
+  const [topic, setTopic] = useState('');
+  const [country, setCountry] = useState('');
+  const rows = useMemo(() => worldPack(topic, country), [topic, country]);
+  const groups = [...new Set(rows.map((r) => r.group))];
+  return (
+    <Card>
+      <h2 className="font-semibold">Scholarships, embassy grants, news and country rankings — all countries</h2>
+      <p className="mt-1 text-sm text-mist-300">Free scholarship finders, embassy grants in every region, news directories and country rankings. Official pages only; never pay an agent promising a guaranteed scholarship or grant.</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Field label="Topic / course / project"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. masters public health" /></Field>
+        <Field label="Your country (blank = all countries)"><input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="All countries" /></Field>
+      </div>
+      <div className="mt-5 space-y-6">
+        {groups.map((g) => (
+          <div key={g}>
+            <h3 className="font-semibold">{g}</h3>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {rows.filter((r) => r.group === g).map((r) => (
+                <div key={r.label} className="rounded-xl border border-navy-700 p-4">
+                  <p className="font-semibold">{r.label}</p>
+                  <p className="mt-1 break-words text-sm text-mist-300">{r.query}</p>
+                  <div className="mt-2 flex flex-wrap gap-3 text-sm font-semibold">
+                    <Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(r.query)}`}>Run search</Link>
+                    {r.url ? <a className="text-teal-glow hover:underline" href={r.url} target="_blank" rel="noreferrer">Official page</a> : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+import { buildDailyUpdate, DAILY_UPDATE_HONESTY } from '../lib/dailyUpdate';
+import type { Signal } from '../lib/predictions';
+import type { Lead } from '../lib/types';
+export function DailyUpdatePanel({ leads, signals, dueSearches, closingSoon, predictionLastRefresh }: {
+  leads: Lead[]; signals: Signal[]; dueSearches: number; closingSoon: number; predictionLastRefresh: string;
+}) {
+  const [lastChecked, setLastChecked, status] = useSyncedState<string>('la-daily-checked', 'dailyChecked', '');
+  const update = buildDailyUpdate({ leads, signals, dueSearches, closingSoon, lastChecked, predictionLastRefresh });
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">Daily update — {update.today}</h2>
+          <p className="mt-1 text-sm text-mist-300">{update.headline}</p>
+          <p className="mt-1 text-xs text-mist-400">Last checked: {lastChecked || 'not yet'} · {status}</p>
+        </div>
+        <Button variant="ghost" onClick={() => setLastChecked(update.today)}>
+          {lastChecked === update.today ? 'Checked today ✓' : 'Mark checked today'}
+        </Button>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {update.areas.map((a) => (
+          <div key={a.name} className="rounded-xl border border-navy-700 p-4">
+            <p className="font-semibold">{a.name}</p>
+            <p className="mt-1 text-sm text-mist-300">{a.status}</p>
+            <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={a.href}>Open</Link>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-sm text-amber-300">{DAILY_UPDATE_HONESTY}</p>
+    </Card>
+  );
+}
