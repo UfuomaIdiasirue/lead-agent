@@ -2,7 +2,10 @@ import { cleanInline } from '../lib/markdown';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../lib/errors';
 import { Link } from 'react-router-dom';
-import { Card, EmptyState, ErrorNote } from '../components/ui';
+import { Button, Card, EmptyState, ErrorNote } from '../components/ui';
+import { buildDailyBrief } from '../lib/dailyBrief';
+import { useSyncedState } from '../lib/useSyncedState';
+import { DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { requireSupabase } from '../lib/supabase';
 import { grantKey, parseDeadline, daysLeft, isOpen, type Grant } from '../lib/grants';
@@ -29,6 +32,9 @@ export default function DashboardPage() {
   const [newLeads, setNewLeads] = useState<Lead[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);
   const [opps, setOpps] = useState<Opportunity[]>([]);
+  const [predSignals] = useSyncedState<Signal[]>('la-prediction-signals', 'predictionSignals', []);
+  const [predMeta] = useSyncedState<PredictionMeta>('la-prediction-meta', 'predictionMeta', DEFAULT_PREDICTION_META);
+  const [briefCopied, setBriefCopied] = useState(false);
   // Seed JSON (grants/opportunities) loads lazily, off the first paint.
   useEffect(() => {
     let live = true;
@@ -144,6 +150,69 @@ export default function DashboardPage() {
           ))}
         </div>
       </header>
+
+      {(() => {
+        const brief = buildDailyBrief({
+          leads: alertInputs?.leads ?? [], signals: predSignals,
+          topic: predMeta.topic || businesses[0]?.name || '',
+          dueSearches: dueSearches.length, offer: businesses[0]?.name ?? '',
+          deadlines: [
+            ...closingOpps.map((o) => ({ label: o.name, days: daysLeft(parseDeadline(o.deadline)) ?? 999, href: '/opportunities', kind: String(o.kind ?? 'Opportunity') })),
+            ...closingGrants.map(({ g, d }) => ({ label: g.program, days: d ?? 999, href: '/grants', kind: 'Grant' })),
+          ],
+        });
+        return (
+          <Card>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold">Daily brief — {brief.date}</h2>
+                <p className="mt-1 text-sm text-mist-300">{brief.headline}</p>
+              </div>
+              <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(brief.copyText); setBriefCopied(true); }}>
+                {briefCopied ? 'Copied ✓' : 'Copy daily brief'}
+              </Button>
+            </div>
+            <div className="mt-4 grid gap-4 lg:grid-cols-3">
+              <div className="rounded-xl border border-navy-700 p-4">
+                <h3 className="font-semibold">Hot leads first</h3>
+                {brief.hot.length === 0 ? <p className="mt-2 text-sm text-mist-400">No leads yet. <Link className="text-teal-glow hover:underline" to="/searches">Run Find customers</Link>.</p> : (
+                  <ol className="mt-2 space-y-2 text-sm">
+                    {brief.hot.map((h) => (
+                      <li key={h.id}><Link className="font-semibold text-teal-glow hover:underline" to="/leads">{h.name}</Link>
+                        <span className="text-mist-400"> · {h.heat} {h.score}/100</span>
+                        <p className="text-mist-300">{h.nextAction}</p></li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+              <div className="rounded-xl border border-navy-700 p-4">
+                <h3 className="font-semibold">Predictions</h3>
+                <p className="mt-2 text-sm text-mist-300">{brief.prediction.topic}: confidence {brief.prediction.confidenceLabel} ({brief.prediction.confidenceScore}/100) from {brief.prediction.signalCount} signal(s).</p>
+                {brief.prediction.topAreas.length ? (
+                  <ul className="mt-2 space-y-1 text-sm">{brief.prediction.topAreas.map((a) => <li key={a}>{a}</li>)}</ul>
+                ) : <p className="mt-2 text-sm text-mist-400">No signals yet today.</p>}
+                <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to="/predictions">Open Predictions — refresh today</Link>
+                <p className="mt-1 text-xs text-mist-400">Not financial advice. No guarantees.</p>
+              </div>
+              <div className="rounded-xl border border-navy-700 p-4">
+                <h3 className="font-semibold">Deadlines</h3>
+                {brief.deadlines.length === 0 ? <p className="mt-2 text-sm text-mist-400">Nothing closing soon found.</p> : (
+                  <ul className="mt-2 space-y-2 text-sm">
+                    {brief.deadlines.map((d) => (
+                      <li key={d.label}><Link className="font-semibold text-teal-glow hover:underline" to={d.href}>{cleanInline(d.label)}</Link>
+                        <span className={d.days <= 7 ? 'font-bold text-amber-300' : 'text-mist-400'}> · {d.days} day(s) left</span></li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+            <h3 className="mt-4 font-semibold">Do today</h3>
+            <ol className="mt-2 space-y-1 text-sm">
+              {brief.checklist.map((c, i) => <li key={c}><span className="mr-2 font-bold text-teal-glow">{i + 1}.</span>{c}</li>)}
+            </ol>
+          </Card>
+        );
+      })()}
 
       <ErrorNote message={error ?? countError} />
 
