@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { suggestSearches, type BusinessLike, type SuggestedSearch } from '../lib/suggest';
 import { Button } from './ui';
@@ -17,9 +18,24 @@ export default function SuggestedSearches({
   busy?: boolean;
 }) {
   const suggestions = suggestSearches(business);
+  const [category, setCategory] = useState('Sales');
   if (suggestions.length === 0) return null;
-  const top = suggestions.slice(0, 6);
-  const rest = suggestions.slice(6);
+  const CATEGORIES: [string, string[], string][] = [
+    ['Sales', ['Customers'], 'People and companies who may buy now.'],
+    ['Companies', ['Partners','Partnerships','Launch'], 'Companies to sell to or partner with.'],
+    ['People', ['Users','Communities'], 'Individual people asking, researching or struggling.'],
+    ['Students & research', ['Student research','Campus','Universities & Schools','University boards','Scholarships'], 'Students, schools, universities and research chances.'],
+    ['Grants & money', ['Grants','Grant-givers','Embassy grants','Investors','Bids & Tenders'], 'Grants, investors, tenders and funding.'],
+    ['Competitors', ['Competitor reviews'], 'Unhappy competitor users who may switch.'],
+    ['More', ['Data market'], 'Other useful chances.'],
+  ];
+  const inCategory = (name: string) => {
+    const groups = CATEGORIES.find(c => c[0] === name)?.[1] ?? [];
+    return suggestions.filter(s => groups.includes(s.group));
+  };
+  const shown = inCategory(category);
+  const top = shown.slice(0, 6);
+  const rest = shown.slice(6);
 
   const card = (s: SuggestedSearch) => (
     <li key={s.goal} className="flex flex-col rounded-2xl border border-navy-700 bg-navy-900 p-4">
@@ -57,14 +73,26 @@ export default function SuggestedSearches({
 
   return (
     <section aria-label="Recommended searches">
-      <h2 className="text-xl font-bold">Recommended for you</h2>
+      <h2 className="text-xl font-bold">Recommended searches</h2>
       <p className="mt-1 text-sm text-mist-300">
-        From your business profile. Results include proof, link and date.
+        Pick a clean category. One tap runs the search. Results include proof, link and date.
       </p>
+      <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Recommended search categories">
+        {CATEGORIES.map(([name,,help]) => {
+          const count = inCategory(name).length;
+          return <button key={name} type="button" role="tab" aria-selected={category===name} title={help}
+            onClick={() => setCategory(name)}
+            className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${category===name?'border-teal-400 bg-teal-950 text-teal-glow':'border-navy-600 text-mist-200'}`}>
+            {name} ({count})
+          </button>;
+        })}
+      </div>
+      <p className="mt-2 text-sm text-mist-400">{CATEGORIES.find(c=>c[0]===category)?.[2]}</p>
+      {shown.length===0 ? <p className="mt-3 text-sm text-mist-300">No recommended search in this category yet. Try Sales or Companies.</p> : null}
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">{top.map(card)}</ul>
       {rest.length ? (
         <details className="mt-3 rounded-2xl border border-navy-700 bg-navy-900/60 px-4 py-2">
-          <summary>More recommended searches ({rest.length})</summary>
+          <summary>More in {category} ({rest.length})</summary>
           <ul className="grid gap-3 pb-3 sm:grid-cols-2">{rest.map(card)}</ul>
         </details>
       ) : null}
