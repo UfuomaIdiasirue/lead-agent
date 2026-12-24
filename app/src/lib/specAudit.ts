@@ -24,21 +24,21 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Opportunities',feature:'Grant Radar (amount, eligibility, deadline, fit, official link)',status:'done',note:'101 programmes, all-countries default, checked date shown'},
   {area:'Opportunities',feature:'Investor Radar + Accelerator Finder',status:'done',note:'62 curated entries, filters, track in workspace'},
   {area:'Opportunities',feature:'Opportunities calendar + reminders 30/14/7/1 days',status:'done',note:'Calendar + closing-soon + your choice of 30/14/7/1-day reminders in Setup and extras (in-app)'},
-  {area:'Opportunities',feature:'F6S, Grants.gov, EU portal, FundsforNGOs, Devex, VC4A, Crunchbase, OpenVC, Wellfound',status:'partial',note:'Grants.gov live connector; F6S/EU/FundsforNGOs/Devex/VC4A/Crunchbase/OpenVC/Wellfound official search routes for all 8 + portal paste-import, deadline reading and .ics calendar reminders in Setup and extras (no public API — never scraped)'},
+  {area:'Opportunities',feature:'F6S, Grants.gov, EU portal, FundsforNGOs, Devex, VC4A, Crunchbase, OpenVC, Wellfound',status:'partial',note:'Grants.gov live connector; F6S/EU/FundsforNGOs/Devex/VC4A/Crunchbase/OpenVC/Wellfound official search routes for all 8 + portal paste-import and Sales boost deadline plan with urgency order + .ics calendar in Setup and extras (no public API — never scraped)'},
   {area:'Opportunities',feature:'Upcoming/recurring grant windows, confirmed vs inferred separation',status:'done',note:'Cycle inference from past deadlines in Setup and extras, always labelled inferred vs confirmed'},
   // §5 demand
   {area:'Demand',feature:'Demand Finder: classifieds, forums, communities, buying intent',status:'done',note:'Modes + ads/newspaper/campus card; Gumtree/Jiji via web search'},
   {area:'Demand',feature:'Telegram Lead Finder with alerts',status:'setup',note:'Setup wizard + bot code ready in repo; authorised bot only, no private groups, channel paste-import works today'},
   // §6 SEO/SEM
   {area:'SEO/SEM',feature:'SEO prospecting + SEM/ad-library prospecting',status:'done',note:'Analyser + Meta/Google/TikTok ad-library angles'},
-  {area:'SEO/SEM',feature:'Search Console / Analytics / Semrush / Ahrefs / PageSpeed integrations',status:'partial',note:'PageSpeed live + CSV import with opportunity finder, CTR-gap finder, period compare and downloadable action plan; direct account connection still setup'},
+  {area:'SEO/SEM',feature:'Search Console / Analytics / Semrush / Ahrefs / PageSpeed integrations',status:'partial',note:'PageSpeed live + CSV import with Sales boost striking-distance/CTR-gap/protect quick wins, period compare and downloadable action plan; direct account connection still setup'},
   // §7 predictions
   {area:'Predictions',feature:'Confidence-labelled predictions, revenue scenarios, assumptions',status:'done',note:'Predictions page: daily auto-refresh from public news signals saved to account, confidence + scenarios, no guarantees'},
   {area:'Predictions',feature:'Learning lead score from customer outcomes',status:'done',note:'Learns from your real feedback + replied/customer leads; you approve before learned score shows on Leads'},
   {area:'Predictions',feature:'Funding/market/competitor trend forecasts with evidence',status:'done',note:'Trend forecast from your monthly series with confidence label + signals/watch; scenarios, never guarantees'},
   // §8 website
   {area:'Website',feature:'AI Website Analyst: technical, SEO, conversion, competitor compare',status:'done',note:'Dated report, evidence, fixes, shareable report'},
-  {area:'Website',feature:'Continuous monitoring + change alerts',status:'partial',note:'Page snapshots, change alerts, monitoring inbox, re-check schedule, browser notifications, sitemap diff, webhook test alerts + daily auto-run; email/push still setup'},
+  {area:'Website',feature:'Continuous monitoring + change alerts',status:'partial',note:'Page snapshots, Sales boost snapshot diff with price-change detection, monitoring inbox, re-check schedule, browser notifications, sitemap diff, webhook test alerts + daily auto-run; email/push still setup'},
   // §9-10 workspaces
   {area:'Workspaces',feature:'Multi-business workspaces, separate data, roles/invites',status:'done',note:'Workspaces stay separate; test with a second email before inviting'},
   {area:'Workspaces',feature:'Master dashboard across workspaces',status:'done',note:'All-your-workspaces totals on the dashboard; data stays separate, summary only'},
@@ -50,7 +50,7 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Universal',feature:'Explainable multi-dimension scoring',status:'done',note:'7-dimension rubric with reasons'},
   {area:'Universal',feature:'Lookalike, switching, buyer keywords, geo demand, audience size, referral/community/demand-gap finders',status:'done',note:'On this page, plus recommended searches'},
   {area:'Universal',feature:'Customer retention predictor from usage data',status:'done',note:'Cohort retention, churn, expected stay and lifetime value from recorded cohorts in Setup and extras'},
-  {area:'Universal',feature:'Workspace-aware learning + anonymised-learning control',status:'partial',note:'Opt-in switch (off by default), aggregate-only preview, payload guard, consent receipt, one-tap withdraw, group-size safety checker, held back under 5 workspaces; shared pool not live yet'},
+  {area:'Universal',feature:'Workspace-aware learning + anonymised-learning control',status:'partial',note:'Opt-in switch (off by default), aggregate-only preview, payload guard, consent receipt, one-tap withdraw, Sales boost anonymised-learning safety check held back under 5 workspaces; shared pool not live yet'},
   // §23-26 BestieConnect
   {area:'BestieConnect',feature:'Team/task/project integration, secure linking, idempotent sync',status:'setup',note:'Lead Agent side live (/bestieconnect linking, consent, idempotent sync design) + setup wizard; BestieConnect tasks API + Phase 0 privacy fixes need approval'},
   // v2.3 AI search
@@ -58,7 +58,7 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'AI visibility',feature:'Repeatable AI-search query tracking over time',status:'done',note:'Spec audit visibility tracker (sampled, manual checks, CSV export)'},
   {area:'AI visibility',feature:'GitHub page check',status:'done',note:'Description, topics, homepage, licence, README and stars checked in Website check; repo monitoring over time not built'},
   {area:'AI visibility',feature:'Visibility action centre + dated PDF/CSV reporting',status:'done',note:'Analyser + shareable reports + tracker CSV'},
-  {area:'Platform',feature:'MCP connector for other AI agents + agency mode',status:'partial',note:'Agency mode live; connector tools run locally, copy-paste configs, live MCP server tester (tools/list); hosted deployment needs your server + key'},
+  {area:'Platform',feature:'MCP connector for other AI agents + agency mode',status:'partial',note:'Agency mode live; connector tools run locally, copy-paste configs, live MCP server tester + Sales boost readiness check; hosted deployment needs your server + key'},
   {area:'Platform',feature:'Billing / paid plans',status:'setup',note:'Pricing page honest early access + billing setup wizard with checkout-link checker; payment provider + prices user-set later'},
   {area:'Platform',feature:'Your own domain',status:'setup',note:'Domain setup wizard + live public DNS checker in Setup and extras; ready when you buy a domain'},
   {area:'Social',feature:'Social media calendar 1/2/6 months with UN/holiday awareness',status:'done',note:'Goal, platforms, daily idea/caption/picture brief, approve/copy, CSV/print; you post yourself'},
@@ -75,11 +75,11 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Growth',feature:'Proof, testimonial and case study collector',status:'done',note:'Permission required before publishing, never invented'},
   {area:'Growth',feature:'Daily top 10 hot leads',status:'done',note:'Explainable ranking in Sprint page'},
   {area:'Platform',feature:'Clean professional design on phone, tablet and desktop',status:'done',note:'One design system, tidy boxes/tick boxes/search boxes, same features everywhere'},
-  {area:'Sources',feature:'YouTube, Quora, Indie Hackers, Discord, OLX/Locanto classifieds',status:'partial',note:'Public search pack + generic RSS/Atom feed reader (YouTube/Indie Hackers/blogs) and video check; private/logged-in never scraped'},
+  {area:'Sources',feature:'YouTube, Quora, Indie Hackers, Discord, OLX/Locanto classifieds',status:'partial',note:'Sales boost public source pack (YouTube/Quora/Indie Hackers/Discord/OLX) + generic RSS/Atom feed reader and video check; private/logged-in never scraped'},
   {area:'Outreach',feature:'UTM link tracking for posts and partners',status:'done',note:'Tracked links built in Revenue/Free Ads; record sales against them yourself'},
-  {area:'Predictions',feature:'Rival Watch, News Impact, Trend Spotting',status:'partial',note:'Rival snapshots, sitemap diff, mention-spike calculator, monitoring inbox, webhook alerts, news + trending; email/push still setup'},
+  {area:'Predictions',feature:'Rival Watch, News Impact, Trend Spotting',status:'partial',note:'Rival snapshots + Sales boost change score, sitemap diff, mention-spike calculator, monitoring inbox, webhook alerts, news + trending + Predictions area outlook/brief; email/push still setup'},
   {area:'AI visibility',feature:'Search provider layer with fallback',status:'done',note:'Exa live with free-source fallback + per-workspace monthly search budget you set, enforced on runs'},
-  {area:'Safeguards',feature:'Delete your data + activity record',status:'partial',note:'Export all workspace data, delete workspace leads/searches, clear browser workspace data, activity record CSV, export manifest checksum, deletion verification checklist; full account deletion needs support confirmation'},
+  {area:'Safeguards',feature:'Delete your data + activity record',status:'partial',note:'Export all workspace data, delete workspace leads/searches, clear browser workspace data, activity record CSV, export manifest checksum, Sales boost deletion plan; full account deletion needs support confirmation'},
 
   {area:'Demand',feature:'Job application portals directory + fresh career-page search',status:'done',note:'/jobs: 22 portals, Nigeria/worldwide labels, fresh site: search pack, small-company preference, applications tracker, scam checker; no auto-apply'},
   {area:'Demand',feature:'Data annotation / AI-training sites access directory',status:'done',note:'/jobs: 23 sites checked 23 Dec 2026 incl new/growing (OpenTrain, Welo, Handshake AI) and watch list; advertised pay, payout, entry, Nigeria fit; Remotasks closed in Nigeria labelled'},

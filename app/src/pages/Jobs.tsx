@@ -10,6 +10,7 @@ import {
 } from '../lib/jobsPortals';
 
 import { useSyncedState } from '../lib/useSyncedState';
+import { jobMatch } from '../lib/salesBoost';
 import { extractResumeText, makeResumeVersion, upsertResumeVersion, type ResumeVersion } from '../lib/resumeParse';
 const linkBtn = 'inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950';
 const ghostBtn = 'inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold';
@@ -32,6 +33,7 @@ export default function JobsPage() {
   const matches = useMemo(() => boardMatches(role, profile.skills), [role, profile.skills]);
   const annMatches = useMemo(() => annotationMatches(profile.skills).slice(0, 8), [profile.skills]);
   const pack = useMemo(() => applicationPack(profile, role, company, jobText), [profile, role, company, jobText]);
+  const match = useMemo(() => jobMatch(profile, jobText), [profile, jobText]);
   function downloadText(name: string, text: string) { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'})); a.download=name; a.click(); }
   async function uploadResume(file: File | undefined) {
     if (!file) return;
@@ -132,6 +134,7 @@ export default function JobsPage() {
           <Field label="Role"><input value={role} onChange={e => setRole(e.target.value)} /></Field>
         </div>
         <div className="mt-4"><Field label="Paste job post"><textarea rows={5} value={jobText} onChange={e => setJobText(e.target.value)} placeholder="Paste the job description…" /></Field></div>
+        {jobText.trim() ? <div className="mt-4 rounded-xl border border-teal-500/40 bg-teal-500/10 p-4 text-sm"><p><strong>Match: {match.score}%</strong> — {match.verdict}</p>{match.have.length ? <p className="mt-1">You have: {match.have.join(', ')}</p> : null}{match.missing.length ? <p className="mt-1 text-amber-200">Job asks, resume does not show: {match.missing.join(', ')} — add only if true.</p> : null}</div> : null}
         <pre className="mt-4 whitespace-pre-wrap rounded-xl bg-navy-800 p-4 text-sm">{pack.cover}</pre>
         <div className="mt-3 space-y-2 text-sm">{pack.answers.map(([q,a]) => <p key={q}><strong>{q}</strong> {a}</p>)}</div>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-mist-300">{pack.checklist.map(c => <li key={c}>{c}</li>)}</ul>

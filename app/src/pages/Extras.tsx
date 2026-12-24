@@ -11,6 +11,7 @@ import { dailyDigest, staleWarning } from '../lib/freshness';
 import PartialsPanel from '../components/PartialsPanel';
 import DeepenPanel from '../components/DeepenPanel';
 import Partials2Panel from '../components/Partials2Panel';
+import SalesBoostPanel from '../components/SalesBoostPanel';
 import { parseDeadline } from '../lib/grants';
 import {
   REMINDER_CHOICES, deadlineReminders, appStoreSearchUrl, appStoreReviewsUrl,
@@ -259,14 +260,20 @@ export default function ExtrasPage() {
         </div>
       </Card>
 
-      <PartialsPanel />
+      <SalesBoostPanel />
 
-      <DeepenPanel />
+      <details className="rounded-2xl border border-navy-700 p-4">
+        <summary className="min-h-11 cursor-pointer font-semibold">More deep tools (open when you need them)</summary>
+        <div className="mt-4 space-y-6">
+          <PartialsPanel />
+          <DeepenPanel />
+          <Partials2Panel />
+        </div>
+      </details>
 
-      <Partials2Panel />
-
-      <Card>
-        <h2 className="font-semibold">What needs setup — exact steps</h2>
+      <details className="rounded-2xl border border-navy-700 p-4">
+        <summary className="min-h-11 cursor-pointer font-semibold">What needs setup — exact steps (parked until you resume setup)</summary>
+        <div className="mt-4">
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {READINESS.map((r) => (
             <div key={r.id} className="rounded-xl border border-navy-700 p-4">
@@ -276,7 +283,8 @@ export default function ExtrasPage() {
             </div>
           ))}
         </div>
-      </Card>
+        </div>
+      </details>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { cleanInline } from '../lib/markdown';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { predictionQueries, predictionNewsQueries, classifySignal, confidence, scenarios, salesActions, mergeSignals, dailyRefreshDue, signalFromNews, DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
 import { useSyncedState } from '../lib/useSyncedState';
+import { areaOutlook, predictionBrief } from '../lib/salesBoost';
 
 
 export default function PredictionsPage(){
@@ -90,10 +91,11 @@ export default function PredictionsPage(){
 
   <Card><h2 className="font-semibold">3. Outlook</h2>
    <p className="mt-2 text-sm"><strong>Confidence: {conf.label} ({conf.score}/100).</strong> {conf.note}</p>
+   {signals.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{areaOutlook(signals).map(o=><div key={o.area} className="rounded-xl bg-navy-800 p-4"><p className="font-semibold">{o.area} — {o.direction}</p><p className="mt-1 text-sm text-mist-300">Strength {o.strength}/100 · {o.count} signal(s). {o.note}</p></div>)}</div> : null}
    <div className="mt-4 grid gap-3 md:grid-cols-3">{scenarios(effective,signals).map(s=><div key={s.name} className="rounded-xl border border-navy-700 p-4"><p className="font-semibold">{s.name}</p><p className="mt-1 text-sm text-mist-300">{s.body}</p></div>)}</div>
    <h3 className="mt-5 font-semibold">Sales actions from this</h3>
    <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">{salesActions(signals).map(a=><li key={a}>{a}</li>)}</ol>
-   <div className="mt-4 flex flex-wrap gap-2"><Link className="inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to="/leads">Work hot leads</Link><Link className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold" to="/news">Check news</Link></div>
+   <div className="mt-4 flex flex-wrap gap-2"><Link className="inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to="/leads">Work hot leads</Link><Link className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold" to="/news">Check news</Link><Button variant="ghost" onClick={()=>navigator.clipboard?.writeText(predictionBrief(effective,signals,conf.label,conf.score))}>Copy prediction brief</Button><Button variant="ghost" onClick={()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([predictionBrief(effective,signals,conf.label,conf.score)],{type:'text/plain'}));a.download='prediction-brief.txt';a.click()}}>Download brief</Button></div>
   </Card>
  </div>
 }

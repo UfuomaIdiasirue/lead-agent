@@ -130,12 +130,13 @@ export default function DashboardPage() {
       <header>
         <h1>{cleanInline(current.name)}</h1>
         <p className="mt-1 text-sm text-mist-300">What would you like to do today?</p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
             ['/searches','Find customers','Search sales, companies, people, competitors and news'],
             ['/leads','Work your leads','Hot leads first, approach plan, delete what you do not want'],
             ['/jobs','Job Finder','Resume, job boards, data annotation, approve applications'],
-            ['/sell','Sell + pitch deck','Build your pitch deck, quotes and offers'],
+            ['/sell','Sell + pitch deck','Pitch strength, WhatsApp/email pitch, quotes'],
+            ['/predictions','Predictions','Markets, inflation, takeovers, sales — daily'],
           ].map(([to,title,body],i)=>(
             <Link key={to} to={to} className={`rounded-2xl border p-5 transition hover:border-teal-glow ${i===0?'border-teal-500/50 bg-teal-500/10':'border-navy-700 bg-navy-900/80'}`}>
               <p className="text-lg font-bold">{title}</p><p className="mt-1 text-sm text-mist-300">{body}</p>
