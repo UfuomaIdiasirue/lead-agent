@@ -18,7 +18,7 @@ import {
 } from '../lib/serverDiscovery';
 import { cleanInline } from '../lib/markdown';
 import { parseBudget, budgetCheck, recordSearchUse } from '../lib/partials';
-import { parseRunParams, groupForMode, emptyRunMessage, type SearchGroup } from '../lib/searchRun';
+import { parseRunParams, autoRunKey, groupForMode, emptyRunMessage, type RunParams, type SearchGroup } from '../lib/searchRun';
 import { AD_AND_NEWS_SOURCES, ANGLE_GUARDRAILS, REVIEW_PLATFORMS, adNewsQueries, angleQueries, reviewQueries, type AngleKind } from '../lib/discoveryAngles';
 
 export default function SearchesPage() {
@@ -27,7 +27,8 @@ export default function SearchesPage() {
   const [searches, setSearches] = useState<Search[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const runParams = useMemo(() => parseRunParams(params), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const paramsString = params.toString();
+  const runParams = useMemo(() => parseRunParams(new URLSearchParams(paramsString)), [paramsString]);
   const [goal, setGoal] = useState(runParams.goal);
   const [mode, setMode] = useState<SearchMode>(runParams.mode as SearchMode);
   const [geography, setGeography] = useState(params.get('geo') ?? '');
@@ -89,7 +90,7 @@ export default function SearchesPage() {
   useEffect(() => { void load(); }, [load]);
   if (!current) return null;
 
-  async function execute(search: Search, runPlan: SearchPlan) {
+  async function execute(search: Search, runPlan: SearchPlan, engineOverride?: 'browser' | 'server') {
     if (!current) return;
     const budgetKey = `lead-agent:search-budget:${current.id}`;
     const budget = parseBudget(localStorage.getItem(budgetKey), new Date().toISOString());
@@ -102,7 +103,7 @@ export default function SearchesPage() {
     setSummary(null);
     setProgress(['Starting…']);
     try {
-      if (engine === 'server') {
+      if ((engineOverride ?? engine) === 'server') {
         try {
           setProgress((prev) => [...prev, 'Looking across the wider web…']);
           const result = await runServerDiscovery({
@@ -136,14 +137,20 @@ export default function SearchesPage() {
     }
   }
 
-  async function persist(run: boolean) {
+  async function persist(run: boolean, override?: RunParams) {
+    const effGoal = override?.goal ?? goal;
+    const effMode = (override?.mode ?? mode) as SearchMode;
+    const effPlan = override
+      ? (() => { const bp = planQueries({ goal: effGoal, mode: effMode, geography: params.get('geo') ?? '', businessKeywords: business?.keywords ?? [], sources: selectedSources, recency });
+          bp.queries = [effGoal.trim()].filter(Boolean); bp.saved = {}; return bp; })()
+      : plan;
     if (!current) { setError('No workspace selected yet — pick a workspace, then run again.'); return; }
-    if (!plan || plan.queries.length === 0) {
+    if (!effPlan || effPlan.queries.length === 0) {
       setError('Add a topic word, then run again.');
       setProgress([]);
       return;
     }
-    if (selectedSources.length === 0 && engine !== 'server') {
+    if (selectedSources.length === 0 && (override?.engine ?? engine) !== 'server') {
       setError('Tick at least one source in Advanced options.');
       return;
     }
@@ -153,11 +160,11 @@ export default function SearchesPage() {
     const payload = {
       workspace_id: current.id,
       business_id: business?.id ?? null,
-      goal_text: goal.trim(),
-      mode: DB_MODE[mode],
+      goal_text: effGoal.trim(),
+      mode: DB_MODE[effMode] ?? 'users',
       is_saved: true,
       schedule: schedule === 'off' ? null : schedule,
-      plan: plan as unknown as Record<string, unknown>,
+      plan: effPlan as unknown as Record<string, unknown>,
     };
     const db = requireSupabase();
     const { data, error: saveErr } = editingId
@@ -186,7 +193,7 @@ export default function SearchesPage() {
     setEditingId(null);
     setEditingPaused(false);
     if (run) {
-      await execute(saved, plan);
+      await execute(saved, effPlan, override?.engine);
       setNotice(`Done — “${cleanInline(searchName(saved))}” is saved below.`);
     } else {
       setProgress([]);
@@ -202,16 +209,40 @@ export default function SearchesPage() {
     await persist(true);
   }
 
-  // Deep link from Grants etc. (?autorun=1): run immediately, visibly.
-  const autoRan = useRef(false);
+  // Run-search links (?autorun=1) must run EVERY time — including
+  // same-page links (industry packs, world packs, directories, NGO card)
+  // where only the URL changes and this page never remounts. Keyed by
+  // mode+goal; a click during a run is queued, never silently dropped.
+  const lastAutoKey = useRef('');
+  const pendingAuto = useRef<RunParams | null>(null);
   useEffect(() => {
-    if (!runParams.autorun || autoRan.current || !current) return;
-    autoRan.current = true;
-    setNotice(`Running your ${runParams.group} search now — watch the progress below. Results land under ${runParams.group} on Leads.`);
+    if (!current) return;
+    const key = autoRunKey(new URLSearchParams(paramsString));
+    if (!key || key === lastAutoKey.current) return;
+    lastAutoKey.current = key;
+    const rp = runParams;
+    setGoal(rp.goal); setMode(rp.mode as SearchMode); setSearchGroup(rp.group);
+    setEngine(rp.engine); setEditedQueries(rp.goal); setEditingId(null);
+    setGeography(params.get('geo') ?? '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (runningId) {
+      pendingAuto.current = rp;
+      setNotice('One search is already running — this one is queued and will start right after it.');
+      return;
+    }
+    setNotice(`Running your ${rp.group} search now — watch the progress below. Results land under ${rp.group} on Leads.`);
     setProgress(['Starting your search…']);
-    void persist(true);
+    void persist(true, rp);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current]);
+  }, [paramsString, current]);
+  useEffect(() => {
+    if (runningId || !pendingAuto.current || !current) return;
+    const rp = pendingAuto.current; pendingAuto.current = null;
+    setNotice(`Running your queued ${rp.group} search now.`);
+    setProgress(['Starting your search…']);
+    void persist(true, rp);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runningId, current]);
 
   function editSearch(search: Search) {
     const saved = search.plan as unknown as SearchPlan;

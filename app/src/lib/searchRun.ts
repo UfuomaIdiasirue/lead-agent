@@ -46,3 +46,12 @@ export function emptyRunMessage(group: SearchGroup, found: number): string {
     ? `Checked ${found} public pages but none matched closely enough to keep as grants. Try broader words, or open the Grants page for the checked list.`
     : `Checked ${found} public posts but none matched closely enough. Try sharper words: who + problem + place.`;
 }
+
+/** Identity of one autorun request. Same-page Run-search links (industry
+ * packs, directories, world packs, NGO card) only change the URL — the
+ * page does not remount — so the page must react to every new key, not
+ * just the first mount. */
+export function autoRunKey(params: URLSearchParams): string {
+  const r = parseRunParams(params);
+  return r.autorun ? `${r.mode}\n${r.goal}` : '';
+}

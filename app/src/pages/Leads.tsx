@@ -37,6 +37,8 @@ export default function LeadsPage() {
   const [query, setQuery] = useState('');
   const [params] = useSearchParams();
   const [category, setCategory] = useState<LeadCategory | 'all'>((params.get('category') as LeadCategory) || 'all');
+  const categoryParam = params.get('category');
+  useEffect(() => { if (categoryParam) setCategory(categoryParam as LeadCategory); }, [categoryParam]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [undoIds, setUndoIds] = useState<string[]>([]);
   const [searchNames, setSearchNames] = useState<Record<string, string>>({});

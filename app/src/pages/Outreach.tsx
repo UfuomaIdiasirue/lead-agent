@@ -39,6 +39,8 @@ export default function OutreachPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [leadId, setLeadId] = useState(params.get('lead') ?? '');
+  const leadParam = params.get('lead');
+  useEffect(() => { if (leadParam) setLeadId(leadParam); }, [leadParam]);
   const [businessId, setBusinessId] = useState('');
   const [tone, setTone] = useState<Tone>('friendly');
   const [channel, setChannel] = useState<DraftChannel>('email');

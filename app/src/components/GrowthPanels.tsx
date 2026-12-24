@@ -126,6 +126,7 @@ export function EvolvePanel({ input }: { input: EvolveInput }) {
 
 import { INDUSTRIES, NEXT_RANKED, industryPack } from '../lib/industries';
 export function IndustryPacksPanel() {
+  const [copiedPitch, setCopiedPitch] = useState('');
   const [name, setName] = useState(INDUSTRIES[0].name);
   const [topic, setTopic] = useState('');
   const pack = useMemo(() => industryPack(name, topic), [name, topic]);
@@ -169,7 +170,7 @@ export function IndustryPacksPanel() {
               <div key={t.title} className="rounded-xl bg-navy-800 p-4">
                 <p className="font-semibold">{t.title}</p>
                 <p className="mt-1 text-sm text-mist-200">{t.body}</p>
-                <Button className="mt-3" variant="ghost" onClick={() => void navigator.clipboard?.writeText(t.body)}>Copy</Button>
+                <Button className="mt-3" variant="ghost" onClick={() => { void navigator.clipboard?.writeText(t.body); setCopiedPitch(t.title); }}>{copiedPitch === t.title ? 'Copied ✓' : 'Copy'}</Button>
               </div>
             ))}
           </div>
