@@ -2,7 +2,7 @@ import RichText from '../components/RichText';
 import { formatDate, formatDateTime } from '../lib/format';
 import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import {
@@ -321,7 +321,24 @@ export default function AnalyserPage() {
         </div>
       </Card>
 
-      {report ? <ReportView report={report} heading="Your report" /> : (
+      {report ? <>
+        <Card className="border-teal-500/50">
+          <h2 className="text-xl font-bold">Priority: keywords, sales and marketing searches</h2>
+          <p className="mt-1 text-sm text-mist-300">Use these keywords to find buyers now. One tap runs the search.</p>
+          <div className="mt-3 flex flex-wrap gap-2">{report.keywords.length?report.keywords.map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm font-semibold text-teal-glow">{cleanInline(k)}</span>):<span className="text-sm">No clear keywords found. Add plain offer words to your homepage title and first heading.</span>}</div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {([
+              ['Sales — buyers now',`companies and people looking for ${report.keywords.slice(0,3).join(' ')||'our offer'} solutions`,'customers'],
+              ['Marketing — people researching',`people researching ${report.keywords.slice(0,3).join(' ')||'our offer'} asking recommendations`,'users'],
+              ['Companies to sell to',`companies that need ${report.keywords.slice(0,3).join(' ')||'our offer'}`,'partners'],
+              ['Students & research',`students researchers universities studying ${report.keywords.slice(0,3).join(' ')||'our topic'}`,'student_research'],
+              ['Grants & money',`grants funding ${report.keywords.slice(0,3).join(' ')||'our project'} projects`,'grants'],
+              ['Competitor switchers',`users unhappy switching alternatives ${report.keywords.slice(0,2).join(' ')||'competitors'}`,'competitor_reviews'],
+            ] as const).map(([label,goal,mode])=><div key={label} className="rounded-2xl border border-navy-700 p-4"><p className="font-bold">{label}</p><p className="mt-1 text-sm text-mist-300">{goal}</p><Link className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to={`/searches?goal=${encodeURIComponent(goal)}&mode=${mode}&autorun=1`}>Run this search</Link></div>)}
+          </div>
+        </Card>
+        <ReportView report={report} heading="Your report" />
+      </> : (
         <EmptyState title="No report yet" body="Paste your website address above and press Check my website." />
       )}
       {report && competitor ? (
