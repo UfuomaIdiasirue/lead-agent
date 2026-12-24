@@ -6,23 +6,22 @@ import { CreateWorkspaceForm } from './forms';
 import { Button, Card, Logo } from './ui';
 import { cleanInline } from '../lib/markdown';
 
-const NAV_GROUPS: { heading: string; items: { to: string; label: string; end: boolean }[] }[] = [
-  { heading: 'Start', items: [
-    { to: '/', label: 'Home', end: true },
-    { to: '/searches', label: 'Find people', end: false },
-    { to: '/leads', label: 'Leads', end: false },
-    { to: '/sprint', label: '7-Day Customer Sprint', end: false },
-    { to: '/copilot', label: 'Ask Lead Agent AI', end: false },
-  ]},
-  { heading: 'Money and opportunities', items: [
+const MAIN_NAV = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/searches', label: 'Find customers', end: false },
+  { to: '/leads', label: 'Leads', end: false },
+  { to: '/pipeline', label: 'Sales pipeline', end: false },
+  { to: '/jobs', label: 'Job Finder', end: false },
+  { to: '/sell', label: 'Sell + pitch deck', end: false },
+];
+const MORE_GROUPS: { heading: string; items: { to: string; label: string; end: boolean }[] }[] = [
+  { heading: 'Money', items: [
     { to: '/grants', label: 'Grants', end: false },
     { to: '/opportunities', label: 'Investors and more', end: false },
-    { to: '/pipeline', label: 'Sales pipeline', end: false },
     { to: '/revenue', label: 'Revenue', end: false },
-    { to: '/sell', label: 'Sell', end: false },
-    { to: '/credits', label: 'Free credits', end: false },
-    { to: '/jobs', label: 'Jobs and data annotation', end: false },
     { to: '/growth', label: 'Growth targets', end: false },
+    { to: '/credits', label: 'Free credits', end: false },
+    { to: '/sprint', label: '7-Day Customer Sprint', end: false },
   ]},
   { heading: 'Reach out', items: [
     { to: '/outreach', label: 'Messages to approve', end: false },
@@ -30,17 +29,21 @@ const NAV_GROUPS: { heading: string; items: { to: string; label: string; end: bo
     { to: '/news', label: 'News', end: false },
     { to: '/trending', label: 'Trending', end: false },
     { to: '/tools', label: 'Tools', end: false },
+  ]},
+  { heading: 'Improve and setup', items: [
+    { to: '/analyser', label: 'Website check', end: false },
+    { to: '/spec', label: 'Feature ideas', end: false },
+    { to: '/copilot', label: 'Ask Lead Agent AI', end: false },
     { to: '/integrations', label: 'Connected accounts', end: false },
     { to: '/bestieconnect', label: 'BestieConnect', end: false },
-  ]},
-  { heading: 'Improve', items: [
-    { to: '/analyser', label: 'Website check', end: false },
     { to: '/pricing', label: 'Pricing', end: false },
-    { to: '/spec', label: 'Feature ideas', end: false },
     { to: '/extras', label: 'Setup and extras', end: false },
     { to: '/settings', label: 'Settings', end: false },
   ]},
 ];
+function NavItem({item}:{item:{to:string;label:string;end:boolean}}) {
+  return <NavLink to={item.to} end={item.end} className={({isActive})=>`flex min-h-11 items-center rounded-xl px-3 py-2 text-[15px] font-medium transition ${isActive?'bg-teal-500/12 font-semibold text-teal-glow shadow-[inset_3px_0_0_#2dd4bf]':'text-mist-300 hover:bg-navy-800/70 hover:text-mist-100'}`}>{item.label}</NavLink>;
+}
 
 export default function AppShell() {
   const { user, signOut } = useAuth();
@@ -107,23 +110,18 @@ export default function AppShell() {
           ) : null}
         </div>
 
-        <nav className="flex flex-col gap-4 px-3 pb-4" aria-label="Main">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.heading}>
-              <p className="px-3.5 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-[0.16em] text-mist-400/80">{group.heading}</p>
-              <div className="flex flex-col gap-0.5">
-              {group.items.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end}
-                  className={({ isActive }) =>
-                    `flex min-h-11 items-center rounded-xl px-3 py-2 text-[15px] font-medium transition ${
-                      isActive ? 'bg-teal-500/12 font-semibold text-teal-glow shadow-[inset_3px_0_0_#2dd4bf]' : 'text-mist-300 hover:bg-navy-800/70 hover:text-mist-100'
-                    }`}>
-                  {cleanInline(String(item.label ?? ''))}
-                </NavLink>
-              ))}
+        <nav className="flex flex-col gap-1 px-3 pb-4" aria-label="Main">
+          <p className="px-3.5 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-[0.16em] text-mist-400/80">Main</p>
+          {MAIN_NAV.map(item => <NavItem key={item.to} item={item} />)}
+          <details className="mt-3 rounded-xl border border-navy-700/60 px-1 py-1" open={MORE_GROUPS.some(g=>g.items.some(i=>pathname.startsWith(i.to)))}>
+            <summary className="cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-mist-200">More tools</summary>
+            {MORE_GROUPS.map(group => (
+              <div key={group.heading} className="mt-2">
+                <p className="px-3.5 pb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-mist-400/80">{group.heading}</p>
+                {group.items.map(item => <NavItem key={item.to} item={item} />)}
               </div>
-            </div>
-          ))}
+            ))}
+          </details>
         </nav>
 
         <div className="mt-auto px-4 py-4">
