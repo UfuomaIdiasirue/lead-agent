@@ -10,9 +10,9 @@ test('parse bare, CSV, header, dedupe, invalid', () => {
   assert.equal(p.contacts[0].name, 'Ada'); assert.equal(p.contacts[0].company, 'Acme');
   assert.equal(p.duplicates, 1); assert.deepEqual(p.invalid, ['not-an-email']);
 });
-test('30 emails parse', () => {
-  const raw = Array.from({ length: 30 }, (_, i) => `user${i}@example${i}.com`).join('\n');
-  assert.equal(parseEmailList(raw).contacts.length, 30);
+test('5000 emails parse, overflow reported', () => {
+  const raw = Array.from({ length: 5005 }, (_, i) => `user${i}@example${i}.com`).join('\n');
+  const p = parseEmailList(raw); assert.equal(p.contacts.length, 5000); assert.equal(p.overflow, 5);
 });
 test('craft personal sales/season with opt-out', () => {
   const c = { name: 'Ada Lovelace', email: 'ada@acme.com', company: 'Acme', note: '' };

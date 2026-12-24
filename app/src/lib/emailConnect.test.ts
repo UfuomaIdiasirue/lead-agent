@@ -13,7 +13,7 @@ test('validation blocks bad email/host/port/cap, accepts good', () => {
   assert.ok(emailConnectProblem({ ...base, fromEmail: 'nope' }));
   assert.ok(emailConnectProblem({ ...base, host: 'not a host' }));
   assert.ok(emailConnectProblem({ ...base, port: 0 }));
-  assert.ok(emailConnectProblem({ ...base, dailyCap: '999' }));
+  assert.ok(emailConnectProblem({ ...base, dailyCap: '9999' }));
   assert.ok(emailConnectProblem({ ...base, password: '' }));
 });
 test('payload normalises and caps name', () => {

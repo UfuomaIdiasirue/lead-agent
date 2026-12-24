@@ -82,32 +82,33 @@ Deno.serve(async(req)=>{
   if(req.method==='OPTIONS')return new Response(null,{headers:CORS});
   const auth=req.headers.get('Authorization')??'';
   const anon=createClient(env('SUPABASE_URL'),env('SUPABASE_ANON_KEY'),{global:{headers:{Authorization:auth}}});
-  const {data:{user}}=await anon.auth.getUser();
-  if(!user)return json({error:'Sign in required'},401);
   const body=await req.json().catch(()=>({}));
+  const cronOk=Boolean(env('CRON_SECRET')&&req.headers.get('x-cron-secret')===env('CRON_SECRET'));
+  const {data:{user}}=await anon.auth.getUser();
+  if(!user&&!(cronOk&&body.action==='queue_cron'))return json({error:'Sign in required'},401);
   const db=createClient(env('SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'));
   const legacyOwner=Boolean(env('SMTP_USER')&&env('SMTP_PASS')&&user.email&&user.email.toLowerCase()===env('SMTP_USER').toLowerCase());
 
-  async function loadMailbox():Promise<Mailbox|null>{
-    const {data:row,error}=await db.from('email_connections').select('*').eq('user_id',user!.id).maybeSingle();
+  async function loadMailbox(uid=user?.id):Promise<Mailbox|null>{ if(!uid)return null;
+    const {data:row,error}=await db.from('email_connections').select('*').eq('user_id',uid).maybeSingle();
     if(!error&&row){
-      const {data:secret}=await db.rpc('email_secret_read',{p_user:user!.id});
+      const {data:secret}=await db.rpc('email_secret_read',{p_user:uid});
       if(secret)return{host:row.host,port:row.port,security:row.security,username:row.username,password:String(secret),fromEmail:row.from_email,fromName:row.from_name??'',dailyCap:row.daily_cap??null};
     }
-    if(legacyOwner)return{host:env('SMTP_HOST')||'mail.spacemail.com',port:Number(env('SMTP_PORT'))||465,security:'ssl',username:env('SMTP_USER'),password:env('SMTP_PASS'),fromEmail:env('SMTP_USER'),fromName:'',dailyCap:null,legacy:true};
+    if(uid===user?.id&&legacyOwner)return{host:env('SMTP_HOST')||'mail.spacemail.com',port:Number(env('SMTP_PORT'))||465,security:'ssl',username:env('SMTP_USER'),password:env('SMTP_PASS'),fromEmail:env('SMTP_USER'),fromName:'',dailyCap:null,legacy:true};
     return null;
   }
   const setupError='Email connect is not switched on yet (database step pending). You can still use “I send myself”.';
 
 
-  async function sendWithCap(mailbox:Mailbox,to:string,subject:string,text:string):Promise<string|null>{
+  async function sendWithCap(mailbox:Mailbox,to:string,subject:string,text:string,uid=user?.id):Promise<string|null>{
     if(!mailbox.legacy&&mailbox.dailyCap){
       const today=new Date().toISOString().slice(0,10);
-      const {data:row}=await db.from('email_connections').select('sent_today,sent_day').eq('user_id',user!.id).maybeSingle();
+      const {data:row}=await db.from('email_connections').select('sent_today,sent_day').eq('user_id',uid).maybeSingle();
       const sent=row&&row.sent_day===today?row.sent_today:0;
       if(sent>=mailbox.dailyCap)return `Daily cap reached (${mailbox.dailyCap}). Raise it in Connected accounts or send tomorrow.`;
       await smtpSend(mailbox,to,subject,text);
-      await db.from('email_connections').update({sent_today:sent+1,sent_day:today}).eq('user_id',user!.id);
+      await db.from('email_connections').update({sent_today:sent+1,sent_day:today}).eq('user_id',uid);
       return null;
     }
     await smtpSend(mailbox,to,subject,text);
@@ -166,6 +167,123 @@ Deno.serve(async(req)=>{
     return json({ok:true,sentTo:to,test:true,fromEmail:mailbox.fromEmail});
   }
 
+
+
+  const queueSetup='Email queue needs one database step (migration 0006) by the site owner.';
+  async function queueCounts(batchId:string){
+    const counts:Record<string,number>={queued:0,sending:0,sent:0,failed:0,skipped:0};
+    for(const st of Object.keys(counts)){
+      const {count}=await db.from('email_queue_items').select('id',{count:'exact',head:true}).eq('batch_id',batchId).eq('status',st);
+      counts[st]=count??0;
+    } return counts;
+  }
+  async function queueView(batch:any){
+    return {batchId:batch.id,status:batch.status,total:batch.total,nextRunAt:batch.next_run_at,counts:await queueCounts(batch.id)};
+  }
+  async function processBatch(batch:any,limit=5){
+    if(!['queued','sending','cap_wait'].includes(batch.status))return {...await queueView(batch),processed:0};
+    if(batch.status==='cap_wait'&&new Date(batch.next_run_at).getTime()>Date.now())
+      return {...await queueView(batch),processed:0,capWait:true,message:'Daily/provider cap reached. Remaining emails stay queued for tomorrow.'};
+    const mailbox=await loadMailbox(batch.user_id);
+    if(!mailbox){await db.from('email_queue_batches').update({status:'paused',updated_at:new Date().toISOString()}).eq('id',batch.id);
+      return {...await queueView({...batch,status:'paused'}),processed:0,message:'Connect your email first. Queue paused, nothing lost.'};}
+    if(mailbox.dailyCap==null)mailbox.dailyCap=200; // safe default; provider may allow less
+    await db.from('email_queue_batches').update({status:'sending',updated_at:new Date().toISOString()}).eq('id',batch.id);
+    const {data:dncRows}=await db.from('do_not_contact').select('value').eq('workspace_id',batch.workspace_id);
+    const dnc=new Set((dncRows??[]).map((r:any)=>String(r.value).trim().toLowerCase()));
+    let processed=0,capWait=false;
+    for(let n=0;n<limit;n++){
+      const {data:fresh}=await db.from('email_queue_batches').select('status').eq('id',batch.id).maybeSingle();
+      if(!fresh||['paused','stopped'].includes(fresh.status))break;
+      const {data:item}=await db.from('email_queue_items').select('*').eq('batch_id',batch.id).eq('status','queued').order('created_at').limit(1).maybeSingle();
+      if(!item)break;
+      const {data:claimed}=await db.from('email_queue_items').update({status:'sending',attempts:(item.attempts??0)+1}).eq('id',item.id).eq('status','queued').select('id').maybeSingle();
+      if(!claimed)continue;
+      processed++;
+      const domain=String(item.email).split('@')[1];
+      if(dnc.has(item.email)||dnc.has(domain)){
+        await db.from('email_queue_items').update({status:'skipped',error:'On do-not-contact list'}).eq('id',item.id); continue;
+      }
+      try{
+        const capError=await sendWithCap(mailbox,item.email,item.subject,item.body,batch.user_id);
+        if(capError){capWait=true;
+          await db.from('email_queue_items').update({status:'queued',error:capError}).eq('id',item.id); break;}
+        await db.from('email_queue_items').update({status:'sent',error:null,sent_at:new Date().toISOString()}).eq('id',item.id);
+      }catch(e){
+        const msg=String((e as Error)?.message??e).slice(0,200);
+        if(/rate|limit|quota|too many|421|450|451|452|550.*limit/i.test(msg)){capWait=true;
+          await db.from('email_queue_items').update({status:'queued',error:'Provider limit: '+msg}).eq('id',item.id); break;}
+        await db.from('email_queue_items').update({status:'failed',error:msg}).eq('id',item.id);
+      }
+      await new Promise((r)=>setTimeout(r,800));
+    }
+    const counts=await queueCounts(batch.id);
+    const tomorrow=new Date(); tomorrow.setUTCDate(tomorrow.getUTCDate()+1); tomorrow.setUTCHours(7,0,0,0);
+    const status=capWait?'cap_wait':(counts.queued===0&&counts.sending===0?'done':'sending');
+    const {data:updated}=await db.from('email_queue_batches').update({status,next_run_at:capWait?tomorrow.toISOString():new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',batch.id).select('*').single();
+    return {...await queueView(updated??{...batch,status}),processed,capWait,
+      message:capWait?'Daily/provider cap reached. Remaining emails stay queued and continue tomorrow.':undefined};
+  }
+  if(body.action==='queue_cron'){
+    if(!cronOk)return json({error:'Cron secret required'},401);
+    const {data:batches}=await db.from('email_queue_batches').select('*').in('status',['queued','sending','cap_wait']).lte('next_run_at',new Date().toISOString()).order('created_at').limit(5);
+    const results=[]; for(const b of batches??[])results.push(await processBatch(b,10));
+    return json({ok:true,results});
+  }
+  if(String(body.action??'').startsWith('queue_')){
+    if(!user)return json({error:'Sign in required'},401);
+    if(body.action==='queue_create'||body.action==='queue_append'){
+      if(body.approved!==true||body.consent!==true)return json({error:'Approve the messages and confirm these are your own contacts first.'},422);
+      const {data:member}=await db.from('workspace_members').select('role').eq('workspace_id',body.workspaceId).eq('user_id',user.id).maybeSingle();
+      if(!member||member.role==='viewer')return json({error:'Workspace write access required'},403);
+      const items=Array.isArray(body.items)?body.items:[];
+      if(!items.length||items.length>250)return json({error:'Send the list in chunks of up to 250.'},422);
+      let batch:any;
+      if(body.action==='queue_create'){
+        const total=Number(body.total);
+        if(!Number.isInteger(total)||total<1||total>5000)return json({error:'A queue can hold 1 to 5,000 emails.'},422);
+        const {data,error}=await db.from('email_queue_batches').insert({user_id:user.id,workspace_id:body.workspaceId,total,consent:true,approved:true,status:'queued'}).select('*').single();
+        if(error)return json({error:queueSetup},503); batch=data;
+      }else{
+        const {data,error}=await db.from('email_queue_batches').select('*').eq('id',body.batchId).eq('user_id',user.id).maybeSingle();
+        if(error||!data)return json({error:'Queue not found.'},404); batch=data;
+      }
+      const seen=new Set<string>(); const rows=[];
+      for(const it of items){
+        const email=String(it.email??'').trim().toLowerCase();
+        if(!EMAIL_RE.test(email)||seen.has(email))continue; seen.add(email);
+        const text=String(it.body??'').slice(0,8000);
+        if(!/opt.out|unsubscribe|reply stop|no thanks/i.test(text))return json({error:'Keep the opt-out line in every message.'},422);
+        rows.push({batch_id:batch.id,user_id:user.id,workspace_id:body.workspaceId,email,
+          name:String(it.name??'').slice(0,120),company:String(it.company??'').slice(0,160),
+          subject:String(it.subject??'Hello').slice(0,200),body:text});
+      }
+      const {error:insErr}=await db.from('email_queue_items').upsert(rows,{onConflict:'batch_id,email',ignoreDuplicates:true});
+      if(insErr)return json({error:queueSetup},503);
+      return json({ok:true,...await queueView(batch)});
+    }
+    const {data:batch,error:bErr}=body.batchId
+      ? await db.from('email_queue_batches').select('*').eq('id',body.batchId).eq('user_id',user.id).maybeSingle()
+      : await db.from('email_queue_batches').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
+    if(bErr)return json({error:queueSetup},503);
+    if(!batch)return json({ok:true,batchId:null,counts:{queued:0,sending:0,sent:0,failed:0,skipped:0}});
+    if(body.action==='queue_status')return json({ok:true,...await queueView(batch)});
+    if(body.action==='queue_process')return json({ok:true,...await processBatch(batch,5)});
+    if(body.action==='queue_control'){
+      const ctl=String(body.control??'');
+      if(ctl==='retry_failed'){
+        await db.from('email_queue_items').update({status:'queued',error:null}).eq('batch_id',batch.id).eq('status','failed');
+        await db.from('email_queue_batches').update({status:'queued',next_run_at:new Date().toISOString()}).eq('id',batch.id);
+      }else if(['pause','resume','stop'].includes(ctl)){
+        const status=ctl==='pause'?'paused':ctl==='stop'?'stopped':'queued';
+        if(ctl==='resume')await db.from('email_queue_items').update({status:'queued'}).eq('batch_id',batch.id).eq('status','sending');
+        await db.from('email_queue_batches').update({status,next_run_at:new Date().toISOString()}).eq('id',batch.id);
+      }else return json({error:'Unknown queue control.'},422);
+      const {data:updated}=await db.from('email_queue_batches').select('*').eq('id',batch.id).single();
+      return json({ok:true,...await queueView(updated)});
+    }
+    return json({error:'Unknown queue action.'},400);
+  }
 
   if(body.action==='send_list_one'){
     // User's own imported list: one recipient per call, consent + approval

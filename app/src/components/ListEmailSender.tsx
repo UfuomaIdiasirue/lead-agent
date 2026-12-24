@@ -1,18 +1,18 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from './ui';
 import { requireSupabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
 import {
-  LIST_KINDS, parseEmailList, craftListEmail, listSendProblem, seasonGreeting,
+  LIST_KINDS, LIST_MAX, QUEUE_CHUNK, parseEmailList, craftListEmail, listSendProblem, seasonGreeting,
   type ListContact, type ListMessageKind,
 } from '../lib/listEmail';
 
 type RowStatus = 'waiting' | 'sending' | 'sent' | 'failed' | 'skipped';
 interface Row { contact: ListContact; subject: string; body: string; status: RowStatus; error?: string }
 
-/** Paste/import your own list (e.g. 30 emails), personal message each,
- * preview + approve, then send one by one from your connected mailbox. */
+/** Paste/import up to 5,000 own contacts. Preview, approve once, then a
+ * persistent queue sends individual personal messages one by one. */
 export default function ListEmailSender({ workspaceId, businessName, senderName, doNotContact }: {
   workspaceId: string | null;
   businessName?: string | null;
@@ -28,11 +28,56 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
   const [approved, setApproved] = useState(false);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const stopRef = useRef(false);
+  const [batchId, setBatchId] = useState<string | null>(() => localStorage.getItem('lead-email-queue'));
+  const [queue, setQueue] = useState<any>(null);
+  const processingRef = useRef(false);
   const parsed = useMemo(() => parseEmailList(raw), [raw]);
   const dnc = useMemo(() => new Set(doNotContact.map((v) => v.trim().toLowerCase())), [doNotContact]);
   const blocked = (email: string) => dnc.has(email) || dnc.has(email.split('@')[1] ?? '');
 
+  async function invokeQueue(body: Record<string, unknown>) {
+    const { data, error } = await requireSupabase().functions.invoke('send-email', { body });
+    if (error) {
+      const ctx = (error as { context?: Response }).context;
+      const detail = ctx ? await ctx.clone().json().catch(() => null) : null;
+      throw new Error(detail?.error ?? error.message);
+    }
+    if (data?.error) throw new Error(String(data.error));
+    return data;
+  }
+  async function refreshQueue(id = batchId) {
+    if (!id) return null;
+    const data = await invokeQueue({ action: 'queue_status', batchId: id });
+    setQueue(data); return data;
+  }
+  async function processQueue(id = batchId) {
+    if (!id || processingRef.current) return;
+    processingRef.current = true; setSending(true);
+    try {
+      for (;;) {
+        const data = await invokeQueue({ action: 'queue_process', batchId: id });
+        setQueue(data);
+        const c = data.counts ?? {};
+        setMessage(data.message ?? `Queue: ${c.sent ?? 0} sent · ${c.queued ?? 0} waiting · ${c.failed ?? 0} failed · ${c.skipped ?? 0} skipped.`);
+        if (data.capWait || !['queued', 'sending'].includes(data.status) || !(c.queued > 0)) break;
+      }
+    } catch (e) { setMessage(errorMessage(e, 'Queue paused. Nothing was lost — resume when ready.')); }
+    processingRef.current = false; setSending(false);
+  }
+  useEffect(() => { if (batchId) void refreshQueue().then((d) => {
+    if (d && ['queued', 'sending'].includes(d.status)) void processQueue(d.batchId);
+  }).catch(() => {}); }, []); // resume approved queue on return
+  async function queueControl(control: string) {
+    if (!batchId) return;
+    try {
+      const data = await invokeQueue({ action: 'queue_control', batchId, control });
+      setQueue(data);
+      setMessage(control === 'pause' ? 'Queue paused. Remaining emails are saved.'
+        : control === 'stop' ? 'Queue stopped. Remaining emails will not send.'
+        : 'Queue resumed.');
+      if (control === 'resume' || control === 'retry_failed') void processQueue(batchId);
+    } catch (e) { setMessage(errorMessage(e, 'Queue control failed.')); }
+  }
   function buildPreview() {
     const problem = listSendProblem({ count: parsed.contacts.length, consent, approved: true, offer, kind });
     if (problem) { setMessage(problem); return; }
@@ -45,54 +90,34 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
     setMessage('Preview ready. Open any message to check it, then tick approve and send.');
   }
 
-  async function sendAll(onlyFailed = false) {
+  async function queueAll() {
     const problem = listSendProblem({ count: rows.length, consent, approved, offer, kind });
     if (problem) { setMessage(problem); return; }
     if (!workspaceId) { setMessage('Open a workspace first.'); return; }
-    setSending(true); stopRef.current = false;
-    let sent = 0; let failed = 0;
-    for (let i = 0; i < rows.length; i += 1) {
-      if (stopRef.current) { setMessage(`Stopped. ${sent} sent, ${failed} failed. The rest were not sent.`); break; }
-      const row = rows[i];
-      if (row.status === 'skipped' || row.status === 'sent') continue;
-      if (onlyFailed && row.status !== 'failed') continue;
-      setRows((prev) => prev.map((r, j) => (j === i ? { ...r, status: 'sending', error: undefined } : r)));
-      try {
-        const { data, error } = await requireSupabase().functions.invoke('send-email', {
-          body: { action: 'send_list_one', workspaceId, to: row.contact.email, subject: row.subject, body: row.body, approved: true, consent: true },
-        });
-        if (error) {
-          const ctx = (error as { context?: Response }).context;
-          const detail = ctx ? await ctx.clone().json().catch(() => null) : null;
-          throw new Error(detail?.error ?? error.message);
-        }
-        if (data?.error) throw new Error(String(data.error));
-        sent += 1;
-        setRows((prev) => prev.map((r, j) => (j === i ? { ...r, status: 'sent' } : r)));
-      } catch (e) {
-        failed += 1;
-        const text = errorMessage(e, 'Send failed.');
-        setRows((prev) => prev.map((r, j) => (j === i ? { ...r, status: 'failed', error: text } : r)));
-        if (/daily cap|connect your email/i.test(text)) { setMessage(text); break; }
+    setSending(true);
+    try {
+      const items = rows.map((r) => ({ email: r.contact.email, name: r.contact.name, company: r.contact.company, subject: r.subject, body: r.body }));
+      let data = await invokeQueue({ action: 'queue_create', workspaceId, total: items.length, consent: true, approved: true, items: items.slice(0, QUEUE_CHUNK) });
+      const id = data.batchId; setBatchId(id); localStorage.setItem('lead-email-queue', id); setQueue(data);
+      for (let i = QUEUE_CHUNK; i < items.length; i += QUEUE_CHUNK) {
+        data = await invokeQueue({ action: 'queue_append', workspaceId, batchId: id, consent: true, approved: true, items: items.slice(i, i + QUEUE_CHUNK) });
+        setQueue(data); setMessage(`Queueing… ${Math.min(i + QUEUE_CHUNK, items.length)} of ${items.length} saved.`);
       }
-      setMessage(`Sending one by one… ${sent} sent, ${failed} failed, ${rows.length - i - 1} to go.`);
-      await new Promise((r) => setTimeout(r, 1200)); // gentle pace, no blast
-    }
-    setSending(false);
-    if (!stopRef.current) setMessage(`Done: ${sent} sent, ${failed} failed. Failed ones can be retried below.`);
+      setMessage(`${items.length} individual emails queued. Sending one by one automatically.`);
+      setSending(false);
+      void processQueue(id);
+    } catch (e) { setSending(false); setMessage(errorMessage(e, 'Could not queue emails.')); }
   }
 
-  const sentCount = rows.filter((r) => r.status === 'sent').length;
-  const failedCount = rows.filter((r) => r.status === 'failed').length;
 
   return (
     <Card>
       <h2 className="font-semibold">Send to your own list</h2>
       <p className="mt-1 text-sm text-mist-300">
-        Paste emails (for example 30) or import a file. Each person gets their own personal message.
-        Preview, approve, then Lead Agent sends one by one from your{' '}
+        Paste or import up to 5,000 emails. Each person gets their own personal message.
+        Preview, approve once, then Lead Agent queues and sends one by one automatically from your{' '}
         <Link className="text-teal-glow hover:underline" to="/integrations">connected email</Link>.
-        Only your own contacts who gave permission — no bought or guessed lists.
+        Only your own contacts who gave permission — no bought or guessed lists. If your daily/provider limit is reached, the rest stay queued for the next days.
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Message type">
@@ -122,6 +147,7 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
           {parsed.contacts.length} valid email{parsed.contacts.length === 1 ? '' : 's'}
           {parsed.duplicates ? ` · ${parsed.duplicates} duplicate${parsed.duplicates === 1 ? '' : 's'} removed` : ''}
           {parsed.invalid.length ? ` · ${parsed.invalid.length} line${parsed.invalid.length === 1 ? '' : 's'} could not be read` : ''}
+          {parsed.overflow ? ` · ${parsed.overflow} over the ${LIST_MAX.toLocaleString()} limit were left out` : ''}
         </p>
       ) : null}
       <label className="check-row mt-3">
@@ -132,8 +158,8 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
 
       {rows.length ? (
         <div className="mt-4 space-y-2">
-          <p className="text-sm font-semibold">{rows.length} messages · {sentCount} sent{failedCount ? ` · ${failedCount} failed` : ''}</p>
-          {rows.map((row, i) => (
+          <p className="text-sm font-semibold">{rows.length.toLocaleString()} individual messages{rows.length > 25 ? ' · showing first 25 to preview' : ''}</p>
+          {rows.slice(0, 25).map((row, i) => (
             <details key={row.contact.email} className="rounded-xl border border-navy-700 bg-navy-900/60 px-3 py-2">
               <summary className="cursor-pointer text-sm">
                 {row.contact.name ? `${row.contact.name} · ` : ''}{row.contact.email}
@@ -149,13 +175,26 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
             I approve these exact messages, sent one by one from my mailbox
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={sending || !approved} onClick={() => void sendAll(false)}>
-              {sending ? 'Sending…' : `Send ${rows.filter((r) => r.status === 'waiting' || r.status === 'failed').length} one by one`}
+            <Button disabled={sending || !approved} onClick={() => void queueAll()}>
+              {sending ? 'Working…' : `Queue ${rows.length.toLocaleString()} and send automatically`}
             </Button>
-            {failedCount && !sending ? (
-              <Button variant="ghost" disabled={!approved} onClick={() => void sendAll(true)}>Retry failed ({failedCount})</Button>
-            ) : null}
-            {sending ? <Button variant="ghost" onClick={() => { stopRef.current = true; }}>Stop sending</Button> : null}
+          </div>
+        </div>
+      ) : null}
+{queue?.batchId ? (
+        <div className="mt-4 rounded-xl border border-navy-700 bg-navy-900/60 px-3 py-3">
+          <p className="text-sm font-semibold">Email queue · {queue.status}</p>
+          <p className="mt-1 text-sm text-mist-300">
+            {(queue.counts?.sent ?? 0).toLocaleString()} sent · {(queue.counts?.queued ?? 0).toLocaleString()} waiting ·{' '}
+            {(queue.counts?.failed ?? 0).toLocaleString()} failed · {(queue.counts?.skipped ?? 0).toLocaleString()} skipped
+            {queue.status === 'cap_wait' ? ' · daily/provider limit reached, remaining continue tomorrow' : ''}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {['queued', 'sending'].includes(queue.status) ? <Button variant="ghost" onClick={() => void queueControl('pause')}>Pause</Button> : null}
+            {['paused', 'cap_wait'].includes(queue.status) ? <Button variant="ghost" onClick={() => void queueControl('resume')}>Resume now</Button> : null}
+            {(queue.counts?.failed ?? 0) > 0 ? <Button variant="ghost" onClick={() => void queueControl('retry_failed')}>Retry failed</Button> : null}
+            {!['done', 'stopped'].includes(queue.status) ? <Button variant="ghost" onClick={() => void queueControl('stop')}>Stop queue</Button> : null}
+            <Button variant="ghost" onClick={() => void refreshQueue()}>Refresh progress</Button>
           </div>
         </div>
       ) : null}

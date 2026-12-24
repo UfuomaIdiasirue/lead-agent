@@ -33,7 +33,7 @@ export function emailConnectProblem(i: EmailConnectInput): string | null {
   if (!Number.isInteger(i.port) || i.port < 1 || i.port > 65535) return 'Port should be 465 (SSL) or 587 (STARTTLS) for most providers.';
   if (i.dailyCap.trim()) {
     const cap = Number(i.dailyCap);
-    if (!Number.isInteger(cap) || cap < 1 || cap > 200) return 'Daily cap should be a whole number from 1 to 200, or blank.';
+    if (!Number.isInteger(cap) || cap < 1 || cap > 5000) return 'Daily cap should be a whole number from 1 to 5000, or blank.';
   }
   return null;
 }

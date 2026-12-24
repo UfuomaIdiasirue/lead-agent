@@ -5,8 +5,9 @@
 import { EMAIL_RE } from './emailConnect';
 
 export interface ListContact { name: string; email: string; company: string; note: string }
-export interface ParsedList { contacts: ListContact[]; invalid: string[]; duplicates: number }
-export const LIST_MAX = 200;
+export interface ParsedList { contacts: ListContact[]; invalid: string[]; duplicates: number; overflow: number }
+export const LIST_MAX = 5000;
+export const QUEUE_CHUNK = 250;
 
 const cleanCell = (s: string) => s.trim().replace(/^"|"$/g, '').trim();
 
@@ -49,7 +50,7 @@ export function parseEmailList(raw: string): ParsedList {
       company: others[1] ?? '', note: others.slice(2).join(', '),
     });
   }
-  return { contacts: contacts.slice(0, LIST_MAX), invalid, duplicates };
+  return { contacts: contacts.slice(0, LIST_MAX), invalid, duplicates, overflow: Math.max(0, contacts.length - LIST_MAX) };
 }
 
 export type ListMessageKind = 'sales' | 'marketing' | 'season';
