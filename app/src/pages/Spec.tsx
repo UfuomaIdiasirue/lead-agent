@@ -56,11 +56,11 @@ function PdfAudit() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card><h2 className="font-semibold">Buyer keyword intelligence</h2>
           <Field label="Your product or competitor"><input value={seed} onChange={e => setSeed(e.target.value)} placeholder="e.g. staff wellbeing tool" /></Field>
-          <ul className="mt-3 space-y-1 text-sm">{buyerKeywords(seed).map(k => <li key={k}><Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(k)}`}>{k}</Link></li>)}</ul>
+          <ul className="mt-3 space-y-1 text-sm">{buyerKeywords(seed).map(k => <li key={k}><Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(k)}&mode=customers&autorun=1`}>{k}</Link></li>)}</ul>
           <h2 className="mt-5 font-semibold">Lookalike finder</h2>
           <div className="grid gap-3 sm:grid-cols-2"><Field label="Existing customer"><input value={customer} onChange={e => setCustomer(e.target.value)} /></Field>
           <Field label="Trait (industry/country)"><input value={trait} onChange={e => setTrait(e.target.value)} /></Field></div>
-          <ul className="mt-3 space-y-1 text-sm">{lookalikeQueries(customer, trait).map(k => <li key={k}><Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(k)}`}>{k}</Link></li>)}</ul></Card>
+          <ul className="mt-3 space-y-1 text-sm">{lookalikeQueries(customer, trait).map(k => <li key={k}><Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(k)}&mode=customers&autorun=1`}>{k}</Link></li>)}</ul></Card>
 
         <Card><h2 className="font-semibold">Geographic demand (your leads)</h2>
           {geo.length ? <ul className="mt-2 space-y-1 text-sm">{geo.slice(0, 12).map(g => <li key={g.country} className="flex justify-between gap-3"><span>{cleanInline(String(g.country ?? ''))}</span><strong>{g.count}</strong></li>)}</ul>

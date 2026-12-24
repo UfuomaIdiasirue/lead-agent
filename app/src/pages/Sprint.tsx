@@ -102,7 +102,7 @@ export default function SprintPage() {
             </ul>
             <Link
               className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline"
-              to={`/searches?mode=${d.searchMode}&goal=${encodeURIComponent(d.searchGoal)}`}
+              to={`/searches?mode=${d.searchMode}&goal=${encodeURIComponent(d.searchGoal)}&autorun=1`}
             >
               Run today&apos;s search
             </Link>
@@ -128,7 +128,7 @@ export default function SprintPage() {
           {freelanceQueries(keyword).map((q) => <li key={q.platform}>{q.platform}: {cleanInline(q.query)}</li>)}
         </ul>
         <Link className="mt-3 inline-block font-semibold text-teal-glow hover:underline"
-          to={`/searches?mode=freelance&goal=${encodeURIComponent(`fresh freelance work ${keyword}`.trim())}`}>
+          to={`/searches?mode=freelance&goal=${encodeURIComponent(`fresh freelance work ${keyword}`.trim())}&autorun=1`}>
           Search freelance platforms now
         </Link>
       </Card>
@@ -140,7 +140,7 @@ export default function SprintPage() {
           {signalQueries(keyword).map((q) => <li key={q.signal}><strong>{q.signal}:</strong> {cleanInline(q.query)}</li>)}
         </ul>
         <Link className="mt-3 inline-block font-semibold text-teal-glow hover:underline"
-          to={`/searches?mode=signals&goal=${encodeURIComponent(`companies hiring funding new website ${keyword}`.trim())}`}>
+          to={`/searches?mode=signals&goal=${encodeURIComponent(`companies hiring funding new website ${keyword}`.trim())}&autorun=1`}>
           Search buying signals now
         </Link>
       </Card>

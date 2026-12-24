@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button, Card, EmptyState, Field } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
+import { buildCopyPack } from '../lib/copyStudio';
 import {
   calendarCsv, generateCalendar, observancesBetween,
   type CalendarPost, type SocialGoal,
@@ -31,6 +32,9 @@ export default function SocialPage() {
   const [posts, setPosts] = useState<CalendarPost[]>([]);
   const [filter, setFilter] = useState('all');
   const [copied, setCopied] = useState('');
+  const [offer,setOffer]=useState(''); const [audience,setAudience]=useState(''); const [pain,setPain]=useState(''); const [proof,setProof]=useState('');
+  const pack=buildCopyPack({business:biz?.name??current?.name??'Your business',offer:offer||biz?.description||'',audience:audience||biz?.icp?.who_uses||'',pain:pain||biz?.icp?.pains?.[0]||'',proof,website:biz?.website_url??undefined});
+  const copyText=(s:string)=>{navigator.clipboard?.writeText(s);setCopied(s.slice(0,40));};
 
   const upcoming = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -61,6 +65,22 @@ export default function SocialPage() {
           from your business profile. You approve, copy and post it yourself. Nothing posts by itself.
         </p>
       </header>
+
+      <Card>
+        <h2 className="font-semibold">Copywriting studio — hooks, captions, headlines</h2>
+        <p className="mt-1 text-sm text-mist-300">Fill your true offer. Get plenty ready copy for social media, ads and messages. Edit before posting — nothing posts by itself.</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Field label="What do you offer?"><input value={offer} onChange={e=>setOffer(e.target.value)} placeholder={biz?.description??'e.g. social media copywriting'} /></Field>
+          <Field label="Who is it for?"><input value={audience} onChange={e=>setAudience(e.target.value)} placeholder="e.g. small business owners" /></Field>
+          <Field label="Their pain"><input value={pain} onChange={e=>setPain(e.target.value)} placeholder="e.g. no time to post" /></Field>
+          <Field label="True proof (optional)"><input value={proof} onChange={e=>setProof(e.target.value)} placeholder="Only if true" /></Field>
+        </div>
+        {([['Hooks',pack.hooks],['Captions',pack.captions],['Headlines',pack.headlines],['Call to action',pack.ctas]] as const).map(([label,items])=>(
+          <div key={label} className="mt-4"><h3 className="text-sm font-semibold">{label}</h3><ul className="mt-2 space-y-2">{items.map(s=><li key={s} className="flex items-start justify-between gap-3 rounded-xl border border-navy-700 px-3 py-2 text-sm"><span>{s}</span><button className="shrink-0 font-semibold text-teal-glow" onClick={()=>copyText(s)}>Copy</button></li>)}</ul></div>
+        ))}
+        <p className="mt-3 text-sm text-mist-300">{pack.hashtags.join(' ')}</p>
+        {copied?<p className="mt-2 text-sm text-teal-glow">Copied: {copied}…</p>:null}
+      </Card>
 
       <Card>
         <h2 className="font-semibold">1. What do you want?</h2>

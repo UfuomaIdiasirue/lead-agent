@@ -151,7 +151,7 @@ export default function ExtrasPage() {
               <strong>{cleanInline(w.value)}</strong><span className="text-mist-400 capitalize">{w.kind}</span>
               <span className="text-xs text-mist-400">{w.lastChecked ? `Last checked ${w.lastChecked}` : 'Not checked yet'}</span>
               <Link className="ml-auto font-semibold text-teal-glow hover:underline"
-                to={`/searches?goal=${encodeURIComponent(watchSearchGoal(w))}&mode=emerging`}
+                to={`/searches?goal=${encodeURIComponent(watchSearchGoal(w))}&mode=emerging&autorun=1`}
                 onClick={() => setWatch(watch.map((x) => x.id === w.id ? { ...x, lastChecked: new Date().toISOString().slice(0, 10) } : x))}>
                 Check now
               </Link>

@@ -69,7 +69,7 @@ export default function PredictionsPage(){
    {refreshNote?<p className="mt-2 text-sm text-mist-300" role="status">{refreshNote}</p>:null}
    <div className="mt-4 grid gap-3 md:grid-cols-2">{queries.map(q=><div key={q.area} className="rounded-xl border border-navy-700 p-4">
      <p className="font-semibold">{q.area}</p><p className="mt-1 text-sm text-mist-300">{q.query}</p>
-     <Link className="mt-2 inline-block font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}`}>Run fresh search</Link>
+     <Link className="mt-2 inline-block font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}&mode=signals&autorun=1`}>Run fresh search</Link>
    </div>)}</div>
   </Card>
 

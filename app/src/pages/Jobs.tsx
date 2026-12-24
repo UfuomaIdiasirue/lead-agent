@@ -110,7 +110,7 @@ export default function JobsPage() {
             <p className="font-semibold">{m.name} <span className="text-xs text-teal-glow">{m.group} · match {m.score}</span></p>
             <p className="mt-1 text-sm text-mist-300">{m.why}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link className={linkBtn} to={`/searches?goal=${encodeURIComponent(m.query)}`}>Find fresh jobs</Link>
+              <Link className={linkBtn} to={`/searches?goal=${encodeURIComponent(m.query)}&mode=jobs&autorun=1`}>Find fresh jobs</Link>
               <a className={ghostBtn} href={m.url} target="_blank" rel="noreferrer">Open board</a>
               <button type="button" className={ghostBtn} onClick={() => track(m.name, m.url, 'job')}>Track</button>
             </div>
@@ -156,7 +156,7 @@ export default function JobsPage() {
           {queries.map(q => (
             <li key={q.label} className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{q.label}:</span><span className="text-mist-300">{q.query}</span>
-              <Link className="font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}`}>Run search</Link>
+              <Link className="font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}&mode=jobs&autorun=1`}>Run search</Link>
             </li>
           ))}
         </ul>

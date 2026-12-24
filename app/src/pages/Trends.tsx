@@ -11,7 +11,7 @@ export function TrendsPage(){
  <Card><h2 className="font-semibold">What is trending?</h2><div className="mt-4"><Field label="Your topic"><input value={topic} onChange={e=>setTopic(e.target.value)} placeholder="e.g. burnout, AI agents, productivity"/></Field></div>
  <div className="mt-3 flex flex-wrap gap-3">{TREND_PLATFORMS.map(p=><label key={p.id} className="check-row"><input type="checkbox" checked={plats.includes(p.id)} onChange={e=>setPlats(e.target.checked?[...plats,p.id]:plats.filter(x=>x!==p.id))}/> {p.label}</label>)}</div>
  <ul className="mt-4 space-y-1 text-sm text-mist-200">{queries.map(q=><li key={q}>{q}</li>)}</ul>
- <div className="mt-4 flex flex-wrap gap-2"><Link className="inline-flex min-h-11 items-center rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to={`/searches?mode=trending&goal=${encodeURIComponent((topic||'trending')+' trending viral')}`}>Search trending now</Link>
+ <div className="mt-4 flex flex-wrap gap-2"><Link className="inline-flex min-h-11 items-center rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to={`/searches?mode=trending&goal=${encodeURIComponent((topic||'trending')+' trending viral')}&autorun=1`}>Search trending now</Link>
  <Button variant="ghost" onClick={()=>navigator.clipboard?.writeText(queries.join('\n'))}>Copy search list</Button></div></Card>
  <Card><h2 className="font-semibold">Turn a trend into content</h2><div className="mt-4 grid gap-4 sm:grid-cols-2"><Field label="Trending statement / sound / topic"><input value={trend} onChange={e=>setTrend(e.target.value)}/></Field><Field label="Your offer"><input value={offer} onChange={e=>setOffer(e.target.value)}/></Field></div>
  <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">{trendContentIdeas(trend,offer).map(i=><li key={i}>{i}</li>)}</ol>
@@ -23,7 +23,7 @@ export function CreditsPage(){
  const list=CREDITS.filter(c=>cat==='All'||c.category===cat);
  return <div className="space-y-6"><header><h1 className="text-2xl font-bold">Free credits finder</h1><p className="mt-1 text-sm text-mist-300">Cloud, AI, music and software credits. Checked Dec 2026 — always verify on the official page. Credits are not cash.</p></header>
  <div className="flex flex-wrap gap-2">{['All',...creditCategories()].map(c=><Button key={c} variant={cat===c?'primary':'ghost'} onClick={()=>setCat(c)}>{c}</Button>)}
- <Link className="inline-flex min-h-11 items-center rounded-lg border border-navy-600 px-4 py-2 text-sm font-semibold" to="/searches?mode=credits&goal=startup%20credits%20apply">Search more credits</Link></div>
+ <Link className="inline-flex min-h-11 items-center rounded-lg border border-navy-600 px-4 py-2 text-sm font-semibold" to="/searches?mode=credits&goal=startup%20credits%20apply&autorun=1">Search more credits</Link></div>
  <div className="grid gap-4 md:grid-cols-2">{list.map(c=><Card key={c.name}><h2 className="font-semibold">{c.name}</h2><p className="mt-1 font-semibold text-teal-glow">{c.value}</p>
  <p className="mt-1 text-sm text-mist-300">{c.category} · {c.status}</p><p className="mt-1 text-sm">Who: {c.eligibility}</p><p className="text-sm">Deadline: {c.deadline}</p>
  <div className="mt-3 flex gap-2"><a className="inline-flex min-h-11 items-center rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" href={c.link} target="_blank" rel="noreferrer">Apply / verify</a>

@@ -252,7 +252,7 @@ You set the target. We show the daily steps and which source brings users and mo
               <p className="mt-1 text-mist-300">{cleanInline(String(c.audience ?? ''))} · {c.cost}</p>
               <p className="mt-1 text-mist-400">{cleanInline(String(c.note ?? ''))}</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <Link to={`/searches?goal=${encodeURIComponent(c.searchGoal)}`}
+                <Link to={`/searches?goal=${encodeURIComponent(c.searchGoal)}&mode=customers&autorun=1`}
                   className="rounded-lg border border-teal-800 px-2 py-1 text-xs font-semibold text-teal-glow hover:bg-teal-950/40">
                   Search this angle
                 </Link>
