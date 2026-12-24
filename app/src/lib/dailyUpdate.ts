@@ -32,4 +32,4 @@ export function buildDailyUpdate(input: {
   };
 }
 export const DAILY_UPDATE_HONESTY =
-  'Honest limits: saved Daily searches run on the Lead Agent server every day at 7:00am Lagos time, even when the app is closed. Predictions, news, grants and competitor checks refresh in the app when you open them that day — server-side refresh for those still needs setup, which is parked.';
+  'Honest limits: saved Daily searches run on the Lead Agent server every day at 7:00am Lagos time, even when the app is closed. Predictions, news, grants and competitor checks refresh in the app when you open them that day — server daily-refresh code is ready and runs with the existing 7am cron once functions are redeployed.';

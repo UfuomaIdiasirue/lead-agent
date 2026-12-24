@@ -101,7 +101,7 @@ test('daily update new since yesterday and honest limits', () => {
   assert.equal(u.newLeads24h, 1); assert.equal(u.freshSignals24h, 1);
   assert.ok(u.areas.some((a) => a.name === 'Grants'));
   assert.ok(DAILY_UPDATE_HONESTY.includes('7:00am Lagos'));
-  assert.ok(DAILY_UPDATE_HONESTY.includes('parked'));
+  assert.ok(DAILY_UPDATE_HONESTY.includes('7am cron'));
 });
 
 test('NGO pack covers grants donors volunteers partnerships', () => {

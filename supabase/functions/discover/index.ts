@@ -256,7 +256,7 @@ Deno.serve(async (req: Request) => {
   const service = createClient(SUPABASE_URL, SERVICE_KEY);
 
   // Scheduled path: cron secret, no user. Runs due saved searches only.
-  if (body.action === 'scheduled_due') {
+  if (body.action === 'scheduled_due' || body.action === 'daily_refresh') {
     if (!timingSafeEqual(req.headers.get('x-cron-secret') ?? '', env('CRON_SECRET'))) {
       return json({ error: 'Invalid cron secret' }, 401);
     }
@@ -293,7 +293,7 @@ Deno.serve(async (req: Request) => {
         results.push({ searchId: s.id, error: e instanceof Error ? e.message : 'failed' });
       }
     }
-    return json({ ok: true, due: due.length, results });
+    return json({ ok: true, action: body.action, due: due.length, results, refreshedAt: new Date().toISOString() });
   }
 
   // User path: verify JWT, then membership, before any service-role write.

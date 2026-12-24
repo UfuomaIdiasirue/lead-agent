@@ -5,6 +5,8 @@ import { cleanInline } from '../lib/markdown';
 import { requireSupabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
 import { testEmailProblem } from '../lib/testEmail';
+import { socialComposeLinks, REPLY_LABEL, type ReplyKind } from '../lib/finish';
+import { useWorkspace } from '../context/WorkspaceContext';
 import { EMAIL_PROVIDERS, providerById, emailConnectProblem, emailConnectPayload, type SmtpSecurity } from '../lib/emailConnect';
 
 interface EmailStatus { connected: boolean; fromEmail?: string | null; provider?: string; setupPending?: boolean }
@@ -21,6 +23,9 @@ async function invokeEmail(body: Record<string, unknown>) {
 }
 
 export default function IntegrationsPage() {
+  const { current } = useWorkspace();
+  const [post, setPost] = useState('');
+  const [replies, setReplies] = useState<{from:string;subject:string;kind:ReplyKind}[]>([]);
   const [status, setStatus] = useState<EmailStatus | null>(null);
   const [provider, setProvider] = useState('spacemail');
   const [host, setHost] = useState(providerById('spacemail').host);
@@ -63,6 +68,15 @@ export default function IntegrationsPage() {
     } finally { setBusy(''); }
   }
 
+  async function checkReplies() {
+    setBusy('replies'); setError(null); setResult(null);
+    try {
+      const data = await invokeEmail({ action: 'reply_check', workspaceId: current?.id });
+      setReplies(data?.replies ?? []);
+      setResult(`Checked ${data?.checked ?? 0} recent inbox messages. ${data?.moved ?? 0} lead(s) moved to Replied. ${data?.optedOut ?? 0} opt-out(s) added to do-not-contact.`);
+    } catch (e) { setError(errorMessage(e, 'Could not check replies. Connect your email first.')); }
+    finally { setBusy(''); }
+  }
   async function disconnect() {
     setBusy('disconnect'); setError(null); setResult(null);
     try {
@@ -159,6 +173,19 @@ export default function IntegrationsPage() {
           <Button className="mt-3" disabled={busy !== ''} onClick={() => void sendTest()}>
             {busy === 'test' ? 'Sending test…' : 'Send test email to myself'}
           </Button>
+          <Button className="mt-3 ml-2" disabled={busy !== ''} onClick={() => void checkReplies()}>
+            {busy === 'replies' ? 'Checking inbox…' : 'Check replies'}
+          </Button>
+          {replies.length ? <ul className="mt-3 space-y-2">{replies.map((r,i)=><li key={i} className="rounded-lg border border-navy-700 px-3 py-2 text-sm"><b>{REPLY_LABEL[r.kind]}</b> — {r.from}<br/><span className="text-mist-300">{r.subject}</span></li>)}</ul> : null}
+        </div>
+      </Card>
+      <Card>
+        <h2 className="font-semibold">Post to social — you approve, you post</h2>
+        <p className="mt-1 text-sm text-mist-300">Write once, open the platform with your words ready. Nothing posts by itself.</p>
+        <Field label="Your post"><textarea rows={3} value={post} onChange={(e)=>setPost(e.target.value)} placeholder="Write your approved post…" /></Field>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {socialComposeLinks(post || 'Hello from Lead Agent').map((l)=><a key={l.id} className="rounded-lg border border-navy-600 px-3 py-2 text-sm" href={l.href} target="_blank" rel="noreferrer">Open {l.name}</a>)}
+          <Button variant="ghost" onClick={()=>void navigator.clipboard?.writeText(post)}>Copy post</Button>
         </div>
       </Card>
       <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-2">
@@ -169,7 +196,7 @@ export default function IntegrationsPage() {
               <h2 className="font-semibold">{cleanInline(String(s.name ?? ''))}</h2>
               <p className="mt-1 text-sm text-mist-300">{cleanInline(String(s.enables ?? ''))}.</p>
               <p className="mt-1 text-sm text-mist-300">Approval: {cleanInline(String(s.approval ?? ''))}.</p>
-              <Button disabled className="mt-3 opacity-50">Connect {cleanInline(s.name)} (after setup)</Button>
+              <p className="mt-2 text-xs text-mist-400">Direct connect needs {cleanInline(s.approval.toLowerCase())}. Posting yourself works now below.</p>
             </Card>
           ))}
         </div>

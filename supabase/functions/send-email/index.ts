@@ -85,7 +85,7 @@ Deno.serve(async(req)=>{
   const body=await req.json().catch(()=>({}));
   const cronOk=Boolean(env('CRON_SECRET')&&req.headers.get('x-cron-secret')===env('CRON_SECRET'));
   const {data:{user}}=await anon.auth.getUser();
-  if(!user&&!(cronOk&&body.action==='queue_cron'))return json({error:'Sign in required'},401);
+  if(!user&&!(cronOk&&['queue_cron','reply_cron'].includes(body.action)))return json({error:'Sign in required'},401);
   const db=createClient(env('SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'));
   const legacyOwner=Boolean(env('SMTP_USER')&&env('SMTP_PASS')&&user.email&&user.email.toLowerCase()===env('SMTP_USER').toLowerCase());
 
@@ -132,7 +132,7 @@ Deno.serve(async(req)=>{
     if(!EMAIL_RE.test(fromEmail))return json({error:'Valid from-email required.'},422);
     if(!username||!password)return json({error:'Username and password/app password are required.'},422);
     if(port<1||port>65535)return json({error:'Port looks wrong — usually 465 or 587.'},422);
-    if(dailyCap!==null&&(!Number.isInteger(dailyCap)||dailyCap<1||dailyCap>200))return json({error:'Daily cap should be 1–200 or blank.'},422);
+    if(dailyCap!==null&&(!Number.isInteger(dailyCap)||dailyCap<1||dailyCap>5000))return json({error:'Daily cap should be 1–5000 or blank.'},422);
     const mailbox:Mailbox={host,port,security,username,password,fromEmail,fromName:String(body.fromName??'').slice(0,80),dailyCap};
     try{await smtpVerify(mailbox);}
     catch(e){return json({error:'Could not sign in to that mailbox. Check server, port, username and app password. ('+String((e as Error)?.message??e).slice(0,140)+')'},502);}
@@ -168,6 +168,67 @@ Deno.serve(async(req)=>{
   }
 
 
+
+
+  // ---- Reply detection: read recent inbox headers over IMAP (TLS 993). ----
+  function imapHost(m:Mailbox){const h=m.host.toLowerCase();
+    if(h.includes('gmail'))return'imap.gmail.com'; if(h.includes('office365')||h.includes('outlook'))return'outlook.office365.com';
+    if(h.includes('yahoo'))return'imap.mail.yahoo.com'; if(h.includes('zoho'))return'imap.zoho.com';
+    if(h.includes('titan'))return'imap.titan.email'; if(h.startsWith('smtp.'))return'imap.'+h.slice(5); return h;}
+  function classifyReply(subject:string){const t=subject.toLowerCase();
+    if(/undeliverable|delivery|mailbox|bounce/.test(t))return'bounce';
+    if(/out of office|auto.?reply|on leave/.test(t))return'auto_reply';
+    if(/\bstop\b|unsubscribe|opt.?out|remove me/.test(t))return'opt_out';
+    if(/not interested|no thanks/.test(t))return'not_interested';
+    if(/interested|pricing|demo|book|call/.test(t))return'interested'; return'replied';}
+  async function checkReplies(uid:string,workspaceId?:string){
+    const m=await loadMailbox(uid); if(!m)return{error:'Connect your email first, then check replies.'};
+    const host=imapHost(m); const enc=new TextEncoder(),dec=new TextDecoder();
+    const conn=await Deno.connectTls({hostname:host,port:993}); let buf='';
+    const readUntil=async(tag:string)=>{for(;;){if(buf.includes(`\r\n${tag} `)||buf.startsWith(`${tag} `)){const out=buf;buf='';return out;}
+      const b=new Uint8Array(8192);const n=await conn.read(b);if(!n)throw new Error('Mailbox closed connection');buf+=dec.decode(b.subarray(0,n));}};
+    const cmd=async(tag:string,c:string)=>{await conn.write(enc.encode(`${tag} ${c}\r\n`));const r=await readUntil(tag);
+      if(!new RegExp(`${tag} OK`).test(r))throw new Error('Mailbox said: '+r.slice(-160));return r;};
+    const q=(v:string)=>'"'+v.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';
+    try{
+      await readUntil('*'); // greeting (untagged)
+      await cmd('a1',`LOGIN ${q(m.username)} ${q(m.password)}`);
+      await cmd('a2','SELECT INBOX');
+      const since=new Date(Date.now()-14*864e5).toUTCString().slice(5,16).replace(/ /g,'-');
+      const found=await cmd('a3',`SEARCH SINCE ${since}`);
+      const ids=(found.match(/\* SEARCH([0-9 ]*)/)?.[1]??'').trim().split(/\s+/).filter(Boolean).slice(-50);
+      const replies:any[]=[];
+      for(const id of ids){
+        const raw=await cmd('a4',`FETCH ${id} (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])`);
+        const from=(raw.match(/From:[^\r\n]*?([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})/i)?.[1]??'').toLowerCase();
+        const subject=(raw.match(/Subject:\s*([^\r\n]+)/i)?.[1]??'').trim().slice(0,200);
+        const date=(raw.match(/Date:\s*([^\r\n]+)/i)?.[1]??'').trim();
+        if(!from||from===m.fromEmail.toLowerCase())continue;
+        replies.push({from,subject,date,kind:classifyReply(subject)});
+      }
+      await cmd('a5','LOGOUT').catch(()=>{});
+      let moved=0,optedOut=0;
+      if(workspaceId){
+        const {data:leads}=await db.from('leads').select('id,stage,metadata,contact_routes').eq('workspace_id',workspaceId).limit(1000);
+        for(const r of replies){
+          const lead=(leads??[]).find((l:any)=>JSON.stringify([l.metadata,l.contact_routes]).toLowerCase().includes(r.from));
+          if(r.kind==='opt_out'){await db.from('do_not_contact').upsert({workspace_id:workspaceId,match_type:'email',value:r.from},{onConflict:'workspace_id,match_type,value'}).then(()=>{},()=>{});optedOut++;}
+          if(lead&&['new','sent'].includes(lead.stage)){await db.from('leads').update({stage:r.kind==='interested'?'interested':r.kind==='not_interested'?'not_interested':'replied'}).eq('id',lead.id);moved++;}
+        }
+      }
+      return{ok:true,checked:ids.length,replies:replies.reverse(),moved,optedOut};
+    }finally{try{conn.close();}catch{}}
+  }
+  if(body.action==='reply_check'){
+    try{const r:any=await checkReplies(user.id,body.workspaceId);return json(r,r.error?503:200);}
+    catch(e){return json({error:'Could not read inbox. Check IMAP is on for this mailbox. ('+String((e as Error)?.message??e).slice(0,140)+')'},502);}
+  }
+  if(body.action==='reply_cron'){
+    if(!cronOk)return json({error:'Cron secret required'},401);
+    const {data:rows}=await db.from('email_connections').select('user_id').limit(20);
+    const results=[];for(const r of rows??[]){try{results.push({user:r.user_id,...await checkReplies(r.user_id)});}catch(e){results.push({user:r.user_id,error:String((e as Error)?.message??e).slice(0,120)});}}
+    return json({ok:true,results});
+  }
 
   const queueSetup='Email queue needs one database step (migration 0006) by the site owner.';
   async function queueCounts(batchId:string){
