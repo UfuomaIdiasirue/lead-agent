@@ -9,8 +9,10 @@ import {
 } from './deepen.ts';
 import { parseCsv, seoOpportunities } from './partials.ts';
 
-test('setup wizards cover the 8 setup items, secret names only', () => {
-  assert.equal(SETUP_WIZARDS.length, 8);
+test('setup wizards cover every setup item incl social + security test, secret names only', () => {
+  assert.equal(SETUP_WIZARDS.length, 10);
+  assert.ok(SETUP_WIZARDS.some((w) => w.id === 'social-approvals'));
+  assert.ok(SETUP_WIZARDS.some((w) => w.id === 'security-test'));
   for (const w of SETUP_WIZARDS) {
     assert.ok(w.steps.length >= 4, w.id);
     const snippet = setupConfigSnippet(w, 'note');

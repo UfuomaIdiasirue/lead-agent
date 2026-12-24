@@ -36,6 +36,8 @@ export default function DeepenPanel() {
     try { setWizards(JSON.parse(localStorage.getItem(wizardKey) ?? '{}')); } catch { setWizards({}); }
   }, [wizardKey]);
   const [wizardNote, setWizardNote] = useState('');
+  const [openWizard, setOpenWizard] = useState<string | null>(null);
+  const nextWizard = SETUP_WIZARDS.find((w) => (wizards[w.id]?.done.filter(Boolean).length ?? 0) < w.steps.length);
   function updateWizard(id: string, patch: Partial<{ done: boolean[]; value: string }>) {
     setWizards((prev) => {
       const next = { ...prev, [id]: { done: prev[id]?.done ?? [], value: prev[id]?.value ?? '', ...patch } };
@@ -186,16 +188,17 @@ export default function DeepenPanel() {
       <Card>
         <h2 className="font-semibold">Setup wizards — exact steps, tick as you go</h2>
         <p className="mt-1 text-sm text-mist-300">
-          The 8 setup items, prepared as far as possible without secrets. Checklists save in this browser per workspace
+          Every setup item, prepared as far as possible without accounts, secrets or money. Tap Start next setup and it opens the first unfinished one. Checklists save in this browser per workspace
           ({doneSteps} of {totalSteps} steps ticked). Secret values are never typed here — only their names, to save in advanced setup.
         </p>
+        {nextWizard ? <div className="mt-4"><Button onClick={() => setOpenWizard(nextWizard.id)}>Start next setup: {cleanInline(nextWizard.title)}</Button></div> : <p className="mt-4 text-sm font-semibold text-teal-glow">All setup checklists ticked. Run each test step, then it is live.</p>}
         <div className="mt-4 space-y-3">
           {SETUP_WIZARDS.map((w) => {
             const state = wizards[w.id] ?? { done: [], value: '' };
             const progress = wizardProgress(state.done, w.steps.length);
             const fieldCheck = validateSetupField(w.fieldKind, state.value);
             return (
-              <details key={w.id} className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-3">
+              <details key={w.id} open={openWizard === w.id} onToggle={(e) => { if ((e.target as HTMLDetailsElement).open) setOpenWizard(w.id); }} className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-3">
                 <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 font-medium">
                   {cleanInline(w.title)}
                   <span className="ml-auto text-sm font-semibold text-teal-glow">{progress.pct}%</span>

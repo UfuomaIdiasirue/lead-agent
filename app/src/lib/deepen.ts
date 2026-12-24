@@ -5,7 +5,7 @@
  *  Secret VALUES are never collected — only secret names, as placeholders. */
 import { parseCsv, type SeoOpportunity } from './partials';
 
-/* ---------- Setup wizards for the 8 setup items ---------- */
+/* ---------- Setup wizards for every setup item ---------- */
 export type SetupFieldKind = 'domain' | 'email' | 'url' | 'channel' | 'price' | 'text' | 'none';
 export interface SetupWizard {
   id: string; title: string; why: string; officialUrl: string; officialLabel: string;
@@ -76,7 +76,24 @@ export const SETUP_WIZARDS: SetupWizard[] = [
     secretNames: [],
     fieldLabel: 'Domain you bought or plan to buy', fieldPlaceholder: 'yourdomain.com', fieldKind: 'domain',
   },
+  {
+    id: 'social-approvals', title: 'Social accounts (LinkedIn, X, Facebook, Instagram, TikTok, YouTube)',
+    why: 'Post approved drafts to your own accounts. Until each platform approves your app, drafts stay copy-and-post yourself — nothing auto-posts.',
+    officialUrl: '/integrations', officialLabel: 'Open Connected accounts',
+    steps: ['Pick one platform first — start where your customers already are', 'Create a developer app in your own account on that platform and ask for posting approval (each platform reviews separately)', 'Save the secret names below in advanced setup — never paste tokens in chat', 'Approve one draft in Lead Agent, post it, and check it appears on the platform', 'Repeat per platform only when the first one works'],
+    secretNames: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'X_API_KEY', 'X_API_SECRET', 'META_APP_ID', 'META_APP_SECRET', 'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET'],
+    fieldLabel: 'First platform to connect', fieldPlaceholder: 'e.g. LinkedIn', fieldKind: 'text',
+  },
+  {
+    id: 'security-test', title: 'Second-email security test (before inviting anyone)',
+    why: 'Prove another person cannot see your workspace, leads or messages. Do this before any invite.',
+    officialUrl: '/signup', officialLabel: 'Open sign-up page',
+    steps: ['Sign up with a second email you control (a different inbox from your main account)', 'Confirm the second account sees no workspace of yours and is asked to create its own', 'Create a test workspace there and confirm your real leads and messages are not visible', 'Log back in with your main email and confirm your previous workspaces load first, with no duplicates', 'Only then invite real people, one at a time'],
+    secretNames: [],
+    fieldLabel: 'Second email used for the test (optional)', fieldPlaceholder: 'you+test@example.com', fieldKind: 'email',
+  },
 ];
+
 
 export function validateSetupField(kind: SetupFieldKind, value: string): { ok: boolean; note: string } {
   const v = value.trim();
