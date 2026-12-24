@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { errorMessage } from '../lib/errors';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Button, Card, ErrorNote, Field, Logo } from '../components/ui';
+import { Button, Card, ErrorNote, Field, Logo, Spinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 
 function AuthLayout({ title, children }: { title: string; children: React.ReactNode }) {
@@ -41,7 +41,7 @@ export function SetupNeededPage() {
 }
 
 export function LoginPage() {
-  const { user, signIn, signInWithMagicLink } = useAuth();
+  const { user, loading, signIn, signInWithMagicLink } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -49,12 +49,14 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [magicSent, setMagicSent] = useState(false);
 
+  if (loading) return <AuthLayout title="Log in"><Spinner label="Checking if you are already logged in..." /></AuthLayout>;
   if (user) return <Navigate to="/" replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setMagicSent(false);
     try {
       await signIn(email.trim(), password);
       // Load previous workspaces first: continue one, or choose to create.
@@ -88,10 +90,11 @@ export function LoginPage() {
       <form onSubmit={submit} className="space-y-4">
         <ErrorNote message={error} />
         {magicSent ? (
-          <p className="rounded-lg border border-teal-900 bg-teal-950/50 px-3 py-2 text-sm text-teal-100">
-            Magic link sent. Check your email.
+          <p className="rounded-lg border border-teal-900 bg-teal-950/50 px-3 py-2 text-sm text-teal-100 break-all" aria-live="polite">
+            Login link sent to {email.trim()}. Open that email and tap the link — no password needed. Check spam if you do not see it.
           </p>
         ) : null}
+        {busy ? <p className="text-sm text-mist-400" role="status" aria-live="polite">Please wait...</p> : null}
         <Field label="Email">
           <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
         </Field>
@@ -102,7 +105,7 @@ export function LoginPage() {
           {busy ? 'Logging in…' : 'Log in'}
         </Button>
         <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={magicLink}>
-          Email me a magic link
+          Email me a login link instead (no password)
         </Button>
       </form>
       <p className="mt-4 text-center text-sm text-mist-300">
@@ -114,7 +117,7 @@ export function LoginPage() {
 }
 
 export function SignupPage() {
-  const { user, signUp } = useAuth();
+  const { user, loading, signUp } = useAuth();
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -123,6 +126,7 @@ export function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [confirmSent, setConfirmSent] = useState(false);
 
+  if (loading) return <AuthLayout title="Create your account"><Spinner label="Checking if you are already logged in..." /></AuthLayout>;
   if (user) return <Navigate to="/" replace />;
 
   async function submit(e: FormEvent) {
@@ -143,8 +147,8 @@ export function SignupPage() {
   return (
     <AuthLayout title="Create your account">
       {confirmSent ? (
-        <p className="rounded-lg border border-teal-900 bg-teal-950/50 px-3 py-2 text-sm text-teal-100">
-          Confirmation link sent to {email}. Tap it, then log in.
+        <p className="rounded-lg border border-teal-900 bg-teal-950/50 px-3 py-2 text-sm text-teal-100 break-all" aria-live="polite">
+          Confirmation link sent to {email.trim()}. Open that email, tap the link, then log in. Check spam if you do not see it.
         </p>
       ) : (
         <form onSubmit={submit} className="space-y-4">
@@ -155,12 +159,13 @@ export function SignupPage() {
           <Field label="Email">
             <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           </Field>
-          <Field label="Password" hint="At least 8 characters.">
+          <Field label="Choose a password" hint="At least 8 characters. Never share it in chat.">
             <input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <Button type="submit" className="w-full" disabled={busy}>
-            {busy ? 'Creating account…' : 'Sign up'}
+            {busy ? 'Creating your account...' : 'Create my account'}
           </Button>
+          {busy ? <p className="text-sm text-mist-400" role="status" aria-live="polite">Please wait...</p> : null}
         </form>
       )}
       <p className="mt-4 text-center text-sm text-mist-300">

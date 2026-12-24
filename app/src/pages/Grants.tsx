@@ -1,5 +1,5 @@
 import { cleanInline } from '../lib/markdown';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -33,13 +33,20 @@ export default function GrantsPage() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const busyRef = useRef<Set<string>>(new Set());
+  const loadGenRef = useRef(0);
+  const workspaceRef = useRef<string | null>(null);
+  workspaceRef.current = current?.id ?? null;
 
   const loadTracked = useCallback(async () => {
     if (!current) return;
+    const gen = ++loadGenRef.current;
+    const ws = current.id;
     const { data, error: qErr } = await requireSupabase()
       .from('leads').select('dedup_key')
-      .eq('workspace_id', current.id).eq('classification', 'grant')
+      .eq('workspace_id', ws).eq('classification', 'grant')
       .is('deleted_at', null);
+    if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
     if (qErr) setError(qErr.message);
     else setTracked(new Set((data ?? []).map((r) => r.dedup_key as string).filter(Boolean)));
   }, [current]);
@@ -76,7 +83,12 @@ export default function GrantsPage() {
       db.from('do_not_contact').select('match_type, value').eq('workspace_id', current.id),
     ]);
     if (qErr) { setError(qErr.message); return; }
-    const trackedLeads = (rows ?? []) as Lead[];
+    const seenKeys = new Set<string>();
+    const trackedLeads = ((rows ?? []) as Lead[]).filter((l) => {
+      const k = l.dedup_key || `${l.name}|${l.website_url ?? ''}`;
+      if (seenKeys.has(k)) return false;
+      seenKeys.add(k); return true;
+    });
     const { data: evRows } = trackedLeads.length
       ? await db.from('evidence').select('*').eq('workspace_id', current.id)
           .in('lead_id', trackedLeads.map((l) => l.id))
@@ -96,11 +108,23 @@ export default function GrantsPage() {
 
   async function track(g: Grant) {
     if (!current) return;
-    setBusyKey(grantKey(g));
+    const key = grantKey(g);
+    if (busyRef.current.has(key)) return;
+    if (tracked.has(key)) { setNotice(`“${g.program}” is already on your leads board.`); return; }
+    busyRef.current.add(key);
+    setBusyKey(key);
     setError(null);
     setNotice(null);
     try {
       const db = requireSupabase();
+      const { data: existing } = await db.from('leads').select('id')
+        .eq('workspace_id', current.id).eq('dedup_key', key)
+        .is('deleted_at', null).limit(1);
+      if (existing?.length) {
+        setNotice(`“${g.program}” is already on your leads board — no duplicate added.`);
+        await loadTracked();
+        return;
+      }
       const { data: lead, error: insErr } = await db.from('leads').insert({
         workspace_id: current.id,
         kind: 'opportunity',
@@ -132,6 +156,7 @@ export default function GrantsPage() {
     } catch (e) {
       setError(errorMessage(e, 'Could not track this grant.'));
     } finally {
+      busyRef.current.delete(key);
       setBusyKey(null);
     }
   }
@@ -151,7 +176,7 @@ export default function GrantsPage() {
           <ul className="mt-2 space-y-1 text-sm">
             {urgent.map((g) => (
               <li key={grantKey(g)}>
-                <strong>{cleanInline(String(g.program ?? ''))}</strong> — {g.rolling_or_deadline}
+                <strong>{cleanInline(String(g.program ?? ''))}</strong> — {cleanInline(String(g.rolling_or_deadline ?? ''))}
                 {' '}({daysLeft(parseDeadline(g.rolling_or_deadline))} days left) · {cleanInline(String(g.amount ?? ''))}
               </li>
             ))}
@@ -234,9 +259,9 @@ export default function GrantsPage() {
                       <p className="text-sm text-mist-300">{cleanInline(String(g.funder ?? ''))} · {cleanInline(String(g.amount ?? ''))}</p>
                     </div>
                     <div className="flex gap-2 text-xs">
-                      <span className="rounded-full bg-navy-700 px-2 py-0.5">Tier {g.tier}</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5">Tier {cleanInline(String(g.tier ?? ''))}</span>
                       <span className="rounded-full bg-navy-700 px-2 py-0.5">Fit {fitScore(g)}/5</span>
-                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{g.status_open_closed_unknown}</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{g.status_open_closed_unknown === 'unknown' ? 'Status unknown — verify' : cleanInline(String(g.status_open_closed_unknown ?? ''))}</span>
                       {isWorldwide(g) ? <span className="rounded-full bg-navy-700 px-2 py-0.5">Worldwide</span> : null}
                       {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
                     </div>
@@ -245,29 +270,29 @@ export default function GrantsPage() {
                     <div><dt className="font-semibold text-mist-400">Amount</dt>
                       <dd className="text-mist-100">{cleanInline(g.amount) || 'Not stated — check the official page'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Deadline</dt>
-                      <dd className="text-mist-100">{g.rolling_or_deadline}
+                      <dd className="text-mist-100">{cleanInline(String(g.rolling_or_deadline ?? '')) || 'Not stated — check the official page'}
                         {d !== null ? ` — ${d < 0 ? `${-d} days ago (verify new round)` : d === 0 ? 'closes today' : `${d} days left`}` : ''}
-                        {' · '}Decision: {g.decision_timeline}</dd></div>
+                        {' · '}Decision: {cleanInline(String(g.decision_timeline ?? '')) || 'not stated'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Eligible countries</dt>
-                      <dd className="text-mist-100">{isWorldwide(g) ? 'Worldwide / global · ' : ''}Nigeria: {g.nigeria_eligible}</dd></div>
+                      <dd className="text-mist-100">{isWorldwide(g) ? 'Worldwide / global · ' : ''}Nigeria: {cleanInline(String(g.nigeria_eligible ?? '')) || 'unknown — verify'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Who can apply</dt>
-                      <dd className="text-mist-100">{cleanInline(g.eligibility)} · Individuals: {g.individual_eligible}</dd></div>
+                      <dd className="text-mist-100">{cleanInline(g.eligibility)} · Individuals: {cleanInline(String(g.individual_eligible ?? '')) || 'unknown — verify'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Applicant type</dt>
                       <dd className="text-mist-100">{applicantTypes(`${g.eligibility} ${g.individual_eligible === 'yes' ? 'individuals' : ''} ${g.focus}`).join(' · ') || 'Not stated — check the official page'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Requirements / focus</dt>
-                      <dd className="text-mist-100">{cleanInline(g.focus)} · Effort: {g.application_effort}</dd></div>
+                      <dd className="text-mist-100">{cleanInline(g.focus)} · Effort: {cleanInline(String(g.application_effort ?? '')) || 'not stated'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Fit for you</dt>
                       <dd className="text-mist-100">Fit {fitScore(g)}/5 — {cleanInline(g.fit_notes)}</dd></div>
                   </dl>
                   {(() => { const ex = grantExplainer(g); return (
                     <div className="mt-3 rounded-xl bg-navy-800 p-4 text-sm text-mist-200">
                       <p className="font-semibold">Summary</p>
-                      <p className="mt-2"><strong>What:</strong> {ex.what}</p>
-                      <p><strong>Who can apply:</strong> {ex.who}</p>
-                      <p><strong>Amount:</strong> {ex.amount} · <strong>Deadline:</strong> {ex.deadline}</p>
-                      <p><strong>Fit for you:</strong> {ex.fit}</p>
-                      <p><strong>Country:</strong> {ex.country} · <strong>Effort:</strong> {ex.effort}</p>
-                      <p className="mt-1 text-amber-300">{ex.warning}</p>
+                      <p className="mt-2"><strong>What:</strong> {cleanInline(ex.what)}</p>
+                      <p><strong>Who can apply:</strong> {cleanInline(ex.who)}</p>
+                      <p><strong>Amount:</strong> {cleanInline(ex.amount)} · <strong>Deadline:</strong> {cleanInline(ex.deadline)}</p>
+                      <p><strong>Fit for you:</strong> {cleanInline(ex.fit)}</p>
+                      <p><strong>Country:</strong> {cleanInline(ex.country)} · <strong>Effort:</strong> {cleanInline(ex.effort)}</p>
+                      <p className="mt-1 text-amber-300">{cleanInline(ex.warning)}</p>
                     </div> ); })()}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button variant="ghost" onClick={() => setExpanded(expanded === key ? null : key)}>
@@ -281,8 +306,8 @@ export default function GrantsPage() {
                   </div>
                   {expanded === key ? (
                     <div className="mt-4 space-y-2 text-sm text-mist-200">
-                      <p><strong>Effort:</strong> {g.application_effort} · <strong>Checked:</strong> {g.date_checked}</p>
-                      <p className="text-teal-glow"><strong>Next action:</strong> {nextAction(g)}</p>
+                      <p><strong>Effort:</strong> {cleanInline(String(g.application_effort ?? ''))} · <strong>Checked:</strong> {cleanInline(String(g.date_checked ?? ''))}</p>
+                      <p className="text-teal-glow"><strong>Next action:</strong> {cleanInline(nextAction(g))}</p>
                       {nigeriaOk(g) ? null : <p className="text-amber-300">Nigeria eligibility not confirmed — verify first.</p>}
                     </div>
                   ) : null}

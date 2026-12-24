@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cleanInline } from '../lib/markdown';
 import { formatNumber, plural } from '../lib/format';
 import { growthShareSummary, shareHtml } from '../lib/shareReport';
@@ -28,15 +28,26 @@ export default function GrowthPage() {
   const [camp, setCamp] = useState({ name: '', audience: '', channel: '', goal: '' });
 
   const biz: Business | undefined = businesses.find((b) => b.id === bizId) ?? businesses[0];
+  const latestRef = useRef<GrowthState | null>(null);
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const loadGenRef = useRef(0);
+  const workspaceRef = useRef<string | null>(null);
+  workspaceRef.current = current?.id ?? null;
 
   useEffect(() => { if (biz && bizId !== biz.id) setBizId(biz.id); }, [biz, bizId]);
-  useEffect(() => { if (biz) setDraft(readGrowth(biz.icp)); }, [biz?.id]); // eslint-disable-line
+  useEffect(() => {
+    if (biz) { const g = readGrowth(biz.icp); latestRef.current = g; setDraft(g); }
+  }, [biz?.id]); // eslint-disable-line
+  useEffect(() => { if (draft) latestRef.current = draft; }, [draft]);
 
   const load = useCallback(async () => {
     if (!current) return;
+    const gen = ++loadGenRef.current;
+    const ws = current.id;
     setLoading(true);
     const { data, error: qErr } = await requireSupabase()
-      .from('leads').select('*').eq('workspace_id', current.id).is('deleted_at', null).limit(500);
+      .from('leads').select('*').eq('workspace_id', ws).is('deleted_at', null).limit(500);
+    if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
     if (qErr) setError(qErr.message); else setLeads((data ?? []) as Lead[]);
     setLoading(false);
   }, [current]);
@@ -51,20 +62,46 @@ export default function GrowthPage() {
   const funnel = funnelCounts(bizLeads);
   const roi = sourceRoi(bizLeads);
 
-  async function save(next: GrowthState, msg: string) {
-    if (!biz) return;
+  /** Serialized transform-save. The next state is computed from the
+   * latest local state (rapid toggles cannot overwrite each other),
+   * saves run one by one, and the icp object is re-read fresh right
+   * before writing so only `growth` changes — Revenue or Settings
+   * edits to other icp keys are never overwritten by a stale copy. */
+  function save(transform: (prev: GrowthState) => GrowthState, msg: string) {
+    if (!biz || !latestRef.current) return;
+    const bizId = biz.id;
+    const ws = current?.id;
+    const next = transform(latestRef.current);
+    latestRef.current = next;
     setDraft(next);
-    const icp = { ...(biz.icp ?? {}), growth: next };
-    const { error: upErr } = await requireSupabase()
-      .from('businesses').update({ icp }).eq('id', biz.id);
-    if (upErr) { setError(errorMessage(upErr, 'Could not save growth data.')); return; }
-    const { data: check } = await requireSupabase()
-      .from('businesses').select('icp').eq('id', biz.id).maybeSingle();
-    const saved = readGrowth((check as { icp?: unknown } | null)?.icp);
-    setNotice(JSON.stringify(saved) === JSON.stringify(next)
-      ? `${msg} Saved.`
-      : `${msg} Saved, but read-back differed — reload to check.`);
-    await refresh(current?.id);
+    saveChainRef.current = saveChainRef.current.then(async () => {
+      const db = requireSupabase();
+      const { data: freshRow, error: readErr } = await db
+        .from('businesses').select('icp').eq('id', bizId).maybeSingle();
+      if (readErr || !freshRow) {
+        setError('Could not save growth data — nothing was overwritten. Check your connection and try again.');
+        return;
+      }
+      const icp = { ...((freshRow.icp as Record<string, unknown> | null) ?? {}), growth: next };
+      let q = db.from('businesses').update({ icp }).eq('id', bizId);
+      if (ws) q = q.eq('workspace_id', ws);
+      const { error: upErr } = await q;
+      if (upErr) {
+        setError(errorMessage(upErr, 'Could not save growth data.'));
+        if (latestRef.current === next) {
+          const back = readGrowth(freshRow.icp);
+          latestRef.current = back; setDraft(back);
+        }
+        return;
+      }
+      const { data: check } = await db
+        .from('businesses').select('icp').eq('id', bizId).maybeSingle();
+      const saved = readGrowth((check as { icp?: unknown } | null)?.icp);
+      setNotice(JSON.stringify(saved) === JSON.stringify(next)
+        ? `${msg} Saved.`
+        : `${msg} Saved, but read-back differed — reload to check.`);
+      await refresh(ws);
+    }).catch(() => setError('Could not save growth data.'));
   }
 
   if (!current) return null;
@@ -93,12 +130,12 @@ export default function GrowthPage() {
 
   function toggleDone(c: Campaign, itemId: string) {
     const done = c.done.includes(itemId) ? c.done.filter((d) => d !== itemId) : [...c.done, itemId];
-    void save({ ...draft!, campaigns: draft!.campaigns.map((x) => (x.id === c.id ? { ...x, done } : x)) }, 'Checklist updated.');
+    save((prev) => ({ ...prev, campaigns: prev.campaigns.map((x) => (x.id === c.id ? { ...x, done } : x)) }), 'Checklist updated.');
   }
   function toggleApproved(c: Campaign, draftId: string) {
     const approvedDrafts = c.approvedDrafts.includes(draftId)
       ? c.approvedDrafts.filter((d) => d !== draftId) : [...c.approvedDrafts, draftId];
-    void save({ ...draft!, campaigns: draft!.campaigns.map((x) => (x.id === c.id ? { ...x, approvedDrafts } : x)) },
+    save((prev) => ({ ...prev, campaigns: prev.campaigns.map((x) => (x.id === c.id ? { ...x, approvedDrafts } : x)) }),
       approvedDrafts.includes(draftId) ? 'Draft approved. Post it yourself.' : 'Approval removed.');
   }
 
@@ -136,7 +173,7 @@ Set your target. See daily steps and best sources.
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Your target for {biz.name}</h2>
+        <h2 className="font-semibold">Your target for {cleanInline(String(biz.name ?? ''))}</h2>
         <p className="mt-1 text-xs text-mist-400">
           You set these numbers. Progress counts your manual entries plus recorded conversions.
         </p>
@@ -159,7 +196,7 @@ Set your target. See daily steps and best sources.
             <input type="number" min={0} value={t.manualRevenue || ''} placeholder="Optional" onChange={(e) => setTarget({ manualRevenue: num(e.target.value) })} /></label>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={() => void save(draft, 'Target saved.')}>Save target</Button>
+          <Button onClick={() => save((prev) => ({ ...prev, target: draft.target }), 'Target saved.')}>Save target</Button>
           <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(growthShareSummary({ business: biz.name, users: progress.users, companies: progress.companies, revenue: progress.revenue, currency: savedT.currency })); setNotice('Share summary copied.'); }}>Copy share summary</Button>
           <Button variant="ghost" onClick={() => downloadText(exportFilename('growth-report', 'html'), shareHtml('Lead Agent growth report', growthShareSummary({ business: biz.name, users: progress.users, companies: progress.companies, revenue: progress.revenue, currency: savedT.currency })), 'text/html')}>Download shareable report</Button>
         </div>
@@ -245,7 +282,7 @@ Set your target. See daily steps and best sources.
                 <a href={c.url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">{cleanInline(String(c.label ?? ''))}</a>
                 <span className="ml-2 rounded-full bg-navy-700 px-2 py-0.5 text-xs">{cleanInline(String(c.status ?? ''))}</span>
               </p>
-              <p className="mt-1 text-mist-300">{cleanInline(String(c.audience ?? ''))} · {c.cost}</p>
+              <p className="mt-1 text-mist-300">{cleanInline(String(c.audience ?? ''))} · {cleanInline(String(c.cost ?? ''))}</p>
               <p className="mt-1 text-mist-400">{cleanInline(String(c.note ?? ''))}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Link to={`/searches?goal=${encodeURIComponent(c.searchGoal)}&mode=customers&autorun=1`}
@@ -287,7 +324,7 @@ Set your target. See daily steps and best sources.
               channel: camp.channel, goal: camp.goal.trim(),
               createdAt: new Date().toISOString(), done: [], approvedDrafts: [],
             };
-            void save({ ...draft, campaigns: [c, ...draft.campaigns] }, 'Campaign created.');
+            save((prev) => ({ ...prev, campaigns: [c, ...prev.campaigns] }), 'Campaign created.');
             setCamp({ name: '', audience: '', channel: '', goal: '' });
           }}>
           Create campaign
@@ -302,7 +339,7 @@ Set your target. See daily steps and best sources.
             <div key={c.id} className="mt-4 rounded-xl border border-navy-700 p-4">
               <p className="font-semibold">{cleanInline(String(c.name ?? ''))}
                 <span className="ml-2 text-xs text-mist-400">
-                  {channel?.label ?? c.channel}{c.audience ? ` · ${c.audience}` : ''}{c.goal ? ` · Goal: ${c.goal}` : ''}
+                  {cleanInline(String(channel?.label ?? c.channel))}{c.audience ? ` · ${cleanInline(c.audience)}` : ''}{c.goal ? ` · Goal: ${cleanInline(c.goal)}` : ''}
                   {` · ${c.done.length}/${items.length} checklist done`}
                 </span>
               </p>
@@ -340,7 +377,7 @@ Set your target. See daily steps and best sources.
                 ))}
               </div>
               <Button variant="danger" className="mt-3 px-2 py-1 text-xs"
-                onClick={() => void save({ ...draft, campaigns: draft.campaigns.filter((x) => x.id !== c.id) }, 'Campaign deleted.')}>
+                onClick={() => save((prev) => ({ ...prev, campaigns: prev.campaigns.filter((x) => x.id !== c.id) }), 'Campaign deleted.')}>
                 Delete campaign
               </Button>
             </div>

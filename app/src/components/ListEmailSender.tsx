@@ -28,10 +28,27 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
   const [approved, setApproved] = useState(false);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [batchId, setBatchId] = useState<string | null>(() => localStorage.getItem('lead-email-queue'));
+  const [batchId, setBatchId] = useState<string | null>(null);
   const [queue, setQueue] = useState<any>(null);
+  const [previewKey, setPreviewKey] = useState('');
+  const [queuedKey, setQueuedKey] = useState('');
   const processingRef = useRef(false);
+  const queueingRef = useRef(false);
+  const workspaceRef = useRef<string | null>(null);
+  workspaceRef.current = workspaceId;
+  // The queue pointer is scoped to one workspace: a batch queued in
+  // workspace A must never show, resume or be controlled from B.
+  const storageKey = workspaceId ? `lead-email-queue:${workspaceId}` : null;
   const parsed = useMemo(() => parseEmailList(raw), [raw]);
+  // Approval is for these exact inputs. Changing the list, message,
+  // business, sender or do-not-contact set after preview makes the
+  // preview (and any approval of it) stale until rebuilt.
+  const inputsKey = useMemo(() => JSON.stringify([
+    workspaceId, raw, kind, offer, season, businessName ?? '', senderName ?? '',
+    [...doNotContact].map((v) => v.trim().toLowerCase()).sort(),
+  ]), [workspaceId, raw, kind, offer, season, businessName, senderName, doNotContact]);
+  const stalePreview = rows.length > 0 && previewKey !== '' && previewKey !== inputsKey;
+  useEffect(() => { if (stalePreview) setApproved(false); }, [stalePreview]);
   const dnc = useMemo(() => new Set(doNotContact.map((v) => v.trim().toLowerCase())), [doNotContact]);
   const blocked = (email: string) => dnc.has(email) || dnc.has(email.split('@')[1] ?? '');
 
@@ -45,17 +62,20 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
     if (data?.error) throw new Error(String(data.error));
     return data;
   }
-  async function refreshQueue(id = batchId) {
-    if (!id) return null;
-    const data = await invokeQueue({ action: 'queue_status', batchId: id });
-    setQueue(data); return data;
+  async function refreshQueue(id = batchId, ws = workspaceId) {
+    if (!id || !ws) return null;
+    const data = await invokeQueue({ action: 'queue_status', batchId: id, workspaceId: ws });
+    if (workspaceRef.current === ws) setQueue(data);
+    return data;
   }
-  async function processQueue(id = batchId) {
-    if (!id || processingRef.current) return;
+  async function processQueue(id = batchId, ws = workspaceId) {
+    if (!id || !ws || processingRef.current) return;
     processingRef.current = true; setSending(true);
     try {
       for (;;) {
-        const data = await invokeQueue({ action: 'queue_process', batchId: id });
+        if (workspaceRef.current !== ws) break; // switched workspace: stop driving this batch from here
+        const data = await invokeQueue({ action: 'queue_process', batchId: id, workspaceId: ws });
+        if (workspaceRef.current !== ws) break;
         setQueue(data);
         const c = data.counts ?? {};
         setMessage(data.message ?? `Queue: ${c.sent ?? 0} sent · ${c.queued ?? 0} waiting · ${c.failed ?? 0} failed · ${c.skipped ?? 0} skipped.`);
@@ -64,18 +84,35 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
     } catch (e) { setMessage(errorMessage(e, 'Queue paused. Nothing was lost — resume when ready.')); }
     processingRef.current = false; setSending(false);
   }
-  useEffect(() => { if (batchId) void refreshQueue().then((d) => {
-    if (d && ['queued', 'sending'].includes(d.status)) void processQueue(d.batchId);
-  }).catch(() => {}); }, []); // resume approved queue on return
+  // On workspace change: clear the previous workspace's preview,
+  // approval and queue, then resume only this workspace's batch.
+  const prevWorkspaceRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (prevWorkspaceRef.current && workspaceId && prevWorkspaceRef.current !== workspaceId) {
+      setRaw(''); setOffer(''); setRows([]); setConsent(false); setApproved(false);
+      setPreviewKey(''); setQueuedKey(''); setQueue(null); setBatchId(null); setMessage(null);
+    }
+    if (workspaceId) prevWorkspaceRef.current = workspaceId;
+    if (!workspaceId || !storageKey) return;
+    const id = localStorage.getItem(storageKey);
+    if (!id) return;
+    setBatchId(id);
+    void refreshQueue(id, workspaceId).then((d) => {
+      if (d && ['queued', 'sending'].includes(d.status) && workspaceRef.current === workspaceId) {
+        void processQueue(d.batchId, workspaceId);
+      }
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId]);
   async function queueControl(control: string) {
-    if (!batchId) return;
+    if (!batchId || !workspaceId) return;
     try {
-      const data = await invokeQueue({ action: 'queue_control', batchId, control });
+      const data = await invokeQueue({ action: 'queue_control', batchId, control, workspaceId });
       setQueue(data);
       setMessage(control === 'pause' ? 'Queue paused. Remaining emails are saved.'
         : control === 'stop' ? 'Queue stopped. Remaining emails will not send.'
         : 'Queue resumed.');
-      if (control === 'resume' || control === 'retry_failed') void processQueue(batchId);
+      if (control === 'resume' || control === 'retry_failed') void processQueue(batchId, workspaceId);
     } catch (e) { setMessage(errorMessage(e, 'Queue control failed.')); }
   }
   function buildPreview() {
@@ -87,26 +124,46 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
         error: blocked(contact.email) ? 'On do-not-contact list' : undefined };
     }));
     setApproved(false);
+    setPreviewKey(inputsKey);
+    setQueuedKey('');
     setMessage('Preview ready. Open any message to check it, then tick approve and send.');
   }
 
   async function queueAll() {
+    if (queueingRef.current) return; // double-click: one batch only
+    if (stalePreview) {
+      setApproved(false);
+      setMessage('You changed something after the preview. Press “Craft personal messages + preview” again, check it, then approve.');
+      return;
+    }
     const problem = listSendProblem({ count: rows.length, consent, approved, offer, kind });
     if (problem) { setMessage(problem); return; }
     if (!workspaceId) { setMessage('Open a workspace first.'); return; }
+    if (rows.some((r) => !/opt.out|unsubscribe|reply stop|no thanks/i.test(r.body))) {
+      setApproved(false);
+      setMessage('Keep the opt-out line in every message, then approve again.');
+      return;
+    }
+    const thisKey = `${previewKey}|${rows.map((r) => `${r.contact.email}:${r.body.length}`).join(',')}`;
+    if (queuedKey && queuedKey === thisKey) {
+      setMessage('These exact messages are already queued — no duplicate batch was created. Watch the queue below.');
+      return;
+    }
+    queueingRef.current = true;
     setSending(true);
     try {
       const items = rows.map((r) => ({ email: r.contact.email, name: r.contact.name, company: r.contact.company, subject: r.subject, body: r.body }));
       let data = await invokeQueue({ action: 'queue_create', workspaceId, total: items.length, consent: true, approved: true, items: items.slice(0, QUEUE_CHUNK) });
-      const id = data.batchId; setBatchId(id); localStorage.setItem('lead-email-queue', id); setQueue(data);
+      const id = data.batchId; setBatchId(id); if (storageKey) localStorage.setItem(storageKey, id); setQueue(data); setQueuedKey(thisKey);
       for (let i = QUEUE_CHUNK; i < items.length; i += QUEUE_CHUNK) {
         data = await invokeQueue({ action: 'queue_append', workspaceId, batchId: id, consent: true, approved: true, items: items.slice(i, i + QUEUE_CHUNK) });
         setQueue(data); setMessage(`Queueing… ${Math.min(i + QUEUE_CHUNK, items.length)} of ${items.length} saved.`);
       }
       setMessage(`${items.length} individual emails queued. Sending one by one automatically.`);
       setSending(false);
-      void processQueue(id);
+      void processQueue(id, workspaceId);
     } catch (e) { setSending(false); setMessage(errorMessage(e, 'Could not queue emails.')); }
+    finally { queueingRef.current = false; }
   }
 
 
@@ -121,26 +178,26 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Message type">
-          <select value={kind} onChange={(e) => setKind(e.target.value as ListMessageKind)}>
+          <select value={kind} onChange={(e) => { setKind(e.target.value as ListMessageKind); setApproved(false); }}>
             {LIST_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
           </select>
         </Field>
         {kind === 'season' ? (
-          <Field label="Season greeting"><input value={season} onChange={(e) => setSeason(e.target.value)} /></Field>
+          <Field label="Season greeting"><input value={season} onChange={(e) => { setSeason(e.target.value); setApproved(false); }} /></Field>
         ) : null}
       </div>
       <Field label={kind === 'season' ? 'Your message (optional)' : 'What are you offering?'}>
-        <textarea rows={3} value={offer} onChange={(e) => setOffer(e.target.value)}
+        <textarea rows={3} value={offer} onChange={(e) => { setOffer(e.target.value); setApproved(false); }}
           placeholder={kind === 'season' ? 'Thank you for your support this year…' : 'We help … with …'} />
       </Field>
       <Field label="Emails — one per line, or name, email, company">
-        <textarea rows={6} value={raw} onChange={(e) => setRaw(e.target.value)}
+        <textarea rows={6} value={raw} onChange={(e) => { setRaw(e.target.value); setApproved(false); }}
           placeholder={'ada@acme.com\nBob, bob@beta.io, Beta Ltd'} />
       </Field>
       <label className="mt-2 block text-sm">
         Or import a file (CSV or text)
         <input type="file" accept=".csv,.txt,text/csv,text/plain" className="mt-1 block"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then(setRaw); }} />
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => { setRaw(t); setApproved(false); }); }} />
       </label>
       {raw.trim() ? (
         <p className="mt-2 text-sm text-mist-300" aria-live="polite">
@@ -151,7 +208,7 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
         </p>
       ) : null}
       <label className="check-row mt-3">
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        <input type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); if (!e.target.checked) setApproved(false); }} />
         These are my own contacts/customers who gave permission to email them
       </label>
       <Button className="mt-3" disabled={sending} onClick={buildPreview}>Craft personal messages + preview</Button>
@@ -170,12 +227,17 @@ export default function ListEmailSender({ workspaceId, businessName, senderName,
                 onChange={(e) => { setApproved(false); setRows((prev) => prev.map((r, j) => (j === i ? { ...r, body: e.target.value } : r))); }} />
             </details>
           ))}
+          {stalePreview ? (
+            <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+              You changed the list or message after this preview, so approval was cleared. Press “Craft personal messages + preview” again and check the new messages.
+            </p>
+          ) : null}
           <label className="check-row mt-2">
-            <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} />
+            <input type="checkbox" checked={approved} disabled={stalePreview} onChange={(e) => setApproved(e.target.checked)} />
             I approve these exact messages, sent one by one from my mailbox
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={sending || !approved} onClick={() => void queueAll()}>
+            <Button disabled={sending || !approved || stalePreview} onClick={() => void queueAll()}>
               {sending ? 'Working…' : `Queue ${rows.length.toLocaleString()} and send automatically`}
             </Button>
           </div>

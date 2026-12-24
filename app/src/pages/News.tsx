@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button, Card, EmptyState } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
-import { classifyNews, dedupeSortNews, newsQueries, partnershipIdeas, type NewsItem } from '../lib/news';
+import { NEWS_DIRECTORIES, classifyNews, dedupeSortNews, newsQueries, partnershipIdeas, type NewsItem } from '../lib/news';
+import { fetchServerNews } from '../lib/serverDiscovery';
+import { runSearchHref } from '../lib/searchRun';
 
 const KIND_LABEL: Record<NewsItem['kind'], string> = {
   topic: 'Your topics', competitor: 'Competitor', funding: 'Funding',
@@ -40,30 +42,45 @@ export default function NewsPage() {
   const competitors = biz?.competitors ?? [];
   const storageKey = `lead-agent:news-saved:${current?.id ?? 'none'}`;
   const [items, setItems] = useState<NewsItem[]>([]);
-  const [saved, setSaved] = useState<NewsItem[]>(() => {
-    try { return JSON.parse(localStorage.getItem(storageKey) ?? '[]'); } catch { return []; }
-  });
+  const [saved, setSaved] = useState<NewsItem[]>([]); const savedLoaded=useRef('');
+  useEffect(() => {
+    try { const v = JSON.parse(localStorage.getItem(storageKey) ?? '[]'); setSaved(Array.isArray(v) ? v : []); }
+    catch { setSaved([]); } savedLoaded.current=storageKey;
+  }, [storageKey]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [filter, setFilter] = useState('all');
 
-  useEffect(() => { localStorage.setItem(storageKey, JSON.stringify(saved)); }, [saved, storageKey]);
+  useEffect(() => { if(savedLoaded.current===storageKey) localStorage.setItem(storageKey, JSON.stringify(saved)); }, [saved, storageKey]);
 
-  async function refresh() {
-    setBusy(true); setNote('');
+  const refresh = useCallback(async () => {
+    if (!current) return;
+    setBusy(true); setNote('Loading latest dated news…');
     const queries = newsQueries(keywords, competitors);
-    const results: NewsItem[] = []; const errors: string[] = [];
-    for (const q of queries.slice(0, 6)) {
-      try { results.push(...await fetchHn(q.query.replace(/ OR /g, ' '), competitors)); }
-      catch { errors.push('Hacker News'); }
-    }
-    for (const k of keywords.slice(0, 3)) {
-      try { results.push(...await fetchDevto(k, competitors)); } catch { errors.push('Dev.to'); }
-    }
-    setItems(dedupeSortNews(results).slice(0, 60));
-    setBusy(false);
-    setNote(errors.length ? `Some sources did not answer (${[...new Set(errors)].join(', ')}).` : 'Fresh from public sources.');
-  }
+    const errors: string[] = [];
+    const jobs: Promise<NewsItem[]>[] = [
+      fetchServerNews(current.id, queries.map(q => q.query)).then(rows => rows.map((r, i) => ({
+        id: `exa-${r.url}-${i}`, title: r.title, url: r.url, source: r.source || 'Exa web search',
+        date: r.date, snippet: r.snippet ?? '', kind: classifyNews(r.title, r.snippet ?? '', competitors),
+      }))).catch(() => { errors.push('wider web search'); return []; }),
+      ...queries.slice(0, 6).map(q => fetchHn(q.query.replace(/site:[^ ]+/g, '').replace(/ OR /g, ' '), competitors)
+        .catch(() => { errors.push('Hacker News'); return [] as NewsItem[]; })),
+      ...(keywords.length ? keywords.slice(0, 3) : ['startup', 'business']).map(k =>
+        fetchDevto(k, competitors).catch(() => { errors.push('Dev.to'); return [] as NewsItem[]; })),
+    ];
+    const results = (await Promise.all(jobs)).flat();
+    const fresh = dedupeSortNews(results).slice(0, 80);
+    setItems(fresh); setBusy(false);
+    setNote(fresh.length
+      ? `Latest loaded just now — ${fresh.length} dated stories, newest first.${errors.length ? ` Some sources did not answer (${[...new Set(errors)].join(', ')}).` : ''}`
+      : 'No news came back this time. Tap Check latest news again, or open a news directory below.');
+  }, [current, keywords.join('|'), competitors.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const autoKey = useRef('');
+  useEffect(() => {
+    const key = `${current?.id ?? ''}|${keywords.join(',')}|${competitors.join(',')}`;
+    if (!current || autoKey.current === key) return;
+    autoKey.current = key; void refresh();
+  }, [current, keywords, competitors, refresh]);
 
   const shown = items.filter((i) => filter === 'all' || i.kind === filter);
   const isSaved = (id: string) => saved.some((s) => s.id === id);
@@ -71,9 +88,9 @@ export default function NewsPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1>News for your workspace</h1>
+        <h1>Latest news</h1>
         <p className="mt-1 max-w-2xl text-sm text-mist-300">
-          News about your topics{keywords.length ? <> (<strong>{keywords.slice(0, 4).join(', ')}</strong>)</> : null}
+          World, company, Wellfound, YC and your topics{keywords.length ? <> (<strong>{keywords.slice(0, 4).join(', ')}</strong>)</> : null}
           {competitors.length ? <> and competitors (<strong>{competitors.slice(0, 4).join(', ')}</strong>)</> : null} —
           funding, features and partnerships, with source and date.
         </p>
@@ -86,14 +103,14 @@ export default function NewsPage() {
             <option value="all">All news</option>
             {Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <Link className="text-sm font-semibold text-teal-glow hover:underline" to="/searches">Wider web search</Link>
+          <Link className="text-sm font-semibold text-teal-glow hover:underline" to={runSearchHref("latest world company news funding launch hiring", "signals")}>Run wider news search</Link>
         </div>
         {!biz ? <p className="mt-2 text-sm text-mist-400">Add your business and competitors in Settings for matching news.</p> : null}
         {note ? <p className="mt-2 text-sm text-mist-300" role="status">{cleanInline(note)}</p> : null}
       </Card>
 
       {items.length === 0 ? (
-        <EmptyState title="No news loaded yet" body="Press Check latest news." />
+        <EmptyState title="No news loaded yet" body={busy ? "Loading latest news now…" : "Tap Check latest news, or open a directory below."} />
       ) : (
         <Card>
           <h2 className="font-semibold">Latest ({shown.length})</h2>
@@ -130,6 +147,20 @@ export default function NewsPage() {
           </ul>
         </Card>
       ) : null}
+
+      <Card>
+        <h2 className="font-semibold">News and company directories</h2>
+        <p className="mt-1 text-sm text-mist-300">Open the official directory, or run a fresh public search inside it.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {NEWS_DIRECTORIES.map(d => <div key={d.name} className="rounded-xl border border-navy-700 p-3">
+            <p className="font-semibold">{d.name}</p>
+            <div className="mt-2 flex flex-wrap gap-3 text-sm font-semibold">
+              <a className="text-teal-glow hover:underline" href={d.url} target="_blank" rel="noreferrer">Open directory</a>
+              <Link className="text-teal-glow hover:underline" to={runSearchHref(d.query, 'signals')}>Latest from {d.name}</Link>
+            </div>
+          </div>)}
+        </div>
+      </Card>
 
       <Card>
         <h2 className="font-semibold">Partnership ideas from this news</h2>

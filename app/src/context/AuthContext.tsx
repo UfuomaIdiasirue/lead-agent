@@ -25,15 +25,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       return;
     }
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
+    let live = true;
+    let sawAuthEvent = false;
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        // A newer auth event (sign-in/out) wins over this slower check.
+        if (live && !sawAuthEvent) setSession(data.session);
+      })
+      .catch(() => { if (live && !sawAuthEvent) setSession(null); })
+      .finally(() => { if (live) setLoading(false); });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, s) => {
+      sawAuthEvent = true;
       setSession(s);
       setLoading(false);
     });
-    return () => listener.subscription.unsubscribe();
+    return () => { live = false; listener.subscription.unsubscribe(); };
   }, []);
 
   const value: AuthState = {
@@ -64,8 +70,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) throw error;
     },
     async signOut() {
-      const { error } = await requireSupabase().auth.signOut();
-      if (error) throw error;
+      try {
+        const { error } = await requireSupabase().auth.signOut();
+        if (error) throw error;
+      } finally {
+        // Never keep showing the previous user after signing out.
+        setSession(null);
+        setLoading(false);
+      }
     },
   };
 

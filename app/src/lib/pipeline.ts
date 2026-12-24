@@ -5,7 +5,7 @@
  * no guessed emails, no logged-in scraping, no auto-spam. Deals live in
  * leads.metadata.deal (no migration). Sequences are approve-before-send.
  */
-import type { Lead, LeadStage } from './types';
+import type { Business, Lead, LeadStage } from './types';
 import { leadConversion } from './growth';
 
 export interface Deal {
@@ -139,3 +139,109 @@ export const COMPETITORS: CompetitorRow[] = [
   { name: 'Outreach / Salesloft', knownFor: 'Enterprise cadences + analytics', leadAgent: 'Cadence planner + funnel/campaign analytics for small teams' },
   { name: 'ZoomInfo / Clearbit / Lusha / RocketReach / Hunter', knownFor: 'Firmographic/contact data + email finding/verification', leadAgent: 'Customer fit from public data; never guessed emails' },
 ];
+
+/**
+ * Plain-words stage guide. The `value`s are the exact values stored in the
+ * database and must never change; only the words shown to the user are plain.
+ */
+export interface PlainStage {
+  value: LeadStage;
+  /** Short name shown in headings and the move menu. */
+  label: string;
+  /** What this stage means, in everyday words. */
+  meaning: string;
+  /** The one thing to do while someone is in this stage. */
+  action: string;
+  /** A ready-made next action the user can accept or edit. */
+  suggestedNextStep: string;
+}
+export const PLAIN_STAGES: PlainStage[] = [
+  {
+    value: 'new',
+    label: 'New — not contacted yet',
+    meaning: 'You found this person or company. You have not sent them anything yet.',
+    action: 'Open their plan, read why they may need you, check the message, then send it or apply on their page.',
+    suggestedNextStep: 'Read the plan, approve the message, then send or apply',
+  },
+  {
+    value: 'sent',
+    label: 'Message sent — waiting for a reply',
+    meaning: 'You already sent a message or applied. They have not replied yet.',
+    action: 'Wait a few days, then send one short, polite follow-up. Do not send many messages at once.',
+    suggestedNextStep: 'Send one short polite follow-up if there is still no reply',
+  },
+  {
+    value: 'replied',
+    label: 'They replied',
+    meaning: 'They answered you. They have not agreed to buy or start yet.',
+    action: 'Reply to what they asked. Offer a short call, a demo, or clear price and start details.',
+    suggestedNextStep: 'Answer their reply and offer a short call or clear next details',
+  },
+  {
+    value: 'interested',
+    label: 'Interested — talking about buying',
+    meaning: 'They like the idea and you are talking about price, timing, or starting.',
+    action: 'Agree the price, what they get, and the start or payment date. Put it in writing.',
+    suggestedNextStep: 'Agree price, what they get, and the start or payment date',
+  },
+  {
+    value: 'customer',
+    label: 'Customer — they bought or started',
+    meaning: 'They paid, signed up, or started using what you sell. You won this one.',
+    action: 'Deliver well, thank them, check they are happy, and later ask for a review or referral.',
+    suggestedNextStep: 'Thank them, deliver well, and check they are happy',
+  },
+  {
+    value: 'not_interested',
+    label: 'Not interested — stop here',
+    meaning: 'They said no, or asked you to stop. This is closed unless they come back themselves.',
+    action: 'Do not keep chasing them. Leave it politely and spend your time on other people.',
+    suggestedNextStep: 'Stop contacting them unless they come back themselves',
+  },
+];
+export function plainStage(stage: LeadStage): PlainStage {
+  return PLAIN_STAGES.find((s) => s.value === stage) ?? PLAIN_STAGES[0];
+}
+export function stageCounts(leads: Lead[]): Record<LeadStage, number> {
+  const counts = Object.fromEntries(PLAIN_STAGES.map((s) => [s.value, 0])) as Record<LeadStage, number>;
+  for (const lead of leads) if (lead.stage in counts) counts[lead.stage] += 1;
+  return counts;
+}
+/**
+ * The business a lead belongs to. Never guess: if the lead names a business
+ * that is not in the list, return undefined; if it names none and there are
+ * several businesses, return undefined instead of silently using the first.
+ */
+export function businessForLead(
+  lead: Pick<Lead, 'business_id'>,
+  businesses: Business[],
+): Business | undefined {
+  if (lead.business_id) return businesses.find((b) => b.id === lead.business_id);
+  return businesses.length === 1 ? businesses[0] : undefined;
+}
+/** Plain checks before saving. Returns problems to show the user (empty = fine). */
+export function validateDeal(deal: Deal): string[] {
+  const problems: string[] = [];
+  if (!Number.isFinite(deal.value) || deal.value < 0) {
+    problems.push('Possible money amount cannot be below 0. Type 0 if you do not know it yet.');
+  }
+  if (!Number.isFinite(deal.probability) || deal.probability < 0 || deal.probability > 100) {
+    problems.push('Chance of buying must be between 0 and 100. Leave it empty if you are not sure.');
+  }
+  if (deal.nextStepDate && !deal.nextStep.trim()) {
+    problems.push('You picked a date but did not write the next action. Write one thing you will do, or clear the date.');
+  }
+  if (deal.nextStep.trim().length > 300) {
+    problems.push('Next action is too long. Keep it to one short sentence (300 characters or less).');
+  }
+  const badDate = (d: string) => d !== '' && Number.isNaN(new Date(`${d}T12:00:00`).getTime());
+  if (badDate(deal.nextStepDate)) problems.push('The “do it by” date does not look like a real date. Pick it again.');
+  if (badDate(deal.closeDate)) problems.push('The expected decision date does not look like a real date. Pick it again.');
+  if (deal.bookingLink.trim() && !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(deal.bookingLink.trim())) {
+    problems.push('Booking link should start with https:// and be a full web address, or leave it empty.');
+  }
+  if (deal.currency.trim().length > 8) {
+    problems.push('Currency should be short, like USD, NGN, or GBP.');
+  }
+  return problems;
+}

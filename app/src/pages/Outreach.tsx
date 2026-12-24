@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cleanInline } from '../lib/markdown';
 import { formatDateTime } from '../lib/format';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -48,21 +48,31 @@ export default function OutreachPage() {
   const [body, setBody] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [edits, setEdits] = useState<Record<string, { subject: string; body: string }>>({});
+  const [generatedFor, setGeneratedFor] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  const loadGenRef = useRef(0);
+  const workspaceRef = useRef<string | null>(null);
+  workspaceRef.current = current?.id ?? null;
 
   const load = useCallback(async () => {
     if (!current) return;
+    const gen = ++loadGenRef.current;
+    const ws = current.id;
+    const fresh = () => gen === loadGenRef.current && workspaceRef.current === ws;
     setLoading(true);
     const db = requireSupabase();
     const [leadRes, bizRes, draftRes, dncRes, profileRes] = await Promise.all([
-      db.from('leads').select('*').eq('workspace_id', current.id).is('deleted_at', null)
+      db.from('leads').select('*').eq('workspace_id', ws).is('deleted_at', null)
         .order('score', { ascending: false, nullsFirst: false }).limit(200),
-      db.from('businesses').select('*').eq('workspace_id', current.id).order('created_at'),
-      db.from('outreach_drafts').select('*').eq('workspace_id', current.id)
+      db.from('businesses').select('*').eq('workspace_id', ws).order('created_at'),
+      db.from('outreach_drafts').select('*').eq('workspace_id', ws)
         .order('created_at', { ascending: false }).limit(100),
-      db.from('do_not_contact').select('match_type, value').eq('workspace_id', current.id),
+      db.from('do_not_contact').select('match_type, value').eq('workspace_id', ws),
       user ? db.from('profiles').select('display_name').eq('id', user.id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
     ]);
+    if (!fresh()) return; // a newer load / workspace switch won
     const firstErr = leadRes.error ?? bizRes.error ?? draftRes.error ?? dncRes.error;
     if (firstErr) { setError(errorMessage(firstErr, 'Something went wrong.')); setLoading(false); return; }
     const list = (leadRes.data ?? []) as Lead[];
@@ -74,7 +84,8 @@ export default function OutreachPage() {
     if (dn) setSenderName(dn);
     if (list.length) {
       const { data: ev } = await db.from('evidence').select('*')
-        .eq('workspace_id', current.id).in('lead_id', list.map((l) => l.id));
+        .eq('workspace_id', ws).in('lead_id', list.map((l) => l.id));
+      if (!fresh()) return;
       const grouped: Record<string, Evidence[]> = {};
       for (const row of (ev ?? []) as Evidence[]) (grouped[row.lead_id] ??= []).push(row);
       setEvidence(grouped);
@@ -83,8 +94,21 @@ export default function OutreachPage() {
   }, [current, user]);
 
   useEffect(() => { void load(); }, [load]);
+  const prevWorkspaceRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!leadId && leads.length) setLeadId(leads[0].id);
+    const id = current?.id ?? null;
+    if (prevWorkspaceRef.current && id && prevWorkspaceRef.current !== id) {
+      setLeads([]); setDrafts([]); setBusinesses([]); setEvidence({}); setDnc([]);
+      setEdits({}); setBody(''); setSubject(''); setGeneratedFor('');
+      setLeadId(leadParam ?? ''); setBusinessId(''); setNotice(null); setError(null);
+    }
+    if (id) prevWorkspaceRef.current = id;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.id]);
+  useEffect(() => {
+    // A lead/business id from another workspace must not stick.
+    if (leads.length && !leads.some((l) => l.id === leadId)) setLeadId(leads[0].id);
+    if (businesses.length && businessId && !businesses.some((b) => b.id === businessId)) setBusinessId(businesses[0].id);
     if (!businessId && businesses.length) setBusinessId(businesses[0].id);
   }, [leads, businesses, leadId, businessId]);
 
@@ -97,6 +121,8 @@ export default function OutreachPage() {
   const leadNames = useMemo(
     () => Object.fromEntries(leads.map((l) => [l.id, l.name])), [leads]);
   const visibleDrafts = drafts.filter((d) => !statusFilter || d.status === statusFilter);
+  const draftFingerprint = `${lead?.id ?? ''}|${channel}|${business?.id ?? ''}|${senderName}`;
+  const staleGenerated = Boolean(body) && generatedFor !== '' && generatedFor !== draftFingerprint;
 
   if (!current) return null;
 
@@ -110,10 +136,16 @@ export default function OutreachPage() {
     });
     setSubject(d.subject ?? '');
     setBody(d.body);
+    setGeneratedFor(draftFingerprint);
     setNotice('Draft ready. Edit it, replace [Name], then save. Nothing sent.');
   }
 
   async function saveDraft() {
+    if (!lead || blocked || !body.trim() || staleGenerated || busyRef.current) return;
+    busyRef.current = true; setBusyId('new');
+    try { await saveDraftLocked(); } finally { busyRef.current = false; setBusyId(null); }
+  }
+  async function saveDraftLocked() {
     if (!lead || blocked || !body.trim()) return;
     const { error: insErr } = await requireSupabase().from('outreach_drafts').insert({
       workspace_id: current!.id, lead_id: lead.id, channel,
@@ -122,23 +154,38 @@ export default function OutreachPage() {
     });
     if (insErr) { setError(errorMessage(insErr, 'Something went wrong.')); return; }
     setNotice('Draft saved. Approve it before sending.');
-    setBody(''); setSubject('');
+    setBody(''); setSubject(''); setGeneratedFor('');
     await load();
   }
 
-  async function updateDraft(draft: Draft, patch: Partial<Draft>, msg: string) {
-    const { error: upErr } = await requireSupabase()
-      .from('outreach_drafts').update(patch).eq('id', draft.id);
-    if (upErr) { setError(errorMessage(upErr, 'Something went wrong.')); return; }
-    setNotice(msg);
-    await load();
+  async function updateDraft(draft: Draft, patch: Partial<Draft>, msg: string): Promise<boolean> {
+    if (busyRef.current) { setNotice('One change is already saving — wait a moment.'); return false; }
+    busyRef.current = true; setBusyId(draft.id);
+    try {
+      // Workspace + updated_at guard: approving a stale copy (edited
+      // elsewhere since this page loaded) must fail loudly, not approve
+      // words the user is no longer looking at.
+      const { data, error: upErr } = await requireSupabase()
+        .from('outreach_drafts').update(patch)
+        .eq('id', draft.id).eq('workspace_id', current!.id)
+        .eq('updated_at', draft.updated_at).select('id');
+      if (upErr) { setError(errorMessage(upErr, 'Something went wrong.')); return false; }
+      if (!data?.length) {
+        setError('This draft changed since you opened it. Reloading the newest version — check it, then approve again.');
+        await load();
+        return false;
+      }
+      setNotice(msg);
+      await load();
+      return true;
+    } finally { busyRef.current = false; setBusyId(null); }
   }
 
   async function saveEdit(draft: Draft) {
     const e = edits[draft.id];
     if (!e || !e.body.trim()) return;
     // Editing an approved draft sends it back for re-approval.
-    await updateDraft(draft, {
+    const ok = await updateDraft(draft, {
       subject: draft.channel === 'email' ? e.subject.trim() || null : null,
       body: e.body.trim(),
       ...(draft.status === 'approved'
@@ -146,6 +193,7 @@ export default function OutreachPage() {
     }, draft.status === 'approved'
       ? 'Edited. Approve again before sending.'
       : 'Draft updated.');
+    if (ok) setEdits((prev) => { const next = { ...prev }; delete next[draft.id]; return next; });
   }
 
   async function copyDraft(draft: Draft) {
@@ -160,13 +208,23 @@ export default function OutreachPage() {
   }
 
   async function markSent(draft: Draft) {
-    if (!canMarkSent(draft.status)) return;
+    if (!canMarkSent(draft.status) || busyRef.current) return;
+    busyRef.current = true; setBusyId(draft.id);
+    try { await markSentLocked(draft); } finally { busyRef.current = false; setBusyId(null); }
+  }
+  async function markSentLocked(draft: Draft) {
     const db = requireSupabase();
-    const { error: dErr } = await db.from('outreach_drafts')
-      .update({ status: 'sent_manually' }).eq('id', draft.id);
+    const { data, error: dErr } = await db.from('outreach_drafts')
+      .update({ status: 'sent_manually' })
+      .eq('id', draft.id).eq('workspace_id', current!.id)
+      .eq('status', 'approved').eq('updated_at', draft.updated_at).select('id');
     if (dErr) { setError(errorMessage(dErr, 'Something went wrong.')); return; }
+    if (!data?.length) {
+      setError('This draft changed since you opened it. Reloading — check before marking sent.');
+      await load(); return;
+    }
     const { error: lErr } = await db.from('leads')
-      .update({ stage: 'sent' }).eq('id', draft.lead_id);
+      .update({ stage: 'sent' }).eq('id', draft.lead_id).eq('workspace_id', current!.id);
     setNotice(lErr ? errorMessage(lErr, 'Something went wrong.')
       : 'Marked sent. Lead moved to Sent.');
     await load();
@@ -253,6 +311,11 @@ Drafts only. <strong>You approve, then you send.</strong>
               </p>
             ) : null}
             <Button disabled={blocked || !lead} onClick={generate}>Generate draft</Button>
+            {staleGenerated ? (
+              <p className="rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+                You changed the lead, channel, business or your name after generating — this draft was written for the old choice. Press Generate draft again before saving.
+              </p>
+            ) : null}
             {body ? (
               <div className="space-y-2">
                 {channel === 'email' ? (
@@ -261,7 +324,7 @@ Drafts only. <strong>You approve, then you send.</strong>
                 ) : null}
                 <textarea value={body} onChange={(e) => setBody(e.target.value)}
                   rows={10} className="w-full" aria-label="Draft body" />
-                <Button disabled={blocked} onClick={() => void saveDraft()}>Save draft</Button>
+                <Button disabled={blocked || staleGenerated || busyId !== null} onClick={() => void saveDraft()}>{busyId === 'new' ? 'Saving…' : 'Save draft'}</Button>
               </div>
             ) : null}
           </section>
@@ -285,6 +348,9 @@ Drafts only. <strong>You approve, then you send.</strong>
             ) : visibleDrafts.map((draft) => {
               const e = edits[draft.id] ?? { subject: draft.subject ?? '', body: draft.body };
               const dirty = e.body !== draft.body || e.subject !== (draft.subject ?? '');
+              const draftLead = leads.find((l) => l.id === draft.lead_id);
+              const draftBlocked = draftLead ? isDoNotContact(draftLead, dnc) : false;
+              const rowBusy = busyId !== null;
               return (
                 <article key={draft.id} className="space-y-2 rounded-2xl border border-navy-700 bg-navy-900/50 p-4">
                   <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -303,25 +369,27 @@ Drafts only. <strong>You approve, then you send.</strong>
                   ) : null}
                   <textarea value={e.body} rows={7} className="w-full" aria-label="Draft body"
                     onChange={(ev) => setEdits({ ...edits, [draft.id]: { ...e, body: ev.target.value } })} />
+                  {dirty ? <p className="text-sm text-amber-200">Unsaved edit — save it first. Approve and Copy use the saved words only.</p> : null}
+                  {draftBlocked ? <p className="text-sm text-red-200">This lead is on the do-not-contact list — approving, copying and sending are blocked.</p> : null}
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="ghost" disabled={!dirty} onClick={() => void saveEdit(draft)}>Save edit</Button>
+                    <Button variant="ghost" disabled={!dirty || rowBusy} onClick={() => void saveEdit(draft)}>Save edit</Button>
                     {draft.status === 'draft' ? (
-                      <Button onClick={() => void updateDraft(draft, {
+                      <Button disabled={dirty || draftBlocked || rowBusy} onClick={() => void updateDraft(draft, {
                         status: 'approved', approved_by: user?.id ?? null,
                         approved_at: new Date().toISOString(),
                       }, 'Approved. Copy it and send it yourself.')}>Approve</Button>
                     ) : null}
                     {draft.status !== 'discarded' && draft.status !== 'sent_manually' ? (
-                      <Button variant="danger" onClick={() => void updateDraft(draft,
+                      <Button variant="danger" disabled={dirty || rowBusy} onClick={() => void updateDraft(draft,
                         { status: 'discarded' }, 'Draft rejected.')}>Reject</Button>
                     ) : null}
-                    <Button variant="ghost" disabled={!canCopy(draft.status)}
-                      title={canCopy(draft.status) ? '' : 'Approve first'}
+                    <Button variant="ghost" disabled={!canCopy(draft.status) || dirty || draftBlocked}
+                      title={dirty ? 'Save your edit first' : canCopy(draft.status) ? '' : 'Approve first'}
                       onClick={() => void copyDraft(draft)}>
                       {canCopy(draft.status) ? 'Copy' : 'Copy (approve first)'}
                     </Button>
                     {draft.status === 'approved' ? (
-                      <Button variant="ghost" onClick={() => void markSent(draft)}>
+                      <Button variant="ghost" disabled={dirty || draftBlocked || rowBusy} onClick={() => void markSent(draft)}>
                         Mark sent manually
                       </Button>
                     ) : null}

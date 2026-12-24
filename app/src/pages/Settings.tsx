@@ -14,17 +14,19 @@ import RichText from '../components/RichText';
 
 export default function SettingsPage() {
   const { user } = useAuth();
-  const { current, businesses, refresh, addBusiness } = useWorkspace();
+  const { current, businesses, businessesLoading, hiddenDuplicates, refresh, addBusiness } = useWorkspace();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [showAddBusiness, setShowAddBusiness] = useState(false);
 
   const load = useCallback(async () => {
-    if (!user || !current) return;
+    if (!user || !current) { setLoading(false); return; }
     setLoading(true);
+    setError(null);
     const db = requireSupabase();
     // No embedded join: workspace_members.user_id has no FK to profiles.id
     // in the schema cache, so PostgREST cannot embed. Fetch + merge here.
@@ -61,18 +63,31 @@ export default function SettingsPage() {
     setLoading(false);
   }, [user, current]);
 
+  const scopeKey = `${user?.id ?? 'none'}:${current?.id ?? 'none'}`;
   useEffect(() => {
+    // User or workspace switch: clear the previous team/profile first.
+    setProfile(null); setMembers([]); setSaved(false); setShowAddBusiness(false);
     void load();
-  }, [load]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeKey]);
 
-  if (!current) return null;
-  if (loading) return <Spinner label="Loading settings…" />;
+  if (!current) return (
+    <div role="status" aria-live="polite"><h1>Settings</h1>
+      <p className="mt-1 text-sm text-mist-300">Loading your workspace...</p></div>
+  );
+  if (loading) return (
+    <div className="space-y-3" role="status" aria-live="polite">
+      <Spinner label="Loading settings..." />
+      <div className="h-40 animate-pulse rounded-2xl bg-navy-800" aria-hidden="true" />
+    </div>
+  );
 
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
     if (!user || !profile) return;
     setError(null);
     setSaved(false);
+    setSaving(true);
     const { error: upErr } = await requireSupabase()
       .from('profiles')
       .update({
@@ -80,7 +95,8 @@ export default function SettingsPage() {
         country: profile.country?.trim() || null,
       })
       .eq('id', user.id);
-    if (upErr) setError(upErr.message);
+    setSaving(false);
+    if (upErr) setError(`Could not save your profile: ${upErr.message}`);
     else setSaved(true);
   }
 
@@ -88,12 +104,20 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold">Settings</h1>
-        <p className="mt-1 text-sm text-mist-300">Profile, workspace and team.</p>
+        <p className="mt-1 text-sm text-mist-300">
+          Start with <strong>What you sell</strong> below — searches and messages use it.
+          Then check your profile and who is on your team. Advanced setup is at the bottom; most people never need it.
+        </p>
+        {hiddenDuplicates > 0 ? (
+          <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+            {hiddenDuplicates} duplicate workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name {hiddenDuplicates === 1 ? 'is' : 'are'} hidden from lists. Nothing was deleted.
+          </p>
+        ) : null}
       </header>
       <ErrorNote message={error} />
 
       <Card>
-        <h2 className="mb-3 font-semibold">Your profile</h2>
+        <h2 className="mb-3 font-semibold">About you</h2>
         {profile ? (
           <form onSubmit={saveProfile} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -115,21 +139,25 @@ export default function SettingsPage() {
               Email: {profile.email ?? user?.email} · Plan: {profile.plan}
             </p>
             <div className="flex items-center gap-3">
-              <Button type="submit">Save profile</Button>
-              {saved ? <span className="text-sm text-teal-glow">Saved.</span> : null}
+              <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save profile'}</Button>
+              {saved ? <span className="text-sm text-teal-glow" aria-live="polite">Saved ✓</span> : null}
             </div>
           </form>
         ) : (
-          <EmptyState title="Profile not ready yet" body="Try refreshing." />
+          <div className="space-y-3">
+            <EmptyState title="Your profile could not load" body="Your account is fine. Try loading it again." />
+            <Button variant="ghost" onClick={() => void load()}>Load my profile again</Button>
+          </div>
         )}
       </Card>
 
       <Card>
-        <h2 className="mb-3 font-semibold">Workspace</h2>
+        <h2 className="mb-3 font-semibold">This workspace</h2>
+        <p className="mb-3 text-sm text-mist-400">A workspace is one business or project. Its leads and searches stay separate from your other workspaces.</p>
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           <div><dt className="text-mist-400">Name</dt><dd className="font-medium">{cleanInline(String(current.name ?? ''))}</dd></div>
           <div>
-            <dt className="text-mist-400">Business model</dt>
+            <dt className="text-mist-400">How this business makes money</dt>
             <dd className="font-medium">
               {BUSINESS_MODELS.find((m) => m.value === current.business_model)?.label ?? current.business_model}
             </dd>
@@ -142,15 +170,16 @@ export default function SettingsPage() {
       </Card>
 
       <Card>
-        <h2 className="mb-3 font-semibold">Team members</h2>
+        <h2 className="mb-3 font-semibold">People who can see this workspace</h2>
+        <p className="mb-3 text-sm text-mist-400">Owner = full control. Admin = can manage the team. Member = can work with leads.</p>
         {members.length === 0 ? (
           <EmptyState title="No members found" body="Workspace members will appear here." />
         ) : (
           <ul className="divide-y divide-navy-700">
             {members.map((m) => (
               <li key={m.id} className="flex items-center justify-between py-2 text-sm">
-                <span>
-                  {m.profiles?.display_name ?? m.profiles?.email ?? m.user_id}
+                <span className="min-w-0 break-all">
+                  {m.profiles?.display_name ?? m.profiles?.email ?? 'Team member (name not loaded)'}
                   {m.profiles?.display_name && m.profiles?.email ? (
                     <span className="text-mist-400"> · {m.profiles.email}</span>
                   ) : null}
@@ -167,26 +196,32 @@ Only people in this workspace can see its data.
 
       <Card>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Businesses</h2>
+          <h2 className="font-semibold">What you sell in this workspace</h2>
           <Button variant="ghost" onClick={() => setShowAddBusiness((v) => !v)}>
-            {showAddBusiness ? 'Cancel' : '+ Add business'}
+            {showAddBusiness ? 'Cancel' : '+ Add what I sell'}
           </Button>
         </div>
-        {businesses.length === 0 && !showAddBusiness ? (
-          <EmptyState title="No businesses yet" body="Add your first business." />
+        <p className="mb-3 text-sm text-mist-400">Your business name, website, offer and ideal customer. Lead Agent uses only these true facts in searches and draft messages.</p>
+        {businessesLoading ? (
+          <p className="text-sm text-mist-400" role="status" aria-live="polite">Loading what you sell...</p>
+        ) : businesses.length === 0 && !showAddBusiness ? (
+          <EmptyState title="Nothing added yet" body="Add what you sell first — every search and message gets better after that." />
         ) : (
           <ul className="space-y-3">
             {businesses.map((b) => (
               <li key={b.id} className="rounded-xl border border-navy-700 p-3 text-sm">
                 <p className="font-medium">{cleanInline(String(b.name ?? ''))}</p>
                 {b.website_url ? (
-                  <a href={b.website_url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">
+                  <a href={b.website_url} target="_blank" rel="noreferrer" className="break-all text-teal-glow hover:underline">
                     {b.website_url}
                   </a>
                 ) : null}
                 {b.description ? <RichText text={b.description} className="mt-1 text-mist-300" /> : null}
                 {b.icp.who_decides ? (
-                  <p className="mt-1 text-xs text-mist-400">Decision-maker: {cleanInline(String(b.icp.who_decides ?? ''))}</p>
+                  <p className="mt-1 text-xs text-mist-400">Person who decides to buy: {cleanInline(String(b.icp.who_decides ?? ''))}</p>
+                ) : null}
+                {b.keywords.length ? (
+                  <p className="mt-1 text-xs text-mist-400">Words customers use: {cleanInline(b.keywords.join(' · '))}</p>
                 ) : null}
               </li>
             ))}
@@ -206,7 +241,7 @@ Only people in this workspace can see its data.
         ) : null}
       </Card>
       <Card>
-        <h2 className="font-semibold">Team invites</h2>
+        <h2 className="font-semibold">Invite someone to your team</h2>
         <p className="mt-1 text-sm text-mist-300">
           Owners and admins manage the team. Invitees sign up first, then you add them.
         </p>

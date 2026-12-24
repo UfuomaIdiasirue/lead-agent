@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -40,19 +40,31 @@ export default function RevenuePage() {
   const [adProof, setAdProof] = useState('');
 
   const biz: Business | undefined = businesses.find((b) => b.id === bizId) ?? businesses[0];
+  const latestRef = useRef<RevenueState | null>(null);
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const approveBusyRef = useRef<Set<string>>(new Set());
+  const loadGenRef = useRef(0);
+  const workspaceRef = useRef<string | null>(null);
+  workspaceRef.current = current?.id ?? null;
   useEffect(() => { if (biz && bizId !== biz.id) setBizId(biz.id); }, [biz, bizId]);
-  useEffect(() => { if (biz) setState(readRevenue(biz.icp)); }, [biz?.id]); // eslint-disable-line
+  useEffect(() => {
+    if (biz) { const r = readRevenue(biz.icp); latestRef.current = r; setState(r); }
+  }, [biz?.id]); // eslint-disable-line
+  useEffect(() => { if (state) latestRef.current = state; }, [state]);
 
   const load = useCallback(async () => {
     if (!current) return;
+    const gen = ++loadGenRef.current;
+    const ws = current.id;
     setLoading(true);
     const db = requireSupabase();
     const [leadRes, draftRes] = await Promise.all([
-      db.from('leads').select('*').eq('workspace_id', current.id).is('deleted_at', null).limit(500),
+      db.from('leads').select('*').eq('workspace_id', ws).is('deleted_at', null).limit(500),
       db.from('outreach_drafts').select('id,lead_id,subject,body,status,created_at')
-        .eq('workspace_id', current.id).eq('status', 'draft')
+        .eq('workspace_id', ws).eq('status', 'draft')
         .order('created_at', { ascending: false }).limit(20),
     ]);
+    if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
     if (leadRes.error) setError(leadRes.error.message);
     else setLeads((leadRes.data ?? []) as Lead[]);
     setDrafts((draftRes.data ?? []) as DraftRow[]);
@@ -65,27 +77,63 @@ export default function RevenuePage() {
     [leads, biz],
   );
 
-  async function save(next: RevenueState, msg: string) {
-    if (!biz) return;
+  /** Serialized transform-save (same contract as Growth): compute from
+   * the latest state, run saves one by one, re-read icp fresh and
+   * change only `revenue` — Growth/Settings icp keys are never
+   * overwritten by a stale copy. */
+  function save(transform: (prev: RevenueState) => RevenueState, msg: string) {
+    if (!biz || !latestRef.current) return;
+    const bizId = biz.id;
+    const ws = current?.id;
+    const next = transform(latestRef.current);
+    latestRef.current = next;
     setState(next);
-    const icp = { ...(biz.icp ?? {}), revenue: next };
-    const { error: upErr } = await requireSupabase().from('businesses').update({ icp }).eq('id', biz.id);
-    if (upErr) { setError(errorMessage(upErr, 'Could not save revenue data.')); return; }
-    const { data: check } = await requireSupabase().from('businesses').select('icp').eq('id', biz.id).maybeSingle();
-    const saved = readRevenue((check as { icp?: unknown } | null)?.icp);
-    setNotice(JSON.stringify(saved) === JSON.stringify(next)
-      ? `${msg} Saved.`
-      : `${msg} Saved, but read-back differed — reload to check.`);
-    await refresh(current?.id);
+    saveChainRef.current = saveChainRef.current.then(async () => {
+      const db = requireSupabase();
+      const { data: freshRow, error: readErr } = await db
+        .from('businesses').select('icp').eq('id', bizId).maybeSingle();
+      if (readErr || !freshRow) {
+        setError('Could not save revenue data — nothing was overwritten. Check your connection and try again.');
+        return;
+      }
+      const icp = { ...((freshRow.icp as Record<string, unknown> | null) ?? {}), revenue: next };
+      let q = db.from('businesses').update({ icp }).eq('id', bizId);
+      if (ws) q = q.eq('workspace_id', ws);
+      const { error: upErr } = await q;
+      if (upErr) {
+        setError(errorMessage(upErr, 'Could not save revenue data.'));
+        if (latestRef.current === next) {
+          const back = readRevenue(freshRow.icp);
+          latestRef.current = back; setState(back);
+        }
+        return;
+      }
+      const { data: check } = await db
+        .from('businesses').select('icp').eq('id', bizId).maybeSingle();
+      const saved = readRevenue((check as { icp?: unknown } | null)?.icp);
+      setNotice(JSON.stringify(saved) === JSON.stringify(next)
+        ? `${msg} Saved.`
+        : `${msg} Saved, but read-back differed — reload to check.`);
+      await refresh(ws);
+    }).catch(() => setError('Could not save revenue data.'));
   }
 
   async function approveDraft(d: DraftRow) {
-    const { error: upErr } = await requireSupabase().from('outreach_drafts')
+    if (!current || approveBusyRef.current.has(d.id)) return;
+    approveBusyRef.current.add(d.id);
+    try {
+    const { data, error: upErr } = await requireSupabase().from('outreach_drafts')
       .update({ status: 'approved', approved_by: user?.id ?? null, approved_at: new Date().toISOString() })
-      .eq('id', d.id);
+      .eq('id', d.id).eq('workspace_id', current.id).eq('status', 'draft').select('id');
     if (upErr) { setError(errorMessage(upErr, 'Could not approve draft.')); return; }
+    if (!data?.length) {
+      setError('That draft already changed — reloading the list. Check it in Messages to approve before sending.');
+      setDrafts((prev) => prev.filter((x) => x.id !== d.id));
+      return;
+    }
     setDrafts((prev) => prev.filter((x) => x.id !== d.id));
     setNotice('Approved. Send it yourself from Outreach.');
+    } finally { approveBusyRef.current.delete(d.id); }
   }
 
   if (!current) return null;
@@ -107,8 +155,10 @@ export default function RevenuePage() {
   const links = checkoutLinks(state.offer);
   const affTotals = affiliateTotals(state.affiliates);
   const leadName = (id: string) => cleanInline(leads.find((l) => l.id === id)?.name ?? 'Lead');
-  const set = (patch: Partial<RevenueState>) => setState({ ...state, ...patch });
-  const setOffer = (patch: Partial<RevenueState['offer']>) => set({ offer: { ...state.offer, ...patch } });
+  const set = (patch: Partial<RevenueState>) =>
+    setState((prev) => (prev ? { ...prev, ...patch } : prev));
+  const setOffer = (patch: Partial<RevenueState['offer']>) =>
+    setState((prev) => (prev ? { ...prev, offer: { ...prev.offer, ...patch } } : prev));
 
   return (
     <div className="space-y-5">
@@ -159,7 +209,7 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
           <Field label="Note"><input className="w-full" value={entry.note} onChange={(e) => setEntry({ ...entry, note: e.target.value })} /></Field>
         </div>
         <Button className="mt-3" disabled={!entry.date || !(num(entry.amount) > 0)}
-          onClick={() => void save({ ...state, log: [{ id: uid(), date: entry.date, amount: num(entry.amount), source: entry.source.trim(), note: entry.note.trim() }, ...state.log] }, 'Revenue logged.')}>
+          onClick={() => save((prev) => ({ ...prev, log: [{ id: uid(), date: entry.date, amount: num(entry.amount), source: entry.source.trim(), note: entry.note.trim() }, ...prev.log] }), 'Revenue logged.')}>
           Log revenue
         </Button>
         {state.log.length > 0 && (
@@ -167,7 +217,7 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
             {state.log.slice(0, 8).map((e) => (
               <li key={e.id} className="flex flex-wrap gap-2">
                 <span>{e.date} — ${formatNumber(e.amount)}{e.source ? ` via ${cleanInline(e.source)}` : ''}{e.note ? ` (${cleanInline(e.note)})` : ''}</span>
-                <button type="button" className="text-red-300 hover:underline" onClick={() => void save({ ...state, log: state.log.filter((x) => x.id !== e.id) }, 'Entry removed.')}>Remove</button>
+                <button type="button" className="text-red-300 hover:underline" onClick={() => save((prev) => ({ ...prev, log: prev.log.filter((x) => x.id !== e.id) }), 'Entry removed.')}>Remove</button>
               </li>
             ))}
           </ul>
@@ -191,7 +241,7 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
             <input type="number" min="0" max="100" className="w-full" value={state.calc.closeRatePct || ''} placeholder="e.g. your real rate" onChange={(e) => set({ calc: { ...state.calc, closeRatePct: num(e.target.value) } })} />
           </Field>
         </div>
-        <Button className="mt-3" onClick={() => void save(state, 'Calculator saved.')}>Save calculator</Button>
+        <Button className="mt-3" onClick={() => save((prev) => ({ ...prev, dailyTarget: state.dailyTarget, calc: state.calc }), 'Calculator saved.')}>Save calculator</Button>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {[
             ['Sales / day', math.salesPerDay], ['Conversations / day', math.conversationsPerDay],
@@ -276,7 +326,7 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
         </div>
         {links.some((l) => !l.valid) && <p className="mt-2 text-sm text-red-300">Fix invalid checkout links before sharing.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button onClick={() => void save(state, 'Offer saved.')}>Save offer</Button>
+          <Button onClick={() => save((prev) => ({ ...prev, offer: state.offer }), 'Offer saved.')}>Save offer</Button>
           <Button variant="ghost" onClick={() => { void navigator.clipboard.writeText(offerSummary(state.offer, biz.name)); setNotice('Offer summary copied.'); }}>Copy offer summary</Button>
           {links.filter((l) => l.valid).map((l) => (
             <a key={l.provider} href={l.url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-navy-600 px-4 py-2 text-sm hover:border-teal-glow">Test {l.provider} link</a>
@@ -296,7 +346,7 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
             <Field label="Commission %"><input type="number" min="0" max="100" className="w-full" value={aff.commissionPct} onChange={(e) => setAff({ ...aff, commissionPct: e.target.value })} /></Field>
           </div>
           <Button className="mt-3" disabled={!aff.name.trim()} onClick={() => {
-            void save({ ...state, affiliates: [...state.affiliates, { id: uid(), name: aff.name.trim(), link: aff.link.trim(), commissionPct: num(aff.commissionPct), sales: 0, revenue: 0, paid: 0 }] }, 'Partner added.');
+            save((prev) => ({ ...prev, affiliates: [...prev.affiliates, { id: uid(), name: aff.name.trim(), link: aff.link.trim(), commissionPct: num(aff.commissionPct), sales: 0, revenue: 0, paid: 0 }] }), 'Partner added.');
             setAff({ name: '', link: '', commissionPct: '' });
           }}>Add partner</Button>
           <ul className="mt-3 space-y-2 text-sm">
@@ -314,7 +364,7 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
               </li>
             ))}
           </ul>
-          {state.affiliates.length > 0 && <Button className="mt-2" onClick={() => void save(state, 'Partner numbers saved.')}>Save partner numbers</Button>}
+          {state.affiliates.length > 0 && <Button className="mt-2" onClick={() => save((prev) => ({ ...prev, affiliates: state.affiliates }), 'Partner numbers saved.')}>Save partner numbers</Button>}
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{AFFILIATE_PLAYBOOK.map((x) => <li key={x}>{cleanInline(x)}</li>)}</ul>
         </Card>
 
@@ -336,7 +386,7 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
             );
           })}
           <p className="mt-2 text-sm">{cleanInline(experimentWinner(state.experiment.a, state.experiment.b))}</p>
-          <Button className="mt-2" onClick={() => void save(state, 'Experiment saved.')}>Save experiment</Button>
+          <Button className="mt-2" onClick={() => save((prev) => ({ ...prev, experiment: state.experiment }), 'Experiment saved.')}>Save experiment</Button>
 
           <h3 className="mt-5 font-semibold">Abandoned-checkout follow-up</h3>
           <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
@@ -367,7 +417,7 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
             </label>
           </div>
           <Button className="mt-3" disabled={!testi.name.trim() || !testi.quote.trim()} onClick={() => {
-            void save({ ...state, testimonials: [{ id: uid(), ...testi, at: new Date().toISOString().slice(0, 10) }, ...state.testimonials] }, 'Testimonial saved.');
+            save((prev) => ({ ...prev, testimonials: [{ id: uid(), ...testi, at: new Date().toISOString().slice(0, 10) }, ...prev.testimonials] }), 'Testimonial saved.');
             setTesti({ name: '', quote: '', permission: false });
           }}>Save testimonial</Button>
           <ul className="mt-3 space-y-2 text-sm">
@@ -417,10 +467,10 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
               <div key={c.key} className="rounded-xl border border-navy-700 p-3 text-sm">
                 <p className="font-semibold">
                   <a href={c.url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">{cleanInline(String(c.name ?? ''))}</a>
-                  <span className="font-normal text-mist-400"> · {cleanInline(String(c.category ?? ''))} · {c.cost}</span>
+                  <span className="font-normal text-mist-400"> · {cleanInline(String(c.category ?? ''))} · {cleanInline(String(c.cost ?? ''))}</span>
                 </p>
-                <p className="text-mist-300">Audience: {cleanInline(String(c.audience ?? ''))}. Best for: {c.bestFor}.</p>
-                <p className="text-mist-400">Rules: {c.rules}</p>
+                <p className="text-mist-300">Audience: {cleanInline(String(c.audience ?? ''))}. Best for: {cleanInline(String(c.bestFor ?? ''))}.</p>
+                <p className="text-mist-400">Rules: {cleanInline(String(c.rules ?? ''))}</p>
                 {adKey === c.key && (
                   <div className="mt-2 rounded-lg bg-navy-800 p-3">
                     <p className="font-semibold">{cleanInline(String(draft.title ?? ''))}</p>
@@ -430,7 +480,7 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
                 )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button variant="ghost" onClick={() => setAdKey(adKey === c.key ? '' : c.key)}>{adKey === c.key ? 'Hide draft' : 'Draft my ad'}</Button>
-                  <Button variant="ghost" onClick={() => void save({ ...state, approvedAds: approved ? state.approvedAds.filter((k) => k !== c.key) : [...state.approvedAds, c.key] }, approved ? 'Approval removed.' : 'Ad approved. Post it yourself.')}>
+                  <Button variant="ghost" onClick={() => save((prev) => ({ ...prev, approvedAds: prev.approvedAds.includes(c.key) ? prev.approvedAds.filter((k) => k !== c.key) : [...prev.approvedAds, c.key] }), approved ? 'Approval removed.' : 'Ad approved. Post it yourself.')}>
                     {approved ? 'Approved ✓ (undo)' : 'Approve draft'}
                   </Button>
                   <Button variant="ghost" disabled={!approved} title={approved ? '' : 'Approve first'}
@@ -438,7 +488,7 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
                     {approved ? 'Copy ad' : 'Copy (approve first)'}
                   </Button>
                   {!post && (
-                    <Button variant="ghost" onClick={() => void save({ ...state, adPosts: [...state.adPosts, { id: uid(), channelKey: c.key, date: new Date().toISOString().slice(0, 10), url: '', status: 'planned', clicks: 0, sales: 0, revenue: 0 }] }, 'Added to posting tracker.')}>Track posting</Button>
+                    <Button variant="ghost" onClick={() => save((prev) => prev.adPosts.some((x) => x.channelKey === c.key) ? prev : { ...prev, adPosts: [...prev.adPosts, { id: uid(), channelKey: c.key, date: new Date().toISOString().slice(0, 10), url: '', status: 'planned' as const, clicks: 0, sales: 0, revenue: 0 }] }, 'Added to posting tracker.')}>Track posting</Button>
                   )}
                 </div>
                 {post && (
@@ -467,10 +517,10 @@ No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer,
             );
           })}
         </div>
-        {state.adPosts.length > 0 && <Button className="mt-3" onClick={() => void save(state, 'Posting tracker saved.')}>Save posting tracker</Button>}
+        {state.adPosts.length > 0 && <Button className="mt-3" onClick={() => save((prev) => ({ ...prev, adPosts: state.adPosts }), 'Posting tracker saved.')}>Save posting tracker</Button>}
         <h3 className="mt-4 font-semibold">Posting calendar</h3>
         <ul className="mt-1 space-y-1 text-sm">
-          {postingPlan(FREE_AD_CHANNELS).map((r) => <li key={r.day}><strong>{r.day}:</strong> {r.channels.join(', ')} — {cleanInline(String(r.note ?? ''))}</li>)}
+          {postingPlan(FREE_AD_CHANNELS).map((r) => <li key={r.day}><strong>{r.day}:</strong> {cleanInline(r.channels.join(', '))} — {cleanInline(String(r.note ?? ''))}</li>)}
         </ul>
       </Card>
     </div>

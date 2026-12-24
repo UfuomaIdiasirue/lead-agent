@@ -76,7 +76,7 @@ export default function PartialsPanel() {
   });
   const [alerts, setAlerts] = useState<string[]>([]);
   async function checkSite() {
-    const raw = siteUrl.trim(); if (!raw) return;
+    const raw = siteUrl.trim(); if (!raw) { setSiteOut(['Type a website first, for example staycai.lifestyle.']); return; }
     const url = raw.startsWith('http') ? raw : `https://${raw}`;
     setSiteOut(['Reading the public page…']);
     try {

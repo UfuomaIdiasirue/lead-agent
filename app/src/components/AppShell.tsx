@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { CreateWorkspaceForm } from './forms';
 import { Button, Card, Logo } from './ui';
 import { cleanInline } from '../lib/markdown';
 
+export const PUBLIC_HOMEPAGE_URL = 'https://ufuomaidiasirue.github.io/lead-agent/';
 const MAIN_NAV = [
-  { to: '/', label: 'Home', end: true },
+  { to: '/', label: 'Homepage', end: true },
+  { to: '/guide', label: 'How it works', end: false },
   { to: '/searches', label: 'Find customers', end: false },
   { to: '/leads', label: 'Leads', end: false },
   { to: '/pipeline', label: 'Sales pipeline', end: false },
@@ -65,7 +67,10 @@ export default function AppShell() {
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-teal-500 focus:px-4 focus:py-2 focus:font-semibold focus:text-navy-950">Skip to main content</a>
       {menuOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={()=>setMenuOpen(false)} /> : null}
       <aside aria-label="Sidebar" className={`fixed inset-y-0 left-0 z-40 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-navy-700 bg-[#081a29]/95 backdrop-blur transition-transform lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-[17rem] lg:shrink-0 lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex items-center justify-between px-4 py-4"><Logo /><button type="button" className="rounded-lg border border-navy-600 px-3 text-sm lg:hidden" aria-label="Close menu" onClick={()=>setMenuOpen(false)}>Close</button></div>
+        <div className="flex items-center justify-between px-4 py-4">
+          <Link to="/" aria-label="Lead Agent Homepage (inside the app)" title="Homepage (inside the app)" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-glow" onClick={()=>setMenuOpen(false)}><Logo /></Link>
+          <button type="button" className="min-h-11 rounded-lg border border-navy-600 px-3 text-sm lg:hidden" aria-label="Close menu" onClick={()=>setMenuOpen(false)}>Close</button>
+        </div>
 
         <div className="px-4 pb-3">
           {wsError ? <p className="mb-2 rounded-lg border border-red-900 bg-red-950/40 px-2 py-1 text-xs text-red-200" role="alert">{cleanInline(wsError)}</p> : null}
@@ -114,6 +119,13 @@ export default function AppShell() {
         <nav className="flex flex-col gap-1 px-3 pb-4" aria-label="Main">
           <p className="px-3.5 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-[0.16em] text-mist-400/80">Main</p>
           {MAIN_NAV.map(item => <NavItem key={item.to} item={item} />)}
+          <a href={PUBLIC_HOMEPAGE_URL} target="_blank" rel="noreferrer" onClick={()=>setMenuOpen(false)}
+            aria-label="Public homepage (opens the public Lead Agent website in a new tab)"
+            title="Public homepage — the public website, opens in a new tab"
+            className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 py-2 text-[15px] font-medium text-mist-300 transition hover:bg-navy-800/70 hover:text-mist-100">
+            <span>Public homepage</span><span aria-hidden="true" className="text-xs text-mist-400">website ↗</span>
+          </a>
+          <p className="px-3 pb-1 text-xs text-mist-400">Homepage = inside this app. Public homepage = the public website anybody can see.</p>
           <details className="mt-3 rounded-xl border border-navy-700/60 px-1 py-1" open={MORE_GROUPS.some(g=>g.items.some(i=>pathname.startsWith(i.to)))}>
             <summary className="cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-mist-200">More tools</summary>
             {MORE_GROUPS.map(group => (
@@ -134,10 +146,24 @@ export default function AppShell() {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-navy-700/60 bg-navy-950/90 px-4 py-2 backdrop-blur-md lg:hidden">
-          <button type="button" className="min-h-11 rounded-lg border border-navy-600 px-3 text-sm font-semibold" aria-expanded={menuOpen} aria-label="Open menu" onClick={()=>setMenuOpen(true)}>☰ Menu</button>
-          <Logo />
-          <span className="ml-auto hidden min-w-0 truncate text-sm text-mist-300 min-[480px]:block">{cleanInline(current?.name ?? '')}</span>
+        <header className="sticky top-0 z-20 border-b border-navy-700/60 bg-navy-950/90 px-4 py-2 backdrop-blur-md lg:hidden">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button type="button" className="min-h-11 rounded-lg border border-navy-600 px-3 text-sm font-semibold" aria-expanded={menuOpen} aria-label="Open menu" onClick={()=>setMenuOpen(true)}>☰ Menu</button>
+            <Link to="/" aria-label="Lead Agent Homepage (inside the app)" title="Homepage (inside the app)" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-glow"><Logo /></Link>
+            <span className="ml-auto hidden min-w-0 truncate text-sm text-mist-300 min-[640px]:block">{cleanInline(current?.name ?? '')}</span>
+          </div>
+          <nav aria-label="Homepage links" className="mt-2 flex flex-wrap gap-2">
+            <NavLink to="/" end aria-label="Homepage (inside the app)"
+              className={({isActive})=>`inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold ${isActive?'bg-teal-500/15 text-teal-glow':'border border-navy-600 text-mist-200'}`}>
+              Homepage
+            </NavLink>
+            <a href={PUBLIC_HOMEPAGE_URL} target="_blank" rel="noreferrer"
+              aria-label="Public homepage (opens the public Lead Agent website in a new tab)"
+              title="Public homepage — the public website, opens in a new tab"
+              className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold text-mist-200">
+              Public homepage ↗
+            </a>
+          </nav>
         </header>
         <main id="main-content" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
           <Outlet />

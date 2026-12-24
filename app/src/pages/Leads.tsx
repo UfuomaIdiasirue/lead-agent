@@ -2,7 +2,7 @@ import RichText from '../components/RichText';
 import ApproachPlan from '../components/ApproachPlan';
 import { cleanInline } from '../lib/markdown';
 import { enrichFromPage, predictLead } from '../lib/insights';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, EmptyState, ErrorNote, Spinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -46,54 +46,81 @@ export default function LeadsPage() {
   const [leadSearch, setLeadSearch] = useState<Record<string, string>>({});
   const [conv, setConv] = useState<Record<string, { type: 'user' | 'company'; value: string; currency: string }>>({});
 
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
     if (!current) return;
+    const seq = ++loadSeq.current;
+    const wsId = current.id;
     setLoading(true);
+    setError(null);
     const db = requireSupabase();
     const { data, error: qErr } = await db
       .from('leads').select('*')
-      .eq('workspace_id', current.id)
+      .eq('workspace_id', wsId)
       .is('deleted_at', null)
       .order('score', { ascending: false, nullsFirst: false })
       .limit(200);
+    if (seq !== loadSeq.current) return;
     if (qErr) {
-      setError(qErr.message);
+      setError(`Could not load leads: ${qErr.message}`);
       setLoading(false);
       return;
     }
     const list = (data ?? []) as Lead[];
     setLeads(list);
-    const { data: dncRows } = await db.from('do_not_contact')
-      .select('match_type, value').eq('workspace_id', current.id);
+    const problems: string[] = [];
+    const { data: dncRows, error: dncErr } = await db.from('do_not_contact')
+      .select('match_type, value').eq('workspace_id', wsId);
+    if (dncErr) problems.push('do-not-contact list');
     setDnc((dncRows ?? []) as DncRow[]);
-    const { data: searchRows } = await db.from('searches').select('id, goal_text, mode, plan').eq('workspace_id', current.id);
+    const { data: searchRows, error: searchErr } = await db.from('searches').select('id, goal_text, mode, plan').eq('workspace_id', wsId);
+    if (searchErr) problems.push('search names');
     const names: Record<string, string> = {};
     const modes: Record<string,string> = {};
     for (const r of (searchRows ?? []) as { id: string; goal_text: string; mode: string; plan: { saved?: { name?: string }; mode?: string } }[]) {
       names[r.id] = r.plan?.saved?.name || r.goal_text; modes[r.id] = r.plan?.mode || r.mode;
     }
     setSearchNames(names); setSearchModes(modes);
-    const { data: lsRows } = await db.from('lead_searches').select('lead_id, search_id').eq('workspace_id', current.id).limit(1000);
+    const { data: lsRows, error: lsErr } = await db.from('lead_searches').select('lead_id, search_id').eq('workspace_id', wsId).limit(1000);
+    if (lsErr) problems.push('which search found each lead');
+    if ((lsRows ?? []).length >= 1000) problems.push('search links beyond the first 1,000');
     const mapping: Record<string, string> = {};
     for (const r of (lsRows ?? []) as { lead_id: string; search_id: string }[]) mapping[r.lead_id] = r.search_id;
     setLeadSearch(mapping);
     if (list.length) {
-      const { data: ev } = await db
+      const { data: ev, error: evErr } = await db
         .from('evidence').select('*')
-        .eq('workspace_id', current.id)
+        .eq('workspace_id', wsId)
         .in('lead_id', list.map((l) => l.id))
         .order('published_at', { ascending: false, nullsFirst: false });
+      if (evErr) problems.push('proof for these leads');
       const grouped: Record<string, Evidence[]> = {};
       for (const row of (ev ?? []) as Evidence[]) {
         (grouped[row.lead_id] ??= []).push(row);
       }
       setEvidence(grouped);
+    } else {
+      setEvidence({});
+    }
+    if (seq !== loadSeq.current) return;
+    if (problems.length) {
+      setNotice(`Leads loaded, but these parts could not load: ${problems.join(', ')}. Reload to try again.`);
     }
     setLoading(false);
   }, [current]);
 
-  useEffect(() => { void load(); }, [load]);
-  if (!current) return null;
+  const currentId = current?.id ?? null;
+  useEffect(() => {
+    // Workspace switch: clear the old workspace's leads and selections.
+    setLeads([]); setEvidence({}); setSelected(new Set()); setOpenId(null);
+    setUndoIds([]); setNotice(null); setError(null); setQuery(''); setConv({});
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId]);
+  if (!current) return (
+    <div role="status" aria-live="polite"><h1>Leads</h1>
+      <p className="mt-1 text-sm text-mist-300">Loading your workspace...</p></div>
+  );
 
   async function moveStage(lead: Lead, stage: LeadStage) {
     setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, stage } : l)));
@@ -193,7 +220,7 @@ export default function LeadsPage() {
     const { error: fbErr } = await requireSupabase().from('feedback').insert({
       workspace_id: current.id, lead_id: lead.id, user_id: user.id, label,
     });
-    setNotice(fbErr ? fbErr.message : `Marked “${lead.name}” as ${label.replaceAll('_', ' ')}.`);
+    setNotice(fbErr ? `Could not save that: ${fbErr.message}` : `Marked “${cleanInline(lead.name)}” as ${label.replaceAll('_', ' ')}.`);
   }
 
   async function doNotContact(lead: Lead) {
@@ -204,12 +231,13 @@ export default function LeadsPage() {
     );
     setNotice(
       dncErr
-        ? dncErr.message
-        : `“${lead.name}” added to do-not-contact. Future runs will skip this name.`,
+        ? `Could not add to do-not-contact: ${dncErr.message}`
+        : `“${cleanInline(lead.name)}” added to do-not-contact. Future runs will skip this name.`,
     );
   }
 
   function exportLeads(format: 'csv' | 'json' | 'xls') {
+   try {
     const rows = leadExportRows(visibleSorted, evidence, dnc);
     if (format === 'csv') {
       downloadText(exportFilename('leads', 'csv'), toCsv(rows, LEAD_EXPORT_COLUMNS), 'text/csv');
@@ -220,7 +248,10 @@ export default function LeadsPage() {
         JSON.stringify({ exported_at: new Date().toISOString(), workspace: current?.name, leads: rows }, null, 2),
         'application/json');
     }
-    setNotice(`Exported ${rows.length} leads as ${format.toUpperCase()}.`);
+    setNotice(`Exported ${rows.length} leads as ${format.toUpperCase()}. Check your downloads.`);
+   } catch {
+    setError('Export failed. Nothing was downloaded. Try again, or export fewer leads.');
+   }
   }
 
   const newestEvidence = (l: Lead) =>
@@ -248,10 +279,19 @@ export default function LeadsPage() {
   return (
     <div className="space-y-4">
       <header>
-        <h1>Leads</h1>
+        <h1>Leads — people and chances to follow up</h1>
         <p className="mt-1 text-sm text-mist-300">
-Each group is separate. Grants show Eligible countries, who can apply, amount, deadline and apply link. Nobody is contacted automatically.
+          1. Pick a group below. 2. Open a Hot lead and read why it fits. 3. Approve a message before anything sends.
+          Grants, investors and jobs stay in their own groups, with eligibility and the official apply link. Nobody is contacted automatically.
         </p>
+        {leads.length >= 200 ? (
+          <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+            Showing your top 200 leads by score. Use the group tabs, search and filters to narrow them down.
+          </p>
+        ) : null}
+        {loading && leads.length > 0 ? (
+          <p className="mt-2 text-sm text-mist-400" role="status" aria-live="polite">Refreshing leads for {cleanInline(current.name)}...</p>
+        ) : null}
       </header>
       <ErrorNote message={error} />
       {notice ? (
@@ -289,10 +329,13 @@ Each group is separate. Grants show Eligible countries, who can apply, amount, d
           <span className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-mist-400">Delete a whole search:</span>
             {Object.entries(searchNames).slice(0, 6).map(([id, name]) => (
-              <Button key={id} variant="ghost" className="px-2 py-1 text-xs" onClick={() => void deleteSearchAndLeads(id)}>
-                Delete “{cleanInline(name).slice(0, 40)}” + its leads
+              <Button key={id} variant="ghost" className="px-2 py-1 text-xs" title={cleanInline(name)} onClick={() => void deleteSearchAndLeads(id)}>
+                Delete “{cleanInline(name).length > 40 ? `${cleanInline(name).slice(0, 40)}...` : cleanInline(name)}” + its leads
               </Button>
             ))}
+            {Object.keys(searchNames).length > 6 ? (
+              <span className="text-xs text-mist-400">+{Object.keys(searchNames).length - 6} more searches — delete those from Find customers.</span>
+            ) : null}
           </span>
         ) : null}
       </div>
@@ -342,13 +385,26 @@ Each group is separate. Grants show Eligible countries, who can apply, amount, d
       <p className="pb-4 text-xs text-mist-400">Export downloads to your device.</p>
       </details>
 
-      {loading ? (
-        <Spinner label="Loading leads…" />
+      {loading && leads.length === 0 ? (
+        <div className="space-y-3" role="status" aria-live="polite">
+          <Spinner label={`Loading leads for ${cleanInline(current.name)}...`} />
+          <div className="grid gap-3 md:grid-cols-3" aria-hidden="true">
+            {[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-navy-800" />)}
+          </div>
+        </div>
       ) : leads.length === 0 ? (
         <EmptyState
           title="No leads yet"
           body="Run a search to find leads with proof."
         />
+      ) : visibleSorted.length === 0 ? (
+        <div className="space-y-3">
+          <EmptyState title="No leads match these filters"
+            body="Your leads are still saved. Clear the search and filters to see them again." />
+          <Button variant="ghost" onClick={() => { setQuery(''); setMinScore(0); setSourceFilter(''); setDateFilter('any'); setCategory('all'); }}>
+            Clear search and filters
+          </Button>
+        </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {LEAD_STAGES.map((stage) => {

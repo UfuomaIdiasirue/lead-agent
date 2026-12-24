@@ -4,6 +4,7 @@ import { cleanInline } from '../lib/markdown';
 import { sortWorkspacesForChooser } from '../lib/workspaceChoice';
 import { CreateBusinessForm, CreateWorkspaceForm } from '../components/forms';
 import { Button, Card, ErrorNote, Logo, Spinner } from '../components/ui';
+import { formatDate } from '../lib/format';
 import { useWorkspace } from '../context/WorkspaceContext';
 
 function Layout({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) {
@@ -23,7 +24,7 @@ function Layout({ title, intro, children }: { title: string; intro: string; chil
  * only appears if they choose it, or if they truly have none.
  */
 export function OnboardingWorkspacePage() {
-  const { workspaces, roles, lastUsedId, loading, error, refresh, addWorkspace, selectWorkspace } = useWorkspace();
+  const { workspaces, roles, lastUsedId, hiddenDuplicates, loading, error, refresh, addWorkspace, selectWorkspace } = useWorkspace();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
 
@@ -54,8 +55,13 @@ export function OnboardingWorkspacePage() {
     return (
       <Layout
         title="Your workspaces"
-        intro="Continue a workspace, or create one for a different business."
+        intro="A workspace is one business or project, with its own leads. Continue the one you want, or create a new one for a different business."
       >
+        {hiddenDuplicates > 0 ? (
+          <p className="mb-4 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+            {hiddenDuplicates} duplicate workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name {hiddenDuplicates === 1 ? 'is' : 'are'} hidden from this list so you do not pick the wrong one. Nothing was deleted.
+          </p>
+        ) : null}
         <ul className="space-y-3">
           {ordered.map((w) => (
             <li
@@ -63,7 +69,7 @@ export function OnboardingWorkspacePage() {
               className="flex flex-wrap items-center gap-3 rounded-xl border border-navy-700 px-4 py-3"
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-mist-100">
+                <p className="break-words font-semibold text-mist-100">
                   {cleanInline(w.name)}
                   {w.id === lastUsedId ? (
                     <span className="ml-2 rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">
@@ -71,8 +77,11 @@ export function OnboardingWorkspacePage() {
                     </span>
                   ) : null}
                 </p>
-                <p className="text-xs capitalize text-mist-400">
-                  {roles[w.id] ? `Your role: ${roles[w.id]}` : 'Workspace'}
+                <p className="text-xs text-mist-400">
+                  {roles[w.id] === 'owner' ? 'You own this workspace'
+                    : roles[w.id] === 'admin' ? 'You help manage this workspace'
+                    : roles[w.id] ? 'You are on this team' : 'Workspace'}
+                  {' · started '}{formatDate(w.created_at)}
                 </p>
               </div>
               <Button
@@ -89,7 +98,7 @@ export function OnboardingWorkspacePage() {
         </ul>
         <div className="mt-5 border-t border-navy-700 pt-4">
           <Button type="button" variant="ghost" onClick={() => setCreating(true)}>
-            Create a new workspace
+            Create a workspace for a different business
           </Button>
         </div>
       </Layout>
@@ -99,7 +108,7 @@ export function OnboardingWorkspacePage() {
   return (
     <Layout
       title={workspaces.length > 0 ? 'Create a new workspace' : 'Create your first workspace'}
-      intro="One workspace per business or project. Leads stay separate."
+      intro="One workspace per business or project, so leads never mix. Give it the business or project name."
     >
       <CreateWorkspaceForm
         existingWorkspaces={workspaces}
@@ -133,7 +142,11 @@ export function OnboardingBusinessPage() {
   const { current, loading, refresh, addBusiness } = useWorkspace();
   const navigate = useNavigate();
 
-  if (loading) return <Spinner />;
+  if (loading) return (
+    <Layout title="Add what you sell" intro="Loading your workspace...">
+      <Spinner label="Loading your workspace..." />
+    </Layout>
+  );
   if (!current) {
     return (
       <Layout title="No workspace selected" intro="Create a workspace first.">
@@ -146,8 +159,8 @@ export function OnboardingBusinessPage() {
 
   return (
     <Layout
-      title={`Add a business to ${current.name}`}
-      intro="What you offer, and who it is for. Edit any time in Settings."
+      title={`Add what you sell — ${current.name}`}
+      intro="Tell Lead Agent your business name, website, what you offer and who it is for. Searches and draft messages use only these true facts. You can edit this any time in Settings."
     >
       <CreateBusinessForm
         workspaceId={current.id}
@@ -160,7 +173,7 @@ export function OnboardingBusinessPage() {
       <p className="mt-4 text-sm text-mist-400">
         Not ready?{' '}
         <Link to="/" className="font-semibold text-teal-glow hover:underline">
-          Skip for now — go to dashboard
+          Skip for now — go to Home
         </Link>
       </p>
     </Layout>

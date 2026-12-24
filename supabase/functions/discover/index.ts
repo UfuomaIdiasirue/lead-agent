@@ -309,6 +309,31 @@ Deno.serve(async (req: Request) => {
     return json({ deployed: true, connectors: connectorStatus() });
   }
 
+  if (body.action === 'news') {
+    const workspaceId = String(body.workspaceId ?? '');
+    const queries = Array.isArray(body.queries)
+      ? body.queries.filter((q): q is string => typeof q === 'string' && q.trim().length > 2).slice(0, 8)
+      : [];
+    if (!workspaceId || !queries.length) return json({ error: 'workspaceId and queries are required' }, 400);
+    const { data: member } = await service.from('workspace_members')
+      .select('role').eq('workspace_id', workspaceId).eq('user_id', userId).maybeSingle();
+    if (!member) return json({ error: 'You are not a member of this workspace' }, 403);
+    const items: unknown[] = []; const errors: string[] = [];
+    for (const q of queries) {
+      try {
+        const found = env('EXA_API_KEY')
+          ? await fetchExa(q, env('EXA_API_KEY'), fetchFn)
+          : await fetchExaMcp(q, '', fetchFn);
+        for (const c of found) items.push({
+          title: c.title, url: c.url, source: c.name || 'Exa web search',
+          date: c.publishedAt ? String(c.publishedAt).slice(0, 10) : null,
+          snippet: c.quote ?? '',
+        });
+      } catch (e) { errors.push(e instanceof Error ? e.message : 'news search failed'); }
+    }
+    return json({ ok: true, items, errors, refreshedAt: new Date().toISOString() });
+  }
+
   const validation = validateDiscoverRequest(body);
   if (!validation.ok) return json({ error: validation.error }, 400);
   const input = validation.value;

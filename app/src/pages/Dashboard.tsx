@@ -23,7 +23,7 @@ interface Counts {
 }
 
 export default function DashboardPage() {
-  const { current, businesses, error, workspaces, selectWorkspace } = useWorkspace();
+  const { current, businesses, businessesLoading, hiddenDuplicates, error, workspaces, selectWorkspace } = useWorkspace();
   const [counts, setCounts] = useState<Counts | null>(null);
   const [master, setMaster] = useState<WorkspaceTotals[]>([]);
   const [countError, setCountError] = useState<string | null>(null);
@@ -36,17 +36,24 @@ export default function DashboardPage() {
   const [predSignals] = useSyncedState<Signal[]>('la-prediction-signals', 'predictionSignals', []);
   const [predMeta] = useSyncedState<PredictionMeta>('la-prediction-meta', 'predictionMeta', DEFAULT_PREDICTION_META);
   const [briefCopied, setBriefCopied] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [countsLoading, setCountsLoading] = useState(true);
   // Seed JSON (grants/opportunities) loads lazily, off the first paint.
   useEffect(() => {
     let live = true;
     void Promise.all([import('../lib/grantsData'), import('../lib/opportunitiesData')])
       .then(([g, o]) => { if (live) { setGrants(g.GRANTS); setOpps(o.OPPORTUNITIES); } })
-      .catch(() => { /* closing-soon widgets simply stay empty */ });
+      .catch(() => { if (live) setNotice('Grants and investor deadlines could not load. The rest of Home still works. Reload to try again.'); });
     return () => { live = false; };
   }, []);
 
+  const currentId = current?.id ?? null;
   useEffect(() => {
-    if (!current) return;
+    // Workspace switch: clear the old workspace's numbers at once.
+    setCounts(null); setAlerts([]); setAlertInputs(null); setDueSearches([]);
+    setNewLeads([]); setMaster([]); setCountError(null); setBriefCopied(false);
+    if (!current) { setCountsLoading(false); return; }
+    setCountsLoading(true);
     let cancelled = false;
     const db = requireSupabase();
     const count = (table: string) =>
@@ -60,6 +67,10 @@ export default function DashboardPage() {
         .order('first_seen_at', { ascending: false }).limit(100),
     ])
       .then(([leads, searches, members, searchRows, runRows, leadRows]) => {
+        const detailError = searchRows.error ?? runRows.error ?? leadRows.error;
+        if (!cancelled && detailError) {
+          setCountError(`Some Home details could not load: ${detailError.message}`);
+        }
         if (!cancelled && !searchRows.error && !leadRows.error) {
           const searchList = (searchRows.data ?? []) as Search[];
           const leadList = (leadRows.data ?? []) as Lead[];
@@ -74,6 +85,7 @@ export default function DashboardPage() {
           });
         }
         if (cancelled) return;
+        setCountsLoading(false);
         const firstError = leads.error ?? searches.error ?? members.error;
         if (firstError) setCountError(firstError.message);
         else {
@@ -85,12 +97,13 @@ export default function DashboardPage() {
         }
       })
       .catch((e: unknown) => {
-        if (!cancelled) setCountError(errorMessage(e, 'Could not load counts.'));
+        if (!cancelled) { setCountsLoading(false); setCountError(errorMessage(e, 'Could not load counts.')); }
       });
     return () => {
       cancelled = true;
     };
-  }, [current]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId]);
 
   // Master dashboard: totals across every workspace this user belongs to.
   // Row-level security means only their own workspaces can ever be counted.
@@ -103,8 +116,10 @@ export default function DashboardPage() {
         db.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id).is('deleted_at', null),
         db.from('searches').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id),
       ]);
+      if (leads.error || searches.error) throw leads.error ?? searches.error;
       return { workspaceId: w.id, name: w.name, leads: leads.count ?? 0, searches: searches.count ?? 0 };
-    })).then((rows) => { if (!cancelled) setMaster(rows); }).catch(() => { /* master card stays hidden */ });
+    })).then((rows) => { if (!cancelled) setMaster(rows); })
+      .catch(() => { if (!cancelled) setNotice('Totals for all your workspaces could not load. This workspace still works.'); });
     return () => { cancelled = true; };
   }, [workspaces]);
 
@@ -117,26 +132,42 @@ export default function DashboardPage() {
     }
   }, [alertInputs, grants]);
 
-  if (!current) return null;
+  if (!current) return (
+    <div className="space-y-3" role="status" aria-live="polite">
+      <h1>Home</h1><p className="text-sm text-mist-300">Loading your workspace...</p>
+    </div>
+  );
 
-  const closingOpps = closingSoonOpps(opps, 30).slice(0, 5);
-  const closingGrants = grants
+  const closingOppsAll = closingSoonOpps(opps, 30);
+  const closingOpps = closingOppsAll.slice(0, 5);
+  const closingGrantsAll = grants
     .map((g) => ({ g, d: daysLeft(parseDeadline(g.rolling_or_deadline)) }))
     .filter(({ g, d }) => isOpen(g) && d !== null && d >= 0 && d <= 21)
-    .sort((a, b) => (a.d ?? 999) - (b.d ?? 999)).slice(0, 5);
+    .sort((a, b) => (a.d ?? 999) - (b.d ?? 999));
+  const closingGrants = closingGrantsAll.slice(0, 5);
 
   const stats = [
-    { label: 'Businesses', value: businesses.length, to: '/settings' },
-    { label: 'Searches', value: counts?.searches, to: '/searches' },
-    { label: 'Leads', value: counts?.leads, to: '/leads' },
-    { label: 'Team members', value: counts?.members, to: '/settings' },
+    { label: 'What you sell (businesses)', value: businessesLoading ? undefined : businesses.length, to: '/settings' },
+    { label: 'Searches you ran', value: counts?.searches, to: '/searches' },
+    { label: 'People and chances found', value: counts?.leads, to: '/leads' },
+    { label: 'People on your team', value: counts?.members, to: '/settings' },
   ];
 
   return (
     <div className="space-y-6">
       <header>
+        <p className="text-xs font-bold uppercase tracking-wide text-teal-glow">Home</p>
         <h1>{cleanInline(current.name)}</h1>
-        <p className="mt-1 text-sm text-mist-300">What would you like to do today?</p>
+        <p className="mt-1 text-sm text-mist-300">This is your home page for this workspace. What would you like to do today?</p>
+        {hiddenDuplicates > 0 ? (
+          <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+            {hiddenDuplicates} duplicate workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name {hiddenDuplicates === 1 ? 'is' : 'are'} hidden from lists so you do not get confused. Nothing was deleted.
+          </p>
+        ) : null}
+        {notice ? <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100" role="alert">{notice}</p> : null}
+        {countsLoading || businessesLoading ? (
+          <p className="mt-2 text-sm text-mist-400" role="status" aria-live="polite">Loading your latest numbers...</p>
+        ) : null}
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
             ['/searches','Find customers','Sales, companies, people, news'],
@@ -144,6 +175,7 @@ export default function DashboardPage() {
             ['/jobs','Job Finder','Resume, boards, applications'],
             ['/sell','Sell + pitch deck','Pitch deck, messages, quotes'],
             ['/predictions','Predictions','Daily market and sales outlook'],
+            ['/guide','How Lead Agent works','Simple guide to every feature'],
           ].map(([to,title,body],i)=>(
             <Link key={to} to={to} className={`rounded-2xl border p-5 transition hover:border-teal-glow ${i===0?'border-teal-500/50 bg-teal-500/10':'border-navy-700 bg-navy-900/80'}`}>
               <p className="text-lg font-bold">{title}</p><p className="mt-1 text-sm text-mist-300">{body}</p>
@@ -169,7 +201,12 @@ export default function DashboardPage() {
                 <h2 className="text-xl font-bold">Daily brief — {brief.date}</h2>
                 <p className="mt-1 text-sm text-mist-300">{brief.headline}</p>
               </div>
-              <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(brief.copyText); setBriefCopied(true); }}>
+              <Button variant="ghost" onClick={() => {
+                if (!navigator.clipboard?.writeText) { setNotice('Copy is not available in this browser. Open the brief and copy the words by hand.'); return; }
+                void navigator.clipboard.writeText(brief.copyText)
+                  .then(() => { setBriefCopied(true); setNotice(null); })
+                  .catch(() => { setBriefCopied(false); setNotice('Copy failed. Your browser blocked it. Copy the brief words by hand.'); });
+              }}>
                 {briefCopied ? 'Copied ✓' : 'Copy daily brief'}
               </Button>
             </div>
@@ -230,7 +267,7 @@ export default function DashboardPage() {
         {stats.map((s) => (
           <Link key={s.label} to={s.to}>
             <Card className="transition hover:border-teal-glow">
-              <p className="text-3xl font-bold">{s.value ?? '–'}</p>
+              <p className="text-3xl font-bold">{s.value ?? (countsLoading || businessesLoading ? '...' : '–')}</p>
               <p className="mt-1 text-sm text-mist-400">{cleanInline(String(s.label ?? ''))}</p>
             </Card>
           </Link>
@@ -241,7 +278,7 @@ export default function DashboardPage() {
         const totals = masterTotals(master);
         return (
           <Card>
-            <h2 className="font-semibold">All your workspaces</h2>
+            <h2 className="font-semibold">All your workspaces (tap a name to open it)</h2>
             <p className="mt-1 text-sm text-mist-300">{totals.workspaces} workspaces · {totals.leads} leads · {totals.searches} searches in total.</p>
             <ul className="mt-3 space-y-1 text-sm">
               {totals.rows.map((r) => (
@@ -288,11 +325,12 @@ export default function DashboardPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
-          <h2 className="font-semibold">Due saved searches ({dueSearches.length})</h2>
+          <h2 className="font-semibold">Saved searches due now ({dueSearches.length})</h2>
           {dueSearches.length === 0 ? (
             <p className="mt-2 text-sm text-mist-400">Nothing due right now.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
+              {dueSearches.length > 5 ? <li className="text-xs text-mist-400">Showing first 5 of {dueSearches.length}.</li> : null}
               {dueSearches.slice(0, 5).map((x) => (
                 <li key={x.id}><Link className="text-teal-glow hover:underline" to="/searches">{cleanInline(searchName(x))}</Link>
                   <span className="text-mist-400"> · {x.schedule}</span></li>
@@ -302,10 +340,13 @@ export default function DashboardPage() {
         </Card>
         <Card>
           <h2 className="font-semibold">Closing soon ({closingGrants.length + closingOpps.length})</h2>
-          {closingGrants.length === 0 ? (
+          {closingGrants.length === 0 && closingOpps.length === 0 ? (
             <p className="mt-2 text-sm text-mist-400">Nothing closing in the next 3 weeks.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
+              {(closingGrantsAll.length + closingOppsAll.length) > (closingGrants.length + closingOpps.length) ? (
+                <li className="text-xs text-mist-400">Showing the soonest {closingGrants.length + closingOpps.length} of {closingGrantsAll.length + closingOppsAll.length}.</li>
+              ) : null}
               {closingOpps.map((o) => (
                 <li key={oppKey(o)}><Link className="text-teal-glow hover:underline" to="/opportunities">{cleanInline(o.name)}</Link>
                   <span className="text-mist-400"> · {cleanInline(String(o.kind ?? ''))} · {daysLeft(parseDeadline(o.deadline))} days left</span></li>
@@ -320,9 +361,10 @@ export default function DashboardPage() {
         <Card>
           <h2 className="font-semibold">New leads, last 7 days ({newLeads.length})</h2>
           {newLeads.length === 0 ? (
-            <p className="mt-2 text-sm text-mist-400">No new leads this week.</p>
+            <p className="mt-2 text-sm text-mist-400">{countsLoading ? 'Loading...' : 'No new leads this week.'}</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
+              {(counts?.leads ?? 0) > 100 ? <li className="text-xs text-mist-400">Home checks your newest 100 leads. Open Leads to see all {counts?.leads}.</li> : null}
               {newLeads.map((l) => (
                 <li key={l.id}><Link className="text-teal-glow hover:underline" to="/leads">{cleanInline(l.name)}</Link>
                   <span className="text-mist-400"> · {l.score ?? '–'}/100</span></li>
@@ -339,6 +381,7 @@ export default function DashboardPage() {
           <p className="mt-3 text-sm text-mist-400">Nothing needs attention right now.</p>
         ) : (
           <ul className="mt-3 space-y-2">
+            {alerts.length > 10 ? <li className="text-xs text-mist-400">Showing first 10 of {alerts.length} alerts.</li> : null}
             {alerts.slice(0, 10).map((a) => (
               <li key={a.id} className="rounded-xl border border-navy-700 p-3 text-sm">
                 <span className={`mr-2 rounded-full px-2 py-0.5 text-xs ${
@@ -355,22 +398,25 @@ export default function DashboardPage() {
         </div>
       </details>
 
-      {businesses.length === 0 ? (
+      {businessesLoading ? (
+        <Card><p className="text-sm text-mist-300" role="status">Loading what you sell...</p></Card>
+      ) : businesses.length === 0 ? (
         <Card>
-          <h2 className="mb-2 font-semibold">Next step: add your business</h2>
+          <h2 className="mb-2 font-semibold">Next step: tell Lead Agent what you sell</h2>
           <p className="mb-3 text-sm text-mist-300">
-            Add what you offer and who it is for.
+            Add your business name, website, what you offer and who it is for. Searches and messages use only these true facts.
           </p>
           <Link
             to="/onboarding/business"
             className="inline-block rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950 hover:bg-teal-glow"
           >
-            Add business
+            Add what I sell
           </Link>
         </Card>
       ) : (
         <Card>
-          <h2 className="mb-3 font-semibold">Your businesses</h2>
+          <h2 className="mb-3 font-semibold">What you sell</h2>
+          <p className="mb-3 text-sm text-mist-400">Lead Agent uses this to find the right people. Edit it in Settings.</p>
           <ul className="space-y-3">
             {businesses.map((b) => (
               <li key={b.id} className="rounded-xl border border-navy-700 p-3">

@@ -40,12 +40,24 @@ export default function IntegrationsPage() {
   const [busy, setBusy] = useState('');
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [copyNote, setCopyNote] = useState<string | null>(null);
 
   async function refresh() {
-    try { setStatus(await invokeEmail({ action: 'status' })); }
-    catch { setStatus(null); }
+    setStatusLoading(true);
+    try { setStatus(await invokeEmail({ action: 'status' })); setStatusError(null); }
+    catch (e) {
+      setStatus(null);
+      setStatusError(errorMessage(e, 'Could not check whether your email is connected.'));
+    } finally { setStatusLoading(false); }
   }
   useEffect(() => { void refresh(); }, []);
+  const currentId = current?.id ?? null;
+  useEffect(() => {
+    // Replies belong to one workspace: clear them on switch.
+    setReplies([]); setResult(null); setError(null);
+  }, [currentId]);
 
   function pickProvider(id: string) {
     setProvider(id);
@@ -104,10 +116,18 @@ export default function IntegrationsPage() {
     <div className="space-y-6">
       <header>
         <h1>Connected accounts</h1>
-        <p className="mt-1 max-w-2xl text-sm text-mist-300">Connect your own email. Approved messages send from your mailbox — nothing sends without your approval.</p>
+        <p className="mt-1 max-w-2xl text-sm text-mist-300">Connect your own email in 4 steps: 1. Pick your email provider. 2. Enter your email and password. 3. Press Connect my email. 4. Send a test to yourself. Approved messages then send from your mailbox — nothing sends without your approval.</p>
       </header>
       <Card>
         <h2 className="font-semibold">Your email</h2>
+        {statusLoading ? (
+          <p className="mt-2 text-sm text-mist-400" role="status" aria-live="polite">Checking whether your email is connected...</p>
+        ) : statusError ? (
+          <div className="mt-2 rounded-lg border border-red-900 bg-red-950/40 px-3 py-2 text-sm text-red-200" role="alert">
+            <p>{statusError}</p>
+            <Button variant="ghost" className="mt-2" onClick={() => void refresh()}>Check again</Button>
+          </div>
+        ) : null}
         {status?.connected ? (
           <p className="mt-2 rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100" aria-live="polite">
             Connected: {status.fromEmail}. On a lead with a public email, choose “Send for me” and it sends from this mailbox.
@@ -139,12 +159,12 @@ export default function IntegrationsPage() {
           <Field label="Daily send cap (you set it)">
             <input inputMode="numeric" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="Blank = provider limit" />
           </Field>
-          <Field label="Sending server (SMTP)">
+          <Field label="Sending server (filled in for you — only change it if your provider told you to)">
             <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="mail.spacemail.com" />
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Port"><input inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} /></Field>
-            <Field label="Security">
+            <Field label="Server number (port)"><input inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} /></Field>
+            <Field label="Secure connection type">
               <select value={security} onChange={(e) => setSecurity(e.target.value as SmtpSecurity)}>
                 <option value="ssl">SSL (465)</option>
                 <option value="starttls">STARTTLS (587)</option>
@@ -176,7 +196,10 @@ export default function IntegrationsPage() {
           <Button className="mt-3 ml-2" disabled={busy !== ''} onClick={() => void checkReplies()}>
             {busy === 'replies' ? 'Checking inbox…' : 'Check replies'}
           </Button>
-          {replies.length ? <ul className="mt-3 space-y-2">{replies.map((r,i)=><li key={i} className="rounded-lg border border-navy-700 px-3 py-2 text-sm"><b>{REPLY_LABEL[r.kind]}</b> — {r.from}<br/><span className="text-mist-300">{r.subject}</span></li>)}</ul> : null}
+          {replies.length ? <>
+            <p className="mt-3 text-sm text-mist-400">Showing {replies.length} repl{replies.length === 1 ? 'y' : 'ies'} found in your inbox.</p>
+            <ul className="mt-2 space-y-2">{replies.map((r,i)=><li key={i} className="rounded-lg border border-navy-700 px-3 py-2 text-sm break-words"><b>{REPLY_LABEL[r.kind]}</b> — {r.from}<br/><span className="text-mist-300">{r.subject}</span></li>)}</ul>
+          </> : null}
         </div>
       </Card>
       <Card>
@@ -185,8 +208,15 @@ export default function IntegrationsPage() {
         <Field label="Your post"><textarea rows={3} value={post} onChange={(e)=>setPost(e.target.value)} placeholder="Write your approved post…" /></Field>
         <div className="mt-3 flex flex-wrap gap-2">
           {socialComposeLinks(post || 'Hello from Lead Agent').map((l)=><a key={l.id} className="rounded-lg border border-navy-600 px-3 py-2 text-sm" href={l.href} target="_blank" rel="noreferrer">Open {l.name}</a>)}
-          <Button variant="ghost" onClick={()=>void navigator.clipboard?.writeText(post)}>Copy post</Button>
+          <Button variant="ghost" disabled={!post.trim()} onClick={() => {
+            if (!navigator.clipboard?.writeText) { setCopyNote('Copy is not available in this browser. Select your post text and copy by hand.'); return; }
+            void navigator.clipboard.writeText(post)
+              .then(() => setCopyNote('Post copied. Paste it wherever you post.'))
+              .catch(() => setCopyNote('Copy failed — your browser blocked it. Select your post text and copy by hand.'));
+          }}>Copy post</Button>
         </div>
+        {!post.trim() ? <p className="mt-2 text-xs text-mist-400">Write your post first, then copy it or open a platform.</p> : null}
+        {copyNote ? <p className="mt-2 text-sm text-teal-100" aria-live="polite">{copyNote}</p> : null}
       </Card>
       <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-2">
         <summary>Social accounts you can connect</summary>

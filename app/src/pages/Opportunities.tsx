@@ -1,6 +1,6 @@
 import { cleanInline } from '../lib/markdown';
 import { formatDate } from '../lib/format';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -13,6 +13,7 @@ import {
   OPP_EXPORT_COLUMNS, type Opportunity, type OppCountry, type OppKind, type OppSort,
 } from '../lib/opportunities';
 import { OPPORTUNITIES } from '../lib/opportunitiesData';
+import { GRANTS } from '../lib/grantsData';
 
 type Tab = 'all' | OppKind | 'calendar';
 const STAGES = ['', 'pre-seed', 'seed', 'early', 'angel', 'masters', 'doctoral', 'small grant'];
@@ -34,13 +35,20 @@ export default function OpportunitiesPage() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const busyRef = useRef<Set<string>>(new Set());
+  const loadGenRef = useRef(0);
+  const workspaceRef = useRef<string | null>(null);
+  workspaceRef.current = current?.id ?? null;
 
   const loadTracked = useCallback(async () => {
     if (!current) return;
+    const gen = ++loadGenRef.current;
+    const ws = current.id;
     const { data, error: qErr } = await requireSupabase()
       .from('leads').select('dedup_key, classification')
-      .eq('workspace_id', current.id).is('deleted_at', null)
+      .eq('workspace_id', ws).is('deleted_at', null)
       .in('classification', ['investor', 'accelerator', 'grant']);
+    if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
     if (qErr) setError(qErr.message);
     else {
       const rows = data ?? [];
@@ -52,12 +60,15 @@ export default function OpportunitiesPage() {
   }, [current]);
   useEffect(() => { void loadTracked(); }, [loadTracked]);
 
+  const trackedAll = useMemo(() => new Set([...tracked, ...trackedGrants]), [tracked, trackedGrants]);
+  const trackedCount = useMemo(
+    () => OPPORTUNITIES.filter((o) => trackedAll.has(oppKey(o))).length, [trackedAll]);
   const visible = useMemo(() => sortOpps(filterOpps(OPPORTUNITIES, {
     tab: tab === 'calendar' ? 'all' : tab, query, country, stage, focus, openOnly, trackedOnly,
-  }, tracked), sort), [tab, query, country, stage, focus, openOnly, trackedOnly, tracked, sort]);
+  }, trackedAll), sort), [tab, query, country, stage, focus, openOnly, trackedOnly, trackedAll, sort]);
   const urgent = useMemo(() => closingSoonOpps(OPPORTUNITIES, 30), []);
-  const calendar = useMemo(() => buildCalendar(OPPORTUNITIES, tracked, undefined, trackedGrants),
-    [tracked, trackedGrants]);
+  const calendar = useMemo(() => buildCalendar(OPPORTUNITIES, trackedAll, GRANTS, trackedGrants),
+    [trackedAll, trackedGrants]);
   const counts = {
     investor: OPPORTUNITIES.filter((o) => o.kind === 'investor').length,
     accelerator: OPPORTUNITIES.filter((o) => o.kind === 'accelerator').length,
@@ -70,9 +81,21 @@ export default function OpportunitiesPage() {
 
   async function track(o: Opportunity) {
     if (!current) return;
-    setBusyKey(oppKey(o)); setError(null); setNotice(null);
+    const key = oppKey(o);
+    if (busyRef.current.has(key)) return; // double-click: one insert only
+    if (trackedAll.has(key)) { setNotice(`“${o.name}” is already on your leads board.`); return; }
+    busyRef.current.add(key);
+    setBusyKey(key); setError(null); setNotice(null);
     try {
       const db = requireSupabase();
+      const { data: existing } = await db.from('leads').select('id')
+        .eq('workspace_id', current.id).eq('dedup_key', key)
+        .is('deleted_at', null).limit(1);
+      if (existing?.length) {
+        setNotice(`“${o.name}” is already on your leads board — no duplicate added.`);
+        await loadTracked();
+        return;
+      }
       const { data: lead, error: insErr } = await db.from('leads').insert({
         workspace_id: current.id, kind: 'opportunity', classification: o.kind === 'investor' || o.kind === 'accelerator' ? o.kind : 'grant',
         name: `${o.name} — ${o.org}`.slice(0, 200), website_url: o.url,
@@ -91,12 +114,12 @@ export default function OpportunitiesPage() {
       setNotice(`Tracking “${o.name}” on your leads board.`);
       await loadTracked();
     } catch (e) { setError(errorMessage(e, 'Could not track this opportunity.')); }
-    finally { setBusyKey(null); }
+    finally { busyRef.current.delete(key); setBusyKey(null); }
   }
 
   function exportCsv() {
     downloadText(exportFilename('opportunities', 'csv'),
-      toCsv(oppExportRows(visible, tracked), OPP_EXPORT_COLUMNS), 'text/csv');
+      toCsv(oppExportRows(visible, trackedAll), OPP_EXPORT_COLUMNS), 'text/csv');
     setNotice(`Exported ${visible.length} opportunities as CSV.`);
   }
 
@@ -144,7 +167,7 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
                 <ul className="mt-2 space-y-2 text-sm">
                   {items.map((it) => (
                     <li key={it.key} className="flex flex-wrap gap-x-2">
-                      <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">{cleanInline(String(it.kind ?? ''))}</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">{cleanInline(String(it.kind ?? '').replaceAll('_', ' '))}</span>
                       <a className="font-medium text-teal-glow hover:underline" href={it.url} target="_blank" rel="noreferrer">{cleanInline(String(it.title ?? ''))}</a>
                       <span className="text-mist-400">{cleanInline(String(it.org ?? ''))} · {formatDate(it.date)} · {it.days < 0 ? `${-it.days} days ago` : `${it.days} days left`} · {cleanInline(String(it.amount ?? ''))}{it.tracked ? ' · Tracked' : ''}</span>
                     </li>
@@ -184,7 +207,7 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
                 ))}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <p className="text-xs text-mist-400">Showing {visible.length} of {OPPORTUNITIES.length} · {tracked.size} tracked.</p>
+              <p className="text-xs text-mist-400">Showing {visible.length} of {OPPORTUNITIES.length} · {trackedCount} tracked.</p>
               <Button variant="ghost" disabled={visible.length === 0} onClick={exportCsv}>Export CSV</Button>
             </div>
           </Card>
@@ -193,14 +216,14 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
             body="Try All countries or clear a filter." /> : (
             <ul className="space-y-3">{visible.map((o) => {
               const key = oppKey(o); const d = daysLeft(parseDeadline(o.deadline));
-              const isTracked = tracked.has(key);
+              const isTracked = trackedAll.has(key);
               return (
                 <li key={key}><Card className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><p className="font-semibold">{cleanInline(String(o.name ?? ''))}</p>
                       <p className="text-sm text-mist-300">{cleanInline(String(o.org ?? ''))} · {cleanInline(String(o.amount ?? ''))} · {cleanInline(String(o.stage ?? ''))}</p></div>
                     <div className="flex gap-2 text-xs">
-                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{cleanInline(String(o.kind ?? ''))}</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{cleanInline(String(o.kind ?? '').replaceAll('_', ' '))}</span>
                       <span className="rounded-full bg-navy-700 px-2 py-0.5">Fit {o.fit}/5</span>
                       <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{cleanInline(String(o.status ?? ''))}</span>
                       {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
@@ -231,8 +254,8 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
                   </div>
                   {expanded === key ? (
                     <div className="mt-4 space-y-2 text-sm text-mist-200">
-                      <p><strong>Checked:</strong> {o.date_checked}</p>
-                      <p className="text-teal-glow"><strong>Next action:</strong> {oppNextAction(o)}</p>
+                      <p><strong>Checked:</strong> {cleanInline(String(o.date_checked ?? ''))}</p>
+                      <p className="text-teal-glow"><strong>Next action:</strong> {cleanInline(oppNextAction(o))}</p>
                     </div>) : null}
                 </Card></li>
               );

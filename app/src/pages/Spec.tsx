@@ -18,7 +18,7 @@ function PdfAudit() {
   const [geo, setGeo] = useState<{ country: string; count: number }[]>([]);
   const key = `lead-agent-visibility-${current?.id ?? 'none'}`;
   const [checks, setChecks] = useState<VisibilityCheck[]>(() => { try { return JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { return []; } });
-  const [vq, setVq] = useState(''); const [vp, setVp] = useState('ChatGPT search'); const [vm, setVm] = useState(false);
+  const [vq, setVq] = useState(''); const [vNote,setVNote]=useState(''); const [vp, setVp] = useState('ChatGPT search'); const [vm, setVm] = useState(false);
   useEffect(() => { try { setChecks(JSON.parse(localStorage.getItem(key) ?? '[]')); } catch { setChecks([]); } }, [key]);
   useEffect(() => {
     if (!current) return;
@@ -29,7 +29,7 @@ function PdfAudit() {
   const items = useMemo(() => SPEC_AUDIT.filter(i => filter === 'all' || i.status === filter), [filter]);
   const est = audienceEstimate(Number(reach) || 0, Number(matchPct) || 0, Number(intentPct) || 0);
   function addCheck() {
-    if (!vq.trim()) return;
+    if (!vq.trim()) { setVNote('Type the search question first.'); return; } setVNote('Check recorded.');
     const next = [{ query: vq.trim(), platform: vp, mentioned: vm, date: new Date().toISOString().slice(0, 10), note: 'Sampled manual check' }, ...checks];
     setChecks(next); localStorage.setItem(key, JSON.stringify(next)); setVq('');
   }
@@ -80,7 +80,7 @@ function PdfAudit() {
           <Field label="Query"><input value={vq} onChange={e => setVq(e.target.value)} placeholder="best tool for…" /></Field>
           <Field label="Platform"><select value={vp} onChange={e => setVp(e.target.value)}>{['ChatGPT search','Claude','Perplexity','Google AI','Bing/Copilot','GitHub search'].map(p => <option key={p}>{p}</option>)}</select></Field>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={vm} onChange={e => setVm(e.target.checked)} /> We were mentioned</label>
-          <Button onClick={addCheck}>Record check</Button></div>
+          <Button onClick={addCheck}>Record check</Button></div>{vNote?<p className="mt-2 text-sm" role="status">{vNote}</p>:null}
         {checks.length ? <><ul className="mt-3 space-y-1 text-sm">{checks.slice(0, 20).map((c, i) => <li key={i}>{c.date} · {c.platform} · “{c.query}” — {c.mentioned ? 'mentioned' : 'not mentioned'}</li>)}</ul>
         <Button variant="ghost" className="mt-3" onClick={() => downloadText(exportFilename('visibility-checks', 'csv'), visibilityCsv(checks), 'text/csv')}>Export CSV</Button></> : null}
       </Card>

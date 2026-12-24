@@ -18,7 +18,7 @@ import {
 } from '../lib/serverDiscovery';
 import { cleanInline } from '../lib/markdown';
 import { parseBudget, budgetCheck, recordSearchUse } from '../lib/partials';
-import { parseRunParams, autoRunKey, groupForMode, emptyRunMessage, type RunParams, type SearchGroup } from '../lib/searchRun';
+import { parseRunParams, autoRunKey, groupForMode, emptyRunMessage, enqueueRun, dequeueRun, searchStatusLabel, GUIDED_CHOICES, EXAMPLE_SEARCHES, type QueuedRun, type RunParams, type SearchGroup } from '../lib/searchRun';
 import { AD_AND_NEWS_SOURCES, ANGLE_GUARDRAILS, REVIEW_PLATFORMS, adNewsQueries, angleQueries, reviewQueries, type AngleKind } from '../lib/discoveryAngles';
 
 export default function SearchesPage() {
@@ -50,8 +50,23 @@ export default function SearchesPage() {
   const [selectedSearches, setSelectedSearches] = useState<Set<string>>(new Set());
   const [searchGroup, setSearchGroup] = useState<SearchGroup>(runParams.group);
   const [adSources, setAdSources] = useState<string[]>(['meta-ads', 'google-ads', 'newspapers', 'campus-news', 'jiji']);
+  const [busy, setBusy] = useState(false);
+  const [queued, setQueued] = useState(0);
+  // One global lock for every run/save path: a double-click, a pack link
+  // and a manual Run can never run (or save) in parallel. Extra autorun
+  // clicks queue instead of being dropped or duplicating the search.
+  const busyRef = useRef(false);
+  const queueRef = useRef<QueuedRun<RunParams>[]>([]);
+  const lastAutoKey = useRef('');
+  const lastClickRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
+  const loadGenRef = useRef(0);
+  const workspaceRef = useRef<string | null>(null);
+  const goalRef = useRef<HTMLTextAreaElement | null>(null);
+  const formRef = useRef<HTMLDivElement | null>(null);
+  workspaceRef.current = current?.id ?? null;
   function useAngleSearch(goalText: string, queries: string[], angleMode: SearchMode) {
-    setEditingId(null); setGoal(goalText); setMode(angleMode);
+    setEditingId(null); setName(''); setSchedule('off'); setEditingPaused(false);
+    setGoal(goalText); setMode(angleMode); setSearchGroup(groupForMode(angleMode));
     setEditedQueries(queries.join('\n')); setEngine('server');
     setServerSources(['exa-mcp', 'exa']);
     setNotice('Ready below. Press Run search.');
@@ -77,31 +92,47 @@ export default function SearchesPage() {
 
   const load = useCallback(async () => {
     if (!current) return;
+    const gen = ++loadGenRef.current;
+    const ws = current.id;
     setLoading(true);
     const { data, error: qErr } = await requireSupabase()
       .from('searches').select('*')
-      .eq('workspace_id', current.id)
+      .eq('workspace_id', ws)
       .order('created_at', { ascending: false });
+    if (gen !== loadGenRef.current || workspaceRef.current !== ws) return; // stale load
     if (qErr) setError(qErr.message);
     else setSearches((data ?? []) as Search[]);
     setLoading(false);
   }, [current]);
 
   useEffect(() => { void load(); }, [load]);
-  if (!current) return null;
+  // Switching workspace must not keep the old workspace's results,
+  // summary, selection or edit target on screen.
+  const prevWorkspaceRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = current?.id ?? null;
+    if (prevWorkspaceRef.current && id && prevWorkspaceRef.current !== id) {
+      setSearches([]); setSummary(null); setProgress([]); setSelectedSearches(new Set());
+      setEditingId(null); setNotice(null); setError(null);
+      queueRef.current = []; setQueued(0);
+    }
+    if (id) prevWorkspaceRef.current = id;
+  }, [current?.id]);
 
-  async function execute(search: Search, runPlan: SearchPlan, engineOverride?: 'browser' | 'server') {
-    if (!current) return;
+  async function execute(search: Search, runPlan: SearchPlan, engineOverride?: 'browser' | 'server'): Promise<boolean> {
+    if (!current) return false;
     const budgetKey = `lead-agent:search-budget:${current.id}`;
     const budget = parseBudget(localStorage.getItem(budgetKey), new Date().toISOString());
     const check = budgetCheck(budget);
-    if (!check.allowed) { setError(check.note); return; }
+    if (!check.allowed) { setError(check.note); setProgress([]); return false; }
     localStorage.setItem(budgetKey, JSON.stringify(recordSearchUse(budget, new Date().toISOString())));
     setSearchGroup(groupForMode(runPlan.mode || search.mode));
     setRunningId(search.id);
     setError(null);
     setSummary(null);
     setProgress(['Starting…']);
+    setSearches((prev) => prev.map((x) => x.id === search.id
+      ? { ...x, status: 'running' as Search['status'], updated_at: new Date().toISOString() } : x));
     try {
       if ((engineOverride ?? engine) === 'server') {
         try {
@@ -113,7 +144,9 @@ export default function SearchesPage() {
             sources: serverSources, geography: runPlan.geography,
           });
           setSummary(result);
-          return;
+          setSearches((prev) => prev.map((x) => x.id === search.id
+            ? { ...x, status: (result.status === 'failed' ? 'failed' : 'done') as Search['status'], last_run_at: new Date().toISOString(), updated_at: new Date().toISOString() } : x));
+          return result.status !== 'failed';
         } catch (e) {
           if (!(e instanceof ServerUnavailableError)) throw e;
           setNotice('Used free sources for this run.');
@@ -129,15 +162,72 @@ export default function SearchesPage() {
         onProgress: (step) => setProgress((prev) => [...prev, step]),
       });
       setSummary(result);
+      setSearches((prev) => prev.map((x) => x.id === search.id
+        ? { ...x, status: (result.status === 'failed' ? 'failed' : 'done') as Search['status'], last_run_at: new Date().toISOString(), updated_at: new Date().toISOString() } : x));
+      return result.status !== 'failed';
     } catch (e) {
       setError(errorMessage(e, 'That search did not finish. Please try again.'));
+      setSearches((prev) => prev.map((x) => x.id === search.id
+        ? { ...x, status: 'failed' as Search['status'], updated_at: new Date().toISOString() } : x));
+      return false;
     } finally {
       setRunningId(null);
       await load();
     }
   }
 
+  function tryLock(): boolean {
+    if (busyRef.current) return false;
+    busyRef.current = true; setBusy(true); return true;
+  }
+  function unlock() {
+    busyRef.current = false; setBusy(false);
+    drainQueue();
+  }
+  function drainQueue() {
+    if (busyRef.current || !workspaceRef.current) return;
+    const { next, rest } = dequeueRun(queueRef.current);
+    if (!next) return;
+    queueRef.current = rest; setQueued(rest.length);
+    setNotice(`Running your queued ${next.value.group} search now.`);
+    void persist(true, next.value);
+  }
+  function queueAuto(rp: RunParams, key: string) {
+    const before = queueRef.current.length;
+    queueRef.current = enqueueRun(queueRef.current, key, rp);
+    setQueued(queueRef.current.length);
+    setNotice(queueRef.current.length > before
+      ? `One search is already running — this ${rp.group} search is queued (${queueRef.current.length} waiting) and will start right after.`
+      : 'That search is already queued — it will run next. No need to click again.');
+  }
+  /** Start an autorun click: run now, or queue behind the current run.
+   * A rapid double-click on the same choice is one request, not two. */
+  function startAuto(rp: RunParams, key: string) {
+    const now = Date.now();
+    const clickKey = `${rp.mode}\n${rp.goal}`;
+    if (lastClickRef.current.key === clickKey && now - lastClickRef.current.at < 1000) {
+      setNotice('That search is already starting — watch the progress below.');
+      return;
+    }
+    lastClickRef.current = { key: clickKey, at: now };
+    setGoal(rp.goal); setMode(rp.mode as SearchMode); setSearchGroup(rp.group);
+    setEngine(rp.engine); setEditedQueries(rp.goal); setEditingId(null);
+    setName(''); setSchedule('off'); setEditingPaused(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (busyRef.current) { queueAuto(rp, key); return; }
+    setNotice(`Running your ${rp.group} search now — watch the progress below. Results land under ${rp.group} on Leads.`);
+    setProgress(['Starting your search…']);
+    void persist(true, rp);
+  }
   async function persist(run: boolean, override?: RunParams) {
+    if (!tryLock()) {
+      if (override) queueAuto(override, `${override.mode}\n${override.goal}\n${Date.now()}`);
+      else setNotice('A search is already running — wait for it to finish, then press Run again.');
+      return;
+    }
+    try { await persistLocked(run, override); } finally { unlock(); }
+  }
+  async function persistLocked(run: boolean, override?: RunParams) {
     const effGoal = override?.goal ?? goal;
     const effMode = (override?.mode ?? mode) as SearchMode;
     const effPlan = override
@@ -156,19 +246,22 @@ export default function SearchesPage() {
     }
     setError(null);
     setNotice(null);
-    setProgress([editingId ? 'Saving changes…' : 'Saving search…']);
+    setSummary(null);
+    setSearchGroup(groupForMode(effMode));
+    const editId = override ? null : editingId;
+    setProgress([editId ? 'Saving changes…' : 'Saving search…']);
     const payload = {
       workspace_id: current.id,
       business_id: business?.id ?? null,
       goal_text: effGoal.trim(),
       mode: DB_MODE[effMode] ?? 'users',
       is_saved: true,
-      schedule: schedule === 'off' ? null : schedule,
+      schedule: override || schedule === 'off' ? null : schedule,
       plan: effPlan as unknown as Record<string, unknown>,
     };
     const db = requireSupabase();
-    const { data, error: saveErr } = editingId
-      ? await db.from('searches').update(payload).eq('id', editingId).select('*').single()
+    const { data, error: saveErr } = editId
+      ? await db.from('searches').update(payload).eq('id', editId).eq('workspace_id', current.id).select('*').single()
       : await db.from('searches').insert({ ...payload, status: 'draft' }).select('*').single();
     if (saveErr || !data) {
       setError(`Could not save search: ${saveErr?.message ?? 'unknown error'}`);
@@ -190,11 +283,10 @@ export default function SearchesPage() {
     // Show it immediately and leave edit mode: the next Save creates a NEW
     // search instead of silently overwriting this one (the old bug).
     setSearches((prev) => [saved, ...prev.filter((x) => x.id !== saved.id)]);
-    setEditingId(null);
-    setEditingPaused(false);
+    if (!override) { setEditingId(null); setEditingPaused(false); }
     if (run) {
-      await execute(saved, effPlan, override?.engine);
-      setNotice(`Done — “${cleanInline(searchName(saved))}” is saved below.`);
+      const ok = await execute(saved, effPlan, override?.engine);
+      if (ok) setNotice(`Done — “${cleanInline(searchName(saved))}” is saved below.`);
     } else {
       setProgress([]);
       setNotice(
@@ -212,39 +304,23 @@ export default function SearchesPage() {
   // Run-search links (?autorun=1) must run EVERY time — including
   // same-page links (industry packs, world packs, directories, NGO card)
   // where only the URL changes and this page never remounts. Keyed by
-  // mode+goal; a click during a run is queued, never silently dropped.
-  const lastAutoKey = useRef('');
-  const pendingAuto = useRef<RunParams | null>(null);
+  // workspace + mode + goal + nonce; a click during a run is queued,
+  // never silently dropped and never run in parallel.
   useEffect(() => {
     if (!current) return;
     const key = autoRunKey(new URLSearchParams(paramsString));
-    if (!key || key === lastAutoKey.current) return;
-    lastAutoKey.current = key;
-    const rp = runParams;
-    setGoal(rp.goal); setMode(rp.mode as SearchMode); setSearchGroup(rp.group);
-    setEngine(rp.engine); setEditedQueries(rp.goal); setEditingId(null);
-    setGeography(params.get('geo') ?? '');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (runningId) {
-      pendingAuto.current = rp;
-      setNotice('One search is already running — this one is queued and will start right after it.');
-      return;
-    }
-    setNotice(`Running your ${rp.group} search now — watch the progress below. Results land under ${rp.group} on Leads.`);
-    setProgress(['Starting your search…']);
-    void persist(true, rp);
+    if (!key) return;
+    const fullKey = `${current.id}\n${key}`;
+    if (fullKey === lastAutoKey.current) return;
+    lastAutoKey.current = fullKey;
+    startAuto(runParams, fullKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramsString, current]);
-  useEffect(() => {
-    if (runningId || !pendingAuto.current || !current) return;
-    const rp = pendingAuto.current; pendingAuto.current = null;
-    setNotice(`Running your queued ${rp.group} search now.`);
-    setProgress(['Starting your search…']);
-    void persist(true, rp);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runningId, current]);
+
+  if (!current) return null;
 
   function editSearch(search: Search) {
+    if (busyRef.current) { setNotice('Wait for the running search to finish, then edit.'); return; }
     const saved = search.plan as unknown as SearchPlan;
     setEditingId(search.id);
     setGoal(search.goal_text);
@@ -267,6 +343,7 @@ export default function SearchesPage() {
   }
 
   async function togglePause(search: Search) {
+    if (busyRef.current) { setNotice('Wait for the running search to finish first.'); return; }
     const planObj = { ...(search.plan as Record<string, unknown>) };
     planObj.saved = { ...savedMeta(search), paused: !isPaused(search) };
     const { error: upErr } = await requireSupabase()
@@ -279,6 +356,7 @@ export default function SearchesPage() {
   }
 
   async function deleteSearch(search: Search, withLeads = false) {
+    if (busyRef.current) { setNotice('Wait for the running search to finish first.'); return; }
     const db = requireSupabase();
     let leadIds: string[] = [];
     if (withLeads && current) {
@@ -306,6 +384,7 @@ export default function SearchesPage() {
   }
 
   async function bulkDeleteSearches(withLeads: boolean) {
+    if (busyRef.current) { setNotice('Wait for the running search to finish first.'); return; }
     const chosen = searches.filter((x) => selectedSearches.has(x.id));
     if (!chosen.length || !current) return;
     if (!window.confirm(`Delete ${chosen.length} selected search${chosen.length === 1 ? '' : 'es'}${withLeads ? ' and all their leads' : ''}?`)) return;
@@ -333,11 +412,13 @@ export default function SearchesPage() {
       saved && Array.isArray(saved.queries) && saved.queries.length
         ? saved
         : planQueries({ goal: search.goal_text, mode: (saved as unknown as {mode?:string})?.mode || search.mode, businessKeywords: business?.keywords ?? [] });
-    await execute(search, runPlan);
+    if (!tryLock()) { setNotice('A search is already running — this one will wait. Press Run now again when it finishes.'); return; }
+    try { await execute(search, runPlan); } finally { unlock(); }
   }
 
   function useSuggestion(s: SuggestedSearch) {
-    setEditingId(null); setGoal(s.goal); setMode(s.mode); setGeography(s.geography);
+    setEditingId(null); setName(''); setSchedule('off'); setEditingPaused(false);
+    setGoal(s.goal); setMode(s.mode); setGeography(s.geography); setSearchGroup(groupForMode(s.mode));
     if (s.sources.length) setSelectedSources(s.sources);
     setEditedQueries(null); setName('');
     setNotice('Filled in below. Press Run.');
@@ -345,6 +426,11 @@ export default function SearchesPage() {
   }
 
   async function saveSuggestion(s: SuggestedSearch, run: boolean) {
+    if (!current) return;
+    if (!tryLock()) { setNotice('A search is already running — wait for it to finish, then press Run again.'); return; }
+    try { await saveSuggestionLocked(s, run); } finally { unlock(); }
+  }
+  async function saveSuggestionLocked(s: SuggestedSearch, run: boolean) {
     if (!current) return;
     const runPlan = planQueries({
       goal: s.goal, mode: s.mode, geography: s.geography,
@@ -362,14 +448,73 @@ export default function SearchesPage() {
     else { setNotice(`Saved “${cleanInline(s.goal)}” for later.`); await load(); }
   }
 
+  function onRootClick(e: React.MouseEvent) {
+    const a = (e.target as HTMLElement).closest?.('a[href*="autorun=1"]') as HTMLAnchorElement | null;
+    if (!a) return;
+    const url = new URL(a.href);
+    if (url.searchParams.get('autorun') !== '1') return;
+    if (url.pathname === window.location.pathname && url.search === window.location.search) {
+      e.preventDefault();
+      const rp = parseRunParams(url.searchParams);
+      startAuto(rp, `${current?.id ?? ''}\n${rp.mode}\n${rp.goal}\nrepeat-${Date.now()}`);
+    }
+  }
+  function guidedStart(choice: (typeof GUIDED_CHOICES)[number]) {
+    setEditingId(null); setName(''); setSchedule('off'); setEditingPaused(false);
+    setMode(choice.mode as SearchMode); setSearchGroup(choice.group);
+    setEngine(['grants', 'investors', 'jobs'].includes(choice.group) ? 'server' : 'browser');
+    setEditedQueries(null);
+    const topic = business?.keywords?.slice(0, 3).join(' ') ?? '';
+    setGoal(topic ? `${choice.goal}${topic}` : choice.goal);
+    setNotice(`${choice.label}: finish the sentence below — who + problem + place — then press Run search.`);
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.setTimeout(() => {
+      const el = goalRef.current;
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    }, 350);
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" onClick={onRootClick}>
       <header>
-        <h1>Find people</h1>
+        <h1>Find customers and companies</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Pick a search, or describe who you want. Results show proof; nothing is sent.
+          Start with one plain choice, or tap a ready search. Results show proof; nothing is sent.
         </p>
       </header>
+
+      <section aria-label="Guided start" className="rounded-2xl border border-teal-900 bg-navy-900/60 p-4">
+        <h2 className="font-semibold">What do you want to find?</h2>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {GUIDED_CHOICES.map((c) => (
+            <button key={c.label} type="button" onClick={() => guidedStart(c)}
+              className="min-h-11 rounded-xl border border-navy-600 px-4 py-3 text-left hover:border-teal-400">
+              <span className="block font-semibold text-teal-glow">{c.label}</span>
+              <span className="mt-0.5 block text-sm text-mist-300">{c.help}</span>
+            </button>
+          ))}
+        </div>
+        {queued > 0 ? <p className="mt-2 text-sm text-amber-200">{queued} search{queued === 1 ? '' : 'es'} queued — they run one by one.</p> : null}
+      </section>
+
+      <section aria-label="Example searches" className="rounded-2xl border border-navy-700 bg-navy-900/60 p-4">
+        <h2 className="font-semibold">Try an example — one tap runs it</h2>
+        <p className="mt-1 text-sm text-mist-300">Real phrases people post when they need help. Results land in the right group on Leads.</p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {EXAMPLE_SEARCHES.map((ex) => (
+            <li key={ex.phrase}>
+              <button type="button"
+                onClick={() => startAuto(
+                  parseRunParams(new URLSearchParams({ goal: ex.phrase, mode: ex.mode, autorun: '1' })),
+                  `${current.id}\n${ex.mode}\n${ex.phrase}\n${Date.now()}`)}
+                className="min-h-11 w-full rounded-xl border border-navy-600 px-4 py-3 text-left hover:border-teal-400">
+                <span className="block font-semibold text-teal-glow">“{ex.phrase}”</span>
+                <span className="mt-0.5 block text-sm text-mist-300">{ex.note} · results under {ex.group === 'individual' ? 'People' : ex.group === 'news' ? 'News' : 'Companies'}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <div aria-live="polite" className="space-y-3">
         <ErrorNote message={error} />
@@ -421,17 +566,17 @@ export default function SearchesPage() {
         <p className="mt-1 text-sm text-mist-300">Pick a group. Results appear under the same group on Leads.</p>
         <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Search category">
           {([
-            ['sales', 'Sales', 'customers', 'companies and people looking to buy'],
+            ['sales', 'Customers', 'customers', 'companies and people looking to buy'],
             ['grants', 'Grants', 'grants', 'grants funding scholarships embassy opportunities'],
             ['investors', 'Investors', 'investors', 'investors accelerators funding startups'],
             ['jobs', 'Jobs', 'jobs', 'fresh remote jobs hiring apply'],
-            ['company', 'Company', 'customers', 'companies that could buy or partner'],
-            ['individual', 'Individual', 'users', 'individual people who need this'],
-            ['competitor', 'Competitor', 'competitor_reviews', 'users unhappy with competitors switching'],
-            ['news', 'News update', 'signals', 'companies with fresh news hiring funding launching'],
+            ['company', 'Companies', 'partners', 'companies that could buy or partner'],
+            ['individual', 'People', 'users', 'individual people who need this'],
+            ['competitor', 'Competitors', 'competitor_reviews', 'users unhappy with competitors switching'],
+            ['news', 'News', 'signals', 'companies with fresh news hiring funding launching'],
           ] as const).map(([key, label, m, goalText]) => (
             <button key={key} type="button" role="tab" aria-selected={searchGroup === key}
-              onClick={() => { setSearchGroup(key); setMode(m as SearchMode); setGoal(`${goalText}${business?.keywords?.length ? ` ${business.keywords.slice(0, 3).join(' ')}` : ''}`); setEditedQueries(null); }}
+              onClick={() => { setEditingId(null); setName(''); setSchedule('off'); setEditingPaused(false); setSearchGroup(key); setMode(m as SearchMode); setGoal(`${goalText}${business?.keywords?.length ? ` ${business.keywords.slice(0, 3).join(' ')}` : ''}`); setEditedQueries(null); }}
               className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${searchGroup === key ? 'border-teal-400 bg-teal-950 text-teal-glow' : 'border-navy-600 text-mist-200'}`}>
               {label}
             </button>
@@ -451,10 +596,14 @@ export default function SearchesPage() {
             ['ngo_volunteers', 'Volunteers', 'volunteers looking to volunteer with NGOs and charities'],
             ['ngo_partnerships', 'Partnerships', 'companies and agencies partnering with NGOs corporate social responsibility'],
           ] as [SearchMode, string, string][]).map(([m, label, goalText]) => (
-            <Link key={m} className="inline-flex min-h-11 items-center rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-glow hover:underline"
-              to={`/searches?goal=${encodeURIComponent(`${goalText}${business?.keywords?.length ? ` ${business.keywords.slice(0, 3).join(' ')}` : ''}${geography ? ` in ${geography}` : ''}`)}&mode=${m}&autorun=1`}>
+            <button key={m} type="button" className="inline-flex min-h-11 items-center rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-glow hover:underline"
+              onClick={() => {
+                const fullGoal = `${goalText}${business?.keywords?.length ? ` ${business.keywords.slice(0, 3).join(' ')}` : ''}${geography ? ` in ${geography}` : ''}`;
+                startAuto(parseRunParams(new URLSearchParams({ goal: fullGoal, mode: m, autorun: '1' })),
+                  `${current.id}\n${m}\n${fullGoal}\n${Date.now()}`);
+              }}>
               {label}
-            </Link>
+            </button>
           ))}
         </div>
       </Card>
@@ -467,7 +616,7 @@ export default function SearchesPage() {
 
       <SuggestedSearches
         business={business}
-        busy={runningId !== null}
+        busy={busy}
         onUse={useSuggestion}
         onSave={(s) => void saveSuggestion(s, false)}
         onRun={(s) => void saveSuggestion(s, true)}
@@ -487,9 +636,9 @@ export default function SearchesPage() {
             ] as [string, SearchMode][]).map(([goalText, m]) => (
               <li key={goalText} className="rounded-2xl border border-navy-700 bg-navy-900 p-4">
                 <p className="text-base font-semibold leading-snug">{goalText}</p>
-                <Button type="button" className="mt-3 px-5" disabled={runningId !== null}
+                <Button type="button" className="mt-3 px-5" disabled={busy}
                   onClick={() => void saveSuggestion({ goal: goalText, mode: m, group: 'Customers', geography: '', why: '', sources: selectedSources }, true)}>
-                  {runningId ? 'Running…' : 'Run this search'}
+                  {busy ? 'Running…' : 'Run this search'}
                 </Button>
               </li>
             ))}
@@ -527,11 +676,11 @@ export default function SearchesPage() {
             {business.competitors.map((comp) => (
               <li key={comp} className="flex flex-wrap items-center gap-2 text-sm">
                 <strong>{cleanInline(comp)}</strong>
-                <Button type="button" variant="ghost" className="px-2 py-1 text-xs" disabled={runningId !== null}
+                <Button type="button" variant="ghost" className="px-2 py-1 text-xs" disabled={busy}
                   onClick={() => useSuggestion({ goal: `users unhappy with ${comp} bad reviews switching`, mode: 'competitor_reviews', group: 'Competitor reviews', geography, why: '', sources: ['hn_algolia', 'github', 'bluesky', 'lemmy', 'mastodon'] })}>
                   Use search
                 </Button>
-                <Button type="button" className="px-2 py-1 text-xs" disabled={runningId !== null}
+                <Button type="button" className="px-2 py-1 text-xs" disabled={busy}
                   onClick={() => void saveSuggestion({ goal: `users unhappy with ${comp} bad reviews switching`, mode: 'competitor_reviews', group: 'Competitor reviews', geography, why: '', sources: ['hn_algolia', 'github', 'bluesky', 'lemmy', 'mastodon'] }, true)}>
                   Run now
                 </Button>
@@ -620,6 +769,7 @@ export default function SearchesPage() {
       </Card>
         </div>
       </details>
+      <div ref={formRef} className="scroll-mt-24">
       <Card>
         <h2 className="mb-1 text-lg font-bold">{editingId ? 'Edit search' : 'Or describe who you want'}</h2>
         <p className="mb-4 text-sm text-mist-300">Who + problem + place works best.</p>
@@ -630,6 +780,7 @@ export default function SearchesPage() {
             hint="Example: HR managers in Nigeria asking for staff wellbeing tools."
           >
             <textarea
+              ref={goalRef}
               required rows={2} value={goal} maxLength={500}
               onChange={(e) => { setGoal(e.target.value); setEditedQueries(null); }}
               placeholder="e.g. founders looking for lead generation tools"
@@ -741,11 +892,11 @@ export default function SearchesPage() {
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={runningId !== null || !goal.trim()}>
-              {runningId ? 'Searching…' : editingId ? 'Save and run' : 'Run search'}
+            <Button type="submit" disabled={busy || !goal.trim()}>
+              {busy ? 'Searching…' : editingId ? 'Save and run' : 'Run search'}
             </Button>
             <Button type="button" variant="ghost"
-              disabled={runningId !== null || !goal.trim()}
+              disabled={busy || !goal.trim()}
               onClick={() => void persist(false)}>
               {editingId ? 'Save changes' : 'Save for later'}
             </Button>
@@ -765,6 +916,7 @@ export default function SearchesPage() {
           ) : null}
         </form>
       </Card>
+      </div>
 
       {loading ? (
         <Spinner label="Loading searches…" />
@@ -806,7 +958,7 @@ export default function SearchesPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1 text-xs">
-                    <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{cleanInline(String(s.status ?? ''))}</span>
+                    <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{searchStatusLabel(s.status, { isRunningHere: runningId === s.id, updatedAt: s.updated_at })}</span>
                     <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">
                       {scheduleOf(s) === 'off' ? 'manual' : scheduleOf(s)}
                     </span>
@@ -825,17 +977,17 @@ export default function SearchesPage() {
                   {dueNow ? ' · next due: now' : ''}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button variant="ghost" disabled={runningId !== null} onClick={() => void rerun(s)}>
+                  <Button variant="ghost" disabled={busy} onClick={() => void rerun(s)}>
                     {runningId === s.id ? 'Running…' : 'Run now'}
                   </Button>
-                  <Button variant="ghost" disabled={runningId !== null} onClick={() => editSearch(s)}>Edit</Button>
+                  <Button variant="ghost" disabled={busy} onClick={() => editSearch(s)}>Edit</Button>
                   {scheduleOf(s) !== 'off' ? (
-                    <Button variant="ghost" disabled={runningId !== null} onClick={() => void togglePause(s)}>
+                    <Button variant="ghost" disabled={busy} onClick={() => void togglePause(s)}>
                       {isPaused(s) ? 'Resume' : 'Pause'}
                     </Button>
                   ) : null}
-                  <Button variant="danger" disabled={runningId !== null} onClick={() => void deleteSearch(s)}>Delete search</Button>
-                  <Button variant="danger" disabled={runningId !== null} onClick={() => void deleteSearch(s, true)}>Delete search + its leads</Button>
+                  <Button variant="danger" disabled={busy} onClick={() => void deleteSearch(s)}>Delete search</Button>
+                  <Button variant="danger" disabled={busy} onClick={() => void deleteSearch(s, true)}>Delete search + its leads</Button>
                 </div>
               </Card>
             </li>

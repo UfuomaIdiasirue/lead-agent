@@ -2,6 +2,7 @@ import RichText from '../components/RichText';
 import { formatDate, formatDateTime } from '../lib/format';
 import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import {
@@ -42,14 +43,21 @@ function CheckList({ checks }: { checks: Check[] }) {
 
 function CopyBlock({ title, text }: { title: string; text: string }) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   return (
     <div className="rounded-xl border border-navy-700 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-semibold">{title}</h4>
-        <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(() => setCopied(false)); }}>
-          {copied ? 'Copied' : 'Copy'}
+        <Button variant="ghost" onClick={() => {
+          if (!navigator.clipboard?.writeText) { setCopied(false); setCopyFailed(true); return; }
+          void navigator.clipboard.writeText(text)
+            .then(() => { setCopied(true); setCopyFailed(false); })
+            .catch(() => { setCopied(false); setCopyFailed(true); });
+        }}>
+          {copied ? 'Copied ✓' : 'Copy'}
         </Button>
       </div>
+      {copyFailed ? <p className="mt-1 text-sm text-amber-200" role="alert">Copy failed — your browser blocked it. Tap the box below, select all, and copy by hand.</p> : null}
       <textarea readOnly value={text} rows={Math.min(10, Math.max(3, text.split('\n').length))}
         aria-label={title} className="mt-2 font-mono text-xs" onFocus={(e) => e.target.select()} />
     </div>
@@ -118,6 +126,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
       {report.actions.length ? (
         <Card className="border-amber-800">
           <h3 className="font-semibold text-amber-300">Do these first (prioritised)</h3>
+          {report.actions.length > 10 ? <p className="mt-1 text-xs text-mist-400">Showing the top 10 of {report.actions.length} fixes. Every check is listed below.</p> : null}
           <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm">
             {report.actions.slice(0, 10).map((a) => (
               <li key={a.id}><strong>{cleanInline(String(a.label ?? ''))}</strong> ({a.effort}) — {cleanInline(a.fix)}<br />
@@ -147,6 +156,8 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
 
 export default function AnalyserPage() {
   const { current } = useWorkspace();
+  const [searchParams] = useSearchParams();
+  const prefillUrl = searchParams.get('url')?.trim() ?? '';
   const [url, setUrl] = useState('');
   const [competitorUrl, setCompetitorUrl] = useState('');
   const [githubUrl, setGithubUrl] = useState('');
@@ -162,8 +173,10 @@ export default function AnalyserPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const loadSeq = useState(() => ({ n: 0 }))[0];
   const load = useCallback(async () => {
-    if (!current) return;
+    if (!current) { setLoading(false); return; }
+    const seq = ++loadSeq.n;
     setLoading(true);
     const db = requireSupabase();
     const [biz, analyses] = await Promise.all([
@@ -171,16 +184,30 @@ export default function AnalyserPage() {
       db.from('site_analyses').select('id,url,score,report,created_at').eq('workspace_id', current.id)
         .order('created_at', { ascending: false }).limit(30),
     ]);
-    if (biz.error || analyses.error) setError(errorMessage(biz.error ?? analyses.error, 'Could not load.'));
+    if (seq !== loadSeq.n) return;
+    if (biz.error || analyses.error) setError(errorMessage(biz.error ?? analyses.error, 'Could not load your businesses and saved reports.'));
     const list = (biz.data ?? []) as Business[];
     setBusinesses(list);
-    if (list[0]?.website_url && !url) setUrl(list[0].website_url);
+    setUrl((prev) => prev || list[0]?.website_url || '');
     setSaved(((analyses.data ?? []) as Saved[]).filter((a) => a.report?.checks));
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current]);
 
-  useEffect(() => { void load(); }, [load]);
+  const currentId = current?.id ?? null;
+  useEffect(() => {
+    // Workspace switch: clear the old workspace's report and fields.
+    setReport(null); setCompetitor(null); setSaved([]); setBusinesses([]);
+    setUrl(prefillUrl); setCompetitorUrl(''); setGithubUrl(''); setPasted('');
+    setBusinessId(''); setError(null); setShowPaste(false);
+    setNotice(prefillUrl
+      ? 'Your website address is filled in below. Press Check my website to run the check.'
+      : null);
+    try { setWatch(JSON.parse(localStorage.getItem(currentId ? `lead-agent:competitor-watch:${currentId}` : '') || '[]')); }
+    catch { setWatch([]); }
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId]);
 
   async function run() {
     if (!current) return;
@@ -221,34 +248,49 @@ export default function AnalyserPage() {
     const next = [{ url: competitor.url, score: competitor.score, at: competitor.analysedAt },
       ...watch.filter((w) => w.url !== competitor.url)].slice(0, 10);
     setWatch(next);
-    try { localStorage.setItem(watchKey, JSON.stringify(next)); } catch { /* private mode */ }
-    setNotice('Competitor added. Re-check later to compare scores.');
+    try {
+      localStorage.setItem(watchKey, JSON.stringify(next));
+      setNotice(`Competitor added to your watch list${watch.length >= 10 ? ' (only the newest 10 are kept)' : ''}. Re-check later to compare scores.`);
+    } catch {
+      setNotice('Competitor is shown for now, but this browser would not save it (private mode?). It will be gone after reload.');
+    }
   }
-  if (loading) return <Spinner label="Loading analyser…" />;
+  if (!current) return (
+    <div role="status" aria-live="polite"><h1>Website check</h1>
+      <p className="mt-1 text-sm text-mist-300">Loading your workspace...</p></div>
+  );
+  if (loading) return (
+    <div className="space-y-3" role="status" aria-live="polite">
+      <Spinner label="Loading Website check..." />
+      <div className="h-40 animate-pulse rounded-2xl bg-navy-800" aria-hidden="true" />
+    </div>
+  );
   return (
     <div className="space-y-6">
       <div>
         <h1>Website check</h1>
         <p className="mt-1 text-sm text-mist-300">
-Check how clear your site is to Google and AI search. No ranking guarantees.
+          1. Paste your website address. 2. Press Check my website. 3. Do the top fixes first.
+          This checks how clear your site is to Google and AI search. No ranking is guaranteed.
         </p>
+        {busy ? <p className="mt-2 text-sm font-semibold text-teal-glow" role="status" aria-live="polite">Reading your website now... this can take a few seconds. Please wait.</p> : null}
       </div>
       <ErrorNote message={error} />
       {notice ? <Card className="border-teal-800"><p className="text-sm">{cleanInline(notice ?? '')}</p></Card> : null}
       <Card>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Your website URL">
-            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://staycai.lifestyle" />
+          <Field label="Your website address">
+            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://staycai.lifestyle" inputMode="url" />
           </Field>
-          <Field label="Competitor website (optional)">
-            <input value={competitorUrl} onChange={(e) => setCompetitorUrl(e.target.value)} placeholder="https://competitor.example" />
+          <Field label="A competitor's website (optional — compare side by side)">
+            <input value={competitorUrl} onChange={(e) => setCompetitorUrl(e.target.value)} placeholder="https://competitor.example" inputMode="url" />
           </Field>
-          <Field label="GitHub page link (optional)">
-            <input value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} placeholder="https://github.com/owner/repo" />
+          <Field label="GitHub page link (optional — only if your product is on GitHub)">
+            <input value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} placeholder="https://github.com/owner/repo" inputMode="url" />
           </Field>
-          <Field label="Business (optional)">
+          <Field label="Which business is this for? (optional)">
             <select value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
-              <option value="">No business</option>
+              <option value="">Not linked to a business</option>
               {businesses.map((b) => <option key={b.id} value={b.id}>{cleanInline(String(b.name ?? ''))}</option>)}
             </select>
           </Field>
@@ -263,19 +305,24 @@ Check how clear your site is to Google and AI search. No ranking guarantees.
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => void run()} disabled={busy || !url.trim()}>
-            {busy ? 'Checking…' : 'Analyse website'}
+            {busy ? 'Checking your website...' : 'Check my website'}
           </Button>
           {report ? <>
             <Button variant="ghost" onClick={exportCsv}>Export CSV</Button>
             <Button variant="ghost" onClick={() => window.print()}>Print / save PDF</Button>
-            <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(analyserShareSummary(report)); setNotice('Share summary copied. Public report only.'); }}>Copy share summary</Button>
+            <Button variant="ghost" onClick={() => {
+              if (!navigator.clipboard?.writeText) { setNotice('Copy is not available in this browser. Use Download shareable report instead.'); return; }
+              void navigator.clipboard.writeText(analyserShareSummary(report))
+                .then(() => setNotice('Share summary copied. It contains the public report only.'))
+                .catch(() => setNotice('Copy failed — your browser blocked it. Use Download shareable report instead.'));
+            }}>Copy share summary</Button>
             <Button variant="ghost" onClick={() => downloadText(exportFilename('website-report', 'html'), shareHtml('Lead Agent website report', analyserShareSummary(report)), 'text/html')}>Download shareable report</Button>
           </> : null}
         </div>
       </Card>
 
       {report ? <ReportView report={report} heading="Your report" /> : (
-        <EmptyState title="No report yet" body="Paste your website link and press Check." />
+        <EmptyState title="No report yet" body="Paste your website address above and press Check my website." />
       )}
       {report && competitor ? (
         <div className="space-y-4">
@@ -318,6 +365,7 @@ Check how clear your site is to Google and AI search. No ranking guarantees.
             </ul>
           ) : <p className="mt-1 text-sm text-mist-400">None watched yet. Add a competitor above, then press Watch.</p>}
           <h2 className="mt-4 font-semibold">Score history</h2>
+          {new Set(saved.map((x) => x.url)).size > 5 ? <p className="mt-1 text-xs text-mist-400">Showing score history for your 5 most recent websites. All saved reports are below.</p> : null}
           <ul className="mt-2 space-y-1 text-sm text-mist-300">
             {[...new Set(saved.map((x) => x.url))].slice(0, 5).map((u) => {
               const rows = saved.filter((x) => x.url === u).slice().reverse();

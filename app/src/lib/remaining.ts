@@ -16,9 +16,61 @@ export const READINESS: Readiness[] = [
   { id: 'monitoring', name: 'Continuous monitoring', status: 'Live below (inbox)', steps: 'Watchlist, page snapshots and a monitoring inbox with re-check schedule and browser notifications. Daily auto-run covers saved searches; email/push alerts need email setup.' },
 ];
 
+export type NormalizedWebsite =
+  | { ok: true; url: string; host: string }
+  | { ok: false; error: string };
+
+/**
+ * Turn what the user typed into a real web address, or say plainly why not.
+ * Accepts "staycai.lifestyle", "www.example.com/page", "https://example.com".
+ */
+export function normalizeWebsiteUrl(input: string): NormalizedWebsite {
+  const raw = input.trim();
+  if (!raw) {
+    return { ok: false, error: 'Type a website first, for example staycai.lifestyle — then press Check speed.' };
+  }
+  if (/\s/.test(raw)) {
+    return { ok: false, error: 'That has spaces in it, so it is not one web address. Type one address like staycai.lifestyle, with no spaces.' };
+  }
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`;
+  let parsed: URL;
+  try {
+    parsed = new URL(withScheme);
+  } catch {
+    return { ok: false, error: `“${raw}” does not look like a web address. Type it like staycai.lifestyle or https://staycai.lifestyle.` };
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { ok: false, error: 'Only normal web addresses starting with https:// or http:// can be checked.' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: 'Remove the username/password part from the address before checking. Never paste passwords here.' };
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!host || (host !== 'localhost' && !host.includes('.')) || host.startsWith('.') || host.endsWith('.') || host.includes('..')) {
+    return { ok: false, error: `“${raw}” is missing the ending of the address. Type the full website, like staycai.lifestyle or example.com.` };
+  }
+  return { ok: true, url: parsed.href, host };
+}
+
 export function pageSpeedUrl(site: string): string {
-  const u = site.startsWith('http') ? site : `https://${site}`;
+  const normalized = normalizeWebsiteUrl(site);
+  const u = normalized.ok ? normalized.url : site.trim();
   return `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(u)}&strategy=mobile&category=performance&category=seo&category=accessibility`;
+}
+
+/** Google's own PageSpeed report page — the official fallback link. */
+export function pageSpeedReportUrl(site: string): string {
+  const normalized = normalizeWebsiteUrl(site);
+  const u = normalized.ok ? normalized.url : site.trim();
+  return `https://pagespeed.web.dev/analysis?url=${encodeURIComponent(u)}`;
+}
+
+/** Plain words for a 0–100 score. */
+export function speedScoreLabel(score: number | null): string {
+  if (score === null || !Number.isFinite(score)) return 'not measured';
+  if (score >= 90) return 'good';
+  if (score >= 50) return 'needs work';
+  return 'poor — fix this first';
 }
 export function parsePageSpeed(json: unknown): { performance: number | null; seo: number | null; accessibility: number | null } {
   const cats = (json as { lighthouseResult?: { categories?: Record<string, { score?: number }> } })?.lighthouseResult?.categories ?? {};

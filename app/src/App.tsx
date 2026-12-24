@@ -6,17 +6,27 @@ import { useAuth } from './context/AuthContext';
 import { useWorkspace } from './context/WorkspaceContext';
 import { isSupabaseConfigured } from './lib/supabase';
 import { LoginPage, SetupNeededPage, SignupPage } from './pages/AuthPages';
-const DashboardPage = lazy(() => import('./pages/Dashboard'));
-const LeadsPage = lazy(() => import('./pages/Leads'));
+// Route loaders are named so main pages can preload on idle / hover,
+// instead of making the user wait after the click.
+const loadDashboard = () => import('./pages/Dashboard');
+const loadLeads = () => import('./pages/Leads');
+const DashboardPage = lazy(loadDashboard);
+const LeadsPage = lazy(loadLeads);
 import { OnboardingBusinessPage, OnboardingWorkspacePage } from './pages/Onboarding';
-const SearchesPage = lazy(() => import('./pages/Searches'));
+const loadSearches = () => import('./pages/Searches');
+const loadOutreach = () => import('./pages/Outreach');
+const loadAnalyser = () => import('./pages/Analyser');
+const loadSettings = () => import('./pages/Settings');
+const loadPipeline = () => import('./pages/Pipeline');
+const loadGuide = () => import('./pages/Guide');
+const SearchesPage = lazy(loadSearches);
 const GrantsPage = lazy(() => import('./pages/Grants'));
 const OpportunitiesPage = lazy(() => import('./pages/Opportunities'));
-const OutreachPage = lazy(() => import('./pages/Outreach'));
-const AnalyserPage = lazy(() => import('./pages/Analyser'));
-const SettingsPage = lazy(() => import('./pages/Settings'));
+const OutreachPage = lazy(loadOutreach);
+const AnalyserPage = lazy(loadAnalyser);
+const SettingsPage = lazy(loadSettings);
 const GrowthPage = lazy(() => import('./pages/Growth'));
-const PipelinePage = lazy(() => import('./pages/Pipeline'));
+const PipelinePage = lazy(loadPipeline);
 const PricingPage = lazy(() => import('./pages/Pricing'));
 const IntegrationsPage = lazy(() => import('./pages/Integrations'));
 const RevenuePage = lazy(() => import('./pages/Revenue'));
@@ -33,11 +43,23 @@ const CreditsPage = lazy(() => import('./pages/Trends').then(m=>({default:m.Cred
 const SprintPage = lazy(() => import('./pages/Sprint'));
 const JobsPage = lazy(() => import('./pages/Jobs'));
 const PredictionsPage = lazy(() => import('./pages/Predictions'));
+const GuidePage = lazy(loadGuide);
+
+const PRELOAD: Record<string, () => Promise<unknown>> = {
+  '/': loadDashboard, '/leads': loadLeads, '/searches': loadSearches,
+  '/outreach': loadOutreach, '/analyser': loadAnalyser,
+  '/settings': loadSettings, '/pipeline': loadPipeline, '/guide': loadGuide,
+};
+function preloadPath(path: string) {
+  const load = PRELOAD[path];
+  if (load) void load().catch(() => { /* the click itself will retry */ });
+}
 
 /** Skeleton while a lazy route chunk loads (fast first paint). */
 function PageSkeleton() {
   return (
-    <div className="space-y-4" role="status" aria-label="Loading page">
+    <div className="space-y-4" role="status" aria-live="polite" aria-label="Loading page">
+      <p className="text-sm font-semibold text-mist-300">Loading this page...</p>
       <div className="h-8 w-56 animate-pulse rounded-lg bg-navy-800" />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
@@ -59,26 +81,61 @@ function RequireAuth({ children }: { children: ReactNode }) {
 
 /** Requires at least one workspace; new users go to onboarding. */
 function RequireWorkspace({ children }: { children: ReactNode }) {
-  const { workspaces, loading } = useWorkspace();
+  const { workspaces, loading, error, refresh } = useWorkspace();
   if (loading) return <Spinner label="Loading your previous workspaces…" />;
+  if (error && workspaces.length === 0) {
+    return (
+      <div className="mx-auto max-w-md space-y-4 px-4 py-16" role="alert">
+        <h1 className="text-xl font-bold">Your workspaces could not load</h1>
+        <p className="text-sm text-mist-300">{error}</p>
+        <p className="text-sm text-mist-300">Nothing was created or deleted. Try again.</p>
+        <button type="button" onClick={() => void refresh()}
+          className="min-h-11 rounded-lg bg-teal-500 px-4 py-2 font-semibold text-navy-950">
+          Try again
+        </button>
+      </div>
+    );
+  }
   if (workspaces.length === 0) return <Navigate to="/onboarding" replace />;
   return <>{children}</>;
 }
 
 const TITLES: Record<string, string> = {
-  '/': 'Dashboard', '/leads': 'Leads', '/searches': 'Searches', '/grants': 'Grant Radar',
+  '/': 'Home — find customers and follow up', '/leads': 'Leads — people and chances to follow up', '/searches': 'Searches', '/grants': 'Grant Radar',
   '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
-  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/sprint': '7-Day Customer Sprint', '/jobs': 'Job Finder', '/predictions': 'Predictions', '/spec': 'Feature ideas from competitors', '/settings': 'Settings', '/login': 'Log in', '/signup': 'Create your account',
+  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/sprint': '7-Day Customer Sprint', '/jobs': 'Job Finder', '/predictions': 'Predictions', '/spec': 'Feature ideas from competitors', '/settings': 'Settings', '/guide': 'How Lead Agent works', '/login': 'Log in', '/signup': 'Create your account',
   '/onboarding': 'Your workspaces', '/onboarding/business': 'Add your business',
 };
 export default function App() {
   const { pathname } = useLocation();
+  const { current } = useWorkspace();
   useEffect(() => {
-    document.title = `${TITLES[pathname] ?? 'Lead Agent'} · Lead Agent`;
+    document.title = pathname === '/'
+      ? 'Lead Agent — Home: find customers and follow up'
+      : `${TITLES[pathname] ?? 'Lead Agent'} · Lead Agent`;
+    window.scrollTo({ top: 0 });
   }, [pathname]);
+  // Preload the main pages when the browser is idle, so taps feel instant.
+  useEffect(() => {
+    const paths = ['/', '/searches', '/leads', '/pipeline', '/outreach', '/guide', '/analyser', '/settings'];
+    const timers: number[] = [];
+    const run = () => paths.forEach((p, i) => {
+      timers.push(window.setTimeout(() => preloadPath(p), i * 250));
+    });
+    const ric = (window as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    if (ric) ric(run); else timers.push(window.setTimeout(run, 1200));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, []);
+  // Hovering or tabbing to a main link preloads that page right away.
+  const preloadFromEvent = (e: { target: EventTarget | null }) => {
+    const a = (e.target as HTMLElement | null)?.closest?.('a[href]');
+    const href = a?.getAttribute('href');
+    if (href) preloadPath(href.split(/[?#]/)[0]);
+  };
   if (!isSupabaseConfigured) return <SetupNeededPage />;
 
   return (
+    <div onMouseOverCapture={preloadFromEvent} onFocusCapture={preloadFromEvent}>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
@@ -104,7 +161,8 @@ export default function App() {
         element={
           <RequireAuth>
             <RequireWorkspace>
-              <AppShell />
+              {/* Key by workspace: switching clears every page's old state. */}
+              <AppShell key={current?.id ?? 'no-workspace'} />
             </RequireWorkspace>
           </RequireAuth>
         }
@@ -134,9 +192,11 @@ export default function App() {
         <Route path="/predictions" element={<Suspense fallback={<PageSkeleton />}><PredictionsPage /></Suspense>} />
         <Route path="/tools" element={<Suspense fallback={<PageSkeleton />}><ToolsPage /></Suspense>} />
         <Route path="/pricing" element={<Suspense fallback={<PageSkeleton />}><PricingPage /></Suspense>} />
+        <Route path="/guide" element={<Suspense fallback={<PageSkeleton />}><GuidePage /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}><SettingsPage /></Suspense>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </div>
   );
 }
