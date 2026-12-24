@@ -30,6 +30,14 @@ export const DIRECTORIES: Directory[] = [
   d('AlternativeTo', 'Software', 'https://alternativeto.net', 'alternativeto.net', 'Alternatives people switch to'),
   d('SaaSHub', 'Software', 'https://www.saashub.com', 'saashub.com', 'SaaS products and alternatives'),
   d('SourceForge', 'Software', 'https://sourceforge.net/directory/', 'sourceforge.net', 'Software directory and reviews'),
+  d('FundsforNGOs', 'Grants', 'https://www.fundsforngos.org', 'fundsforngos.org', 'NGO grants and calls worldwide'),
+  d('ReliefWeb', 'Grants and jobs', 'https://reliefweb.int', 'reliefweb.int', 'Humanitarian jobs, funding and reports'),
+  d('Idealist', 'NGOs and jobs', 'https://www.idealist.org', 'idealist.org', 'Nonprofit jobs, volunteering and organisations'),
+  d('GlobalGiving', 'NGOs and donors', 'https://www.globalgiving.org', 'globalgiving.org', 'NGO projects and donors'),
+  d('Devex', 'Grants and jobs', 'https://www.devex.com', 'devex.com', 'Development funding, tenders and jobs'),
+  d('Startup Credits directory', 'Credits', 'https://startupscredits.com', 'startupscredits.com', 'Company credit programmes for startups'),
+  d('Credit for Startups', 'Credits', 'https://creditforstartups.com', 'creditforstartups.com', 'Startup credits by company'),
+  d('X (public posts)', 'Social — public indexed', 'https://x.com', 'x.com', 'Public posts announcing grants, credits and launches — indexed pages only, never logged-in scraping'),
 ];
 export const DIRECTORY_CATEGORIES = ['All', ...new Set(DIRECTORIES.map((x) => x.category))];
 export function directorySearch(dir: Directory, topic: string): string {

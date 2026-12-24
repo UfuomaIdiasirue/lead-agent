@@ -14,7 +14,7 @@ export interface Grant {
   status_open_closed_unknown: string;
 }
 
-export const GRANTS_CHECKED = '2026-12-22';
+export const GRANTS_CHECKED = '22–24 Dec 2026';
 
 const MONTHS: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,

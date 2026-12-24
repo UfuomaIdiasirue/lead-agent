@@ -43,6 +43,13 @@ test('grant explainer, deep queries, truthful answer help', () => {
   const qs = deepGrantQueries('AI safety');
   for (const g of ['Embassies — all countries', 'UN and agencies', 'Private individuals and family foundations', 'Hidden / deep grants', 'Silent and small investors']) assert.ok(qs.some((q) => q.group === g), g);
   assert.ok(qs.some((q) => q.query.includes('openvc.app')));
+  assert.ok(qs.some((q) => q.query.includes('site:x.com')));
+  assert.ok(qs.some((q) => q.query.includes('site:exa.ai')));
+  assert.ok(qs.some((q) => q.group === 'Companies and credits'));
+  const monitor = qs.filter((q) => q.group === 'All companies — grant and credits monitor');
+  assert.ok(monitor.length >= 6);
+  for (const d of ['exa.ai', 'openai.com', 'github.com', 'stripe.com', 'flutterwave.com', 'google.org'])
+    assert.ok(monitor.some((q) => q.query.includes(`site:${d}`)), d);
   const partial = grantAnswerHelp('Impact?', { project: 'Tool', who: '', evidence: '', budget: '', timeline: '' });
   assert.equal(partial.ready, false); assert.ok(partial.draft.includes('Never invent'));
   const full = grantAnswerHelp('Impact?', { project: 'Tool', who: 'Builders', evidence: 'Live site', budget: 'API costs', timeline: '6 weeks' });

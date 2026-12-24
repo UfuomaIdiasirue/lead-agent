@@ -19,6 +19,16 @@ export function grantExplainer(g: Grant, today = new Date()) {
 }
 
 export interface DeepGrantQuery { group: string; label: string; query: string }
+
+/** Company grant/credit programmes monitored everywhere — not one company.
+ * Batches of official company domains searched via public indexed pages. */
+export const COMPANY_GRANT_WATCH: { label: string; domains: string[] }[] = [
+  { label: 'AI companies', domains: ['exa.ai', 'openai.com', 'anthropic.com', 'perplexity.ai', 'mistral.ai', 'cohere.com', 'huggingface.co', 'elevenlabs.io', 'deepgram.com'] },
+  { label: 'Cloud and developer companies', domains: ['aws.amazon.com', 'cloud.google.com', 'microsoft.com', 'cloudflare.com', 'vercel.com', 'supabase.com', 'github.com', 'gitlab.com', 'digitalocean.com', 'nvidia.com'] },
+  { label: 'Fintech and business companies', domains: ['stripe.com', 'paypal.com', 'flutterwave.com', 'paystack.com', 'wise.com', 'revolut.com', 'shopify.com', 'hubspot.com'] },
+  { label: 'Big-company foundations', domains: ['google.org', 'about.meta.com', 'apple.com', 'aboutamazon.com', 'samsung.com', 'cisco.com', 'ibm.com', 'oracle.com', 'salesforce.com'] },
+  { label: 'Africa company programmes', domains: ['flutterwave.com', 'paystack.com', 'mtn.com', 'safaricom.co.ke', 'vc4a.com', 'africatechsummit.com'] },
+];
 /** Deep/hidden grant + investor search pack. Public indexed pages only. */
 export function deepGrantQueries(topic: string, country = ''): DeepGrantQuery[] {
   const t = cleanInline(topic) || 'your project';
@@ -26,6 +36,15 @@ export function deepGrantQueries(topic: string, country = ''): DeepGrantQuery[] 
   const where = c ? ` ${c}` : '';
   const q = (group: string, label: string, query: string): DeepGrantQuery => ({ group, label, query });
   return [
+    q('Companies and credits', 'Company grant and credit programmes', `"for startups" OR "for open source" ${t} credits grant apply eligibility`),
+    ...COMPANY_GRANT_WATCH.map((b) => q('All companies — grant and credits monitor', b.label,
+      `(${b.domains.map((d) => `site:${d}`).join(' OR ')}) grant OR credits OR funding ${t} apply eligibility`)),
+    q('All companies — grant and credits monitor', 'Any company, anywhere', `company "grant programme" OR "credits programme" OR "for startups" OR "for open source" ${t} applications open eligibility${where}`),
+    q('Companies and credits', 'Startup credits directories', `(site:startupscredits.com OR site:creditforstartups.com OR site:grabaicredits.com) ${t} credits grant`),
+    q('Directories — everywhere', 'Grant and startup directories', `(site:f6s.com OR site:vc4a.com OR site:openvc.app OR site:wellfound.com OR site:fundsforngos.org) ${t} grant credits funding`),
+    q('Directories — everywhere', 'NGO and relief directories', `(site:reliefweb.int OR site:idealist.org OR site:globalgiving.org OR site:devex.com) grant funding ${t}${where}`),
+    q('X and social — public posts', 'Grant announcements on X', `site:x.com ${t} grant OR credits OR funding apply`),
+    q('X and social — public posts', 'Company pages announcing grants', `site:linkedin.com/company ${t} grant OR credits applications open`),
     q('Embassies — all countries', 'Embassy small grants', `"embassy" small grants call for proposals ${t}${where} 2026`),
     q('Embassies — all countries', 'US Embassy grants', `site:ng.usembassy.gov grants ${t} OR site:state.gov grants ${t}`),
     q('Embassies — all countries', 'EU / Germany / France / Japan embassies', `(site:eeas.europa.eu OR site:daad.de OR site:campusfrance.org OR site:studyinjapan.go.jp) grants scholarship ${t}`),

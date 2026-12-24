@@ -11,7 +11,9 @@ const mk = (p: Partial<Grant>): Grant => ({ ...base, ...p });
 const today = new Date(Date.UTC(2026, 11, 22));
 
 test('seed loaded', () => {
-  assert.equal(GRANTS.length, 101);
+  assert.equal(GRANTS.length, 103);
+  assert.ok(GRANTS.some((g) => /Exa for Open Source/.test(g.program) && g.url === 'https://exa.ai/oss'));
+  assert.ok(filterGrants(GRANTS, { query: 'exa', openOnly: true, country: 'all', fastOnly: false, minAmount: 0, trackedOnly: false }, new Set()).length >= 2);
   assert.ok(GRANTS.some((g) => /BlueDot Rapid/.test(g.program)));
 });
 

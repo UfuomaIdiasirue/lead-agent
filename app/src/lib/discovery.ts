@@ -164,10 +164,12 @@ const STOPWORDS = new Set(
 /** Extract meaningful keywords from the goal + business keywords. */
 export function extractKeywords(goal: string, businessKeywords: string[] = []): string[] {
   const fromGoal = goal
+    .replace(/site:\S+/gi, ' ')
+    .replace(/\b(OR|AND)\b/g, ' ')
     .toLowerCase()
     .replace(/[^a-z0-9+#.\-\s]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+    .filter((w) => (w.length >= 3 || ['ai', 'ml', 'hr', 'ux', 'ui', 'ngo', 'oss'].includes(w)) && !STOPWORDS.has(w));
   const seen = new Set<string>();
   const out: string[] = [];
   for (const w of [...businessKeywords.map((k) => k.toLowerCase().trim()), ...fromGoal]) {
@@ -248,11 +250,24 @@ export function planQueries(input: {
   if (geo && !(input.geography ?? '').trim()) {
     warnings.push(`Geography read from your goal: ${geo}.`);
   }
+  const grantFamily = ['grants', 'grant_givers', 'credits', 'ngo_grants'].includes(input.mode);
+  const exactGoal = /site:|\bOR\b|"/.test(input.goal) ? input.goal.trim().slice(0, 200) : '';
+  const everywhere = grantFamily ? [
+    `${core} ${input.mode === 'credits' ? 'credits' : 'grant'} applications open eligibility deadline${geo ? ` ${geo}` : ''}`,
+    `site:x.com ${core} grant OR credits OR funding apply`,
+    `"for startups" OR "for open source" ${core} credits grant apply eligibility`,
+    `(site:f6s.com OR site:vc4a.com OR site:openvc.app OR site:wellfound.com OR site:github.com OR site:stripe.com) ${core} grant credits funding`,
+    `(site:startupscredits.com OR site:creditforstartups.com OR site:grabaicredits.com OR site:fundsforngos.org) ${core} credits grant`,
+    `${core} grant eligibility countries individual company NGO apply official page`,
+  ] : [];
   const queries = tooVague ? [] : [
-    core,
-    ...intents.map((i) => `${i} ${core}`),
-    ...(geo ? [`${core} ${geo}`] : []),
-    ...(keywords.length > 3 ? [keywords.slice(0, 4).join(' ')] : []),
+    ...(exactGoal ? [exactGoal] : []),
+    ...(grantFamily ? everywhere : [
+      core,
+      ...intents.map((i) => `${i} ${core}`),
+      ...(geo ? [`${core} ${geo}`] : []),
+      ...(keywords.length > 3 ? [keywords.slice(0, 4).join(' ')] : []),
+    ]),
   ]
     .map((q) => q.trim())
     .filter((q, i, arr) => q.length > 0 && arr.indexOf(q) === i)
@@ -407,6 +422,10 @@ export function signalType(candidate: Candidate, score: ScoreBreakdown): string 
  *  Default ('any'): old evidence is KEPT but ranks below newer evidence
  *  (recency-weighted sort) and is labelled with its year. A hard date
  *  cutoff applies only when the user explicitly picks 30d/90d/12mo. */
+export const GRANT_SIGNAL = /\b(grants?|credits?|funding|fellowships?|scholarships?|eligibility|eligible|applications? open|apply now|call for proposals)\b/i;
+export const isGrantMode = (mode: string) =>
+  ['grants', 'grant_givers', 'bids_tenders', 'scholarships', 'embassy_grants', 'credits', 'ngo_grants'].includes(mode);
+
 export function filterCandidatesWithStats(
   candidates: Candidate[],
   plan: SearchPlan,
@@ -437,7 +456,10 @@ export function filterCandidatesWithStats(
     if (score.relevance === 0) continue;
     const text = `${candidate.title} ${candidate.quote}`.toLowerCase();
     const matched = plan.keywords.filter((k) => text.includes(k.toLowerCase())).length;
-    if (plan.keywords.length >= 3 && matched < 2) continue;
+    // A real grant/credits page often never repeats the topic words
+    // (e.g. Exa for Open Source) — one topic match + grant words is enough.
+    const grantKeep = isGrantMode(plan.mode) && matched >= 1 && GRANT_SIGNAL.test(text);
+    if (plan.keywords.length >= 3 && matched < 2 && !grantKeep) continue;
     const key = dedupKeyFor(candidate);
     const prev = seen.get(key);
     if (!prev || score.total > prev.score.total) seen.set(key, { candidate, score });

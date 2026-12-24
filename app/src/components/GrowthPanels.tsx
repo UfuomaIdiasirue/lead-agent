@@ -53,7 +53,7 @@ export function DeepGrantsPanel() {
   return (
     <Card>
       <h2 className="font-semibold">Deep grant and investor search</h2>
-      <p className="mt-1 text-sm text-mist-300">Embassies, foundations, hidden grants and quiet investors. Save as Daily for fresh results each morning.</p>
+      <p className="mt-1 text-sm text-mist-300">Companies, directories, X, embassies, foundations, hidden grants and quiet investors. Save as Daily for fresh results each morning.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Your project / topic"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. AI safety tool for agent builders" /></Field>
         <Field label="Country (blank = all countries)"><input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="All countries" /></Field>

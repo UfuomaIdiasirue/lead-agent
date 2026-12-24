@@ -117,3 +117,33 @@ test('competitor reviews mode: complaint queries + classification', () => {
   const score = scoreCandidate(c, plan, NOW);
   assert.equal(classify(c, score, 'competitor_reviews'), 'active_buyer');
 });
+
+test('grants/credits plan searches everywhere: companies, directories, X', () => {
+  const plan = planQueries({ goal: 'open source AI search tool', mode: 'grants' });
+  assert.ok(plan.queries.some((q) => q.includes('site:x.com')), plan.queries.join(' | '));
+  assert.ok(plan.queries.some((q) => q.includes('site:f6s.com')));
+  assert.ok(plan.queries.some((q) => q.includes('startupscredits.com')));
+  assert.ok(plan.queries.some((q) => /for open source/.test(q)));
+  assert.ok(plan.queries.some((q) => /eligibility countries individual company NGO/.test(q)));
+  assert.ok(plan.queries.length <= 6);
+  const credits = planQueries({ goal: 'AI search startup', mode: 'credits' });
+  assert.ok(credits.queries.some((q) => q.includes('site:x.com')));
+});
+
+test('exact site: goal is kept verbatim, keywords stay clean', () => {
+  const plan = planQueries({ goal: 'site:exa.ai grant credits open source apply', mode: 'grants' });
+  assert.equal(plan.queries[0], 'site:exa.ai grant credits open source apply');
+  assert.ok(!plan.keywords.some((k) => k.includes('site') || k.includes('exa.ai')));
+});
+
+test('grant page with one topic match + grant words is kept (Exa case)', () => {
+  const plan = planQueries({ goal: 'open source AI search tool', mode: 'grants' });
+  const exa = cand({
+    name: 'exa.ai', title: 'Exa for Open Source',
+    quote: 'Cash grants and Exa credits for open-source projects. Check eligibility and apply.',
+    url: 'https://exa.ai/oss',
+  });
+  const kept = filterCandidates([exa], plan, NOW);
+  assert.equal(kept.length, 1);
+  assert.equal(classify(exa, kept[0].score, 'grants'), 'grant');
+});

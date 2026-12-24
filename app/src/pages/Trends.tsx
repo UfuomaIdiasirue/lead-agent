@@ -23,7 +23,7 @@ export function CreditsPage(){
  const list=CREDITS.filter(c=>cat==='All'||c.category===cat);
  return <div className="space-y-6"><header><h1 className="text-2xl font-bold">Free credits</h1><p className="mt-1 text-sm text-mist-300">Checked Dec 2026. Verify on the official page. Credits are not cash.</p></header>
  <div className="flex flex-wrap gap-2">{['All',...creditCategories()].map(c=><Button key={c} variant={cat===c?'primary':'ghost'} onClick={()=>setCat(c)}>{c}</Button>)}
- <Link className="inline-flex min-h-11 items-center rounded-lg border border-navy-600 px-4 py-2 text-sm font-semibold" to="/searches?mode=credits&goal=startup%20credits%20apply&autorun=1">Search more credits</Link></div>
+ <Link className="inline-flex min-h-11 items-center rounded-lg border border-navy-600 px-4 py-2 text-sm font-semibold" to="/searches?mode=credits&goal=startup%20credits%20grant%20apply%20eligibility&autorun=1">Search more credits</Link></div>
  <div className="grid gap-4 md:grid-cols-2">{list.map(c=><Card key={c.name}><h2 className="font-semibold">{c.name}</h2><p className="mt-1 font-semibold text-teal-glow">{c.value}</p>
  <p className="mt-1 text-sm text-mist-300">{c.category} · {c.status}</p><p className="mt-1 text-sm">Who: {c.eligibility}</p><p className="text-sm">Deadline: {c.deadline}</p>
  <div className="mt-3 flex gap-2"><a className="inline-flex min-h-11 items-center rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" href={c.link} target="_blank" rel="noreferrer">Apply / verify</a>

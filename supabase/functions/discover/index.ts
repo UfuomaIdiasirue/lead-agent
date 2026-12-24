@@ -137,7 +137,7 @@ async function executeRun(db: any, req: DiscoverRequest, triggeredBy: 'manual' |
       return d.match_type === 'name' ? name.toLowerCase() === v : url.toLowerCase().includes(v);
     });
 
-    const kept = filterCandidates(all, req.keywords, req.geography)
+    const kept = filterCandidates(all, req.keywords, req.geography, new Date(), mode)
       .filter(({ candidate }) => !isBlocked(candidate.name, candidate.url))
       .slice(0, 40);
 

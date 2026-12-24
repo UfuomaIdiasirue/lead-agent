@@ -38,7 +38,7 @@ export interface DiscoverRequest {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MODES = ['customers', 'users', 'sellers', 'partners', 'conversations', 'emerging', 'grants'];
+const MODES = ['customers', 'users', 'sellers', 'partners', 'conversations', 'emerging', 'grants', 'grant_givers', 'bids_tenders', 'scholarships', 'embassy_grants', 'credits', 'ngo_grants', 'investors', 'accelerators', 'jobs', 'freelance', 'signals', 'trending', 'competitor_reviews', 'universities', 'communities', 'campus_customers', 'partnerships', 'ngos', 'ngo_donors', 'ngo_volunteers', 'ngo_partnerships', 'podcasts', 'creators', 'local', 'events', 'data_market', 'student_research', 'university_boards'];
 
 export type Validation =
   | { ok: true; value: DiscoverRequest }
@@ -304,7 +304,7 @@ export function scoreCandidate(
 }
 
 export function classify(c: ServerCandidate, s: ServerScore, mode: string): string {
-  if (['grants','grant_givers','bids_tenders','scholarships','embassy_grants','credits'].includes(mode)) return 'grant';
+  if (['grants','grant_givers','bids_tenders','scholarships','embassy_grants','credits','ngo_grants'].includes(mode)) return 'grant';
   if (['investors','accelerators'].includes(mode)) return 'investor';
   if (['jobs','freelance'].includes(mode)) return 'job';
   if (['signals','emerging','trending'].includes(mode)) return 'news';
@@ -324,9 +324,13 @@ export function signalType(s: ServerScore): string {
 }
 
 /** Evidence required; relevance floor; weak pass labelled, never silent zero. */
+export const GRANT_SIGNAL = /\b(grants?|credits?|funding|fellowships?|scholarships?|eligibility|eligible|applications? open|apply now|call for proposals)\b/i;
+export const isGrantMode = (mode: string) =>
+  ['grants', 'grant_givers', 'bids_tenders', 'scholarships', 'embassy_grants', 'credits', 'ngo_grants'].includes(mode);
+
 export function filterCandidates(
   candidates: ServerCandidate[], keywords: string[], geography: string,
-  now: Date = new Date(),
+  now: Date = new Date(), mode = '',
 ): { candidate: ServerCandidate; score: ServerScore }[] {
   const seen = new Map<string, { candidate: ServerCandidate; score: ServerScore }>();
   for (const candidate of candidates) {
@@ -335,7 +339,8 @@ export function filterCandidates(
     if (score.relevance === 0) continue;
     const text = `${candidate.title} ${candidate.quote}`.toLowerCase();
     const matched = keywords.filter((k) => text.includes(k.toLowerCase())).length;
-    if (keywords.length >= 3 && matched < 2) continue;
+    const grantKeep = isGrantMode(mode) && matched >= 1 && GRANT_SIGNAL.test(text);
+    if (keywords.length >= 3 && matched < 2 && !grantKeep) continue;
     const key = dedupKeyFor(candidate);
     const prev = seen.get(key);
     if (!prev || score.total > prev.score.total) seen.set(key, { candidate, score });

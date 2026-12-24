@@ -176,3 +176,19 @@ test('parseExaMcp + fetchExaMcp: JSON-RPC tools/call, key optional header', asyn
   assert.equal(seen['x-api-key'], undefined);
   assert.match(body, /web_search_exa/);
 });
+
+test('credits mode survives validation and grant pages are kept', () => {
+  const v = validateDiscoverRequest({
+    action: 'run', workspaceId: WS, searchId: SEARCH, businessId: null,
+    mode: 'credits', keywords: ['open', 'source', 'search'],
+    queries: ['site:x.com grant credits'], sources: ['exa'], geography: '',
+  });
+  assert.ok(v.ok);
+  if (v.ok) assert.equal(v.value.mode, 'credits');
+  const kept = filterCandidates([
+    { sourceKey: 'exa', name: 'exa.ai', kind: 'organisation', title: 'Exa for Open Source',
+      quote: 'Cash grants and credits for open-source projects. Check eligibility and apply.',
+      url: 'https://exa.ai/oss', publishedAt: null },
+  ], ['open', 'source', 'search'], '', new Date(), 'credits');
+  assert.equal(kept.length, 1);
+});
