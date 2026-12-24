@@ -1,25 +1,26 @@
 # Lead Agent
 
-> Lead Agent is an AI-powered opportunity discovery platform in early access, built by Ufuoma Idiasirue in Nigeria. A user describes a goal in plain words; Lead Agent searches public sources to find customers, users, partners, grants, investors, accelerators, campuses, communities and bids; analyses websites and AI-search visibility; scores evidence 0-100 with source links and dates; and drafts outreach for user approval. It never sends outreach automatically.
+> Lead Agent is a sales and marketing platform in early access, built by Ufuoma Idiasirue in Nigeria. A user describes a goal in plain words; Lead Agent searches public sources to find customers, hot leads, partners, grants, investors and accelerators; scores evidence with source links and dates; shows a daily brief with predictions and deadlines; builds pitch decks and sales templates; helps find jobs from a resume; and drafts outreach for user approval. It never sends outreach automatically and never guarantees sales.
 
 ## Status
 - App live in early access: https://lead-agent.pages.dev/
 - Marketing site demo uses clearly labelled sample data.
-- Server web search, scheduled runs, email alerts and billing are setup-dependent and labelled in the app until verified.
+- Server web search and daily saved searches run; email sending, social connections, billing and custom domain are setup-dependent and labelled in the app until verified.
 - Pricing is not set yet; nothing is charged during early-access testing.
 
 ## Key capabilities
-- Customer, campus, community, grant-giver, bids/tenders and competitor-review discovery.
-- Grant Radar, Opportunity Radar, launch channels including DevHunt, and an opportunities calendar.
-- Growth targets set by the user (users, companies, money), campaigns, conversion and source tracking.
-- Website analyser with an AI-visibility action plan: llms.txt, FAQ schema, title/meta and structured-data snippets.
-- Leads board with deduplication, saved searches, exports and privacy-safe shareable summaries.
+- Daily brief: hot leads first, prediction outlook, deadlines, do-today list.
+- Customer, company, individual, competitor and news search, sales-first leads board with approach plans and delete controls.
+- Job Finder: resume upload and builder, job boards, data annotation companies, application preparation with user approval.
+- Predictions: markets, inflation, takeovers, sales and world news signals with confidence and evidence; not financial advice.
+- Pitch deck builder, pitch strength, sales templates, quotes, referral and win-back tools.
+- Grant Radar, Opportunity Radar, growth targets set by the user, website and AI-visibility analyser, exports.
 
 ## Safeguards
 - Public sources and permitted APIs only; no logged-in scraping; no private groups.
 - No guessed personal emails, phone numbers or home details.
 - No fake reviews, endorsements, stars, backlinks or ranking promises.
-- Every outreach draft requires user approval; the user sends it themselves.
+- Every outreach draft and job application requires user approval; the user sends or submits it themselves.
 
 ## Links
 - App: https://lead-agent.pages.dev/
