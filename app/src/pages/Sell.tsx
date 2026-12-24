@@ -1,10 +1,12 @@
 import {useEffect,useState} from 'react';import {Link} from 'react-router-dom';
 import {Card,Field,Button} from '../components/ui';import {cleanInline} from '../lib/markdown';
-import {proposalDeck,deckHtml,quoteTotals,referralLink,commission,webinarPlan,tenderAlerts,winBackMessage,leaderboard,FINDER_MODES,type Quote,type Tender,type TeamScore} from '../lib/moneyTools';
+import {useWorkspace} from '../context/WorkspaceContext';import {pitchSlides,pitchHtml} from '../lib/jobFinder';import {quoteTotals,referralLink,commission,webinarPlan,tenderAlerts,winBackMessage,leaderboard,FINDER_MODES,type Quote,type Tender,type TeamScore} from '../lib/moneyTools';
 function useLocal<T>(k:string,v:T){const [x,setX]=useState<T>(()=>{try{return JSON.parse(localStorage.getItem(k)||'')??v}catch{return v}});useEffect(()=>{localStorage.setItem(k,JSON.stringify(x))},[k,x]);return[x,setX] as const}
 function download(n:string,c:string){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/html'}));a.download=n;a.click()}
 export default function SellPage(){
+ const {businesses}=useWorkspace(); const biz=businesses[0];
  const [deck,setDeck]=useState({client:'',problem:'',solution:'',price:'',proof:'',nextStep:''});
+ const pitch={business:biz?.name??'',website:biz?.website_url??'',audience:biz?.icp?.who_uses??'',problem:deck.problem||(biz?.icp?.pains??''),solution:deck.solution||biz?.description||'',proof:deck.proof,price:deck.price,nextStep:deck.nextStep,client:deck.client};
  const [quotes,setQuotes]=useLocal<Quote[]>('la-quotes',[]);const [q,setQ]=useState({client:'',amount:'',currency:'USD',link:'',due:''});
  const [ref,setRef]=useState({base:'',code:'',rate:'10',sales:''});
  const [web,setWeb]=useState({topic:'',audience:''});
@@ -14,9 +16,9 @@ export default function SellPage(){
  const totals=quoteTotals(quotes);
  return <div className="space-y-6"><header><h1 className="text-2xl font-bold">Sell</h1><p className="mt-1 text-sm text-mist-300">Proposals, payments, referrals, events and win-back. You approve and send everything yourself.</p></header>
  <Card><h2 className="font-semibold">Find podcasts, creators, local businesses, events</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{FINDER_MODES.map(f=><div key={f.mode} className="rounded-xl border border-navy-700 p-4"><p className="font-semibold">{f.label}</p><p className="mt-1 text-sm text-mist-300">{f.approach}</p><Link className="mt-2 inline-block text-sm font-semibold text-teal-glow" to={`/searches?mode=${f.mode}&goal=${encodeURIComponent(f.goal)}`}>Search now</Link></div>)}</div></Card>
- <Card><h2 className="font-semibold">Proposal / pitch deck</h2><div className="mt-4 grid gap-4 sm:grid-cols-2">{([['client','Client'],['problem','Problem'],['solution','Solution'],['proof','Real proof'],['price','Price'],['nextStep','Next step']] as const).map(([k,l])=><Field key={k} label={l}><input value={deck[k]} onChange={e=>setDeck({...deck,[k]:e.target.value})}/></Field>)}</div>
- <div className="mt-4 grid gap-3 sm:grid-cols-3">{proposalDeck(deck).map(s=><div key={s.title} className="rounded-xl bg-navy-800 p-4"><p className="font-semibold">{cleanInline(s.title)}</p><p className="mt-1 text-sm text-mist-300">{cleanInline(s.body)}</p></div>)}</div>
- <Button className="mt-4" onClick={()=>download('proposal.html',deckHtml(deck))}>Download deck</Button></Card>
+ <Card><h2 className="font-semibold">Pitch deck builder — built for you</h2><div className="mt-4 grid gap-4 sm:grid-cols-2">{([['client','Client'],['problem','Problem'],['solution','Solution'],['proof','Real proof'],['price','Price'],['nextStep','Next step']] as const).map(([k,l])=><Field key={k} label={l}><input value={deck[k]} onChange={e=>setDeck({...deck,[k]:e.target.value})}/></Field>)}</div>
+ <div className="mt-4 grid gap-3 sm:grid-cols-3">{pitchSlides(pitch).map(s=><div key={s.title} className="rounded-xl bg-navy-800 p-4"><p className="font-semibold">{cleanInline(s.title)}</p><p className="mt-1 text-sm text-mist-300">{cleanInline(s.body)}</p></div>)}</div>
+ <div className="mt-4 flex flex-wrap gap-2"><Button onClick={()=>download('pitch-deck.html',pitchHtml(pitch))}>Download pitch deck</Button><Button variant="ghost" onClick={()=>window.print()}>Print / save PDF</Button></div><p className="mt-2 text-sm text-mist-400">Built from your business profile{biz?` (${biz.name})`:''}. Add real proof and price — never invent claims.</p></Card>
  <Card><h2 className="font-semibold">Quotes and payment links</h2><p className="text-sm text-mist-300">Waiting {totals.sent} · Paid {totals.paid} · Overdue {totals.overdue}. Lead Agent never charges anyone.</p>
  <div className="mt-4 grid gap-4 sm:grid-cols-5">{([['client','Client'],['amount','Amount'],['currency','Currency'],['link','Payment link'],['due','Due date']] as const).map(([k,l])=><Field key={k} label={l}><input value={q[k]} onChange={e=>setQ({...q,[k]:e.target.value})}/></Field>)}</div>
  <Button className="mt-3" onClick={()=>q.client&&setQuotes([...quotes,{id:Date.now()+'',client:q.client,amount:+q.amount||0,currency:q.currency,link:q.link,due:q.due,status:'sent'}])}>Add quote</Button>

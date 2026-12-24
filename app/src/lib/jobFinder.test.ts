@@ -1,0 +1,7 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import {parseResume,buildResume,boardMatches,annotationMatches,applicationPack,pitchSlides,pitchHtml} from './jobFinder';
+test('resume parse/build',()=>{const p=parseResume('Ada Lovelace\nCustomer Support Specialist\nada@example.com +234 800 000 0000\n5 years Zendesk WordPress Shopify\n- Resolved 100 tickets weekly');assert.equal(p.email,'ada@example.com');assert.ok(p.skills.includes('zendesk'));assert.match(buildResume(p,'Support Lead'),/CORE SKILLS/)});
+test('boards include requested',()=>{const b=boardMatches('customer support',['zendesk']);for(const n of ['Wellfound','Upwork','Y Combinator Jobs','LinkedIn Jobs'])assert.ok(b.some(x=>x.name===n));assert.ok(b[0].query.includes('site:'))});
+test('annotation sorted no closed',()=>{const a=annotationMatches(['writing']);assert.ok(a.length>10);assert.ok(!a.some(x=>x.name==='Remotasks'))});
+test('application pack approve guardrails',()=>{const p=parseResume('Ada\nada@example.com\nZendesk support');const pack=applicationPack(p,'Support','Acme','zendesk role');assert.match(pack.cover,/Acme/);assert.ok(pack.checklist.join(' ').includes('never dodge Connects'))});
+test('pitch deck true claims',()=>{const s=pitchSlides({business:'Lead Agent',website:'',audience:'founders',problem:'',solution:'Find customers',proof:'',price:'',nextStep:'',client:''});assert.equal(s.length,7);assert.match(pitchHtml({business:'X',website:'',audience:'',problem:'',solution:'',proof:'',price:'',nextStep:'',client:''}),/Pitch deck/)});
