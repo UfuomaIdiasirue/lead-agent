@@ -87,7 +87,7 @@ Deno.serve(async(req)=>{
   const {data:{user}}=await anon.auth.getUser();
   if(!user&&!(cronOk&&['queue_cron','reply_cron'].includes(body.action)))return json({error:'Sign in required'},401);
   const db=createClient(env('SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'));
-  const legacyOwner=Boolean(env('SMTP_USER')&&env('SMTP_PASS')&&user.email&&user.email.toLowerCase()===env('SMTP_USER').toLowerCase());
+  const legacyOwner=Boolean(env('SMTP_USER')&&env('SMTP_PASS')&&user?.email&&user.email.toLowerCase()===env('SMTP_USER').toLowerCase());
 
   async function loadMailbox(uid=user?.id):Promise<Mailbox|null>{ if(!uid)return null;
     const {data:row,error}=await db.from('email_connections').select('*').eq('user_id',uid).maybeSingle();
@@ -220,6 +220,7 @@ Deno.serve(async(req)=>{
     }finally{try{conn.close();}catch{}}
   }
   if(body.action==='reply_check'){
+    const {data:member}=await db.from('workspace_members').select('role').eq('workspace_id',body.workspaceId).eq('user_id',user.id).maybeSingle(); if(!member||member.role==='viewer')return json({error:'Workspace write access required'},403);
     try{const r:any=await checkReplies(user.id,body.workspaceId);return json(r,r.error?503:200);}
     catch(e){return json({error:'Could not read inbox. Check IMAP is on for this mailbox. ('+String((e as Error)?.message??e).slice(0,140)+')'},502);}
   }
@@ -307,7 +308,7 @@ Deno.serve(async(req)=>{
         if(error)return json({error:queueSetup},503); batch=data;
       }else{
         const {data,error}=await db.from('email_queue_batches').select('*').eq('id',body.batchId).eq('user_id',user.id).maybeSingle();
-        if(error||!data)return json({error:'Queue not found.'},404); batch=data;
+        if(error||!data||data.workspace_id!==body.workspaceId)return json({error:'Queue not found in this workspace.'},404); if(!['queued','sending','cap_wait','paused'].includes(data.status))return json({error:'This queue is finished. Start a new queue.'},409); const {count:existing}=await db.from('email_queue_items').select('id',{count:'exact',head:true}).eq('batch_id',data.id); if((existing??0)+items.length>data.total||(existing??0)+items.length>5000)return json({error:'Queue would exceed its approved total.'},422); batch=data;
       }
       const seen=new Set<string>(); const rows=[];
       for(const it of items){
