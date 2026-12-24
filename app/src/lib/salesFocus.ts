@@ -6,11 +6,14 @@
  */
 import type { Evidence, Lead } from './types';
 
-export type LeadCategory = 'sales' | 'news' | 'individual' | 'company' | 'competitor';
+export type LeadCategory = 'sales' | 'grants' | 'investors' | 'jobs' | 'news' | 'individual' | 'company' | 'competitor';
 
 export const LEAD_CATEGORIES: { value: LeadCategory | 'all'; label: string; hint: string }[] = [
   { value: 'all', label: 'All, sales first', hint: 'Everything, hottest sales chances at the top' },
   { value: 'sales', label: 'Sales', hint: 'People showing buying intent — approach these first' },
+  { value: 'grants', label: 'Grants', hint: 'Grant, scholarship, embassy and funding opportunities — not sales leads' },
+  { value: 'investors', label: 'Investors', hint: 'Investors and accelerators — not sales leads' },
+  { value: 'jobs', label: 'Jobs', hint: 'Job openings and hiring opportunities — not sales leads' },
   { value: 'company', label: 'Company', hint: 'Organisations that could buy or partner' },
   { value: 'individual', label: 'Individual', hint: 'Single people: users, buyers, creators' },
   { value: 'competitor', label: 'Competitor', hint: 'Unhappy competitor users and rival signals' },
@@ -29,8 +32,32 @@ function textOf(lead: Lead, evidence: Evidence[]): string {
   ].join(' ');
 }
 
-export function leadCategory(lead: Lead, evidence: Evidence[] = []): LeadCategory {
+export function categoryForMode(mode?: string | null): LeadCategory | null {
+  if (!mode) return null;
+  if (['grants','grant_givers','bids_tenders','scholarships','embassy_grants','credits'].includes(mode)) return 'grants';
+  if (['investors','accelerators'].includes(mode)) return 'investors';
+  if (['jobs','freelance'].includes(mode)) return 'jobs';
+  if (mode === 'competitor_reviews') return 'competitor';
+  if (['signals','emerging','trending'].includes(mode)) return 'news';
+  if (['customers','conversations','campus_customers','local','sellers','data_market'].includes(mode)) return 'sales';
+  if (['users','communities','student_research','creators'].includes(mode)) return 'individual';
+  if (['partners','partnerships','universities','podcasts','events','university_boards'].includes(mode)) return 'company';
+  return null;
+}
+
+export function leadCategory(lead: Lead, evidence: Evidence[] = [], searchMode?: string | null): LeadCategory {
+  const routed = categoryForMode(searchMode) ?? categoryForMode(String(lead.metadata?.search_mode ?? ''));
+  if (routed) return routed;
+  const cls0 = lead.classification ?? '';
+  if (['grant','scholarship','embassy_grant','tender'].includes(cls0)) return 'grants';
+  if (['investor','accelerator'].includes(cls0)) return 'investors';
+  if (['job','freelance'].includes(cls0)) return 'jobs';
+  if (cls0 === 'news') return 'news';
   const text = textOf(lead, evidence);
+  // Existing misrouted rows: strong opportunity wording wins over buying words.
+  if (/\b(grant|scholarship|fellowship|call for proposals|embassy funding|applications open.*funding)\b/i.test(text)) return 'grants';
+  if (/\b(investor|venture capital|accelerator programme|pitch deck.*funding)\b/i.test(text) && lead.kind === 'opportunity') return 'investors';
+  if (/\b(job opening|vacancy|apply now.*role|hiring.*remote role)\b/i.test(text) && lead.kind === 'opportunity') return 'jobs';
   if (lead.metadata?.competitor_review || lead.classification === 'competitor' || COMPETITOR.test(text) && /competitor|switching|alternative/i.test(text)) {
     return 'competitor';
   }
@@ -52,8 +79,8 @@ export interface SalesView {
   reasons: string[];
 }
 
-export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now = new Date()): SalesView {
-  const category = leadCategory(lead, evidence);
+export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now = new Date(), searchMode?: string | null): SalesView {
+  const category = leadCategory(lead, evidence, searchMode);
   const text = textOf(lead, evidence);
   const reasons: string[] = [];
   let score = Math.round((lead.score ?? 40) * 0.45);
@@ -80,7 +107,10 @@ export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now
   const heat: SalesView['heat'] = score >= 70 ? 'Hot' : score >= 45 ? 'Warm' : 'Cold';
   const offerText = offer.trim() ? `your ${offer.trim()}` : 'what you sell';
   const moneyAngle =
-    category === 'competitor'
+    category === 'grants' ? 'Funding opportunity — check eligibility and deadline, then apply on the official page.'
+    : category === 'investors' ? 'Investor or accelerator — check fit and stage before pitching.'
+    : category === 'jobs' ? 'Job opportunity — check the role and apply on the official page.'
+    : category === 'competitor'
       ? `They are unhappy with a rival — offer a simple switch to ${offerText}.`
       : category === 'company'
         ? `A company that could pay for ${offerText} for their team.`
@@ -107,7 +137,7 @@ export function sortSalesFirst<T extends { lead: Lead; view: SalesView; newest: 
 }
 
 export function categoryCounts(views: SalesView[]): Record<LeadCategory, number> {
-  const counts: Record<LeadCategory, number> = { sales: 0, news: 0, individual: 0, company: 0, competitor: 0 };
+  const counts: Record<LeadCategory, number> = { sales: 0, grants: 0, investors: 0, jobs: 0, news: 0, individual: 0, company: 0, competitor: 0 };
   for (const v of views) counts[v.category] += 1;
   return counts;
 }

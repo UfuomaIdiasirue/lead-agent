@@ -45,3 +45,15 @@ test('feature ideas: add what competitors have, diff daily watch', () => {
   assert.equal(normaliseUrl('rival.example'), 'https://rival.example/');
   assert.equal(normaliseUrl('not a url'), null);
 });
+
+test('routing: grants/investors/jobs/news never sales', () => {
+  assert.equal(leadCategory(lead({ classification: 'grant', name: 'Grant looking for applicants budget' })), 'grants');
+  assert.equal(leadCategory(lead({ classification: 'active_buyer' }), [], 'grants'), 'grants');
+  assert.equal(leadCategory(lead({ metadata: { search_mode: 'embassy_grants' } })), 'grants');
+  assert.equal(leadCategory(lead({ classification: 'investor' })), 'investors');
+  assert.equal(leadCategory(lead({}), [], 'jobs'), 'jobs');
+  assert.equal(leadCategory(lead({}), [], 'signals'), 'news');
+  assert.equal(leadCategory(lead({ kind: 'organisation' }), [], 'partners'), 'company');
+  assert.equal(leadCategory(lead({}), [], 'users'), 'individual');
+  assert.equal(categoryCounts([salesView(lead({ classification: 'grant' }))]).grants, 1);
+});

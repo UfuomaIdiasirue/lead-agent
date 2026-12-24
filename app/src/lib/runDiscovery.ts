@@ -138,7 +138,7 @@ export async function runDiscovery(input: {
             last_seen_at: new Date().toISOString(),
             score: Math.max(Number(existing.score ?? 0), score.total),
             score_breakdown: score as unknown as Record<string, unknown>,
-            source_keys: keys,
+            source_keys: keys, classification: classify(candidate, score, mode),
           }).eq('id', leadId);
           if (error) { noteError('Lead update', error); return; }
           updatedLeads += 1;
@@ -158,7 +158,7 @@ export async function runDiscovery(input: {
               score: score.total,
               score_breakdown: score as unknown as Record<string, unknown>,
               source_keys: [candidate.sourceKey],
-              metadata: { title: cleanInline(candidate.title), author: candidate.author ?? null, weak_match: score.weak ?? false, published_at: candidate.publishedAt, competitor_review: mode === 'competitor_reviews' },
+              metadata: { title: cleanInline(candidate.title), author: candidate.author ?? null, weak_match: score.weak ?? false, published_at: candidate.publishedAt, competitor_review: mode === 'competitor_reviews', search_mode: mode },
             })
             .select('id')
             .single();

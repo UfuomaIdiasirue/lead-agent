@@ -304,7 +304,11 @@ export function scoreCandidate(
 }
 
 export function classify(c: ServerCandidate, s: ServerScore, mode: string): string {
-  if (mode === 'partners') return 'partner';
+  if (['grants','grant_givers','bids_tenders','scholarships','embassy_grants','credits'].includes(mode)) return 'grant';
+  if (['investors','accelerators'].includes(mode)) return 'investor';
+  if (['jobs','freelance'].includes(mode)) return 'job';
+  if (['signals','emerging','trending'].includes(mode)) return 'news';
+  if (['partners','partnerships','universities','communities'].includes(mode)) return 'partner';
   if (mode === 'sellers') return 'seller';
   if (s.intent >= 25) return 'active_buyer';
   if (s.intent >= 14) return 'high_intent';

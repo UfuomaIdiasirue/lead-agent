@@ -45,7 +45,7 @@ export default function SearchesPage() {
   const [recency, setRecency] = useState<RecencyWindow>('any');
   const [reviewPlatforms, setReviewPlatforms] = useState<string[]>(['g2', 'capterra', 'trustpilot', 'producthunt', 'alternativeto', 'saashub']);
   const [selectedSearches, setSelectedSearches] = useState<Set<string>>(new Set());
-  const [searchGroup, setSearchGroup] = useState<'sales'|'company'|'individual'|'competitor'|'news'>('sales');
+  const [searchGroup, setSearchGroup] = useState<'sales'|'grants'|'investors'|'jobs'|'company'|'individual'|'competitor'|'news'>('sales');
   const [adSources, setAdSources] = useState<string[]>(['meta-ads', 'google-ads', 'newspapers', 'campus-news', 'jiji']);
   function useAngleSearch(goalText: string, queries: string[], angleMode: SearchMode) {
     setEditingId(null); setGoal(goalText); setMode(angleMode);
@@ -104,7 +104,7 @@ export default function SearchesPage() {
           setProgress((prev) => [...prev, 'Looking across the wider web…']);
           const result = await runServerDiscovery({
             workspaceId: current.id, businessId: search.business_id,
-            searchId: search.id, mode: search.mode,
+            searchId: search.id, mode: runPlan.mode || search.mode,
             keywords: runPlan.keywords, queries: runPlan.queries,
             sources: serverSources, geography: runPlan.geography,
           });
@@ -120,7 +120,7 @@ export default function SearchesPage() {
         workspaceId: current.id,
         businessId: search.business_id,
         searchId: search.id,
-        mode: search.mode,
+        mode: runPlan.mode || search.mode,
         plan: runPlan,
         onProgress: (step) => setProgress((prev) => [...prev, step]),
       });
@@ -278,7 +278,7 @@ export default function SearchesPage() {
     const runPlan: SearchPlan =
       saved && Array.isArray(saved.queries) && saved.queries.length
         ? saved
-        : planQueries({ goal: search.goal_text, mode: search.mode, businessKeywords: business?.keywords ?? [] });
+        : planQueries({ goal: search.goal_text, mode: (saved as unknown as {mode?:string})?.mode || search.mode, businessKeywords: business?.keywords ?? [] });
     await execute(search, runPlan);
   }
 
@@ -320,10 +320,13 @@ export default function SearchesPage() {
 
       <section aria-label="Search groups" className="rounded-2xl border border-navy-700 bg-navy-900/60 p-4">
         <h2 className="font-semibold">What are you looking for today?</h2>
-        <p className="mt-1 text-sm text-mist-300">Pick a group. Sales is first — people ready to buy. Results land on Leads in the same groups, hottest first.</p>
+        <p className="mt-1 text-sm text-mist-300">Pick a group. Sales is first — people ready to buy. Results land on Leads in the same group — grants, investors and jobs never mix into Sales.</p>
         <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Search category">
           {([
             ['sales', 'Sales', 'customers', 'companies and people looking to buy'],
+            ['grants', 'Grants', 'grants', 'grants funding scholarships embassy opportunities'],
+            ['investors', 'Investors', 'investors', 'investors accelerators funding startups'],
+            ['jobs', 'Jobs', 'jobs', 'fresh remote jobs hiring apply'],
             ['company', 'Company', 'customers', 'companies that could buy or partner'],
             ['individual', 'Individual', 'users', 'individual people who need this'],
             ['competitor', 'Competitor', 'competitor_reviews', 'users unhappy with competitors switching'],
@@ -358,7 +361,7 @@ export default function SearchesPage() {
               : ''}
             {summary.kept === 0
               ? ' No matches this time. Try sharper words: who + problem + place.'
-              : ' See them under Leads, best first.'}
+              : ' See them under Leads in the same group, best first.'}
             {summary.droppedOld > 0
               ? ` ${summary.droppedOld} older posts were hidden by your date choice.`
               : ''}
@@ -380,7 +383,7 @@ export default function SearchesPage() {
               </li>
             ))}
           </ul>
-          <Link to="/leads" className="mt-3 inline-block text-sm font-semibold text-teal-glow hover:underline">
+          <Link to={`/leads?category=${searchGroup}`} className="mt-3 inline-block text-sm font-semibold text-teal-glow hover:underline">
             See your leads →
           </Link>
         </Card>
@@ -737,7 +740,7 @@ export default function SearchesPage() {
                   </div>
                 </div>
                 <p className="mt-1 text-xs text-mist-400">
-                  {SEARCH_MODES.find((m) => m.value === s.mode)?.label ?? s.mode}
+                  {SEARCH_MODES.find((m) => m.value === ((s.plan as {mode?:string})?.mode ?? s.mode))?.label ?? ((s.plan as {mode?:string})?.mode ?? s.mode)}
                   {savedPlan?.geography ? ` · ${savedPlan.geography}` : ''}
                   {savedPlan?.sources?.length ? ` · ${savedPlan.sources.length} sources` : ''}
                   {s.last_run_at

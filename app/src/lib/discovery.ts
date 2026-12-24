@@ -208,6 +208,7 @@ const INTENT_BY_MODE: Record<string, string[]> = {
   trending: ['site:tiktok.com trending', 'viral video sound', 'trending topic today'],
   credits: ['startup credits apply', 'free credits program', 'cloud credits eligibility'],
   freelance: ['site:upwork.com hiring', 'site:fiverr.com', 'site:contra.com opportunity', 'site:toptal.com job', 'site:freelancer.com project'],
+  investors: ['investor funding startups', 'venture capital accelerator applications', 'angel investor pitch'],
   signals: ['company hiring new team', 'startup raised funding announced', 'launches new website', 'unhappy switching alternative bad review'],
 };
 
@@ -370,9 +371,14 @@ export function scoreCandidate(
 
 export type Classification =
   | 'active_buyer' | 'high_intent' | 'potential' | 'future' | 'user'
-  | 'decision_maker' | 'influencer' | 'seller' | 'partner';
+  | 'decision_maker' | 'influencer' | 'seller' | 'partner'
+  | 'grant' | 'investor' | 'job' | 'news';
 
 export function classify(candidate: Candidate, score: ScoreBreakdown, mode: string): Classification {
+  if (['grants','grant_givers','bids_tenders','scholarships','embassy_grants','credits'].includes(mode)) return 'grant';
+  if (['investors','accelerators'].includes(mode)) return 'investor';
+  if (['jobs','freelance'].includes(mode)) return 'job';
+  if (['signals','emerging','trending'].includes(mode)) return 'news';
   if (mode === 'partners' || mode === 'partnerships' || mode === 'universities' || mode === 'communities') return 'partner';
   if (mode === 'sellers' || mode === 'data_market') return 'seller';
   if (candidate.sourceKey === 'remote_ok') return 'potential';

@@ -165,7 +165,7 @@ async function executeRun(db: any, req: DiscoverRequest, triggeredBy: 'manual' |
         const { error } = await db.from('leads').update({
           last_seen_at: new Date().toISOString(),
           score: Math.max(Number(existing.score ?? 0), score.total),
-          score_breakdown: score, source_keys: keys,
+          score_breakdown: score, source_keys: keys, classification: classify(candidate, score, mode),
         }).eq('id', leadId).eq('workspace_id', workspaceId);
         if (error) { noteError('Lead update', error); continue; }
         updatedLeads += 1;
@@ -180,7 +180,7 @@ async function executeRun(db: any, req: DiscoverRequest, triggeredBy: 'manual' |
           source_keys: [candidate.sourceKey],
           metadata: {
             title: candidate.title, author: candidate.author ?? null,
-            weak_match: score.weak ?? false, engine: 'server',
+            weak_match: score.weak ?? false, engine: 'server', search_mode: mode, competitor_review: mode === 'competitor_reviews',
           },
         }).select('id').single();
         if (insErr || !inserted) { noteError('Lead insert', insErr ?? new Error('no row')); continue; }
@@ -269,11 +269,11 @@ Deno.serve(async (req: Request) => {
     const results: unknown[] = [];
     for (const s of due) {
       const plan = (s.plan ?? {}) as {
-        keywords?: string[]; queries?: string[]; geography?: string;
+        keywords?: string[]; queries?: string[]; geography?: string; mode?: string;
       };
       const validation = validateDiscoverRequest({
         action: 'run', workspaceId: s.workspace_id, searchId: s.id,
-        businessId: s.business_id, mode: s.mode,
+        businessId: s.business_id, mode: plan.mode || s.mode,
         keywords: plan.keywords ?? [], queries: plan.queries ?? [],
         // Scheduled runs use whichever server connectors are configured.
         sources: (Object.entries(connectorStatus())

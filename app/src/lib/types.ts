@@ -120,7 +120,7 @@ export type SearchMode =
   | 'emerging' | 'grants' | 'universities' | 'communities'
   | 'grant_givers' | 'bids_tenders' | 'campus_customers' | 'competitor_reviews'
   | 'scholarships' | 'partnerships' | 'data_market' | 'student_research'
-  | 'university_boards' | 'embassy_grants' | 'jobs' | 'podcasts' | 'creators' | 'local' | 'events' | 'trending' | 'credits' | 'freelance' | 'signals';
+  | 'university_boards' | 'embassy_grants' | 'investors' | 'jobs' | 'podcasts' | 'creators' | 'local' | 'events' | 'trending' | 'credits' | 'freelance' | 'signals';
 
 /** DB searches.mode check constraint predates audience modes; map to a
  *  stored value, keep the real mode in plan.mode. Works without SQL. */
@@ -133,7 +133,7 @@ export const DB_MODE: Record<SearchMode, string> = {
   campus_customers: 'customers',
   competitor_reviews: 'conversations',
   scholarships: 'grants', partnerships: 'partners', data_market: 'sellers',
-  student_research: 'users', university_boards: 'users', embassy_grants: 'grants', jobs: 'users', podcasts: 'partners', creators: 'partners', local: 'customers', events: 'partners', trending: 'conversations', credits: 'grants', freelance: 'users', signals: 'customers',
+  student_research: 'users', university_boards: 'users', embassy_grants: 'grants', investors: 'partners', jobs: 'users', podcasts: 'partners', creators: 'partners', local: 'customers', events: 'partners', trending: 'conversations', credits: 'grants', freelance: 'users', signals: 'customers',
 };
 
 export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
@@ -156,6 +156,7 @@ export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
   { value: 'student_research', label: 'Students needing research / survey help (ethical)' },
   { value: 'university_boards', label: 'University ad boards / notices' },
   { value: 'embassy_grants', label: 'Embassy funding / grants' },
+  { value: 'investors', label: 'Investors / accelerators' },
   { value: 'jobs', label: 'Job Finder — fresh jobs for you (apply links)' },
   { value: 'podcasts', label: 'Podcast guest finder' },
   { value: 'creators', label: 'Influencer / creator finder' },

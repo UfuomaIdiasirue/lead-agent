@@ -3,7 +3,7 @@ import ApproachPlan from '../components/ApproachPlan';
 import { cleanInline } from '../lib/markdown';
 import { enrichFromPage, predictLead } from '../lib/insights';
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button, EmptyState, ErrorNote, Spinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -34,10 +34,12 @@ export default function LeadsPage() {
   const [dateFilter, setDateFilter] = useState<RecencyWindow>('any');
   const [sortBy, setSortBy] = useState<'score' | 'newest'>('score');
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<LeadCategory | 'all'>('all');
+  const [params] = useSearchParams();
+  const [category, setCategory] = useState<LeadCategory | 'all'>((params.get('category') as LeadCategory) || 'all');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [undoIds, setUndoIds] = useState<string[]>([]);
   const [searchNames, setSearchNames] = useState<Record<string, string>>({});
+  const [searchModes, setSearchModes] = useState<Record<string, string>>({});
   const [leadSearch, setLeadSearch] = useState<Record<string, string>>({});
   const [conv, setConv] = useState<Record<string, { type: 'user' | 'company'; value: string; currency: string }>>({});
 
@@ -61,12 +63,13 @@ export default function LeadsPage() {
     const { data: dncRows } = await db.from('do_not_contact')
       .select('match_type, value').eq('workspace_id', current.id);
     setDnc((dncRows ?? []) as DncRow[]);
-    const { data: searchRows } = await db.from('searches').select('id, goal_text, plan').eq('workspace_id', current.id);
+    const { data: searchRows } = await db.from('searches').select('id, goal_text, mode, plan').eq('workspace_id', current.id);
     const names: Record<string, string> = {};
-    for (const r of (searchRows ?? []) as { id: string; goal_text: string; plan: { saved?: { name?: string } } }[]) {
-      names[r.id] = r.plan?.saved?.name || r.goal_text;
+    const modes: Record<string,string> = {};
+    for (const r of (searchRows ?? []) as { id: string; goal_text: string; mode: string; plan: { saved?: { name?: string }; mode?: string } }[]) {
+      names[r.id] = r.plan?.saved?.name || r.goal_text; modes[r.id] = r.plan?.mode || r.mode;
     }
-    setSearchNames(names);
+    setSearchNames(names); setSearchModes(modes);
     const { data: lsRows } = await db.from('lead_searches').select('lead_id, search_id').eq('workspace_id', current.id).limit(1000);
     const mapping: Record<string, string> = {};
     for (const r of (lsRows ?? []) as { lead_id: string; search_id: string }[]) mapping[r.lead_id] = r.search_id;
@@ -224,7 +227,7 @@ export default function LeadsPage() {
     );
   const cutoff = recencyCutoff(dateFilter);
   const offer = businesses[0]?.keywords?.slice(0, 3).join(' ') ?? '';
-  const views = new Map(leads.map((l) => [l.id, salesView(l, evidence[l.id] ?? [], offer)]));
+  const views = new Map(leads.map((l) => [l.id, salesView(l, evidence[l.id] ?? [], offer, new Date(), searchModes[leadSearch[l.id]])]));
   const counts = categoryCounts([...views.values()]);
   const visible = leads
     .filter(
@@ -244,7 +247,7 @@ export default function LeadsPage() {
       <header>
         <h1>Leads</h1>
         <p className="mt-1 text-sm text-mist-300">
-Arranged for sales: hottest chances first. Pick a group — Sales, Company, Individual, Competitor or News update. Tick any you do not want and delete them together. Nobody is contacted automatically.
+Arranged for sales: hottest chances first. Pick a group — Sales, Grants, Investors, Jobs, Company, Individual, Competitor or News update. Grants, investors and jobs are kept out of Sales. Tick any you do not want and delete them together. Nobody is contacted automatically.
         </p>
       </header>
       <ErrorNote message={error} />
