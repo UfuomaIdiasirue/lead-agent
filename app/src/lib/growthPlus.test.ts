@@ -76,7 +76,7 @@ test('industry packs cover crypto fintech sports education and web3 grants', () 
 import { worldPack, scholarshipQueries, embassyGrantQueries, NEWS_DIRECTORIES, COUNTRY_RANKINGS } from './worldPacks';
 test('church small business student packs, scholarships embassies news rankings', () => {
   const names = INDUSTRIES.map((x) => x.name);
-  for (const n of ['Church and Nonprofit', 'Small Business and Anyone', 'Students and Scholarships']) assert.ok(names.includes(n), n);
+  for (const n of ['Church and Nonprofit', 'NGOs and Charities', 'Small Business and Anyone', 'Students and Scholarships']) assert.ok(names.includes(n), n);
   assert.ok(scholarshipQueries('masters').length >= 10);
   assert.ok(embassyGrantQueries('youth').length >= 8);
   assert.ok(NEWS_DIRECTORIES.length >= 10 && COUNTRY_RANKINGS.length >= 10);
@@ -95,4 +95,12 @@ test('daily update new since yesterday and honest limits', () => {
   assert.ok(u.areas.some((a) => a.name === 'Grants'));
   assert.ok(DAILY_UPDATE_HONESTY.includes('7:00am Lagos'));
   assert.ok(DAILY_UPDATE_HONESTY.includes('parked'));
+});
+
+test('NGO pack covers grants donors volunteers partnerships', () => {
+  const ngo = industryPack('NGOs and Charities', 'youth empowerment Nigeria');
+  const labels = ngo.searches.map((s) => s.label).join(' ');
+  for (const w of ['Grants', 'Donors', 'Volunteers', 'Partnerships']) assert.ok(labels.includes(w), w);
+  assert.ok(ngo.grants.length >= 5 && ngo.jobs.some((j) => /volunteer/i.test(j.label)));
+  assert.ok(ngo.directories.some((d) => /NGO|charity/i.test(d.label)));
 });

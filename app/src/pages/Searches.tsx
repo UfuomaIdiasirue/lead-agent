@@ -410,6 +410,25 @@ export default function SearchesPage() {
         <p className="mt-2 text-xs text-mist-400">The search box below is filled for this group — change the words if you like, then press Run search.</p>
       </section>
 
+      <Card className="border-teal-900">
+        <h2 className="font-semibold text-teal-glow">NGOs and charities</h2>
+        <p className="mt-1 text-sm text-mist-300">Find NGOs, open grant calls, donors and funders, volunteers, and partnership chances. Grant results land under Grants on Leads — never mixed into Sales. You approve any message before sending.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {([
+            ['ngos', 'Find NGOs', 'NGOs charities foundations looking for partners and support'],
+            ['ngo_grants', 'NGO grants', 'NGO grants call for proposals applications open deadline'],
+            ['ngo_donors', 'Donors and funders', 'donors foundations funders supporting NGOs grant programmes'],
+            ['ngo_volunteers', 'Volunteers', 'volunteers looking to volunteer with NGOs and charities'],
+            ['ngo_partnerships', 'Partnerships', 'companies and agencies partnering with NGOs corporate social responsibility'],
+          ] as [SearchMode, string, string][]).map(([m, label, goalText]) => (
+            <Link key={m} className="inline-flex min-h-11 items-center rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-glow hover:underline"
+              to={`/searches?goal=${encodeURIComponent(`${goalText}${business?.keywords?.length ? ` ${business.keywords.slice(0, 3).join(' ')}` : ''}${geography ? ` in ${geography}` : ''}`)}&mode=${m}&autorun=1`}>
+              {label}
+            </Link>
+          ))}
+        </div>
+      </Card>
+
       <IndustryPacksPanel />
 
       <WorldPacksPanel />

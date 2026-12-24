@@ -120,7 +120,7 @@ export type SearchMode =
   | 'emerging' | 'grants' | 'universities' | 'communities'
   | 'grant_givers' | 'bids_tenders' | 'campus_customers' | 'competitor_reviews'
   | 'scholarships' | 'partnerships' | 'data_market' | 'student_research'
-  | 'university_boards' | 'embassy_grants' | 'investors' | 'jobs' | 'podcasts' | 'creators' | 'local' | 'events' | 'trending' | 'credits' | 'freelance' | 'signals';
+  | 'university_boards' | 'embassy_grants' | 'investors' | 'jobs' | 'podcasts' | 'creators' | 'local' | 'events' | 'trending' | 'credits' | 'freelance' | 'signals' | 'ngos' | 'ngo_grants' | 'ngo_donors' | 'ngo_volunteers' | 'ngo_partnerships';
 
 /** DB searches.mode check constraint predates audience modes; map to a
  *  stored value, keep the real mode in plan.mode. Works without SQL. */
@@ -133,7 +133,7 @@ export const DB_MODE: Record<SearchMode, string> = {
   campus_customers: 'customers',
   competitor_reviews: 'conversations',
   scholarships: 'grants', partnerships: 'partners', data_market: 'sellers',
-  student_research: 'users', university_boards: 'users', embassy_grants: 'grants', investors: 'partners', jobs: 'users', podcasts: 'partners', creators: 'partners', local: 'customers', events: 'partners', trending: 'conversations', credits: 'grants', freelance: 'users', signals: 'customers',
+  student_research: 'users', university_boards: 'users', embassy_grants: 'grants', investors: 'partners', jobs: 'users', podcasts: 'partners', creators: 'partners', local: 'customers', events: 'partners', trending: 'conversations', credits: 'grants', freelance: 'users', signals: 'customers', ngos: 'partners', ngo_grants: 'grants', ngo_donors: 'partners', ngo_volunteers: 'users', ngo_partnerships: 'partners',
 };
 
 export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
@@ -165,6 +165,11 @@ export const SEARCH_MODES: { value: SearchMode; label: string }[] = [
   { value: 'trending', label: 'Trending topics / videos / sounds' },
   { value: 'credits', label: 'Free credits finder' },
   { value: 'freelance', label: 'Freelance platforms — Upwork, Fiverr, Contra, Toptal, Freelancer (fresh public listings)' },
+  { value: 'ngos', label: 'NGOs and charities — find organisations' },
+  { value: 'ngo_grants', label: 'NGO grants — open funding calls' },
+  { value: 'ngo_donors', label: 'NGO donors and funders' },
+  { value: 'ngo_volunteers', label: 'NGO volunteers — people ready to help' },
+  { value: 'ngo_partnerships', label: 'NGO partnerships — companies and agencies' },
   { value: 'signals', label: 'Buying signals — hiring, funding, new website, bad reviews' },
 ];
 

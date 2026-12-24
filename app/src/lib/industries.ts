@@ -127,6 +127,13 @@ export const INDUSTRIES: Industry[] = [
     ['church jobs', 'nonprofit jobs', 'NGO jobs', 'ministry careers'],
     ['church directories', 'NGO directories', 'charity registers'],
     ['revival and conference seasons', 'giving trends', 'livestream growth', 'community needs news']),
+  i('NGOs and Charities', 'NGOs, charities, foundations, community organisations, humanitarian and development groups',
+    ['finding grants and donors', 'volunteer recruitment', 'partnerships and visibility', 'reporting and accountability', 'reaching beneficiaries'],
+    'NGO charity nonprofit foundation humanitarian community development',
+    ['UN agency grants (UNDP, UNICEF, UN Women)', 'embassy small grants', 'EU civil society grants', 'USAID and FCDO partner calls', 'family foundation grants', 'corporate social responsibility grants', 'GlobalGiving', 'community foundation grants'],
+    ['ReliefWeb jobs', 'Idealist', 'NGO jobs', 'volunteer opportunities', 'UN Volunteers'],
+    ['NGO directories', 'charity registers', 'ReliefWeb organisations', 'Devex organisations', 'Candid / GuideStar'],
+    ['funding calls and deadlines', 'humanitarian emergencies', 'donor priorities', 'volunteer demand', 'partnership announcements']),
   i('Small Business and Anyone', 'small shops, freelancers, solo founders, local services, anyone selling anything',
     ['getting first customers', 'cash flow', 'marketing time', 'trust', 'repeat sales'],
     'small business local shop freelancer services',
@@ -149,7 +156,14 @@ export function industryPack(name: string, topic = '') {
   const year = new Date().getUTCFullYear();
   return {
     industry: ind,
-    searches: [
+    searches: ind.name === 'NGOs and Charities' ? [
+      { label: 'NGOs — organisations to partner or serve', query: `NGOs charities foundations ${t} looking for partners support ${year}` },
+      { label: 'Grants for NGOs — open calls', query: `NGO grants call for proposals applications open deadline ${t} ${year}` },
+      { label: 'Donors and funders', query: `donors foundations funders supporting NGOs ${t} grant programmes ${year}` },
+      { label: 'Volunteers — people ready to help', query: `volunteers looking to volunteer NGO charity ${t} ${year}` },
+      { label: 'Partnerships — companies and agencies', query: `companies agencies partnering NGOs corporate social responsibility ${t} ${year}` },
+      { label: 'News update — fresh NGO signals', query: `NGO charity launch funding partnership announcement ${t} ${year}` },
+    ] : [
       { label: 'Sales — buyers with pain now', query: `${ind.buyers} looking for help with ${ind.pains[0]} ${t} ${year}` },
       { label: 'Company — who can pay', query: `${t} companies hiring funding growth ${year}` },
       { label: 'Individual — users and decision-makers', query: `${t} founders managers asking for recommendations ${year}` },

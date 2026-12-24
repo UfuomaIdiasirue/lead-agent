@@ -34,14 +34,14 @@ function textOf(lead: Lead, evidence: Evidence[]): string {
 
 export function categoryForMode(mode?: string | null): LeadCategory | null {
   if (!mode) return null;
-  if (['grants','grant_givers','bids_tenders','scholarships','embassy_grants','credits'].includes(mode)) return 'grants';
+  if (['grants','grant_givers','bids_tenders','scholarships','embassy_grants','credits','ngo_grants'].includes(mode)) return 'grants';
   if (['investors','accelerators'].includes(mode)) return 'investors';
   if (['jobs','freelance'].includes(mode)) return 'jobs';
   if (mode === 'competitor_reviews') return 'competitor';
   if (['signals','emerging','trending'].includes(mode)) return 'news';
   if (['customers','conversations','campus_customers','local','sellers','data_market'].includes(mode)) return 'sales';
-  if (['users','communities','student_research','creators'].includes(mode)) return 'individual';
-  if (['partners','partnerships','universities','podcasts','events','university_boards'].includes(mode)) return 'company';
+  if (['users','communities','student_research','creators','ngo_volunteers'].includes(mode)) return 'individual';
+  if (['partners','partnerships','universities','podcasts','events','university_boards','ngos','ngo_donors','ngo_partnerships'].includes(mode)) return 'company';
   return null;
 }
 

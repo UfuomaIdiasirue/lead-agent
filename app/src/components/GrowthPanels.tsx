@@ -30,7 +30,7 @@ export function DirectoriesPanel() {
             <p className="mt-1 text-xs text-mist-400">{r.category}</p>
             <p className="mt-1 text-sm text-mist-300">{r.bestFor}</p>
             <div className="mt-3 flex flex-wrap gap-3 text-sm font-semibold">
-              <Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(r.query)}&autorun=1`}>Run search</Link>
+              <Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(r.query)}&mode=customers&autorun=1`}>Run search</Link>
               <a className="text-teal-glow hover:underline" href={r.url} target="_blank" rel="noreferrer">Open directory</a>
             </div>
           </div>
@@ -129,7 +129,7 @@ export function IndustryPacksPanel() {
   const [name, setName] = useState(INDUSTRIES[0].name);
   const [topic, setTopic] = useState('');
   const pack = useMemo(() => industryPack(name, topic), [name, topic]);
-  const section = (title: string, rows: { label: string; query: string }[]) => (
+  const section = (title: string, rows: { label: string; query: string }[], mode = 'customers') => (
     <div>
       <h3 className="font-semibold">{title}</h3>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -137,7 +137,7 @@ export function IndustryPacksPanel() {
           <div key={r.label} className="rounded-xl border border-navy-700 p-4">
             <p className="font-semibold">{r.label}</p>
             <p className="mt-1 break-words text-sm text-mist-300">{r.query}</p>
-            <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(r.query)}&autorun=1`}>Run search</Link>
+            <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(r.query)}&mode=${mode}&autorun=1`}>Run search</Link>
           </div>
         ))}
       </div>
@@ -157,11 +157,11 @@ export function IndustryPacksPanel() {
       </div>
       <p className="mt-3 text-sm text-mist-300"><strong>Buyers:</strong> {pack.industry.buyers}. <strong>Pains:</strong> {pack.industry.pains.join(', ')}.</p>
       <div className="mt-5 space-y-6">
-        {section('Sales searches', pack.searches)}
-        {section('Prediction signals to watch', pack.predictions)}
-        {section('Grants and funding sources', pack.grants)}
-        {section('Jobs in this industry', pack.jobs)}
-        {section('Directories', pack.directories)}
+        {section(name === 'NGOs and Charities' ? 'NGO searches — grants, donors, volunteers, partnerships' : 'Sales searches', pack.searches, name === 'NGOs and Charities' ? 'ngos' : 'customers')}
+        {section('Prediction signals to watch', pack.predictions, 'signals')}
+        {section('Grants and funding sources', pack.grants, name === 'NGOs and Charities' ? 'ngo_grants' : 'grants')}
+        {section('Jobs and volunteers', pack.jobs, name === 'NGOs and Charities' ? 'ngo_volunteers' : 'jobs')}
+        {section('Directories', pack.directories, name === 'NGOs and Charities' ? 'ngos' : 'customers')}
         <div>
           <h3 className="font-semibold">Pitch angles for this industry</h3>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">

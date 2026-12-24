@@ -209,6 +209,11 @@ const INTENT_BY_MODE: Record<string, string[]> = {
   credits: ['startup credits apply', 'free credits program', 'cloud credits eligibility'],
   freelance: ['site:upwork.com hiring', 'site:fiverr.com', 'site:contra.com opportunity', 'site:toptal.com job', 'site:freelancer.com project'],
   investors: ['investor funding startups', 'venture capital accelerator applications', 'angel investor pitch'],
+  ngos: ['NGO charity foundation', 'nonprofit organisation partner', 'community organisation'],
+  ngo_grants: ['NGO grant call for proposals', 'funding applications open deadline', 'small grants civil society'],
+  ngo_donors: ['foundation donor funding NGOs', 'grant programme funders', 'corporate giving programme'],
+  ngo_volunteers: ['looking to volunteer', 'volunteer wanted charity', 'volunteering opportunities'],
+  ngo_partnerships: ['partnering with NGOs', 'corporate social responsibility partner', 'NGO partnership programme'],
   signals: ['company hiring new team', 'startup raised funding announced', 'launches new website', 'unhappy switching alternative bad review'],
 };
 
@@ -375,11 +380,11 @@ export type Classification =
   | 'grant' | 'investor' | 'job' | 'news';
 
 export function classify(candidate: Candidate, score: ScoreBreakdown, mode: string): Classification {
-  if (['grants','grant_givers','bids_tenders','scholarships','embassy_grants','credits'].includes(mode)) return 'grant';
+  if (['grants','grant_givers','bids_tenders','scholarships','embassy_grants','credits','ngo_grants'].includes(mode)) return 'grant';
   if (['investors','accelerators'].includes(mode)) return 'investor';
   if (['jobs','freelance'].includes(mode)) return 'job';
   if (['signals','emerging','trending'].includes(mode)) return 'news';
-  if (mode === 'partners' || mode === 'partnerships' || mode === 'universities' || mode === 'communities') return 'partner';
+  if (['partners','partnerships','universities','communities','ngos','ngo_donors','ngo_partnerships'].includes(mode)) return 'partner';
   if (mode === 'sellers' || mode === 'data_market') return 'seller';
   if (candidate.sourceKey === 'remote_ok') return 'potential';
   if (mode === 'competitor_reviews') return score.intent >= 14 ? 'active_buyer' : 'high_intent';

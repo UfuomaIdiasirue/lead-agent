@@ -6,13 +6,13 @@ export type SearchGroup = 'sales' | 'grants' | 'investors' | 'jobs' | 'company' 
 
 export function groupForMode(mode?: string | null): SearchGroup {
   const m = (mode ?? '').toLowerCase();
-  if (['grants', 'grant_givers', 'bids_tenders', 'scholarships', 'embassy_grants', 'credits'].includes(m)) return 'grants';
+  if (['grants', 'grant_givers', 'bids_tenders', 'scholarships', 'embassy_grants', 'credits', 'ngo_grants'].includes(m)) return 'grants';
   if (['investors', 'accelerators'].includes(m)) return 'investors';
   if (['jobs', 'freelance'].includes(m)) return 'jobs';
   if (['signals', 'emerging', 'trending'].includes(m)) return 'news';
   if (m === 'competitor_reviews') return 'competitor';
-  if (['customers', 'partners', 'partnerships', 'universities', 'communities', 'campus_customers'].includes(m)) return 'company';
-  if (m === 'users') return 'individual';
+  if (['customers', 'partners', 'partnerships', 'universities', 'communities', 'campus_customers', 'ngos', 'ngo_donors', 'ngo_partnerships'].includes(m)) return 'company';
+  if (['users', 'ngo_volunteers'].includes(m)) return 'individual';
   return 'sales';
 }
 
