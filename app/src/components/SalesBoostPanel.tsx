@@ -76,7 +76,7 @@ export default function SalesBoostPanel() {
           {publicSourcePack(text).map((s) => (
             <li key={s.name} className="flex flex-wrap items-center gap-2">
               <strong>{s.name}</strong><span className="text-mist-300">{s.query}</span>
-              <Link className="font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(s.query)}`}>Run search</Link>
+              <Link className="font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(s.query)}&autorun=1`}>Run search</Link>
             </li>
           ))}
         </ul>

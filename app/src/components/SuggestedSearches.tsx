@@ -33,7 +33,7 @@ export default function SuggestedSearches({
           </Button>
         ) : (
           <Link
-            to={`/searches?goal=${encodeURIComponent(s.goal)}&mode=${s.mode}&geo=${encodeURIComponent(s.geography)}`}
+            to={`/searches?goal=${encodeURIComponent(s.goal)}&mode=${s.mode}&geo=${encodeURIComponent(s.geography)}&autorun=1`}
             className="inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-5 py-2.5 text-sm font-semibold text-navy-950 hover:bg-teal-glow"
           >
             Run this search

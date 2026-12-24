@@ -347,7 +347,7 @@ export default function PartialsPanel() {
             <li key={r.name} className="flex flex-wrap items-center gap-2">
               <strong>{r.name}</strong><span className="text-mist-400">{r.note}</span>
               <Link className="ml-auto font-semibold text-teal-glow hover:underline"
-                to={`/searches?goal=${encodeURIComponent(r.query('looking for help alternative'))}`}>Search public posts</Link>
+                to={`/searches?goal=${encodeURIComponent(r.query('looking for help alternative'))}&autorun=1`}>Search public posts</Link>
             </li>
           ))}
         </ul>

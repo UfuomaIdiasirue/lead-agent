@@ -328,7 +328,7 @@ export default function DeepenPanel() {
             {socialRoutePack(topic).map((r) => (
               <li key={r.name} className="flex flex-wrap items-center gap-2">
                 <strong>{r.name}</strong><span className="text-mist-400">{cleanInline(r.angle)}</span>
-                <Link className="ml-auto font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(r.query)}`}>Search public posts</Link>
+                <Link className="ml-auto font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(r.query)}&autorun=1`}>Search public posts</Link>
               </li>
             ))}
           </ul>

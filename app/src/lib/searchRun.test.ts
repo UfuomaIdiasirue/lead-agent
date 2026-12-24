@@ -26,3 +26,17 @@ test('no autorun without a goal; empty run always explains + next step', () => {
   assert.match(emptyRunMessage('grants', 0), /broader words/);
   assert.match(emptyRunMessage('grants', 12), /Checked 12/);
 });
+
+test('every /searches link in the app auto-runs (no silent fill-only buttons)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith('.tsx') ? [join(d, e.name)] : []);
+  const bad: string[] = [];
+  for (const f of walk('src')) {
+    for (const line of readFileSync(f, 'utf8').split('\n')) {
+      if (line.includes('/searches?') && !line.includes('autorun=1')) bad.push(`${f}: ${line.trim()}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
