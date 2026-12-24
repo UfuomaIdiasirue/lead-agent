@@ -48,7 +48,7 @@ export default function PredictionsPage(){
   const merged=mergeSignals(signals,fresh);
   setSignals(merged.signals);
   setMeta({...meta,topic:effective,lastAutoDate:today});
-  setRefreshNote(merged.added?`Added ${merged.added} fresh signal(s) today. Outlook below is updated.`:'Checked today — no new signals beyond what you already saved.');
+  setRefreshNote(merged.added?`Added ${merged.added} new news items.`:'No new news today.');
  }
  useEffect(()=>{
   if(autoRan.current||!effective) return;
@@ -56,15 +56,15 @@ export default function PredictionsPage(){
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[effective,meta.autoDaily,meta.lastAutoDate]);
  return <div className="space-y-6">
-  <header><h1 className="text-2xl font-bold">Predictions — what may happen next</h1>
-  <p className="mt-1 text-sm text-mist-300">Markets, inflation, takeovers, sales, hiring, funding, product, competitor, geography, seasonal and company stock direction from news — with evidence, confidence and scenarios. Not financial advice. No guarantees.</p><p className="mt-2 text-sm text-teal-glow">Seasonal note: {seasonalNote()}</p><div className="mt-3 flex flex-wrap gap-2">{PREDICTION_SUGGESTIONS.map(x=><span key={x} className="rounded-full border border-navy-600 px-3 py-1 text-xs">{x}</span>)}</div></header>
+  <header><h1 className="text-2xl font-bold">Predictions</h1>
+  <p className="mt-1 text-sm text-mist-300">Outlook from fresh news, with evidence and confidence. Not financial advice. No guarantees.</p><p className="mt-2 text-sm text-teal-glow">Seasonal note: {seasonalNote()}</p><div className="mt-3 flex flex-wrap gap-2">{PREDICTION_SUGGESTIONS.map(x=><span key={x} className="rounded-full border border-navy-600 px-3 py-1 text-xs">{x}</span>)}</div></header>
 
   <Card><h2 className="font-semibold">1. Choose market / topic</h2>
    <div className="mt-4"><Field label="Topic (blank uses your business)"><input value={topic} onChange={e=>setTopic(e.target.value)} onBlur={e=>e.target.value.trim()&&setMeta({...meta,topic:e.target.value.trim()})} placeholder={effective||'e.g. SaaS customer support Nigeria'} /></Field></div>
    <div className="mt-4 flex flex-wrap items-center gap-3">
      <label className="check-row"><input type="checkbox" checked={meta.autoDaily} onChange={e=>setMeta({...meta,autoDaily:e.target.checked})} /> Refresh predictions daily</label>
      <Button variant="ghost" disabled={busy} onClick={()=>void refreshToday(true)}>{busy?'Checking news…':'Refresh today now'}</Button>
-     <span className="text-sm text-mist-400">{meta.lastAutoDate?`Last auto-refresh: ${meta.lastAutoDate}`:'Not auto-refreshed yet'} · runs when you open Lead Agent that day</span>
+     <span className="text-sm text-mist-400">{meta.lastAutoDate?`Last auto-refresh: ${meta.lastAutoDate}`:'Not auto-refreshed yet'} · runs when you open the app</span>
    </div>
    {refreshNote?<p className="mt-2 text-sm text-mist-300" role="status">{refreshNote}</p>:null}
    <div className="mt-4 grid gap-3 md:grid-cols-2">{queries.map(q=><div key={q.area} className="rounded-xl border border-navy-700 p-4">
@@ -74,43 +74,43 @@ export default function PredictionsPage(){
   </Card>
 
   <Card><h2 className="font-semibold">Company stock direction from news</h2>
-   <p className="mt-1 text-sm text-mist-300">Type a company. Direction comes only from saved news signals below. Not financial advice, no price prediction.</p>
+   <p className="mt-1 text-sm text-mist-300">Based only on saved news below. Not financial advice.</p>
    <div className="mt-4"><Field label="Company name"><input value={company} onChange={e=>setCompany(e.target.value)} placeholder="e.g. Microsoft" /></Field></div>
    {company.trim() ? (() => { const sd = stockDirection(company, signals); return <div className="mt-4 rounded-xl bg-navy-800 p-4 text-sm">
      <p className="text-base font-bold">{sd.company}: {sd.direction}</p>
-     <p className="mt-1">Confidence {sd.confidenceLabel} ({sd.confidenceScore}/100) · positive signals {sd.upCount} · negative signals {sd.downCount}</p>
+     <p className="mt-1">Confidence {sd.confidenceLabel} ({sd.confidenceScore}/100) · positive news {sd.upCount} · negative news {sd.downCount}</p>
      <p className="mt-2"><strong>Sales angle:</strong> {sd.salesAngle}</p>
      <div className="mt-3 grid gap-3 md:grid-cols-3">{sd.scenarios.map(x=><div key={x.name} className="rounded-xl border border-navy-700 p-3"><p className="font-semibold">{x.name}</p><p className="mt-1 text-mist-300">{x.body}</p></div>)}</div>
-     {sd.evidence.length ? <ul className="mt-3 space-y-1">{sd.evidence.map((e,i)=><li key={i}>{e.url?<a className="text-teal-glow hover:underline" href={e.url} target="_blank" rel="noreferrer">{cleanInline(e.title)}</a>:cleanInline(e.title)} <span className="text-mist-400">· {cleanInline(e.source)} · {e.date}</span></li>)}</ul> : <p className="mt-3 text-mist-400">No saved signals for this company yet — refresh today or add headlines below.</p>}
+     {sd.evidence.length ? <ul className="mt-3 space-y-1">{sd.evidence.map((e,i)=><li key={i}>{e.url?<a className="text-teal-glow hover:underline" href={e.url} target="_blank" rel="noreferrer">{cleanInline(e.title)}</a>:cleanInline(e.title)} <span className="text-mist-400">· {cleanInline(e.source)} · {e.date}</span></li>)}</ul> : <p className="mt-3 text-mist-400">No news for this company yet.</p>}
      <p className="mt-3 text-amber-300">{sd.disclaimer}</p>
    </div>; })() : null}
   </Card>
 
-  <Card><h2 className="font-semibold">2. Save evidence signals</h2>
-   <p className="mt-1 text-sm text-mist-300">Fresh signals save themselves daily above. You can also paste headline/news you found. {signalsStatus}.</p>
+  <Card><h2 className="font-semibold">2. Evidence</h2>
+   <p className="mt-1 text-sm text-mist-300">Fresh news saves daily. You can also add headlines. {signalsStatus}.</p>
    <div className="mt-4 grid gap-4 sm:grid-cols-2">
-    <Field label="Headline / signal"><input value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Company X acquires Y, hiring support team…" /></Field>
+    <Field label="Headline"><input value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Company X acquires Y, hiring support team…" /></Field>
     <Field label="Source"><input value={form.source} onChange={e=>setForm({...form,source:e.target.value})} placeholder="News site / HN / company page" /></Field>
     <Field label="Link"><input value={form.url} onChange={e=>setForm({...form,url:e.target.value})} placeholder="https://…" /></Field>
     <Field label="Date"><input type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})} /></Field>
    </div>
-   <Button className="mt-4" onClick={add}>Add signal</Button>
+   <Button className="mt-4" onClick={add}>Add headline</Button>
    <div className="mt-4 space-y-4">{grouped.map(([area,items])=><div key={area}><h3 className="font-semibold">{area} ({items.length})</h3>
     <ul className="mt-2 space-y-2 text-sm">{items.map((s,i)=><li key={i} className="flex flex-wrap gap-2 rounded-xl bg-navy-800 p-3">
       {s.url?<a className="font-semibold text-teal-glow hover:underline" href={s.url} target="_blank" rel="noreferrer">{cleanInline(s.title)}</a>:<span className="font-semibold">{cleanInline(s.title)}</span>}
       <span className="text-mist-400">{cleanInline(s.source)} · {s.date}</span>
-      <Button variant="ghost" onClick={()=>confirm('Delete signal?')&&setSignals(signals.filter(x=>x!==s))}>Delete</Button>
+      <Button variant="ghost" onClick={()=>confirm('Delete headline?')&&setSignals(signals.filter(x=>x!==s))}>Delete</Button>
     </li>)}</ul></div>)}
-   {signals.length===0?<p className="text-sm text-mist-400">No signals yet. Daily refresh adds fresh evidence automatically, or run a search above and save headlines here.</p>:null}</div>
+   {signals.length===0?<p className="text-sm text-mist-400">No news yet. Refresh today or add a headline.</p>:null}</div>
   </Card>
 
   <Card><h2 className="font-semibold">3. Outlook</h2>
    <p className="mt-2 text-sm"><strong>Confidence: {conf.label} ({conf.score}/100).</strong> {conf.note}</p>
    {signals.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{areaOutlook(signals).map(o=><div key={o.area} className="rounded-xl bg-navy-800 p-4"><p className="font-semibold">{o.area} — {o.direction}</p><p className="mt-1 text-sm text-mist-300">Strength {o.strength}/100 · {o.count} signal(s). {o.note}</p></div>)}</div> : null}
    <div className="mt-4 grid gap-3 md:grid-cols-3">{scenarios(effective,signals).map(s=><div key={s.name} className="rounded-xl border border-navy-700 p-4"><p className="font-semibold">{s.name}</p><p className="mt-1 text-sm text-mist-300">{s.body}</p></div>)}</div>
-   <h3 className="mt-5 font-semibold">Sales actions from this</h3>
+   <h3 className="mt-5 font-semibold">Sales actions</h3>
    <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">{salesActions(signals).map(a=><li key={a}>{a}</li>)}</ol>
-   <div className="mt-4 flex flex-wrap gap-2"><Link className="inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to="/leads">Work hot leads</Link><Link className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold" to="/news">Check news</Link><Button variant="ghost" onClick={()=>navigator.clipboard?.writeText(predictionBrief(effective,signals,conf.label,conf.score))}>Copy prediction brief</Button><Button variant="ghost" onClick={()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([predictionBrief(effective,signals,conf.label,conf.score)],{type:'text/plain'}));a.download='prediction-brief.txt';a.click()}}>Download brief</Button></div>
+   <div className="mt-4 flex flex-wrap gap-2"><Link className="inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to="/leads">Work hot leads</Link><Link className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold" to="/news">Check news</Link><Button variant="ghost" onClick={()=>navigator.clipboard?.writeText(predictionBrief(effective,signals,conf.label,conf.score))}>Copy brief</Button><Button variant="ghost" onClick={()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([predictionBrief(effective,signals,conf.label,conf.score)],{type:'text/plain'}));a.download='prediction-brief.txt';a.click()}}>Download brief</Button></div>
   </Card>
  </div>
 }

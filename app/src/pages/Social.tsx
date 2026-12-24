@@ -61,14 +61,13 @@ export default function SocialPage() {
       <header>
         <h1>Social media calendar</h1>
         <p className="mt-1 max-w-2xl text-sm text-mist-300">
-          Pick a goal and how long. We draft every post — idea, caption, picture design —
-          from your business profile. You approve, copy and post it yourself. Nothing posts by itself.
+          Pick a goal and length. Approve each post, then post it yourself.
         </p>
       </header>
 
       <Card>
-        <h2 className="font-semibold">Copywriting studio — hooks, captions, headlines</h2>
-        <p className="mt-1 text-sm text-mist-300">Fill your true offer. Get plenty ready copy for social media, ads and messages. Edit before posting — nothing posts by itself.</p>
+        <h2 className="font-semibold">Copywriting studio</h2>
+        <p className="mt-1 text-sm text-mist-300">Enter your true offer. Edit the copy before posting.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="What do you offer?"><input value={offer} onChange={e=>setOffer(e.target.value)} placeholder={biz?.description??'e.g. social media copywriting'} /></Field>
           <Field label="Who is it for?"><input value={audience} onChange={e=>setAudience(e.target.value)} placeholder="e.g. small business owners" /></Field>
@@ -117,12 +116,12 @@ export default function SocialPage() {
           </div>
         </fieldset>
         <Button className="mt-5" onClick={build} disabled={platforms.length === 0}>Build my calendar</Button>
-        {!biz ? <p className="mt-2 text-sm text-mist-400">Tip: add your business and website in Settings so posts match what you sell.</p> : null}
+        {!biz ? <p className="mt-2 text-sm text-mist-400">Add your business in Settings for matching posts.</p> : null}
       </Card>
 
       <Card>
         <h2 className="font-semibold">Coming days to plan around</h2>
-        <p className="mt-1 text-sm text-mist-300">UN days and holidays (Nigeria, US, UK, China/Lunar, Jewish and more). Movable dates are marked approximate — confirm before posting.</p>
+        <p className="mt-1 text-sm text-mist-300">Holidays and special days. Confirm movable dates before posting.</p>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {upcoming.map((o) => (
             <li key={`${o.date}-${o.name}`} className="rounded-xl border border-navy-700 px-3 py-2 text-sm">
@@ -134,7 +133,7 @@ export default function SocialPage() {
       </Card>
 
       {posts.length === 0 ? (
-        <EmptyState title="No calendar yet" body="Choose your goal above and press Build my calendar. You will get a post for every posting day, ready to approve." />
+        <EmptyState title="No calendar yet" body="Choose a goal and press Build my calendar." />
       ) : (
         <Card>
           <div className="flex flex-wrap items-center gap-3">
@@ -172,11 +171,11 @@ export default function SocialPage() {
                   ) : null}
                   <Button variant="danger" onClick={() => setPosts(posts.filter((x) => x.id !== p.id))}>Delete</Button>
                 </div>
-                {p.status === 'draft' ? <p className="mt-1 text-xs text-mist-400">Approve first, then copy and post it yourself.</p> : null}
+                {p.status === 'draft' ? <p className="mt-1 text-xs text-mist-400">Approve first, then post it yourself.</p> : null}
               </article>
             ))}
           </div>
-          {shown.length > 120 ? <p className="mt-3 text-sm text-mist-400">Showing first 120 — export CSV for the full calendar.</p> : null}
+          {shown.length > 120 ? <p className="mt-3 text-sm text-mist-400">Showing first 120. Export CSV for all.</p> : null}
         </Card>
       )}
     </div>

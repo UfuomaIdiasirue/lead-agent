@@ -20,9 +20,9 @@ export default function IntegrationsPage() {
       try {
         const { data, error: fnErr } = await requireSupabase().functions.invoke('send-email', { body: { action: 'status' } });
         if (fnErr) throw fnErr;
-        setStatus(data?.smtp ? 'Email setup found — ready to send a test.' : 'Email setup not finished yet (mailbox details missing).');
+        setStatus(data?.smtp ? 'Email setup found — ready to send a test.' : 'Email setup not finished yet.');
       } catch {
-        setStatus('Could not check email setup — you can still try the test; any problem will show here.');
+        setStatus('Could not check setup. You can still try the test.');
       }
     })();
   }, []);
@@ -45,7 +45,7 @@ export default function IntegrationsPage() {
       setResult(`Test email sent to ${data?.sentTo ?? from.trim()}. Check that inbox (and spam) — subject: “Lead Agent test email”.`);
       setApproved(false);
     } catch (e) {
-      setError(errorMessage(e, 'Test email did not send. Check the address and try again.'));
+      setError(errorMessage(e, 'Test email did not send. Check the address.'));
     } finally {
       setSending(false);
     }
@@ -55,22 +55,22 @@ export default function IntegrationsPage() {
     <div className="space-y-6">
       <header>
         <h1>Connected accounts</h1>
-        <p className="mt-1 max-w-2xl text-sm text-mist-300">Link your email and social accounts so Lead Agent can send and post only what you approve. Nothing sends by itself.</p>
+        <p className="mt-1 max-w-2xl text-sm text-mist-300">Connect email and social accounts. Nothing sends without your approval.</p>
       </header>
       <Card>
         <h2 className="font-semibold">Your Spacemail</h2>
-        <p className="mt-1 text-sm text-mist-300">Send approved messages from your own mailbox, and see replies here. {SPACEMAIL.limits}.</p>
+        <p className="mt-1 text-sm text-mist-300">Send approved messages from your mailbox. {SPACEMAIL.limits}.</p>
         <ul className="mt-2 list-disc pl-5 text-sm text-mist-300">{SPACEMAIL.notes.map((n) => <li key={n}>{cleanInline(n)}</li>)}</ul>
         {status ? <p className="mt-3 rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100" aria-live="polite">{status}</p> : null}
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <Field label="Send test to (your own email)"><input value={from} onChange={(e) => setFrom(e.target.value)} placeholder="ufuoma@bestieconnect.com" /></Field>
           <Field label="Daily send cap (you set it)"><input inputMode="numeric" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="Leave blank until you decide" /></Field>
         </div>
-        <p className="mt-3 text-sm text-mist-300">Settings (official Spaceship guide, checked 23 Dec 2026): sending server {SPACEMAIL.smtpHost} port {SPACEMAIL.smtpPort} SSL; receiving server {SPACEMAIL.imapHost} port {SPACEMAIL.imapPort} SSL. Username: {SPACEMAIL.username.toLowerCase()}.</p>
+        <p className="mt-3 text-sm text-mist-300">Settings (checked 23 Dec 2026): sending server {SPACEMAIL.smtpHost} port {SPACEMAIL.smtpPort} SSL; receiving server {SPACEMAIL.imapHost} port {SPACEMAIL.imapPort} SSL. Username: {SPACEMAIL.username.toLowerCase()}.</p>
         <ol className="mt-4 list-decimal pl-5 text-sm text-mist-300">
-          <li>Type your own email above. No business or message draft needed for the test.</li>
+          <li>Type your own email above.</li>
           <li>Tick approval, then send one test email to yourself.</li>
-          <li>Real messages still need your approval each time, include an opt-out line, and stop at your daily cap.</li>
+          <li>Real messages need approval each time and stop at your daily cap.</li>
         </ol>
         <label className="check-row mt-4">
           <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} />
@@ -96,7 +96,7 @@ export default function IntegrationsPage() {
           ))}
         </div>
       </details>
-      <p className="text-xs text-mist-400">Checked 23 Dec 2026. Each platform has its own approval rules — check before applying.</p>
+      <p className="text-xs text-mist-400">Checked 23 Dec 2026. Check each platform's rules before applying.</p>
     </div>
   );
 }

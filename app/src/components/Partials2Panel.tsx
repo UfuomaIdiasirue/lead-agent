@@ -54,12 +54,12 @@ export default function Partials2Panel() {
 
   return (
     <Card>
-      <h2 className="font-semibold">More tools for the remaining partials</h2>
-      <p className="mt-1 text-sm text-mist-300">Free/public tools only, no keys. Honest status stays partial where an account or your own server is still needed.</p>
+      <h2 className="font-semibold">More tools</h2>
+      <p className="mt-1 text-sm text-mist-300">Free public tools. Some need an account or setup.</p>
 
       <div className="mt-5 space-y-6">
         <section>
-          <h3 className="font-medium">Opportunity portals — official search routes</h3>
+          <h3 className="font-medium">Opportunity portals</h3>
           <div className="mt-2"><Field label="Topic"><input value={topic} onChange={e=>setTopic(e.target.value)} placeholder="e.g. climate startup grant" /></Field></div>
           <ul className="mt-2 space-y-1 text-sm">{portalRoutes(topic).map(r => (
             <li key={r.name}><a className="font-semibold text-teal-glow hover:underline" href={r.url} target="_blank" rel="noreferrer">{r.name}</a> — {r.note}</li>))}
@@ -72,7 +72,7 @@ export default function Partials2Panel() {
         </section>
 
         <section>
-          <h3 className="font-medium">Feed reader — YouTube, Indie Hackers, blogs</h3>
+          <h3 className="font-medium">Feed reader</h3>
           <div className="mt-2"><Field label="Feed URL or YouTube channel URL/ID"><input value={feed} onChange={e=>setFeed(e.target.value)} placeholder="https://www.youtube.com/channel/UC…" /></Field></div>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button variant="ghost" onClick={readFeed}>Read feed</Button>
@@ -95,21 +95,21 @@ export default function Partials2Panel() {
         </section>
 
         <section>
-          <h3 className="font-medium">SEO CTR opportunities (paste Search Console CSV)</h3>
+          <h3 className="font-medium">Search click opportunities</h3>
           <div className="mt-2"><Field label="CSV: query,clicks,impressions,position"><textarea rows={4} value={seoCsv} onChange={e=>setSeoCsv(e.target.value)} /></Field></div>
           <Button className="mt-2" variant="ghost" onClick={readSeo}>Find CTR opportunities</Button>
           <ul className="mt-2 space-y-1 text-sm">{seoOut.map((l,i)=><li key={i}>{cleanInline(l)}</li>)}</ul>
         </section>
 
         <section>
-          <h3 className="font-medium">Alerts to your own webhook</h3>
+          <h3 className="font-medium">Alerts to your webhook</h3>
           <div className="mt-2"><Field label="Your https webhook URL"><input value={webhook} onChange={e=>setWebhook(e.target.value)} placeholder="https://…" /></Field></div>
           <Button className="mt-2" variant="ghost" onClick={sendWebhook}>Send test alert</Button>
           {hookOut ? <p className="mt-2 text-sm">{cleanInline(hookOut)}</p> : null}
         </section>
 
         <section>
-          <h3 className="font-medium">Anonymised learning safety check</h3>
+          <h3 className="font-medium">Learning safety check</h3>
           <div className="mt-2"><Field label="Groups as label:count"><input value={groups} onChange={e=>setGroups(e.target.value)} /></Field></div>
           <Button className="mt-2" variant="ghost" onClick={() => setKOut(kAnonymityCheck(groups.split(',').map(g => { const [label,count]=g.split(':'); return {label:(label||'').trim(), count:parseFloat(count)||0}; })).note)}>Check group sizes</Button>
           {kOut ? <p className="mt-2 text-sm">{cleanInline(kOut)}</p> : null}
@@ -123,7 +123,7 @@ export default function Partials2Panel() {
         </section>
 
         <section>
-          <h3 className="font-medium">Delete data — verification</h3>
+          <h3 className="font-medium">Delete data check</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{deletionVerifyChecklist().map(s=><li key={s}>{s}</li>)}</ul>
           <p className="mt-2 text-sm text-mist-400">Export manifest checksum example: {manifest.checksum}. Full account deletion still needs support confirmation.</p>
         </section>

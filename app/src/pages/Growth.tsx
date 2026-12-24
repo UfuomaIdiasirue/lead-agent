@@ -73,7 +73,7 @@ export default function GrowthPage() {
       <div className="space-y-4">
         <h1>Growth targets</h1>
         <EmptyState title="Add a business first"
-          body="Targets, campaigns and launch drafts are per business. Add one in Settings, then set your user, company and money target here." />
+          body="Add a business in Settings, then set your targets here." />
         <Link to="/settings" className="font-semibold text-teal-glow hover:underline">Go to Settings →</Link>
       </div>
     );
@@ -99,7 +99,7 @@ export default function GrowthPage() {
     const approvedDrafts = c.approvedDrafts.includes(draftId)
       ? c.approvedDrafts.filter((d) => d !== draftId) : [...c.approvedDrafts, draftId];
     void save({ ...draft!, campaigns: draft!.campaigns.map((x) => (x.id === c.id ? { ...x, approvedDrafts } : x)) },
-      approvedDrafts.includes(draftId) ? 'Draft approved — you post it yourself, nothing auto-posts.' : 'Approval removed.');
+      approvedDrafts.includes(draftId) ? 'Draft approved. Post it yourself.' : 'Approval removed.');
   }
 
   return (
@@ -107,7 +107,7 @@ export default function GrowthPage() {
       <header>
         <h1>Growth targets</h1>
         <p className="mt-1 text-sm text-mist-300">
-You set the target. We show the daily steps and which source brings users and money.
+Set your target. See daily steps and best sources.
         </p>
       </header>
       <ErrorNote message={error} />
@@ -138,31 +138,29 @@ You set the target. We show the daily steps and which source brings users and mo
       <Card>
         <h2 className="font-semibold">Your target for {biz.name}</h2>
         <p className="mt-1 text-xs text-mist-400">
-          You set these numbers yourself — Lead Agent does not preset any target. Nothing counts as your target until you press Save target. Individual users + companies + money, with a deadline you choose. Progress = your manual counts
-          below plus conversions recorded on the leads board. Manual counts are labelled manual —
-          Lead Agent never invents users or revenue.
+          You set these numbers. Progress counts your manual entries plus recorded conversions.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-sm">Target individual users
-            <input type="number" min={0} value={t.users || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ users: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.users || ''} placeholder="Optional" onChange={(e) => setTarget({ users: num(e.target.value) })} /></label>
           <label className="text-sm">Target companies
-            <input type="number" min={0} value={t.companies || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ companies: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.companies || ''} placeholder="Optional" onChange={(e) => setTarget({ companies: num(e.target.value) })} /></label>
           <label className="text-sm">Money target
-            <input type="number" min={0} value={t.revenue || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ revenue: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.revenue || ''} placeholder="Optional" onChange={(e) => setTarget({ revenue: num(e.target.value) })} /></label>
           <label className="text-sm">Currency
-            <input value={t.currency} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ currency: e.target.value.toUpperCase().slice(0, 3) })} /></label>
+            <input value={t.currency} placeholder="Optional" onChange={(e) => setTarget({ currency: e.target.value.toUpperCase().slice(0, 3) })} /></label>
           <label className="text-sm">Deadline
             <input type="date" value={t.deadline} onChange={(e) => setTarget({ deadline: e.target.value })} /></label>
           <label className="text-sm">Users so far (manual count)
-            <input type="number" min={0} value={t.manualUsers || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ manualUsers: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.manualUsers || ''} placeholder="Optional" onChange={(e) => setTarget({ manualUsers: num(e.target.value) })} /></label>
           <label className="text-sm">Companies so far (manual)
-            <input type="number" min={0} value={t.manualCompanies || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ manualCompanies: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.manualCompanies || ''} placeholder="Optional" onChange={(e) => setTarget({ manualCompanies: num(e.target.value) })} /></label>
           <label className="text-sm">Revenue so far (manual)
-            <input type="number" min={0} value={t.manualRevenue || ''} placeholder="Leave blank until you decide" onChange={(e) => setTarget({ manualRevenue: num(e.target.value) })} /></label>
+            <input type="number" min={0} value={t.manualRevenue || ''} placeholder="Optional" onChange={(e) => setTarget({ manualRevenue: num(e.target.value) })} /></label>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => void save(draft, 'Target saved.')}>Save target</Button>
-          <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(growthShareSummary({ business: biz.name, users: progress.users, companies: progress.companies, revenue: progress.revenue, currency: savedT.currency })); setNotice('Growth share summary copied. No leads or contact details included.'); }}>Copy share summary</Button>
+          <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(growthShareSummary({ business: biz.name, users: progress.users, companies: progress.companies, revenue: progress.revenue, currency: savedT.currency })); setNotice('Share summary copied.'); }}>Copy share summary</Button>
           <Button variant="ghost" onClick={() => downloadText(exportFilename('growth-report', 'html'), shareHtml('Lead Agent growth report', growthShareSummary({ business: biz.name, users: progress.users, companies: progress.companies, revenue: progress.revenue, currency: savedT.currency })), 'text/html')}>Download shareable report</Button>
         </div>
 
@@ -182,15 +180,15 @@ You set the target. We show the daily steps and which source brings users and mo
                 <div className="h-2 rounded-full bg-teal-500" style={{ width: `${row.pct}%` }} />
               </div>
               <p className="mt-1 text-xs text-mist-400">
-                {row.target ? `${row.pct}% · ${formatNumber(row.gap)} to go` : 'No target set yet — you set it above and save'}
+                {row.target ? `${row.pct}% · ${formatNumber(row.gap)} to go` : 'No target set yet'}
                 {row.pace ? ` · ${row.pace}` : ''}
               </p>
             </div>
           ))}
         </div>
         <p className="mt-3 text-sm text-mist-300">
-          {progress.daysLeft === null ? 'No deadline set — add one to get a daily pace.'
-            : progress.overdue ? `Deadline passed ${plural(Math.abs(progress.daysLeft), 'day')} ago — set a new one and keep going.`
+          {progress.daysLeft === null ? 'No deadline set.'
+            : progress.overdue ? `Deadline passed ${plural(Math.abs(progress.daysLeft), 'day')} ago.`
             : `${plural(progress.daysLeft, 'day')} left to hit the target.`}
         </p>
       </Card>
@@ -207,8 +205,7 @@ You set the target. We show the daily steps and which source brings users and mo
             ))}
           </ul>
           <p className="mt-2 text-xs text-mist-400">
-            Record a conversion on any lead (Leads board → open lead → Record user/company + value)
-            and it counts toward your target automatically.
+            Record a conversion on a lead and it counts here.
           </p>
         </Card>
         <Card>
@@ -225,7 +222,7 @@ You set the target. We show the daily steps and which source brings users and mo
               ))}
             </ul>
           )}
-          <p className="mt-2 text-xs text-mist-400">Revenue is only what you recorded on converted leads. Double down on sources with customers, drop sources with none.</p>
+          <p className="mt-2 text-xs text-mist-400">Only recorded revenue counts. Focus on sources with customers.</p>
         </Card>
       </div>
 
@@ -237,10 +234,9 @@ You set the target. We show the daily steps and which source brings users and mo
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Launch channels — where users already gather</h2>
+        <h2 className="font-semibold">Launch channels</h2>
         <p className="mt-1 text-xs text-mist-400">
-          DevHunt search is live in Searches (tick “DevHunt tools”). Launching itself is always
-          manual on the channel site — Lead Agent prepares the checklist and drafts, you post.
+          We prepare drafts and checklists. You post on the channel site.
         </p>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           {LAUNCH_CHANNELS.map((c) => (
@@ -298,7 +294,7 @@ You set the target. We show the daily steps and which source brings users and mo
         </Button>
 
         {draft.campaigns.length === 0 ? (
-          <p className="mt-4 text-sm text-mist-400">No campaigns yet. Start with one launch channel above.</p>
+          <p className="mt-4 text-sm text-mist-400">No campaigns yet.</p>
         ) : draft.campaigns.map((c) => {
           const items = launchChecklist(c.channel);
           const channel = LAUNCH_CHANNELS.find((x) => x.key === c.channel);
@@ -322,7 +318,7 @@ You set the target. We show the daily steps and which source brings users and mo
                 ))}
               </ul>
               <div className="mt-4 space-y-3">
-                <p className="text-sm font-semibold">Post drafts — approve, copy, post yourself (never auto-post)</p>
+                <p className="text-sm font-semibold">Post drafts — approve, then post yourself</p>
                 {drafts.map((d) => (
                   <div key={d.id} className="rounded-lg bg-navy-950/60 p-3 text-sm">
                     <p className="font-medium">{cleanInline(String(d.title ?? ''))} <span className="text-xs text-mist-400">· {d.channel}</span></p>
@@ -335,7 +331,7 @@ You set the target. We show the daily steps and which source brings users and mo
                         disabled={!c.approvedDrafts.includes(d.id)}
                         onClick={() => {
                           void navigator.clipboard.writeText(`${d.title}\n\n${d.body}`);
-                          setNotice('Draft copied. Post it yourself on the channel — Lead Agent never auto-posts.');
+                          setNotice('Draft copied. Post it yourself.');
                         }}>
                         Copy (after approval)
                       </Button>

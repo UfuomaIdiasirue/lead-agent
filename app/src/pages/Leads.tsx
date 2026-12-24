@@ -113,11 +113,11 @@ export default function LeadsPage() {
       .update({ metadata, stage: 'customer' }).eq('id', lead.id);
     if (upErr) { setError(upErr.message); return; }
     setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, metadata, stage: 'customer' } : l)));
-    setNotice(`Recorded ${cleanInline(lead.name)} as a ${c.type} worth ${metadata.conversion.value} ${metadata.conversion.currency}. It now counts toward your Growth target and source ROI.`);
+    setNotice(`Recorded ${cleanInline(lead.name)} as a ${c.type} worth ${metadata.conversion.value} ${metadata.conversion.currency}.`);
   }
 
   async function enrich(lead: Lead) {
-    if (!lead.website_url) { setNotice('No public page URL on this lead to enrich from.'); return; }
+    if (!lead.website_url) { setNotice('No public page listed for this lead.'); return; }
     setNotice(`Reading public page for ${cleanInline(lead.name)}…`);
     try {
       let text = '';
@@ -129,16 +129,16 @@ export default function LeadsPage() {
         const res = await fetch(`https://r.jina.ai/${lead.website_url}`, { cache: 'no-store' });
         if (res.ok) text = await res.text();
       }
-      if (!text) throw new Error('page could not be read from the browser');
+      if (!text) throw new Error('page could not be read');
       const found = enrichFromPage(text);
       const metadata = { ...(lead.metadata ?? {}), enrichment: { ...found, at: new Date().toISOString() } };
       const { error: upErr } = await requireSupabase().from('leads')
         .update({ metadata }).eq('id', lead.id);
       if (upErr) throw upErr;
       setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, metadata } : l)));
-      setNotice(`Enriched from its public page: ${found.description || found.title || 'no description stated'}${found.emails.length ? ` · public email(s): ${found.emails.join(', ')}` : ' · no public email stated (none guessed)'}.`);
+      setNotice(`From its public page: ${found.description || found.title || 'no description stated'}${found.emails.length ? ` · public email(s): ${found.emails.join(', ')}` : ' · no public email listed'}.`);
     } catch (e) {
-      setNotice(`Enrichment failed: ${e instanceof Error ? e.message : 'could not read page'}. Nothing was guessed or saved.`);
+      setNotice(`Could not read that page: ${e instanceof Error ? e.message : 'could not read page'}.`);
     }
   }
 
@@ -218,7 +218,7 @@ export default function LeadsPage() {
         JSON.stringify({ exported_at: new Date().toISOString(), workspace: current?.name, leads: rows }, null, 2),
         'application/json');
     }
-    setNotice(`Exported ${rows.length} leads as ${format.toUpperCase()} (includes evidence links and do-not-contact flag).`);
+    setNotice(`Exported ${rows.length} leads as ${format.toUpperCase()}.`);
   }
 
   const newestEvidence = (l: Lead) =>
@@ -248,7 +248,7 @@ export default function LeadsPage() {
       <header>
         <h1>Leads</h1>
         <p className="mt-1 text-sm text-mist-300">
-Each group has its own format. Sales leads show heat and money angle. Grants show eligible countries and people, amount, deadline, requirements, fit and the apply link. Investors show cheque size, stage, focus and geography. Jobs show pay, location and apply link. Tick any you do not want and delete them together. Nobody is contacted automatically.
+Each group is separate. Grants show Eligible countries, who can apply, amount, deadline and apply link. Nobody is contacted automatically.
         </p>
       </header>
       <ErrorNote message={error} />
@@ -318,7 +318,7 @@ Each group has its own format. Sales leads show heat and money angle. Grants sho
           </select>
         </label>
         <label className="text-sm">
-          Evidence date
+          Proof date
           <select value={dateFilter} onChange={(e) => setDateFilter(e.target.value as RecencyWindow)} className="block">
             {RECENCY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{cleanInline(String(o.label ?? ''))}</option>)}
           </select>
@@ -327,7 +327,7 @@ Each group has its own format. Sales leads show heat and money angle. Grants sho
           Sort
           <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'score' | 'newest')} className="block">
             <option value="score">Sales first (hot leads top)</option>
-            <option value="newest">Newest evidence first</option>
+            <option value="newest">Newest proof first</option>
           </select>
         </label>
         <p className="text-sm text-mist-400">{visibleSorted.length} of {leads.length} leads shown</p>
@@ -337,7 +337,7 @@ Each group has its own format. Sales leads show heat and money angle. Grants sho
           <Button variant="ghost" disabled={visibleSorted.length === 0} onClick={() => exportLeads('xls')}>Export Excel</Button>
         </div>
       </div>
-      <p className="pb-4 text-xs text-mist-400">Export stays on your device — nothing is sent anywhere.</p>
+      <p className="pb-4 text-xs text-mist-400">Export downloads to your device.</p>
       </details>
 
       {loading ? (
@@ -345,7 +345,7 @@ Each group has its own format. Sales leads show heat and money angle. Grants sho
       ) : leads.length === 0 ? (
         <EmptyState
           title="No leads yet"
-          body="Run a recommended search and real leads with proof will appear here."
+          body="Run a search to find leads with proof."
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -428,7 +428,7 @@ Each group has its own format. Sales leads show heat and money angle. Grants sho
                                       className="mt-2 inline-flex min-h-9 items-center rounded-lg bg-teal-800 px-3 py-1.5 font-semibold text-white hover:bg-teal-700">
                                       {actionLabel}
                                     </a>
-                                  ) : <p className="mt-2 text-amber-200">No official link saved yet — open Details for the proof link.</p>}
+                                  ) : <p className="mt-2 text-amber-200">No official link yet. See Details.</p>}
                                 </>
                               ) : (
                                 <>
@@ -487,9 +487,7 @@ Each group has its own format. Sales leads show heat and money angle. Grants sho
                                   senderName={user?.email?.split('@')[0]} />
                               ) : (
                                 <p className="rounded-lg bg-navy-950/60 p-2 text-mist-300">
-                                  This is not a sales lead, so there is no sales approach plan.
-                                  Use the apply or pitch link on the card, and move the stage
-                                  above as you go.
+                                  Use the apply or pitch link on the card.
                                 </p>
                               )}
                               {reasons.length ? (
@@ -521,8 +519,7 @@ Each group has its own format. Sales leads show heat and money angle. Grants sho
                                 </p>
                               ) : null}
                               <p className="text-mist-500">
-                                Links open in a new tab. If a source site (e.g. Hacker News)
-                                rate-limits you, wait a minute and reload that page.
+                                Links open in a new tab.
                               </p>
                               {!['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? (
                               <div className="rounded-lg border border-teal-900 p-2">

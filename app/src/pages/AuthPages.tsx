@@ -14,8 +14,7 @@ function AuthLayout({ title, children }: { title: string; children: React.ReactN
           {children}
         </Card>
         <p className="mt-4 text-center text-xs text-mist-400">
-          Lead Agent finds customers, grants and partners from public sources —
-          every result backed by proof you can check.
+          Find customers, grants and partners — with proof you can check.
         </p>
       </div>
     </div>
@@ -26,9 +25,9 @@ export function SetupNeededPage() {
   return (
     <AuthLayout title="Setup needed">
       <div className="space-y-3 text-sm text-mist-300">
-        <p>Lead Agent is not connected yet. Nothing is broken — it just needs its one-time setup.</p>
+        <p>Not connected yet. One-time setup is needed.</p>
         <details className="rounded-xl border border-navy-700 px-4 py-1">
-          <summary>Advanced setup steps</summary>
+          <summary>Setup steps</summary>
           <ol className="list-decimal space-y-2 pb-3 pl-5">
             <li>Create a free Supabase project (separate from BestieConnect).</li>
             <li>Run the setup file in its SQL editor (see SETUP.md).</li>
@@ -69,7 +68,7 @@ export function LoginPage() {
 
   async function magicLink() {
     if (!email.trim()) {
-      setError('Enter your email first, then tap the magic-link button.');
+      setError('Enter your email first.');
       return;
     }
     setBusy(true);
@@ -90,7 +89,7 @@ export function LoginPage() {
         <ErrorNote message={error} />
         {magicSent ? (
           <p className="rounded-lg border border-teal-900 bg-teal-950/50 px-3 py-2 text-sm text-teal-100">
-            Magic link sent — check your email and tap the link to log in.
+            Magic link sent. Check your email.
           </p>
         ) : null}
         <Field label="Email">
@@ -103,7 +102,7 @@ export function LoginPage() {
           {busy ? 'Logging in…' : 'Log in'}
         </Button>
         <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={magicLink}>
-          Email me a magic link instead
+          Email me a magic link
         </Button>
       </form>
       <p className="mt-4 text-center text-sm text-mist-300">
@@ -145,7 +144,7 @@ export function SignupPage() {
     <AuthLayout title="Create your account">
       {confirmSent ? (
         <p className="rounded-lg border border-teal-900 bg-teal-950/50 px-3 py-2 text-sm text-teal-100">
-          Almost there — we sent a confirmation link to {email}. Tap it, then log in.
+          Confirmation link sent to {email}. Tap it, then log in.
         </p>
       ) : (
         <form onSubmit={submit} className="space-y-4">

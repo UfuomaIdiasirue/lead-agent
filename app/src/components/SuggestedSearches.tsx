@@ -59,8 +59,7 @@ export default function SuggestedSearches({
     <section aria-label="Recommended searches">
       <h2 className="text-xl font-bold">Recommended for you</h2>
       <p className="mt-1 text-sm text-mist-300">
-        Made from your business profile. Tap <strong className="text-mist-100">Run this search</strong> — results
-        come with proof: what the person said, the link, and the date.
+        From your business profile. Results include proof, link and date.
       </p>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">{top.map(card)}</ul>
       {rest.length ? (

@@ -76,7 +76,7 @@ export default function ExtrasPage() {
       if (wp) lines.push(`WordPress.org — ${wp.name}: ${wp.ratingPct ?? 'unknown'}% rating from ${wp.numRatings} ratings, ${wp.activeInstalls?.toLocaleString() ?? 'unknown'} active installs. 1-star: ${wp.ratings['1'] ?? 0}, 2-star: ${wp.ratings['2'] ?? 0}.`);
       else lines.push('WordPress.org: no plugin with that exact slug (try the plugin slug, e.g. contact-form-7).');
     } catch { lines.push('WordPress.org feed did not answer. Try again later.'); }
-    lines.push('Product Hunt reviews need its own setup; unhappy-review search in Find people covers G2 and similar public pages.');
+    lines.push('For more reviews, use Find people.');
     setReviewOut(lines);
   }
 
@@ -104,14 +104,14 @@ export default function ExtrasPage() {
 
   async function checkSpeed() {
     if (!site.trim()) return;
-    setBusy(true); setSpeed('Checking with Google PageSpeed… this can take up to a minute.');
+    setBusy(true); setSpeed('Checking speed… up to a minute.');
     try {
       const r = await fetch(pageSpeedUrl(site.trim()));
       if (!r.ok) throw new Error(String(r.status));
       const s = parsePageSpeed(await r.json());
       setSpeed(`Mobile scores — Performance ${s.performance ?? 'unknown'}/100 · SEO ${s.seo ?? 'unknown'}/100 · Accessibility ${s.accessibility ?? 'unknown'}/100. Full detail in Website check.`);
     } catch {
-      setSpeed('PageSpeed did not answer (it limits free checks). Try again later, or use Website check.');
+      setSpeed('Speed check did not answer. Try again later.');
     }
     setBusy(false);
   }
@@ -120,11 +120,11 @@ export default function ExtrasPage() {
     <div className="space-y-6">
       <header>
         <h1>Setup and extras</h1>
-        <p className="mt-1 max-w-2xl text-sm text-mist-300">Everything else in one calm place: what works now, and the exact setup for the rest. Nothing here invents data.</p>
+        <p className="mt-1 max-w-2xl text-sm text-mist-300">Extra tools, plus setup for the rest.</p>
       </header>
 
       <Card>
-        <h2 className="font-semibold">Website speed check (PageSpeed)</h2>
+        <h2 className="font-semibold">Website speed check</h2>
         <div className="mt-3 flex flex-wrap gap-3">
           <div className="min-w-56 flex-1"><Field label="Website"><input value={site} onChange={(e) => setSite(e.target.value)} placeholder="staycai.lifestyle" /></Field></div>
           <div className="self-end"><Button onClick={checkSpeed} disabled={busy}>Check speed</Button></div>
@@ -133,7 +133,7 @@ export default function ExtrasPage() {
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Watchlist — keep an eye on competitors, topics, websites</h2>
+        <h2 className="font-semibold">Watchlist</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <Field label="Watch what?">
             <select value={kind} onChange={(e) => setKind(e.target.value as WatchItem['kind'])}>
@@ -159,13 +159,13 @@ export default function ExtrasPage() {
             </li>
           ))}
         </ul>
-        {watch.length === 0 ? <p className="mt-2 text-sm text-mist-400">Nothing watched yet. Add a competitor and check it in one tap whenever you like.</p> : null}
+        {watch.length === 0 ? <p className="mt-2 text-sm text-mist-400">Nothing watched yet.</p> : null}
       </Card>
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
-          <h2 className="font-semibold">Customer retention estimate</h2>
-          <p className="mt-1 text-sm text-mist-300">From numbers you recorded. Blank until you enter them.</p>
+          <h2 className="font-semibold">Customer retention</h2>
+          <p className="mt-1 text-sm text-mist-300">Uses numbers you enter.</p>
           <div className="mt-3 grid gap-3">
             <Field label="Customers at start"><input inputMode="numeric" value={ret.start} onChange={(e) => setRet({ ...ret, start: e.target.value })} /></Field>
             <Field label="Customers now"><input inputMode="numeric" value={ret.now} onChange={(e) => setRet({ ...ret, now: e.target.value })} /></Field>
@@ -178,8 +178,8 @@ export default function ExtrasPage() {
           ) : null}
         </Card>
         <Card>
-          <h2 className="font-semibold">Score learning from your feedback</h2>
-          <p className="mt-1 text-sm text-mist-300">Count your Relevant / Not relevant / Wrong audience marks on Leads.</p>
+          <h2 className="font-semibold">Score learning</h2>
+          <p className="mt-1 text-sm text-mist-300">Count your marks on Leads.</p>
           <div className="mt-3 grid gap-3">
             <Field label="Relevant"><input inputMode="numeric" value={fb.relevant} onChange={(e) => setFb({ ...fb, relevant: e.target.value })} /></Field>
             <Field label="Not relevant"><input inputMode="numeric" value={fb.notRelevant} onChange={(e) => setFb({ ...fb, notRelevant: e.target.value })} /></Field>
@@ -192,7 +192,7 @@ export default function ExtrasPage() {
 
       <Card>
         <h2 className="font-semibold">Deadline reminders</h2>
-        <p className="mt-1 text-sm text-mist-300">Choose when to be reminded before grant and opportunity deadlines. Reminders show here and on your dashboard alerts.</p>
+        <p className="mt-1 text-sm text-mist-300">Choose when to be reminded before deadlines.</p>
         <div className="mt-3 flex flex-wrap gap-4">
           {REMINDER_CHOICES.map((d) => (
             <label key={d} className="flex min-h-11 items-center gap-2 text-sm">
@@ -212,13 +212,13 @@ export default function ExtrasPage() {
               </li>
             ))}
           </ul>
-        ) : <p className="mt-2 text-sm text-mist-400">No deadlines inside your chosen reminder windows right now.</p>}
+        ) : <p className="mt-2 text-sm text-mist-400">No deadlines in your reminder window.</p>}
       </Card>
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
-          <h2 className="font-semibold">Competitor review feeds</h2>
-          <p className="mt-1 text-sm text-mist-300">Public App Store and WordPress.org reviews — unhappy users are potential switchers. Enter an app name or plugin slug.</p>
+          <h2 className="font-semibold">Competitor reviews</h2>
+          <p className="mt-1 text-sm text-mist-300">Public reviews. Unhappy users may switch to you.</p>
           <div className="mt-3 flex flex-wrap gap-3">
             <div className="min-w-48 flex-1"><Field label="App name or plugin slug"><input value={reviewTerm} onChange={(e) => setReviewTerm(e.target.value)} placeholder="e.g. contact-form-7" /></Field></div>
             <div className="self-end"><Button onClick={checkReviews}>Check reviews</Button></div>
@@ -226,8 +226,8 @@ export default function ExtrasPage() {
           {reviewOut.length ? <ul className="mt-3 space-y-1 text-sm text-mist-300">{reviewOut.map((l, i) => <li key={i}>{cleanInline(l)}</li>)}</ul> : null}
         </Card>
         <Card>
-          <h2 className="font-semibold">Competitor interest over time</h2>
-          <p className="mt-1 text-sm text-mist-300">Wikipedia page views (last 30 days), plus GitHub stars if you enter owner/repo. A trend indicator, not exact search volume.</p>
+          <h2 className="font-semibold">Competitor interest</h2>
+          <p className="mt-1 text-sm text-mist-300">Wikipedia views (30 days), plus GitHub stars for owner/repo. A trend guide only.</p>
           <div className="mt-3 flex flex-wrap gap-3">
             <div className="min-w-48 flex-1"><Field label="Competitor name or owner/repo"><input value={interestTerm} onChange={(e) => setInterestTerm(e.target.value)} placeholder="e.g. Notion" /></Field></div>
             <div className="self-end"><Button onClick={checkInterest}>Check interest</Button></div>
@@ -236,7 +236,7 @@ export default function ExtrasPage() {
           <label className="mt-4 flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" className="h-5 w-5" checked={learnCtl.anonymisedLearning}
               onChange={(e) => { const next = { anonymisedLearning: e.target.checked }; setLearnCtl(next); localStorage.setItem('lead-agent:learning-control', JSON.stringify(next)); }} />
-            Allow anonymised learning across workspaces (off by default; your feedback otherwise stays in its own workspace)
+            Allow anonymised learning across workspaces (off by default)
           </label>
         </Card>
       </div>
@@ -244,15 +244,12 @@ export default function ExtrasPage() {
       <Card>
         <h2 className="font-semibold">Staying up to date</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Daily auto-run is live: saved searches set to Daily run by themselves every
-          morning at 7am Lagos time, even while you sleep, and only new leads are added.
-          Lead Agent also refreshes when you open it and whenever you press Run latest.
-          Newest results come first and duplicates are merged.
+          Daily searches run at 7am Lagos time. Only new leads are added, newest first.
         </p>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-mist-300">
           {dailyDigest({ newLeads: 0, dueSearches: 0, closingSoon: 0, savedNews: 0, watchlist: watch.length }).map((l) => <li key={l}>{cleanInline(l)}</li>)}
         </ul>
-        <p className="mt-2 text-sm text-mist-400">{cleanInline(staleWarning('2026-12-22', new Date().toISOString().slice(0, 10)) ?? 'Grant and investor lists were checked recently — still confirm on the official page.')}</p>
+        <p className="mt-2 text-sm text-mist-400">{cleanInline(staleWarning('2026-12-22', new Date().toISOString().slice(0, 10)) ?? 'Confirm details on the official page.')}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link className="inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-5 py-2.5 text-sm font-semibold text-navy-950" to="/searches">Run latest search</Link>
           <Link className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-5 py-2.5 text-sm" to="/news">Check latest news</Link>
@@ -263,7 +260,7 @@ export default function ExtrasPage() {
       <SalesBoostPanel />
 
       <details className="rounded-2xl border border-navy-700 p-4">
-        <summary className="min-h-11 cursor-pointer font-semibold">More deep tools (open when you need them)</summary>
+        <summary className="min-h-11 cursor-pointer font-semibold">More tools</summary>
         <div className="mt-4 space-y-6">
           <PartialsPanel />
           <DeepenPanel />
@@ -272,7 +269,7 @@ export default function ExtrasPage() {
       </details>
 
       <details className="rounded-2xl border border-navy-700 p-4">
-        <summary className="min-h-11 cursor-pointer font-semibold">What needs setup — exact steps (parked until you resume setup)</summary>
+        <summary className="min-h-11 cursor-pointer font-semibold">What needs setup</summary>
         <div className="mt-4">
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {READINESS.map((r) => (

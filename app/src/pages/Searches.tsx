@@ -53,7 +53,7 @@ export default function SearchesPage() {
     setEditingId(null); setGoal(goalText); setMode(angleMode);
     setEditedQueries(queries.join('\n')); setEngine('server');
     setServerSources(['exa-mcp', 'exa']);
-    setNotice('Ready below. Press Run — results link back to the public page, with proof and date when available.');
+    setNotice('Ready below. Press Run search.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -115,7 +115,7 @@ export default function SearchesPage() {
           return;
         } catch (e) {
           if (!(e instanceof ServerUnavailableError)) throw e;
-          setNotice('Wider web search was not ready, so this run used the free sources.');
+          setNotice('Used free sources for this run.');
           setProgress((prev) => [...prev, e.message]);
         }
       }
@@ -139,12 +139,12 @@ export default function SearchesPage() {
   async function persist(run: boolean) {
     if (!current) { setError('No workspace selected yet — pick a workspace, then run again.'); return; }
     if (!plan || plan.queries.length === 0) {
-      setError('Nothing to search yet: add a topic word (what the grant/project is about), then press Run search again.');
+      setError('Add a topic word, then run again.');
       setProgress([]);
       return;
     }
     if (selectedSources.length === 0 && engine !== 'server') {
-      setError('No sources are ticked. Tick at least one free source under Advanced options, then run again.');
+      setError('Tick at least one source in Advanced options.');
       return;
     }
     setError(null);
@@ -309,7 +309,7 @@ export default function SearchesPage() {
     setEditingId(null); setGoal(s.goal); setMode(s.mode); setGeography(s.geography);
     if (s.sources.length) setSelectedSources(s.sources);
     setEditedQueries(null); setName('');
-    setNotice('Filled in below — change anything, then press Run.');
+    setNotice('Filled in below. Press Run.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -336,8 +336,7 @@ export default function SearchesPage() {
       <header>
         <h1>Find people</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Pick a recommended search, or say who you want in plain words.
-          Every result shows proof. Nothing is sent to anyone.
+          Pick a search, or describe who you want. Results show proof; nothing is sent.
         </p>
       </header>
 
@@ -364,16 +363,16 @@ export default function SearchesPage() {
             <p className="mt-1 text-sm text-mist-300">
               {summary.kept === 0
                 ? emptyRunMessage(searchGroup, summary.found)
-                : `Checked ${summary.found} public pages, kept ${summary.kept}. See them under Leads → ${searchGroup}, best first.`}
+                : `Checked ${summary.found} pages, kept ${summary.kept}. See Leads → ${searchGroup}.`}
               {summary.saveErrors > 0 ? ` ${summary.saveErrors} save error(s) — first: ${summary.firstSaveError}` : ''}
-              {summary.droppedOld > 0 ? ` ${summary.droppedOld} older posts were hidden by your date choice.` : ''}
-              {summary.oldKept > 0 ? ` ${summary.oldKept} kept results are old (labelled with year, shown lower).` : ''}
-              {summary.weakLeads > 0 ? ` ${summary.weakLeads} are weak matches — strong matches were scarce.` : ''}
+              {summary.droppedOld > 0 ? ` ${summary.droppedOld} older posts hidden.` : ''}
+              {summary.oldKept > 0 ? ` ${summary.oldKept} old results shown lower.` : ''}
+              {summary.weakLeads > 0 ? ` ${summary.weakLeads} weak matches.` : ''}
             </p>
             <ul className="mt-2 space-y-1 text-xs text-mist-400">
               {Object.entries(summary.perSource).map(([key, src]) => (
                 <li key={key}>
-                  {SOURCES.find((x) => x.key === key)?.label ?? ({ brave: 'Brave Search', exa: 'Exa API', 'exa-mcp': 'Exa MCP', reddit: 'Reddit' } as Record<string, string>)[key] ?? key}: {src.found} found
+                  {SOURCES.find((x) => x.key === key)?.label ?? ({ brave: 'Brave Search', exa: 'Exa', 'exa-mcp': 'Exa', reddit: 'Reddit' } as Record<string, string>)[key] ?? key}: {src.found} found
                   {src.error ? ` — failed (${src.error}); other sources still ran` : ''}
                 </li>
               ))}
@@ -388,7 +387,7 @@ export default function SearchesPage() {
 
       <section aria-label="Search groups" className="rounded-2xl border border-navy-700 bg-navy-900/60 p-4">
         <h2 className="font-semibold">What are you looking for today?</h2>
-        <p className="mt-1 text-sm text-mist-300">Pick a group. Sales is first — people ready to buy. Results land on Leads in the same group — grants, investors and jobs never mix into Sales.</p>
+        <p className="mt-1 text-sm text-mist-300">Pick a group. Results appear under the same group on Leads.</p>
         <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Search category">
           {([
             ['sales', 'Sales', 'customers', 'companies and people looking to buy'],
@@ -407,12 +406,12 @@ export default function SearchesPage() {
             </button>
           ))}
         </div>
-        <p className="mt-2 text-xs text-mist-400">The search box below is filled for this group — change the words if you like, then press Run search.</p>
+        <p className="mt-2 text-xs text-mist-400">Edit the words below if needed, then run.</p>
       </section>
 
       <Card className="border-teal-900">
         <h2 className="font-semibold text-teal-glow">NGOs and charities</h2>
-        <p className="mt-1 text-sm text-mist-300">Find NGOs, open grant calls, donors and funders, volunteers, and partnership chances. Grant results land under Grants on Leads — never mixed into Sales. You approve any message before sending.</p>
+        <p className="mt-1 text-sm text-mist-300">NGOs, grant calls, donors, volunteers and partnerships. You approve messages before sending.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {([
             ['ngos', 'Find NGOs', 'NGOs charities foundations looking for partners and support'],
@@ -445,7 +444,7 @@ export default function SearchesPage() {
       {!business?.keywords?.length ? (
         <section aria-label="Starter searches">
           <h2 className="text-xl font-bold">Recommended for you</h2>
-          <p className="mt-1 text-sm text-mist-300">Tap one to run it now. Add your business in Settings and these become personal.</p>
+          <p className="mt-1 text-sm text-mist-300">Tap to run. Add your business for personal suggestions.</p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {([
               ['Founders looking for lead generation tools', 'customers'],
@@ -468,12 +467,12 @@ export default function SearchesPage() {
       ) : null}
 
       <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-4 py-2">
-        <summary>More ways to search — competitor reviews, ads, scholarships, partners and more</summary>
+        <summary>More ways to search</summary>
         <div className="space-y-4 pb-4">
       <Card className="border-teal-900">
         <h2 className="font-semibold text-teal-glow">Competitor reviews — find unhappy users</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Find people publicly unhappy with a competitor, switching away, or asking for alternatives. You approve any message before sending.
+          People unhappy with a competitor or looking to switch. You approve messages before sending.
         </p>
         <fieldset className="mt-3">
           <legend className="text-sm font-medium">Review platforms to search</legend>
@@ -518,14 +517,14 @@ export default function SearchesPage() {
         ) : (
           <p className="mt-2 text-sm text-amber-200">
             Add competitors first: <Link to="/settings" className="font-semibold underline">Settings → Add business → Competitors</Link>{' '}
-            (comma separated), then come back here.
+            (comma separated).
           </p>
         )}
       </Card>
       <Card className="border-teal-900">
         <h2 className="font-semibold text-teal-glow">Ads, newspapers and campus media</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Find who is already advertising or being covered in news and campus media.
+          Who is advertising or in the news.
         </p>
         <fieldset className="mt-3">
           <legend className="text-sm font-medium">Ad and news sources</legend>
@@ -557,14 +556,11 @@ export default function SearchesPage() {
             Search colleges and campus media
           </Button>
         </div>
-        <p className="mt-2 text-xs text-mist-400">
-          You can also pick these under Advanced options below.
-        </p>
       </Card>
       <Card className="border-teal-900">
-        <h2 className="font-semibold text-teal-glow">Scholarships, partnerships, data, students, boards and embassies</h2>
+        <h2 className="font-semibold text-teal-glow">Scholarships, partnerships and embassies</h2>
         <p className="mt-1 text-sm text-mist-300">
-          More ways to find people and money. Checked scholarships and embassy entries are also under Investors and more.
+          More ways to find people and funding.
         </p>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-mist-400">
           <li>{ANGLE_GUARDRAILS.scholarships}</li>
@@ -595,7 +591,7 @@ export default function SearchesPage() {
       </details>
       <Card>
         <h2 className="mb-1 text-lg font-bold">{editingId ? 'Edit search' : 'Or describe who you want'}</h2>
-        <p className="mb-4 text-sm text-mist-300">Plain words work best: who + what problem + place.</p>
+        <p className="mb-4 text-sm text-mist-300">Who + problem + place works best.</p>
         <form onSubmit={saveAndRun} className="space-y-4">
           <ErrorNote message={error} />
           <Field
@@ -616,7 +612,7 @@ export default function SearchesPage() {
               <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. MCP security watch" />
             </Field>
-            <Field label="Schedule" hint="We remind you here when it is due.">
+            <Field label="Schedule" hint="We remind you when due.">
               <select value={schedule} onChange={(e) => setSchedule(e.target.value as Schedule)}>
                 <option value="off">Only when I press Run</option>
                 <option value="daily">Daily</option>
@@ -625,7 +621,7 @@ export default function SearchesPage() {
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="How new?" hint="Newer results always come first. Old ones stay, labelled with their year.">
+            <Field label="How new?" hint="Newest first. Old results are labelled.">
               <select value={recency} onChange={(e) => setRecency(e.target.value as RecencyWindow)}>
                 {RECENCY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{cleanInline(String(o.label ?? ''))}</option>)}
               </select>
@@ -677,7 +673,7 @@ export default function SearchesPage() {
                   <li key={s.label}><strong>{cleanInline(String(s.label ?? ''))}</strong> [{s.status === 'key-needed' ? 'setup needed' : s.status}] — {cleanInline(String(s.note ?? ''))}</li>
                 ))}
               </ul>
-              <p className="mt-2 text-xs text-mist-400">These need a one-time setup in Settings, Advanced setup.</p>
+              <p className="mt-2 text-xs text-mist-400">Setup: Settings → Advanced setup.</p>
             </details>
           </fieldset>
 
@@ -688,14 +684,14 @@ export default function SearchesPage() {
                 <p className="mt-1">
                   Tip: add your business in{' '}
                   <Link to="/settings" className="font-semibold underline">Settings</Link>{' '}
-                  then run again — we will use your business words.
+                  then run again.
                 </p>
               ) : null}
             </div>
           ) : null}
           {plan && !plan.tooVague ? (
             <Field
-              label="Exact words we will search (you can edit)"
+              label="Search words (editable)"
               hint={`Key words: ${plan.keywords.join(', ') || 'none yet'}. One line each.`}
             >
               <textarea
@@ -710,7 +706,7 @@ export default function SearchesPage() {
           </details>
           {plan?.tooVague ? (
             <p className="rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200" role="alert">
-              Add a topic word first (what it is about) — then Run search will work.
+              Add a topic word first, then run.
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
@@ -744,7 +740,7 @@ export default function SearchesPage() {
       ) : searches.length === 0 ? (
         <EmptyState
           title="No saved searches yet"
-          body="Run a recommended search above — it saves here automatically."
+          body="Run a search above. It saves here."
         />
       ) : (
         <div className="space-y-3">

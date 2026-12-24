@@ -14,7 +14,7 @@ export function DirectoriesPanel() {
   return (
     <Card>
       <h2 className="font-semibold">Search company directories</h2>
-      <p className="mt-1 text-sm text-mist-300">YC companies, Wellfound, Fortune 500 and other public directories. Type what you sell or who you want, pick a directory, run the search. Public pages only — nothing logged-in is scraped.</p>
+      <p className="mt-1 text-sm text-mist-300">Pick a public directory and search it.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Who or what are you looking for?"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. HR software companies Nigeria" /></Field>
         <Field label="Directory type">
@@ -53,7 +53,7 @@ export function DeepGrantsPanel() {
   return (
     <Card>
       <h2 className="font-semibold">Deep grant and investor search</h2>
-      <p className="mt-1 text-sm text-mist-300">Embassies for all countries, UN agencies, private individuals and family foundations, hidden rolling grants, silent and small investors, OpenVC and big investors. Daily updating: save any search as Daily in Find customers and fresh results arrive each morning.</p>
+      <p className="mt-1 text-sm text-mist-300">Embassies, foundations, hidden grants and quiet investors. Save as Daily for fresh results each morning.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Your project / topic"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. AI safety tool for agent builders" /></Field>
         <Field label="Country (blank = all countries)"><input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="All countries" /></Field>
@@ -68,15 +68,15 @@ export function DeepGrantsPanel() {
                   <p className="font-semibold">{q.label}</p>
                   <p className="mt-1 break-words text-sm text-mist-300">{q.query}</p>
                   <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={runSearchHref(q.query, /investor|accelerator/i.test(g) ? 'investors' : 'grants')}>Run search now →</Link>
-                  <p className="mt-1 text-xs text-mist-400">Runs straight away. Results land under {/investor|accelerator/i.test(g) ? 'Investors' : 'Grants'} on Leads.</p>
+                  <p className="mt-1 text-xs text-mist-400">Results land under {/investor|accelerator/i.test(g) ? 'Investors' : 'Grants'} on Leads.</p>
                 </div>
               ))}
             </div>
           </div>
         ))}
       </div>
-      <h3 className="mt-6 font-semibold">Help me answer a grant question — truthfully</h3>
-      <p className="mt-1 text-sm text-mist-300">Paste the question and your true facts. Gaps stay visible; nothing is invented. You approve, then paste into the official form yourself.</p>
+      <h3 className="mt-6 font-semibold">Help answer a grant question</h3>
+      <p className="mt-1 text-sm text-mist-300">Paste the question and your true facts. Nothing is invented.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Grant question"><input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Describe your project and its impact" /></Field>
         <Field label="What your project does"><input value={facts.project} onChange={(e) => setFacts({ ...facts, project: e.target.value })} /></Field>
@@ -104,8 +104,8 @@ export function EvolvePanel({ input }: { input: EvolveInput }) {
     set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   return (
     <Card>
-      <h2 className="font-semibold">Lead Agent is learning and growing with you</h2>
-      <p className="mt-1 text-sm text-mist-300">Growth score {score.score}/100 — {score.label}. Suggestions come from your real leads, feedback and signals. Nothing changes until you approve it. {status}.</p>
+      <h2 className="font-semibold">Learning from your results</h2>
+      <p className="mt-1 text-sm text-mist-300">Growth score {score.score}/100 — {score.label}. Nothing changes until you approve it. {status}.</p>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         {suggestions.map((s) => (
           <div key={s.id} className="rounded-xl border border-navy-700 p-4">
@@ -145,8 +145,8 @@ export function IndustryPacksPanel() {
   );
   return (
     <Card>
-      <h2 className="font-semibold">Industry packs — sales, predictions, grants and jobs</h2>
-      <p className="mt-1 text-sm text-mist-300">Pick your industry. Get ready searches, prediction signals, grant sources (including Web3 grants), job boards, directories and pitch angles for that industry.</p>
+      <h2 className="font-semibold">Industry packs</h2>
+      <p className="mt-1 text-sm text-mist-300">Ready searches, grants, jobs and pitch angles for your industry.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Industry">
           <select value={name} onChange={(e) => setName(e.target.value)}>
@@ -193,8 +193,8 @@ export function WorldPacksPanel() {
   const groups = [...new Set(rows.map((r) => r.group))];
   return (
     <Card>
-      <h2 className="font-semibold">Scholarships, embassy grants, news and country rankings — all countries</h2>
-      <p className="mt-1 text-sm text-mist-300">Free scholarship finders, embassy grants in every region, news directories and country rankings. Official pages only; never pay an agent promising a guaranteed scholarship or grant.</p>
+      <h2 className="font-semibold">Scholarships and embassy grants</h2>
+      <p className="mt-1 text-sm text-mist-300">Official pages only. Never pay for a guaranteed grant.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Topic / course / project"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. masters public health" /></Field>
         <Field label="Your country (blank = all countries)"><input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="All countries" /></Field>

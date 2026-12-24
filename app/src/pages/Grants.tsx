@@ -141,7 +141,7 @@ export default function GrantsPage() {
       <header>
         <h1>Grants</h1>
         <p className="mt-1 text-sm text-mist-300">
-{GRANTS.length} grants for every country, checked {GRANTS_CHECKED}. Always confirm on the official page before applying. We never apply for you.
+{GRANTS.length} grants, all countries, checked {GRANTS_CHECKED}. Confirm details on the official page before applying.
         </p>
       </header>
 
@@ -181,7 +181,7 @@ export default function GrantsPage() {
               <option value="unknown">Unknown — verify ({GRANTS.filter(countryUnknown).length})</option>
             </select>
           </Field>
-          <Field label="Minimum amount (USD, where stated)">
+          <Field label="Minimum amount (USD)">
             <select value={minAmount} onChange={(e) => setMinAmount(Number(e.target.value))}>
               <option value={0}>Any / unstated</option>
               <option value={1000}>$1,000+</option>
@@ -218,7 +218,7 @@ export default function GrantsPage() {
 
       {visible.length === 0 ? (
         <EmptyState title="No grants match those filters"
-          body="Try All countries or turning off a filter — many programmes don't state an amount or country eligibility clearly." />
+          body="Try All countries or clear a filter." />
       ) : (
         <ul className="space-y-3">
           {visible.map((g) => {
@@ -253,7 +253,7 @@ export default function GrantsPage() {
                     <div><dt className="font-semibold text-mist-400">Who can apply</dt>
                       <dd className="text-mist-100">{cleanInline(g.eligibility)} · Individuals: {g.individual_eligible}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Applicant type</dt>
-                      <dd className="text-mist-100">{applicantTypes(`${g.eligibility} ${g.individual_eligible === 'yes' ? 'individuals' : ''} ${g.focus}`).join(' · ') || 'Not stated (person / company / NGO unclear) — check the official page'}</dd></div>
+                      <dd className="text-mist-100">{applicantTypes(`${g.eligibility} ${g.individual_eligible === 'yes' ? 'individuals' : ''} ${g.focus}`).join(' · ') || 'Not stated — check the official page'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Requirements / focus</dt>
                       <dd className="text-mist-100">{cleanInline(g.focus)} · Effort: {g.application_effort}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Fit for you</dt>
@@ -261,7 +261,7 @@ export default function GrantsPage() {
                   </dl>
                   {(() => { const ex = grantExplainer(g); return (
                     <div className="mt-3 rounded-xl bg-navy-800 p-4 text-sm text-mist-200">
-                      <p className="font-semibold">Before you click — plain explainer</p>
+                      <p className="font-semibold">Summary</p>
                       <p className="mt-2"><strong>What:</strong> {ex.what}</p>
                       <p><strong>Who can apply:</strong> {ex.who}</p>
                       <p><strong>Amount:</strong> {ex.amount} · <strong>Deadline:</strong> {ex.deadline}</p>
@@ -276,17 +276,14 @@ export default function GrantsPage() {
                     <a className="inline-flex items-center rounded-lg border border-navy-600 px-3 py-1.5 text-sm hover:bg-navy-700"
                       href={g.url} target="_blank" rel="noreferrer">Apply on official page ↗</a>
                     <Button disabled={isTracked || busyKey === key} onClick={() => void track(g)}>
-                      {isTracked ? 'On leads board' : busyKey === key ? 'Tracking…' : 'Track in this workspace'}
+                      {isTracked ? 'On leads board' : busyKey === key ? 'Tracking…' : 'Track'}
                     </Button>
                   </div>
                   {expanded === key ? (
                     <div className="mt-4 space-y-2 text-sm text-mist-200">
-                      <p><strong>Focus:</strong> {cleanInline(String(g.focus ?? ''))}</p>
-                      <p><strong>Eligibility:</strong> {cleanInline(g.eligibility)} · Individuals: {g.individual_eligible}</p>
-                      <p><strong>Fit notes:</strong> {cleanInline(g.fit_notes)}</p>
                       <p><strong>Effort:</strong> {g.application_effort} · <strong>Checked:</strong> {g.date_checked}</p>
                       <p className="text-teal-glow"><strong>Next action:</strong> {nextAction(g)}</p>
-                      {nigeriaOk(g) ? null : <p className="text-amber-300">Nigeria eligibility is not confirmed “yes” in the data — verify first.</p>}
+                      {nigeriaOk(g) ? null : <p className="text-amber-300">Nigeria eligibility not confirmed — verify first.</p>}
                     </div>
                   ) : null}
                 </Card>

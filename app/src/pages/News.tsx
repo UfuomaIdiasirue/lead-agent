@@ -62,7 +62,7 @@ export default function NewsPage() {
     }
     setItems(dedupeSortNews(results).slice(0, 60));
     setBusy(false);
-    setNote(errors.length ? `Some sources did not answer (${[...new Set(errors)].join(', ')}). Showing what we found.` : 'Fresh from public sources. For wider web news, run a server search in Find people.');
+    setNote(errors.length ? `Some sources did not answer (${[...new Set(errors)].join(', ')}).` : 'Fresh from public sources.');
   }
 
   const shown = items.filter((i) => filter === 'all' || i.kind === filter);
@@ -75,7 +75,7 @@ export default function NewsPage() {
         <p className="mt-1 max-w-2xl text-sm text-mist-300">
           News about your topics{keywords.length ? <> (<strong>{keywords.slice(0, 4).join(', ')}</strong>)</> : null}
           {competitors.length ? <> and competitors (<strong>{competitors.slice(0, 4).join(', ')}</strong>)</> : null} —
-          funding, new features, partnerships. Every item links to its source with its date.
+          funding, features and partnerships, with source and date.
         </p>
       </header>
 
@@ -88,12 +88,12 @@ export default function NewsPage() {
           </select>
           <Link className="text-sm font-semibold text-teal-glow hover:underline" to="/searches">Wider web search</Link>
         </div>
-        {!biz ? <p className="mt-2 text-sm text-mist-400">Add your business, keywords and competitors in Settings so news matches your market.</p> : null}
+        {!biz ? <p className="mt-2 text-sm text-mist-400">Add your business and competitors in Settings for matching news.</p> : null}
         {note ? <p className="mt-2 text-sm text-mist-300" role="status">{cleanInline(note)}</p> : null}
       </Card>
 
       {items.length === 0 ? (
-        <EmptyState title="No news loaded yet" body="Press Check latest news. We look at public sources for your topics and competitors, newest first." />
+        <EmptyState title="No news loaded yet" body="Press Check latest news." />
       ) : (
         <Card>
           <h2 className="font-semibold">Latest ({shown.length})</h2>
@@ -104,7 +104,7 @@ export default function NewsPage() {
                   <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">{KIND_LABEL[i.kind]}</span>{' '}
                   <a className="font-medium hover:underline" href={i.url} target="_blank" rel="noreferrer">{cleanInline(i.title)}</a>
                 </p>
-                <p className="mt-1 text-xs text-mist-400">{i.source}{i.date ? ` · ${i.date}` : ' · date not shown by source'}</p>
+                <p className="mt-1 text-xs text-mist-400">{i.source}{i.date ? ` · ${i.date}` : ' · no date shown'}</p>
                 {i.snippet ? <p className="mt-1 text-sm text-mist-300">{cleanInline(i.snippet)}</p> : null}
                 <Button variant="ghost" className="mt-2"
                   onClick={() => setSaved(isSaved(i.id) ? saved.filter((s) => s.id !== i.id) : [i, ...saved])}>
@@ -137,7 +137,7 @@ export default function NewsPage() {
           {partnershipIdeas(keywords, competitors).map((idea) => <li key={idea}>{cleanInline(idea)}</li>)}
         </ul>
         <p className="mt-3 text-sm text-mist-400">
-          Found a company to partner with? <Link className="font-semibold text-teal-glow hover:underline" to="/searches">Search partnerships in Find people</Link> and use the approach plan on the lead.
+          Found a partner? <Link className="font-semibold text-teal-glow hover:underline" to="/searches">Search partnerships in Find people</Link>.
         </p>
       </Card>
     </div>

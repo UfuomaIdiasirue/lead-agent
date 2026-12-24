@@ -50,17 +50,17 @@ export default function SprintPage() {
         <h1 className="text-2xl font-bold">7-Day Customer Sprint</h1>
         <p className="mt-1 text-sm text-mist-300">
           One clear job per day for {cleanInline(business?.name ?? current?.name ?? 'your business')}.
-          This is a work plan, not a sales guarantee. You approve and send everything yourself.
+          A work plan, not a sales guarantee.
           Progress: {doneCount}/{taskCount} tasks done.
         </p>
       </header>
 
       <Card>
-        <h2 className="font-semibold">Daily top 10 hot leads</h2>
-        <p className="mt-1 text-sm text-mist-300">Work these first today — interested, replied, fresh and strong-fit leads rank highest.</p>
+        <h2 className="font-semibold">Today's top 10 leads</h2>
+        <p className="mt-1 text-sm text-mist-300">Work these first.</p>
         {top10.length === 0 ? (
           <p className="mt-3 text-sm text-mist-400">
-            No leads yet. <Link className="font-semibold text-teal-glow hover:underline" to="/searches">Run a search</Link> and your top 10 will appear here.
+            No leads yet. <Link className="font-semibold text-teal-glow hover:underline" to="/searches">Run a search</Link> to fill your top 10.
           </p>
         ) : (
           <ol className="mt-3 space-y-2">
@@ -111,10 +111,9 @@ export default function SprintPage() {
       </div>
 
       <Card>
-        <h2 className="font-semibold">Freelance platforms — fresh public listings</h2>
+        <h2 className="font-semibold">Freelance platforms</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Upwork, Fiverr, Contra, Toptal and Freelancer, searched through public indexed pages only.
-          No logged-in scraping. Apply on the company career page when the same job is there.
+          Fresh public listings. Apply on the company page when available.
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {FREELANCE_PLATFORMS.map((p) => (
@@ -135,7 +134,7 @@ export default function SprintPage() {
 
       <Card>
         <h2 className="font-semibold">Buying signals</h2>
-        <p className="mt-1 text-sm text-mist-300">Companies hiring, just funded, launching a new website, or collecting bad reviews need help now.</p>
+        <p className="mt-1 text-sm text-mist-300">Hiring, funded or struggling companies may need help now.</p>
         <ul className="mt-3 space-y-1 text-sm text-mist-300">
           {signalQueries(keyword).map((q) => <li key={q.signal}><strong>{q.signal}:</strong> {cleanInline(q.query)}</li>)}
         </ul>
@@ -146,7 +145,7 @@ export default function SprintPage() {
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Follow-up reminders and reply tracker</h2>
+        <h2 className="font-semibold">Follow-ups and replies</h2>
         <p className="mt-1 text-sm text-mist-300">
           Contacted {rate.contacted} · Replied {rate.replied} · Reply rate {rate.pct}%.
           One gentle follow-up, then stop if they say no.
@@ -183,10 +182,9 @@ export default function SprintPage() {
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Proof, testimonials and case studies</h2>
+        <h2 className="font-semibold">Proof and testimonials</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Collect real proof only. {publishable.length} item(s) have permission to publish.
-          Never invent a quote or a number.
+          Real proof only. {publishable.length} item(s) can be published.
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Customer name"><input value={pr.name} onChange={(e) => setPr({ ...pr, name: e.target.value })} /></Field>

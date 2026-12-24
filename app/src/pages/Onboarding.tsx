@@ -39,7 +39,7 @@ export function OnboardingWorkspacePage() {
     return (
       <Layout
         title="Your workspaces"
-        intro="We could not load your previous workspaces. Nothing was created — try again so you do not end up with duplicates."
+        intro="Could not load your workspaces. Nothing was created. Try again."
       >
         <div className="space-y-4">
           <ErrorNote message={error} />
@@ -54,7 +54,7 @@ export function OnboardingWorkspacePage() {
     return (
       <Layout
         title="Your workspaces"
-        intro="Welcome back. Continue with a previous workspace, or create a new one only if this is a different business or project."
+        intro="Continue a workspace, or create one for a different business."
       >
         <ul className="space-y-3">
           {ordered.map((w) => (
@@ -99,7 +99,7 @@ export function OnboardingWorkspacePage() {
   return (
     <Layout
       title={workspaces.length > 0 ? 'Create a new workspace' : 'Create your first workspace'}
-      intro="A workspace is one business or project. You can add more later — for example one for BestieConnect and one for Staycai. Each workspace's leads and searches stay separate."
+      intro="One workspace per business or project. Leads stay separate."
     >
       <CreateWorkspaceForm
         existingWorkspaces={workspaces}
@@ -147,7 +147,7 @@ export function OnboardingBusinessPage() {
   return (
     <Layout
       title={`Add a business to ${current.name}`}
-      intro="Tell Lead Agent what you offer and who it is for. Discovery and scoring use this profile — you can edit it any time in Settings."
+      intro="What you offer, and who it is for. Edit any time in Settings."
     >
       <CreateBusinessForm
         workspaceId={current.id}

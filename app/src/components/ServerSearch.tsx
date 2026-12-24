@@ -55,13 +55,12 @@ export function ServerSearchPanel(props: {
           {status.deployed
             ? ready.length
               ? `Wider web search is on. Ready: ${ready.join(', ')}.`
-              : 'Wider web search needs a one-time setup — see Settings, Advanced setup. Free sources keep working.'
+              : 'Wider search needs setup (Settings). Free sources keep working.'
             : 'Wider web search is not set up yet. Free sources keep working.'}
         </p>
       ) : (
         <p className="mt-2 text-xs text-mist-400">
-          Wider web search looks across more of the internet.
-          If it is not ready, Lead Agent uses the free sources automatically.
+          Wider search covers more of the internet. Free sources are the fallback.
         </p>
       )}
 
@@ -89,7 +88,7 @@ export function ServerSetupChecklist() {
   return (
     <details className="mt-3">
       <summary className="cursor-pointer text-sm font-medium text-mist-300">
-        Advanced setup (one-time technical steps — never paste keys in chat)
+        Advanced setup — never paste keys in chat
       </summary>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-mist-300">
         <li>Supabase dashboard → your <strong>lead-agent</strong> project → <strong>Edge Functions</strong> → Deploy a new function named exactly <strong>discover</strong>, using the code in the repo folder <strong>supabase/functions/discover</strong> (index.ts + lib.ts). Or with the Supabase CLI: <strong>supabase functions deploy discover</strong>.</li>

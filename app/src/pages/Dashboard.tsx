@@ -139,11 +139,11 @@ export default function DashboardPage() {
         <p className="mt-1 text-sm text-mist-300">What would you like to do today?</p>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            ['/searches','Find customers','Search sales, companies, people, competitors and news'],
-            ['/leads','Work your leads','Hot leads first, approach plan, delete what you do not want'],
-            ['/jobs','Job Finder','Resume, job boards, data annotation, approve applications'],
-            ['/sell','Sell + pitch deck','Pitch strength, WhatsApp/email pitch, quotes'],
-            ['/predictions','Predictions','Markets, inflation, takeovers, sales — daily'],
+            ['/searches','Find customers','Sales, companies, people, news'],
+            ['/leads','Work your leads','Hot leads first, with next steps'],
+            ['/jobs','Job Finder','Resume, boards, applications'],
+            ['/sell','Sell + pitch deck','Pitch deck, messages, quotes'],
+            ['/predictions','Predictions','Daily market and sales outlook'],
           ].map(([to,title,body],i)=>(
             <Link key={to} to={to} className={`rounded-2xl border p-5 transition hover:border-teal-glow ${i===0?'border-teal-500/50 bg-teal-500/10':'border-navy-700 bg-navy-900/80'}`}>
               <p className="text-lg font-bold">{title}</p><p className="mt-1 text-sm text-mist-300">{body}</p>
@@ -188,16 +188,16 @@ export default function DashboardPage() {
               </div>
               <div className="rounded-xl border border-navy-700 p-4">
                 <h3 className="font-semibold">Predictions</h3>
-                <p className="mt-2 text-sm text-mist-300">{brief.prediction.topic}: confidence {brief.prediction.confidenceLabel} ({brief.prediction.confidenceScore}/100) from {brief.prediction.signalCount} signal(s).</p>
+                <p className="mt-2 text-sm text-mist-300">{brief.prediction.topic}: {brief.prediction.confidenceLabel} confidence ({brief.prediction.confidenceScore}/100), {brief.prediction.signalCount} news items.</p>
                 {brief.prediction.topAreas.length ? (
                   <ul className="mt-2 space-y-1 text-sm">{brief.prediction.topAreas.map((a) => <li key={a}>{a}</li>)}</ul>
-                ) : <p className="mt-2 text-sm text-mist-400">No signals yet today.</p>}
-                <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to="/predictions">Open Predictions — refresh today</Link>
+                ) : <p className="mt-2 text-sm text-mist-400">No news yet today.</p>}
+                <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to="/predictions">Open Predictions</Link>
                 <p className="mt-1 text-xs text-mist-400">Not financial advice. No guarantees.</p>
               </div>
               <div className="rounded-xl border border-navy-700 p-4">
                 <h3 className="font-semibold">Deadlines</h3>
-                {brief.deadlines.length === 0 ? <p className="mt-2 text-sm text-mist-400">Nothing closing soon found.</p> : (
+                {brief.deadlines.length === 0 ? <p className="mt-2 text-sm text-mist-400">Nothing closing soon.</p> : (
                   <ul className="mt-2 space-y-2 text-sm">
                     {brief.deadlines.map((d) => (
                       <li key={d.label}><Link className="font-semibold text-teal-glow hover:underline" to={d.href}>{cleanInline(d.label)}</Link>
@@ -242,7 +242,7 @@ export default function DashboardPage() {
         return (
           <Card>
             <h2 className="font-semibold">All your workspaces</h2>
-            <p className="mt-1 text-sm text-mist-300">{totals.workspaces} workspaces · {totals.leads} leads · {totals.searches} searches in total. Each workspace stays separate — this is only a summary.</p>
+            <p className="mt-1 text-sm text-mist-300">{totals.workspaces} workspaces · {totals.leads} leads · {totals.searches} searches in total.</p>
             <ul className="mt-3 space-y-1 text-sm">
               {totals.rows.map((r) => (
                 <li key={r.workspaceId} className="flex flex-wrap items-center gap-2">
@@ -320,7 +320,7 @@ export default function DashboardPage() {
         <Card>
           <h2 className="font-semibold">New leads, last 7 days ({newLeads.length})</h2>
           {newLeads.length === 0 ? (
-            <p className="mt-2 text-sm text-mist-400">No new leads this week. Run a saved search to refresh.</p>
+            <p className="mt-2 text-sm text-mist-400">No new leads this week.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
               {newLeads.map((l) => (
@@ -359,8 +359,7 @@ export default function DashboardPage() {
         <Card>
           <h2 className="mb-2 font-semibold">Next step: add your business</h2>
           <p className="mb-3 text-sm text-mist-300">
-            Discovery needs to know what you offer and who it is for. Add the
-            what you offer and who it is for.
+            Add what you offer and who it is for.
           </p>
           <Link
             to="/onboarding/business"
@@ -393,9 +392,9 @@ export default function DashboardPage() {
             { done: businesses.length > 0, label: 'Add your business and ideal customer', to: '/settings' },
             { done: (counts?.searches ?? 0) > 0, label: 'Run your first search', to: '/searches' },
             { done: (counts?.leads ?? 0) > 0, label: 'Look at your leads', to: '/leads' },
-            { done: false, label: 'Set your own user, company and money target', to: '/growth' },
+            { done: false, label: 'Set your user, company and money target', to: '/growth' },
             { done: false, label: 'Check your website', to: '/analyser' },
-            { done: (counts?.members ?? 0) > 1, label: 'Invite a teammate when ready', to: '/settings' },
+            { done: (counts?.members ?? 0) > 1, label: 'Invite a teammate', to: '/settings' },
           ].map((step) => (
             <li key={step.label} className="flex items-center gap-3 rounded-lg border border-navy-700 px-3 py-2">
               <span aria-hidden="true" className={step.done ? 'text-teal-glow' : 'text-mist-400'}>{step.done ? '✓' : '○'}</span>
@@ -406,8 +405,8 @@ export default function DashboardPage() {
         </ol>
         {counts?.leads === 0 ? (
           <div className="mt-4">
-            <EmptyState title="No leads yet — and that is honest"
-              body="Run a search to fill this board with real, evidence-backed leads. The sample below is only a labelled preview and is never saved as real data." />
+            <EmptyState title="No leads yet"
+              body="Run a search to find real leads with proof. The sample below is only a preview." />
           </div>
         ) : null}
       </Card>
@@ -419,17 +418,17 @@ export default function DashboardPage() {
           <h2 className="font-semibold">Sample preview</h2>
           <span className="rounded-full bg-amber-950 px-2 py-0.5 text-xs font-semibold text-amber-300">Sample data — not real leads</span>
         </div>
-        <p className="mt-1 text-sm text-mist-300">See the shape of a result before you run a real search. Nothing here is saved to your workspace.</p>
+        <p className="mt-1 text-sm text-mist-300">Preview only. Nothing here is saved.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {[
             ['92', 'Active buyer', '“We are looking for a provider this quarter.”'],
-            ['87', 'Grant', 'Deadline and eligibility shown with the official link.'],
-            ['78', 'Partner', 'Public post asking for collaborators, dated and sourced.'],
+            ['87', 'Grant', 'Amount, deadline, eligibility, official link.'],
+            ['78', 'Partner', 'Dated public post, with source.'],
           ].map(([score, kind, quote]) => (
             <div key={kind} className="rounded-xl border border-dashed border-navy-600 p-3 text-sm">
               <p><strong className="text-amber-300">{score}/100</strong> · {kind}</p>
               <p className="mt-1 text-mist-300">{quote}</p>
-              <p className="mt-1 text-xs text-mist-400">Sample evidence · sample source · sample date</p>
+              <p className="mt-1 text-xs text-mist-400">Sample only</p>
             </div>
           ))}
         </div>

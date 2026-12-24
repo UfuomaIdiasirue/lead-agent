@@ -186,12 +186,11 @@ export default function DeepenPanel() {
   return (
     <>
       <Card>
-        <h2 className="font-semibold">Setup wizards — exact steps, tick as you go</h2>
+        <h2 className="font-semibold">Setup wizards</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Every setup item, prepared as far as possible without accounts, secrets or money. Tap Start next setup and it opens the first unfinished one. Checklists save in this browser per workspace
-          ({doneSteps} of {totalSteps} steps ticked). Secret values are never typed here — only their names, to save in advanced setup.
+          Tick steps as you go ({doneSteps} of {totalSteps} done). Never type secret values here.
         </p>
-        {nextWizard ? <div className="mt-4"><Button onClick={() => setOpenWizard(nextWizard.id)}>Start next setup: {cleanInline(nextWizard.title)}</Button></div> : <p className="mt-4 text-sm font-semibold text-teal-glow">All setup checklists ticked. Run each test step, then it is live.</p>}
+        {nextWizard ? <div className="mt-4"><Button onClick={() => setOpenWizard(nextWizard.id)}>Start next setup: {cleanInline(nextWizard.title)}</Button></div> : <p className="mt-4 text-sm font-semibold text-teal-glow">All checklists ticked. Run each test step.</p>}
         <div className="mt-4 space-y-3">
           {SETUP_WIZARDS.map((w) => {
             const state = wizards[w.id] ?? { done: [], value: '' };
@@ -243,8 +242,8 @@ export default function DeepenPanel() {
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Domain and email records checker (public DNS)</h2>
-        <p className="mt-1 text-sm text-mist-300">See what the world sees for your domain: website address, SPF, DMARC, mail servers, and DKIM if you know the selector from your email provider. No account or key needed.</p>
+        <h2 className="font-semibold">Domain and email checker</h2>
+        <p className="mt-1 text-sm text-mist-300">Check your domain's public email records. No account needed.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <Field label="Domain"><input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="yourdomain.com" /></Field>
           <Field label="DKIM selector (optional)"><input value={selector} onChange={(e) => setSelector(e.target.value)} placeholder="selector from your email provider" /></Field>
@@ -255,8 +254,8 @@ export default function DeepenPanel() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
-          <h2 className="font-semibold">Paste-import — blocked sources, done honestly</h2>
-          <p className="mt-1 text-sm text-mist-300">Craigslist, private groups and logged-in pages are never scraped. Open the page yourself, copy the text, paste it here — Lead Agent reads only what you pasted.</p>
+          <h2 className="font-semibold">Paste in blocked pages</h2>
+          <p className="mt-1 text-sm text-mist-300">Open the page yourself and paste its text here.</p>
           <div className="mt-3 grid gap-3">
             <Field label="What are you pasting?">
               <select value={importKind} onChange={(e) => setImportKind(e.target.value as typeof importKind)}>
@@ -273,8 +272,8 @@ export default function DeepenPanel() {
         </Card>
 
         <Card>
-          <h2 className="font-semibold">SEO compare — this period vs last period</h2>
-          <p className="mt-1 text-sm text-mist-300">Export Queries as CSV from your own Search Console, Analytics, Semrush or Ahrefs for two periods. Spot falling pages before they cost you customers.</p>
+          <h2 className="font-semibold">SEO compare</h2>
+          <p className="mt-1 text-sm text-mist-300">Paste search data for two periods to spot falling pages.</p>
           <div className="mt-3 grid gap-3">
             <Field label="This period CSV"><textarea rows={4} value={seoNow} onChange={(e) => setSeoNow(e.target.value)} placeholder={'Query,Clicks,Impressions,Position'} /></Field>
             <Field label="Last period CSV"><textarea rows={4} value={seoBefore} onChange={(e) => setSeoBefore(e.target.value)} placeholder={'Query,Clicks,Impressions,Position'} /></Field>
@@ -289,10 +288,9 @@ export default function DeepenPanel() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
-          <h2 className="font-semibold">Monitoring inbox — website and rival alerts</h2>
+          <h2 className="font-semibold">Website and rival alerts</h2>
           <p className="mt-1 text-sm text-mist-300">
-            Watching {watched.length} page snapshot(s) in this workspace. Choose how often to re-check;
-            due pages land in this inbox. Daily saved searches already auto-run at 7am; email or push alerts need the email setup above.
+            Watching {watched.length} page(s). Due pages appear here.
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Field label="Re-check every">
@@ -322,8 +320,8 @@ export default function DeepenPanel() {
         </Card>
 
         <Card>
-          <h2 className="font-semibold">YouTube, Quora, Indie Hackers, Discord, OLX — search pack</h2>
-          <p className="mt-1 text-sm text-mist-300">One topic, five public search angles with the right approach for each. Private Discord servers and logged-in pages are never scraped.</p>
+          <h2 className="font-semibold">More places to search</h2>
+          <p className="mt-1 text-sm text-mist-300">One topic, five public search angles.</p>
           <div className="mt-3 grid gap-3">
             <Field label="Topic or competitor"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. staff wellbeing tool" /></Field>
           </div>
@@ -345,8 +343,8 @@ export default function DeepenPanel() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
-          <h2 className="font-semibold">Lead Agent in other AI tools — copy-paste configs</h2>
-          <p className="mt-1 text-sm text-mist-300">The connector runs on your own computer with your own key. Score, draft and search-plan tools work locally; live workspace calls need your key. Hosted deployment still needs your server — not faked as live.</p>
+          <h2 className="font-semibold">Lead Agent in other AI tools</h2>
+          <p className="mt-1 text-sm text-mist-300">Runs on your computer with your own key. Hosted use needs your server.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {mcpClientConfigs().map((c) => (
               <Button key={c.client} variant="ghost" onClick={() => copyText(c.config, setMcpNote)}>Copy {c.client} config</Button>
@@ -356,15 +354,15 @@ export default function DeepenPanel() {
         </Card>
 
         <Card>
-          <h2 className="font-semibold">Consent and deletion — your controls</h2>
-          <p className="mt-1 text-sm text-mist-300">Anonymised learning is opt-in, aggregate percentages only, held back under 5 workspaces. Withdraw any time; the payload guard blocks anything that could identify someone.</p>
+          <h2 className="font-semibold">Consent and deletion</h2>
+          <p className="mt-1 text-sm text-mist-300">Anonymised learning is opt-in and group-only. Withdraw any time.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="ghost" onClick={withdrawConsent}>Withdraw anonymised-learning consent</Button>
             <Button variant="danger" onClick={purgeBrowserData}>Clear this browser\u2019s workspace data</Button>
           </div>
           {consentNote ? <p className="mt-3 text-sm text-mist-300">{cleanInline(consentNote)}</p> : null}
           {purgeNote ? <p className="mt-2 text-sm text-mist-300">{cleanInline(purgeNote)}</p> : null}
-          <h3 className="mt-4 font-semibold">Full account deletion, step by step</h3>
+          <h3 className="mt-4 font-semibold">Delete your account</h3>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-mist-300">
             {accountDeletionPlan(current?.name ?? 'this workspace').map((s, i) => <li key={i}>{cleanInline(s)}</li>)}
           </ol>

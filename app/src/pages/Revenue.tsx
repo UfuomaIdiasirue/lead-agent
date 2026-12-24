@@ -85,7 +85,7 @@ export default function RevenuePage() {
       .eq('id', d.id);
     if (upErr) { setError(errorMessage(upErr, 'Could not approve draft.')); return; }
     setDrafts((prev) => prev.filter((x) => x.id !== d.id));
-    setNotice('Approved. Copy/send it yourself from Outreach drafts — nothing auto-sends.');
+    setNotice('Approved. Send it yourself from Outreach.');
   }
 
   if (!current) return null;
@@ -93,7 +93,7 @@ export default function RevenuePage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-bold">Revenue</h1>
-        <EmptyState title="Add a business first" body="Your offer, checkout links and daily revenue log are per business." />
+        <EmptyState title="Add a business first" body="Add a business to track revenue." />
         <Link to="/settings" className="font-semibold text-teal-glow hover:underline">Go to Settings →</Link>
       </div>
     );
@@ -115,7 +115,7 @@ export default function RevenuePage() {
       <header>
         <h1>Revenue — ${formatNumber(state.dailyTarget)} a day</h1>
         <p className="mt-1 text-sm text-mist-300">
-Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a day.</strong> This page shows the math, your offer, hot leads and today's score.
+No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer, hot leads and daily total here.
         </p>
       </header>
       <ErrorNote message={error} />
@@ -146,12 +146,12 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
         <div className="h-full bg-teal-500" style={{ width: `${daily.todayPct}%` }} />
       </div>
       <p className="text-sm text-mist-300">
-        Money recorded from leads (all time): ${formatNumber(conversionRevenue(bizLeads))}.
+        Recorded from leads: ${formatNumber(conversionRevenue(bizLeads))}.
         {daily.bySource.length ? ` Log by source: ${daily.bySource.map((s) => `${s.source} $${formatNumber(s.amount)}`).join(' · ')}` : ''}
       </p>
 
       <Card>
-        <h2 className="font-semibold">Log today’s revenue (only real money received)</h2>
+        <h2 className="font-semibold">Log revenue received</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <Field label="Date"><input type="date" className="w-full" value={entry.date} onChange={(e) => setEntry({ ...entry, date: e.target.value })} /></Field>
           <Field label="Amount ($)"><input type="number" min="0" className="w-full" value={entry.amount} placeholder="You enter this" onChange={(e) => setEntry({ ...entry, amount: e.target.value })} /></Field>
@@ -176,18 +176,18 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
 
       {/* Calculator */}
       <Card>
-        <h2 className="font-semibold">The math — what ${formatNumber(state.dailyTarget)}/day actually takes</h2>
+        <h2 className="font-semibold">What ${formatNumber(state.dailyTarget)}/day takes</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
-          <Field label="Daily target ($)" hint="You stated 500 — change it any time.">
+          <Field label="Daily target ($)" hint="Change any time.">
             <input type="number" min="0" className="w-full" value={state.dailyTarget || ''} onChange={(e) => set({ dailyTarget: num(e.target.value) })} />
           </Field>
-          <Field label="Your price ($)" hint="Per sale. You set this.">
+          <Field label="Your price ($)" hint="Per sale.">
             <input type="number" min="0" className="w-full" value={state.calc.price || ''} placeholder="You set this" onChange={(e) => set({ calc: { ...state.calc, price: num(e.target.value) } })} />
           </Field>
-          <Field label="Reply rate %" hint="Of outreach that gets a reply.">
+          <Field label="Reply rate %" hint="Share who reply.">
             <input type="number" min="0" max="100" className="w-full" value={state.calc.replyRatePct || ''} placeholder="e.g. your real rate" onChange={(e) => set({ calc: { ...state.calc, replyRatePct: num(e.target.value) } })} />
           </Field>
-          <Field label="Close rate %" hint="Of conversations that buy.">
+          <Field label="Close rate %" hint="Share who buy.">
             <input type="number" min="0" max="100" className="w-full" value={state.calc.closeRatePct || ''} placeholder="e.g. your real rate" onChange={(e) => set({ calc: { ...state.calc, closeRatePct: num(e.target.value) } })} />
           </Field>
         </div>
@@ -206,9 +206,9 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
         </div>
         <p className="mt-3 text-sm">{cleanInline(math.verdict)}</p>
         <p className="mt-1 text-sm text-mist-300">
-          Monthly target: ${formatNumber(math.monthlyTarget)}. Price ladder (arithmetic only):
+          Monthly target: ${formatNumber(math.monthlyTarget)}. Price options:
           {' '}{priceLadder(state.dailyTarget).map((r) => `$${r.price} → ${r.salesPerDay} sale${r.salesPerDay === 1 ? '' : 's'}/day`).join(' · ')}.
-          Higher price = fewer buyers needed. That is the single biggest lever.
+          Higher price means fewer buyers needed.
         </p>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{REVENUE_LEVERS.map((x) => <li key={x}>{cleanInline(x)}</li>)}</ul>
       </Card>
@@ -217,8 +217,8 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold">Hot leads today ({hot.length})</h2>
-          <p className="text-sm text-mist-300">Intent + recency + fit. Work these before any cold search.</p>
-          {hot.length === 0 ? <p className="mt-2 text-sm">No open leads yet — run a search, then they rank here.</p> : (
+          <p className="text-sm text-mist-300">Work these first.</p>
+          {hot.length === 0 ? <p className="mt-2 text-sm">No open leads yet. Run a search.</p> : (
             <ol className="mt-2 space-y-2 text-sm">
               {hot.map((h) => (
                 <li key={h.lead.id} className="rounded-xl border border-navy-700 p-3">
@@ -231,9 +231,9 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
           )}
         </Card>
         <Card>
-          <h2 className="font-semibold">Approve outreach queue ({drafts.length})</h2>
-          <p className="text-sm text-mist-300">One click approves. You still copy/send yourself — nothing auto-sends.</p>
-          {drafts.length === 0 ? <p className="mt-2 text-sm">No drafts waiting. Generate drafts from Leads / Outreach.</p> : (
+          <h2 className="font-semibold">Outreach to approve ({drafts.length})</h2>
+          <p className="text-sm text-mist-300">Approve here, then send it yourself.</p>
+          {drafts.length === 0 ? <p className="mt-2 text-sm">No drafts waiting.</p> : (
             <ul className="mt-2 space-y-2 text-sm">
               {drafts.map((d) => (
                 <li key={d.id} className="rounded-xl border border-navy-700 p-3">
@@ -244,7 +244,7 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
               ))}
             </ul>
           )}
-          <h3 className="mt-4 font-semibold">Source ROI — double down here</h3>
+          <h3 className="mt-4 font-semibold">Best sources</h3>
           {roi.length === 0 ? <p className="text-sm">No recorded conversions yet.</p> : (
             <ul className="mt-1 space-y-1 text-sm">
               {roi.slice(0, 8).map((r) => <li key={r.source}>{cleanInline(String(r.source ?? ''))}: {r.leads} leads, {r.customers} customers, ${formatNumber(r.revenue)} recorded</li>)}
@@ -255,8 +255,8 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
 
       {/* Offer builder */}
       <Card>
-        <h2 className="font-semibold">Offer builder + checkout links</h2>
-        <p className="text-sm text-mist-300">Price is yours. Urgency only if it is true — no fake deadlines. Paste checkout links you created (Stripe / Paystack / Flutterwave / Gumroad); Lead Agent never charges anyone.</p>
+        <h2 className="font-semibold">Offer and checkout links</h2>
+        <p className="text-sm text-mist-300">Your price, your checkout links (Stripe, Paystack, Flutterwave, Gumroad). Lead Agent does not take payments.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Field label="Product / offer"><input className="w-full" value={state.offer.product} placeholder="What they get" onChange={(e) => setOffer({ product: e.target.value })} /></Field>
           <div className="grid grid-cols-2 gap-3">
@@ -274,10 +274,10 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
           <Field label="Flutterwave checkout link"><input className="w-full" value={state.offer.checkoutFlutterwave} placeholder="https://flutterwave.com/pay/…" onChange={(e) => setOffer({ checkoutFlutterwave: e.target.value })} /></Field>
           <Field label="Gumroad link"><input className="w-full" value={state.offer.checkoutGumroad} placeholder="https://…gumroad.com/l/…" onChange={(e) => setOffer({ checkoutGumroad: e.target.value })} /></Field>
         </div>
-        {links.some((l) => !l.valid) && <p className="mt-2 text-sm text-red-300">Some checkout links are not valid https links — fix them before sharing.</p>}
+        {links.some((l) => !l.valid) && <p className="mt-2 text-sm text-red-300">Fix invalid checkout links before sharing.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button onClick={() => void save(state, 'Offer saved.')}>Save offer</Button>
-          <Button variant="ghost" onClick={() => { void navigator.clipboard.writeText(offerSummary(state.offer, biz.name)); setNotice('Offer summary copied — paste it into approved messages/posts.'); }}>Copy offer summary</Button>
+          <Button variant="ghost" onClick={() => { void navigator.clipboard.writeText(offerSummary(state.offer, biz.name)); setNotice('Offer summary copied.'); }}>Copy offer summary</Button>
           {links.filter((l) => l.valid).map((l) => (
             <a key={l.provider} href={l.url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-navy-600 px-4 py-2 text-sm hover:border-teal-glow">Test {l.provider} link</a>
           ))}
@@ -348,7 +348,7 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
       {/* Referral + testimonials */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <h2 className="font-semibold">Referral ask (after every win)</h2>
+          <h2 className="font-semibold">Referral ask</h2>
           <p className="mt-1 text-sm">{cleanInline(REFERRAL_ASK)}</p>
           <Button variant="ghost" className="mt-2" onClick={() => { void navigator.clipboard.writeText(REFERRAL_ASK); setNotice('Referral ask copied.'); }}>Copy</Button>
           <h3 className="mt-4 font-semibold">Testimonial ask</h3>
@@ -357,7 +357,7 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
         </Card>
         <Card>
           <h2 className="font-semibold">Testimonial collector</h2>
-          <p className="text-sm text-mist-300">Only publish quotes marked permission = yes. Never invent testimonials.</p>
+          <p className="text-sm text-mist-300">Publish only with permission. Never invent quotes.</p>
           <div className="mt-3 grid gap-3">
             <Field label="Name / company"><input className="w-full" value={testi.name} onChange={(e) => setTesti({ ...testi, name: e.target.value })} /></Field>
             <Field label="Their exact words"><textarea className="w-full" rows={3} value={testi.quote} onChange={(e) => setTesti({ ...testi, quote: e.target.value })} /></Field>
@@ -383,11 +383,10 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
 
       {/* Free Ads Finder */}
       <Card>
-        <h2 className="font-semibold">Free Ads Finder — post where buyers already are, for free</h2>
+        <h2 className="font-semibold">Free Ads Finder</h2>
         <p className="text-sm text-mist-300">
-          Researched directory (checked 23 Dec 2026 — verify rules/prices on each site).
-          Honest: free posting is distribution, <strong>not a sales guarantee</strong>. Draft here,
-          approve, then post it yourself and follow each community’s rules. No spam, no bought votes.
+          Checked 23 Dec 2026. Free posting does not guarantee sales. Approve a draft,
+          post it yourself, and follow each site’s rules.
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <Field label="Category">
@@ -426,16 +425,16 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
                   <div className="mt-2 rounded-lg bg-navy-800 p-3">
                     <p className="font-semibold">{cleanInline(String(draft.title ?? ''))}</p>
                     <p className="mt-1 whitespace-pre-line">{cleanInline(draft.body)}</p>
-                    {utm ? <p className="mt-1 break-all text-xs text-mist-400">UTM link: {utm}</p> : <p className="mt-1 text-xs text-mist-400">Add your https link above to build a tracked UTM link.</p>}
+                    {utm ? <p className="mt-1 break-all text-xs text-mist-400">Tracked link: {utm}</p> : <p className="mt-1 text-xs text-mist-400">Add your link above for a tracked link.</p>}
                   </div>
                 )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button variant="ghost" onClick={() => setAdKey(adKey === c.key ? '' : c.key)}>{adKey === c.key ? 'Hide draft' : 'Draft my ad'}</Button>
-                  <Button variant="ghost" onClick={() => void save({ ...state, approvedAds: approved ? state.approvedAds.filter((k) => k !== c.key) : [...state.approvedAds, c.key] }, approved ? 'Approval removed.' : 'Ad approved — post it yourself on the site.')}>
+                  <Button variant="ghost" onClick={() => void save({ ...state, approvedAds: approved ? state.approvedAds.filter((k) => k !== c.key) : [...state.approvedAds, c.key] }, approved ? 'Approval removed.' : 'Ad approved. Post it yourself.')}>
                     {approved ? 'Approved ✓ (undo)' : 'Approve draft'}
                   </Button>
                   <Button variant="ghost" disabled={!approved} title={approved ? '' : 'Approve first'}
-                    onClick={() => { void navigator.clipboard.writeText(`${draft.title}\n\n${draft.body}`); setNotice('Ad copied. Post it yourself — Lead Agent never auto-posts.'); }}>
+                    onClick={() => { void navigator.clipboard.writeText(`${draft.title}\n\n${draft.body}`); setNotice('Ad copied. Post it yourself.'); }}>
                     {approved ? 'Copy ad' : 'Copy (approve first)'}
                   </Button>
                   {!post && (
@@ -469,7 +468,7 @@ Honest first: <strong>nobody can guarantee ${formatNumber(state.dailyTarget)} a 
           })}
         </div>
         {state.adPosts.length > 0 && <Button className="mt-3" onClick={() => void save(state, 'Posting tracker saved.')}>Save posting tracker</Button>}
-        <h3 className="mt-4 font-semibold">Posting calendar (stagger — never blast everywhere at once)</h3>
+        <h3 className="mt-4 font-semibold">Posting calendar</h3>
         <ul className="mt-1 space-y-1 text-sm">
           {postingPlan(FREE_AD_CHANNELS).map((r) => <li key={r.day}><strong>{r.day}:</strong> {r.channels.join(', ')} — {cleanInline(String(r.note ?? ''))}</li>)}
         </ul>

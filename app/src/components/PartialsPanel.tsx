@@ -252,8 +252,8 @@ export default function PartialsPanel() {
   return (
     <>
       <Card>
-        <h2 className="font-semibold">Directories and grant portals — live public sources</h2>
-        <p className="mt-1 text-sm text-mist-300">YC companies, universities, charities/nonprofits and Grants.gov are checked live from their public data. F6S, EU, Devex and similar have no public API, so you get their official search page — never scraped.</p>
+        <h2 className="font-semibold">Directories and grant portals</h2>
+        <p className="mt-1 text-sm text-mist-300">Public directories checked live. Others open their official search page.</p>
         <div className="mt-3 flex flex-wrap gap-3">
           <div className="min-w-56 flex-1"><Field label="Search words (or country for universities)"><input value={dirQ} onChange={(e) => setDirQ(e.target.value)} placeholder="e.g. customer support, Nigeria, education" /></Field></div>
         </div>
@@ -279,8 +279,8 @@ export default function PartialsPanel() {
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Who uses a competitor + website and rival change alerts</h2>
-        <p className="mt-1 text-sm text-mist-300">Reads a public page you name: support/analytics/payment widgets in its code, customer claims stated on the page, and a snapshot. Check again later — title, heading or description changes become alerts here.</p>
+        <h2 className="font-semibold">Competitor users and change alerts</h2>
+        <p className="mt-1 text-sm text-mist-300">Reads a public page and alerts you to changes.</p>
         <div className="mt-3 flex flex-wrap gap-3">
           <div className="min-w-56 flex-1"><Field label="Website"><input value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} placeholder="competitor.com" /></Field></div>
           <div className="self-end"><Button onClick={() => void checkSite()}>Check page</Button></div>
@@ -297,15 +297,15 @@ export default function PartialsPanel() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
-          <h2 className="font-semibold">Search Console / Analytics / Semrush / Ahrefs — import</h2>
-          <p className="mt-1 text-sm text-mist-300">No account connection needed: export Queries/Keywords as CSV from your own account and paste it. Lead Agent finds almost-ranking and low-click opportunities. PageSpeed above stays live.</p>
+          <h2 className="font-semibold">Import search data</h2>
+          <p className="mt-1 text-sm text-mist-300">Paste exported search data to find ranking chances.</p>
           <div className="mt-3"><Field label="Paste CSV export"><textarea rows={5} value={csvText} onChange={(e) => setCsvText(e.target.value)} placeholder={'Query,Clicks,Impressions,Position'} /></Field></div>
           <div className="mt-3"><Button onClick={importSeo}>Find opportunities</Button></div>
           {seoOut.length ? <ul className="mt-3 space-y-1 text-sm text-mist-300">{seoOut.map((l, i) => <li key={i}>{cleanInline(l)}</li>)}</ul> : null}
         </Card>
         <Card>
-          <h2 className="font-semibold">Score learning from your real outcomes</h2>
-          <p className="mt-1 text-sm text-mist-300">Reads your Relevant / Not relevant / Wrong audience marks plus Replied and Customer leads. Suggestions only — scores change only if you approve.</p>
+          <h2 className="font-semibold">Score learning</h2>
+          <p className="mt-1 text-sm text-mist-300">Suggestions only. Scores change only if you approve.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button onClick={() => void loadLearning()}>Learn from my outcomes</Button>
             {pendingWeights ? <Button onClick={approveWeights}>Approve score change</Button> : null}
@@ -314,8 +314,8 @@ export default function PartialsPanel() {
           {learnNote ? <p className="mt-3 text-sm text-mist-300">{cleanInline(learnNote)}</p> : null}
         </Card>
         <Card>
-          <h2 className="font-semibold">Forecast from your monthly numbers</h2>
-          <p className="mt-1 text-sm text-mist-300">Leads, customers or revenue per month, oldest first. Trend scenario with confidence — never a guarantee.</p>
+          <h2 className="font-semibold">Monthly forecast</h2>
+          <p className="mt-1 text-sm text-mist-300">Monthly numbers, oldest first. A guide, not a guarantee.</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
             <Field label="Monthly numbers"><input value={series} onChange={(e) => setSeries(e.target.value)} placeholder="10, 14, 19, 25, 31" /></Field>
             <div className="self-end"><Button onClick={runForecast}>Forecast</Button></div>
@@ -323,7 +323,7 @@ export default function PartialsPanel() {
           {forecastNote ? <p className="mt-3 text-sm text-mist-300">{cleanInline(forecastNote)}</p> : null}
         </Card>
         <Card>
-          <h2 className="font-semibold">Retention cohorts and lifetime value</h2>
+          <h2 className="font-semibold">Retention and customer value</h2>
           <p className="mt-1 text-sm text-mist-300">One line per month: month, customers, still with you next month.</p>
           <div className="mt-3 grid gap-3">
             <Field label="Cohorts"><textarea rows={3} value={cohortText} onChange={(e) => setCohortText(e.target.value)} placeholder={'2026-10, 100, 90\n2026-11, 120, 102'} /></Field>
@@ -335,8 +335,8 @@ export default function PartialsPanel() {
       </div>
 
       <Card>
-        <h2 className="font-semibold">YouTube, Quora, Indie Hackers, Discord, OLX</h2>
-        <p className="mt-1 text-sm text-mist-300">Public indexed search angles — private Discord servers and logged-in pages are never scraped. Paste a YouTube link to verify a video publicly.</p>
+        <h2 className="font-semibold">More places to search</h2>
+        <p className="mt-1 text-sm text-mist-300">Public search angles only.</p>
         <div className="mt-3 flex flex-wrap gap-3">
           <div className="min-w-56 flex-1"><Field label="YouTube video link"><input value={ytUrl} onChange={(e) => setYtUrl(e.target.value)} placeholder="https://youtu.be/…" /></Field></div>
           <div className="self-end"><Button variant="ghost" onClick={() => void checkYoutube()}>Check video</Button></div>
@@ -355,7 +355,7 @@ export default function PartialsPanel() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
-          <h2 className="font-semibold">Search budget for this workspace</h2>
+          <h2 className="font-semibold">Search budget</h2>
           <p className="mt-1 text-sm text-mist-300">{cleanInline(budgetCheck(budget).note)} Used this month: {budget.used}. Runs stop at your cap; daily auto-runs still follow your saved searches.</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
             <Field label="Monthly search cap (blank = no cap)"><input inputMode="numeric" value={capInput} onChange={(e) => setCapInput(e.target.value)} placeholder={budget.monthlyCap ? String(budget.monthlyCap) : 'You set it'} /></Field>
@@ -363,15 +363,15 @@ export default function PartialsPanel() {
           </div>
         </Card>
         <Card>
-          <h2 className="font-semibold">Lead Agent for other AI tools (MCP)</h2>
-          <p className="mt-1 text-sm text-mist-300">Tools ready: {MCP_TOOLS.map((t) => t.name).join(', ')}. Agency mode already works (one workspace per client). Copy this config into your AI tool and run the connector with your own key — hosted deployment still needs your server and key, so it is not faked as live.</p>
+          <h2 className="font-semibold">Lead Agent for other AI tools</h2>
+          <p className="mt-1 text-sm text-mist-300">Tools ready: {MCP_TOOLS.map((t) => t.name).join(', ')}. Copy this into your AI tool and run it with your own key.</p>
           <div className="mt-3"><Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(mcpConfigSnippet()); log('MCP config copied', ''); }}>Copy connector config</Button></div>
         </Card>
       </div>
 
       <Card>
-        <h2 className="font-semibold">Your data and activity record</h2>
-        <p className="mt-1 text-sm text-mist-300">Export everything in this workspace, see your activity record, or delete this workspace’s leads and saved searches. The activity record lives in this browser and records actions taken here.</p>
+        <h2 className="font-semibold">Your data</h2>
+        <p className="mt-1 text-sm text-mist-300">Export or delete this workspace's data.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button onClick={() => void exportMyData()}>Export my data</Button>
           <Button variant="ghost" onClick={() => downloadText(`lead-agent-activity-${today()}.csv`, auditCsv(audit), 'text/csv')}>Download activity record</Button>

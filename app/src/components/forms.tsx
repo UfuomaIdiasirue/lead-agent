@@ -109,7 +109,7 @@ export function CreateWorkspaceForm({
           </div>
         </div>
       ) : null}
-      <Field label="Workspace name" hint="One workspace per business or project, e.g. BestieConnect or Staycai.">
+      <Field label="Workspace name" hint="One per business or project.">
         <input
           required
           value={name}
@@ -231,12 +231,10 @@ export function CreateBusinessForm({
       <ErrorNote message={error} />
       <fieldset className="space-y-3 rounded-xl border border-teal-900 bg-navy-950/40 p-4">
         <legend className="px-1 text-sm font-semibold text-teal-glow">
-          Draft from your website (S2)
+          Draft from your website
         </legend>
         <p className="text-xs text-mist-400">
-          Paste your website and Lead Agent drafts your profile from words actually
-          on the page, with evidence quotes. It is a <strong>draft</strong> — nothing is
-          saved until you edit it below and press Save business.
+          Drafts your profile from your website. Nothing saves until you press Save business.
         </p>
         <div className="flex flex-wrap gap-2">
           <input
@@ -278,8 +276,7 @@ export function CreateBusinessForm({
               ))}
             </ul>
             <p className="text-xs text-mist-400">
-              Blank fields mean the page did not say — fill them yourself. Edit everything
-              below before saving.
+              Fill blank fields yourself. Edit before saving.
             </p>
           </div>
         ) : null}
@@ -293,27 +290,27 @@ export function CreateBusinessForm({
         }} />
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Business / product name">
+        <Field label="Business name">
           <input required value={form.name} onChange={set('name')} placeholder="BestieConnect" maxLength={120} />
         </Field>
         <Field label="Website (optional)">
           <input type="url" value={form.website} onChange={set('website')} placeholder="https://example.com" />
         </Field>
       </div>
-      <Field label="What does it do? (optional)" hint="One or two plain sentences. Discovery uses this to judge relevance.">
+      <Field label="What does it do? (optional)" hint="One or two plain sentences.">
         <textarea rows={2} value={form.description} onChange={set('description')} placeholder="Team wellbeing and productivity platform for companies…" />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Keywords (comma separated)">
+        <Field label="Keywords">
           <input value={form.keywords} onChange={set('keywords')} placeholder="staff wellbeing, burnout, HR tools" />
         </Field>
-        <Field label="Competitors (comma separated)">
-          <input value={form.competitors} onChange={set('competitors')} placeholder="e.g. Competitor A, Competitor B — used for Competitor reviews search" />
+        <Field label="Competitors">
+          <input value={form.competitors} onChange={set('competitors')} placeholder="e.g. Competitor A, Competitor B" />
         </Field>
       </div>
       <fieldset className="space-y-4 rounded-xl border border-navy-700 p-4">
         <legend className="px-1 text-sm font-semibold text-mist-200">
-          Your ideal customer — fill what you know, edit later
+          Your ideal customer
         </legend>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Who uses it?">

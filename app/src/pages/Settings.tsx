@@ -88,7 +88,7 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold">Settings</h1>
-        <p className="mt-1 text-sm text-mist-300">Your profile, workspace and team.</p>
+        <p className="mt-1 text-sm text-mist-300">Profile, workspace and team.</p>
       </header>
       <ErrorNote message={error} />
 
@@ -120,7 +120,7 @@ export default function SettingsPage() {
             </div>
           </form>
         ) : (
-          <EmptyState title="Profile not ready yet" body="Your profile is created automatically when you sign up. Try refreshing." />
+          <EmptyState title="Profile not ready yet" body="Try refreshing." />
         )}
       </Card>
 
@@ -167,13 +167,13 @@ Only people in this workspace can see its data.
 
       <Card>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Businesses in this workspace</h2>
+          <h2 className="font-semibold">Businesses</h2>
           <Button variant="ghost" onClick={() => setShowAddBusiness((v) => !v)}>
             {showAddBusiness ? 'Cancel' : '+ Add business'}
           </Button>
         </div>
         {businesses.length === 0 && !showAddBusiness ? (
-          <EmptyState title="No businesses yet" body="Add the offer Lead Agent should find opportunities for." />
+          <EmptyState title="No businesses yet" body="Add your first business." />
         ) : (
           <ul className="space-y-3">
             {businesses.map((b) => (
@@ -206,26 +206,25 @@ Only people in this workspace can see its data.
         ) : null}
       </Card>
       <Card>
-        <h2 className="font-semibold">Team invites and roles</h2>
+        <h2 className="font-semibold">Team invites</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Owner and admin manage the team. Members can work. Viewers can only look.
-          To invite someone: they sign up first, then you add them. Use the email draft below — nothing sends automatically.
+          Owners and admins manage the team. Invitees sign up first, then you add them.
         </p>
         <a className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline"
           href={`mailto:?subject=${encodeURIComponent('Join my Lead Agent workspace')}&body=${encodeURIComponent('Sign up at https://lead-agent.pages.dev then tell me your email so I can add you to the workspace.')}`}>
-          Draft invite email (you send it) →
+          Draft invite email →
         </a>
       </Card>
 
       <Card>
         <h2 className="font-semibold">Billing</h2>
         <p className="mt-1 text-sm text-mist-300">
-Free while in early access. No charging yet — prices will only start after you approve them.
+Free in early access. No charging yet.
         </p>
       </Card>
 
       <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-2">
-        <summary>Advanced setup (technical — only when connecting services)</summary>
+        <summary>Advanced setup</summary>
         <div className="space-y-4 pb-4">
       <Card>
         <h2 className="font-semibold">Domain and email alerts</h2>
@@ -239,7 +238,7 @@ Free while in early access. No charging yet — prices will only start after you
       <Card>
         <h2 className="font-semibold">Server search (Brave / Exa / Reddit)</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Optional upgrade for wider web search and daily auto-runs. Free sources keep working either way.
+          Optional. Free sources keep working either way.
         </p>
         <ServerSetupChecklist />
         <p className="mt-3 text-xs text-mist-400">

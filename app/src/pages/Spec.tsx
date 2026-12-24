@@ -35,8 +35,8 @@ function PdfAudit() {
   }
   return (
     <div className="space-y-5">
-      <div><h2 className="text-lg font-bold">Lead Agent build check (for the owner)</h2>
-      <p className="text-sm text-mist-300">How much of the Lead Agent plan is built. This is not about your company — your feature ideas are above.</p></div>
+      <div><h2 className="text-lg font-bold">Lead Agent build check</h2>
+      <p className="text-sm text-mist-300">How much of Lead Agent is built.</p></div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {([['Total features', s.total], ['Done', s.done], ['Partial', s.partial], ['Setup needed', s.setup], ['Missing', s.missing]] as const).map(([k, v]) => (
           <Card key={k}><p className="text-xs uppercase tracking-wide text-mist-400">{k}</p><p className="text-2xl font-bold">{v}</p></Card>))}
@@ -54,7 +54,7 @@ function PdfAudit() {
           <td className="py-2 text-mist-300">{cleanInline(String(i.note ?? ''))}</td></tr>))}</tbody></table></div></Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card><h2 className="font-semibold">Buyer keyword intelligence</h2>
+        <Card><h2 className="font-semibold">Buyer keywords</h2>
           <Field label="Your product or competitor"><input value={seed} onChange={e => setSeed(e.target.value)} placeholder="e.g. staff wellbeing tool" /></Field>
           <ul className="mt-3 space-y-1 text-sm">{buyerKeywords(seed).map(k => <li key={k}><Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(k)}&mode=customers&autorun=1`}>{k}</Link></li>)}</ul>
           <h2 className="mt-5 font-semibold">Lookalike finder</h2>
@@ -62,11 +62,11 @@ function PdfAudit() {
           <Field label="Trait (industry/country)"><input value={trait} onChange={e => setTrait(e.target.value)} /></Field></div>
           <ul className="mt-3 space-y-1 text-sm">{lookalikeQueries(customer, trait).map(k => <li key={k}><Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(k)}&mode=customers&autorun=1`}>{k}</Link></li>)}</ul></Card>
 
-        <Card><h2 className="font-semibold">Geographic demand (your leads)</h2>
+        <Card><h2 className="font-semibold">Demand by country</h2>
           {geo.length ? <ul className="mt-2 space-y-1 text-sm">{geo.slice(0, 12).map(g => <li key={g.country} className="flex justify-between gap-3"><span>{cleanInline(String(g.country ?? ''))}</span><strong>{g.count}</strong></li>)}</ul>
           : <p className="mt-2 text-sm text-mist-300">No leads yet in this workspace.</p>}
           <h2 className="mt-5 font-semibold">Audience size estimator</h2>
-          <p className="text-xs text-mist-400">Estimate from your inputs only — not measured market data.</p>
+          <p className="text-xs text-mist-400">Estimate from your inputs only.</p>
           <div className="mt-2 grid gap-3 sm:grid-cols-3">
             <Field label="Reachable people"><input inputMode="numeric" value={reach} onChange={e => setReach(e.target.value)} /></Field>
             <Field label="Match %"><input inputMode="numeric" value={matchPct} onChange={e => setMatchPct(e.target.value)} /></Field>
@@ -74,8 +74,8 @@ function PdfAudit() {
           <p className="mt-3 text-sm">Matched: <strong>{est.matched.toLocaleString()}</strong> · In-market now: <strong>{est.inMarket.toLocaleString()}</strong></p></Card>
       </div>
 
-      <Card><h2 className="font-semibold">AI-search visibility tracker</h2>
-        <p className="text-sm text-mist-300">Repeat the same queries on each platform and record sampled results. AI answers are personalised and dynamic — this is a documented sample, never a ranking guarantee.</p>
+      <Card><h2 className="font-semibold">AI search visibility</h2>
+        <p className="text-sm text-mist-300">Record results per platform. A sample only, not a ranking guarantee.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Query"><input value={vq} onChange={e => setVq(e.target.value)} placeholder="best tool for…" /></Field>
           <Field label="Platform"><select value={vp} onChange={e => setVp(e.target.value)}>{['ChatGPT search','Claude','Perplexity','Google AI','Bing/Copilot','GitHub search'].map(p => <option key={p}>{p}</option>)}</select></Field>
@@ -136,7 +136,7 @@ export default function SpecPage() {
     setNamedOnly(names);
     if (!rivalUrls.length) {
       setError(names.length
-        ? `We know these competitor names (${names.join(', ')}) but not their websites. Paste each competitor website above, one per line, then check again.`
+        ? `Add websites for ${names.join(', ')}, one per line.`
         : 'Add at least one competitor website above, one per line.');
       return;
     }
@@ -167,9 +167,9 @@ export default function SpecPage() {
   }
 
   const groups = [
-    ['add', 'Add these features', 'Competitors show these on their website. Your page does not mention them.'],
-    ['improve', 'Improve / shout about these', 'You already mention these — make them clearer, or use them as your advantage.'],
-    ['remove', 'Remove these', 'Things on your page that can stop people buying.'],
+    ['add', 'Add these features', 'Competitors mention these. You do not.'],
+    ['improve', 'Improve / shout about these', 'Make these clearer.'],
+    ['remove', 'Remove these', 'Things that may stop people buying.'],
   ] as const;
 
   return (
@@ -177,13 +177,11 @@ export default function SpecPage() {
       <div>
         <h1>Feature ideas from competitors</h1>
         <p className="mt-1 text-sm text-mist-300">
-          We read your company website and your competitors' public websites, then suggest features to
-          add, improve or remove. Check daily to see what competitors added or removed. Every idea shows
-          its source — nothing is guessed.
+          Compare your site with competitors. Get features to add, improve or remove, with sources.
         </p>
         {lastChecked ? (
           <p className="mt-1 text-xs text-mist-400">
-            Last checked {lastChecked.slice(0, 10)}{checkedToday ? ' (today)' : ' — check again today to catch competitor changes.'}
+            Last checked {lastChecked.slice(0, 10)}{checkedToday ? ' (today)' : ' — check again today.'}
           </p>
         ) : null}
       </div>
@@ -193,7 +191,7 @@ export default function SpecPage() {
           <Field label="Your company website" hint={business ? `From your business profile: ${business.name}` : 'Paste your website address.'}>
             <input value={ownUrl} onChange={(e) => setOwnUrl(e.target.value)} placeholder="e.g. bestieconnect.com" />
           </Field>
-          <Field label="Competitor websites (one per line)" hint="Paste the website of each competitor. Names from your business profile are used too, but we need their website to read them.">
+          <Field label="Competitor websites (one per line)" hint="One website per line.">
             <textarea rows={3} value={competitorText} onChange={(e) => setCompetitorText(e.target.value)}
               placeholder={'e.g.\ncompetitor-one.com\ncompetitor-two.com'} />
           </Field>
@@ -201,9 +199,9 @@ export default function SpecPage() {
         {business?.competitors?.length ? (
           <p className="mt-2 text-xs text-mist-400">Competitors on your profile: {business.competitors.join(', ')}</p>
         ) : (
-          <p className="mt-2 text-xs text-mist-400">No competitors on your business profile yet — add them in Settings, or paste their websites above.</p>
+          <p className="mt-2 text-xs text-mist-400">No competitors on your profile. Paste their websites above.</p>
         )}
-        {namedOnly.length ? <p className="mt-2 text-xs text-amber-200">Competitor names without a website yet: {namedOnly.join(', ')} — paste their websites above so we can read them.</p> : null}
+        {namedOnly.length ? <p className="mt-2 text-xs text-amber-200">Add websites for: {namedOnly.join(', ')}</p> : null}
         {error ? <p className="mt-3 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200" role="alert">{error}</p> : null}
         <Button className="mt-4" disabled={busy} onClick={() => void checkNow()}>
           {busy ? 'Reading websites…' : checkedToday ? 'Check again now' : 'Check today — what changed?'}
@@ -226,7 +224,7 @@ export default function SpecPage() {
         </Card>
       ) : rivals.length ? (
         <p className="rounded-lg border border-navy-700 bg-navy-900/60 px-3 py-2 text-sm text-mist-300">
-          No competitor feature changes found since the last saved check. Check again tomorrow — changes will appear here with dates.
+          No changes since the last check.
         </p>
       ) : null}
 
@@ -270,10 +268,10 @@ export default function SpecPage() {
         <Card>
           <h2 className="font-semibold">How it works</h2>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-mist-300">
-            <li>Your website and competitor websites are read (public pages only).</li>
-            <li>Features each page mentions are compared: pricing, free trial, demo, integrations, AI, reports and more.</li>
-            <li>You get Add / Improve / Remove ideas with the source link.</li>
-            <li>Come back daily and press Check — new competitor features and removals are listed with dates.</li>
+            <li>Your site and competitors' public pages are read.</li>
+            <li>Mentioned features are compared.</li>
+            <li>You get Add, Improve and Remove ideas with sources.</li>
+            <li>Check daily for competitor changes.</li>
           </ol>
         </Card>
       )}

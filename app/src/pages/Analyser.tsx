@@ -65,24 +65,23 @@ function AiPlan({ report }: { report: SiteReport }) {
   );
   return (
     <Card>
-      <h3 className="font-semibold">Improve your AI standings — action plan</h3>
+      <h3 className="font-semibold">Improve your AI standings</h3>
       <p className="mt-1 text-sm text-mist-300">
-        Plain steps to help AI answers understand and cite you correctly (GEO/AEO).
-        Fill in every bracket with true facts before publishing. No ranking or citation is guaranteed.
+        Steps to help AI answers cite you correctly. Use true facts only. No ranking is guaranteed.
       </p>
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        {list('Title suggestions (aligned to this page)', plan.titleSuggestions)}
+        {list('Title suggestions', plan.titleSuggestions)}
         {list('Meta description suggestions', plan.metaSuggestions)}
-        {list('Entity clarity: about, contact, one name everywhere', plan.entityChecklist)}
-        {list('Citation-worthy content briefs', plan.contentBriefs)}
-        {list('Comparison / alternative page outline', plan.comparisonOutline)}
+        {list('About, contact, one name everywhere', plan.entityChecklist)}
+        {list('Content ideas worth citing', plan.contentBriefs)}
+        {list('Comparison page outline', plan.comparisonOutline)}
         {list('Review and profile presence', plan.profileChecklist)}
       </div>
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
-        <CopyBlock title="llms.txt generator — save as /llms.txt" text={plan.llmsTxt} />
-        <CopyBlock title="FAQ schema — only with visible FAQ" text={plan.faqSchema} />
-        <CopyBlock title="Structured data (JSON-LD) snippet" text={plan.jsonLd} />
-        <CopyBlock title="robots.txt — AI crawler check" text={plan.robotsTxt} />
+        <CopyBlock title="AI guide file — save as /llms.txt" text={plan.llmsTxt} />
+        <CopyBlock title="FAQ code — only with visible FAQ" text={plan.faqSchema} />
+        <CopyBlock title="Structured data snippet" text={plan.jsonLd} />
+        <CopyBlock title="robots.txt — AI reader check" text={plan.robotsTxt} />
       </div>
     </Card>
   );
@@ -126,10 +125,10 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
             ))}
           </ol>
         </Card>
-      ) : <Card className="border-teal-800"><p className="text-sm">No failed/warning checks. Keep content fresh and re-run after changes.</p></Card>}
+      ) : <Card className="border-teal-800"><p className="text-sm">No problems found. Re-check after changes.</p></Card>}
       <AiPlan report={report} />
       <details>
-        <summary className="cursor-pointer text-sm font-semibold text-teal-glow">All checks with proof ({report.checks.length})</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-teal-glow">All checks ({report.checks.length})</summary>
         <div className="mt-3"><CheckList checks={report.checks} /></div>
       </details>
       {report.github ? (
@@ -200,7 +199,7 @@ export default function AnalyserPage() {
         url: main.url, status: 'done', report: main, score: main.score,
       });
       if (saveErr) setNotice(`Report ready, but saving failed: ${errorMessage(saveErr, 'save error')}`);
-      else { setNotice('Report saved to this workspace (dated — re-run after fixes to compare).'); void load(); }
+      else { setNotice('Report saved. Re-run after fixes to compare.'); void load(); }
     } catch (e) {
       setError(errorMessage(e, 'Analysis failed.'));
       setShowPaste(true);
@@ -223,7 +222,7 @@ export default function AnalyserPage() {
       ...watch.filter((w) => w.url !== competitor.url)].slice(0, 10);
     setWatch(next);
     try { localStorage.setItem(watchKey, JSON.stringify(next)); } catch { /* private mode */ }
-    setNotice('Competitor added to watch list — re-analyse later to see score change.');
+    setNotice('Competitor added. Re-check later to compare scores.');
   }
   if (loading) return <Spinner label="Loading analyser…" />;
   return (
@@ -231,7 +230,7 @@ export default function AnalyserPage() {
       <div>
         <h1>Website check</h1>
         <p className="mt-1 text-sm text-mist-300">
-See how clear your website is to Google and AI search, with exact fixes. No ranking guarantees.
+Check how clear your site is to Google and AI search. No ranking guarantees.
         </p>
       </div>
       <ErrorNote message={error} />
@@ -241,13 +240,13 @@ See how clear your website is to Google and AI search, with exact fixes. No rank
           <Field label="Your website URL">
             <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://staycai.lifestyle" />
           </Field>
-          <Field label="Competitor URL (optional, side-by-side)">
+          <Field label="Competitor website (optional)">
             <input value={competitorUrl} onChange={(e) => setCompetitorUrl(e.target.value)} placeholder="https://competitor.example" />
           </Field>
           <Field label="GitHub page link (optional)">
             <input value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} placeholder="https://github.com/owner/repo" />
           </Field>
-          <Field label="Link report to business (optional)">
+          <Field label="Business (optional)">
             <select value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
               <option value="">No business</option>
               {businesses.map((b) => <option key={b.id} value={b.id}>{cleanInline(String(b.name ?? ''))}</option>)}
@@ -256,11 +255,11 @@ See how clear your website is to Google and AI search, with exact fixes. No rank
         </div>
         <button type="button" className="mt-3 text-sm font-semibold text-teal-glow hover:underline"
           onClick={() => setShowPaste((v) => !v)}>
-          {showPaste ? 'Hide paste box' : 'Site blocks reading? Paste page HTML/text instead'}
+          {showPaste ? 'Hide paste box' : 'Site blocks reading? Paste its text instead'}
         </button>
         {showPaste ? (
           <textarea className="mt-2 min-h-32" value={pasted} onChange={(e) => setPasted(e.target.value)}
-            placeholder="Paste the page HTML (best — checks title/meta/OG/schema) or its main text." />
+            placeholder="Paste the page code or its main text." />
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => void run()} disabled={busy || !url.trim()}>
@@ -269,7 +268,7 @@ See how clear your website is to Google and AI search, with exact fixes. No rank
           {report ? <>
             <Button variant="ghost" onClick={exportCsv}>Export CSV</Button>
             <Button variant="ghost" onClick={() => window.print()}>Print / save PDF</Button>
-            <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(analyserShareSummary(report)); setNotice('Share summary copied. It contains only this public report — no workspace or lead data.'); }}>Copy share summary</Button>
+            <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(analyserShareSummary(report)); setNotice('Share summary copied. Public report only.'); }}>Copy share summary</Button>
             <Button variant="ghost" onClick={() => downloadText(exportFilename('website-report', 'html'), shareHtml('Lead Agent website report', analyserShareSummary(report)), 'text/html')}>Download shareable report</Button>
           </> : null}
         </div>
@@ -300,7 +299,7 @@ See how clear your website is to Google and AI search, with exact fixes. No rank
                 </tbody>
               </table>
             </div>
-            <p className="mt-2 text-xs text-mist-400">Checklist comparison only — not a ranking or traffic claim.</p>
+            <p className="mt-2 text-xs text-mist-400">Checklist comparison only.</p>
           </Card>
           <ReportView report={competitor} heading="Competitor report" />
           <Button variant="ghost" onClick={saveWatch}>Watch this competitor</Button>
@@ -314,18 +313,18 @@ See how clear your website is to Google and AI search, with exact fixes. No rank
             <ul className="mt-2 space-y-1 text-sm text-mist-300">
               {watch.map((w) => (
                 <li key={w.url}>{w.url} — score {w.score ?? '—'}/100 on {formatDate(w.at)}.
-                  Re-analyse to compare; changes are checklist changes, not ranking promises.</li>
+                  Re-check to compare.</li>
               ))}
             </ul>
-          ) : <p className="mt-1 text-sm text-mist-400">No competitors watched yet. Analyse with a competitor URL, then press Watch.</p>}
-          <h2 className="mt-4 font-semibold">Score tracking over time</h2>
+          ) : <p className="mt-1 text-sm text-mist-400">None watched yet. Add a competitor above, then press Watch.</p>}
+          <h2 className="mt-4 font-semibold">Score history</h2>
           <ul className="mt-2 space-y-1 text-sm text-mist-300">
             {[...new Set(saved.map((x) => x.url))].slice(0, 5).map((u) => {
               const rows = saved.filter((x) => x.url === u).slice().reverse();
               return <li key={u} className="break-all">{u}: {rows.map((x) => `${formatDate(x.created_at)} — ${x.score ?? '—'}/100`).join(' → ')}</li>;
             })}
           </ul>
-          <h2 className="mt-4 font-semibold">Saved reports in this workspace</h2>
+          <h2 className="mt-4 font-semibold">Saved reports</h2>
           <ul className="mt-2 space-y-2 text-sm">
             {saved.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-navy-700 p-3">

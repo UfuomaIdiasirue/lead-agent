@@ -59,8 +59,8 @@ export default function SalesBoostPanel() {
 
   return (
     <Card>
-      <h2 className="font-semibold">Sales boost tools — all in one place</h2>
-      <p className="mt-1 text-sm text-mist-300">One box for the deeper tools. Pick, paste, run. Nothing is sent anywhere.</p>
+      <h2 className="font-semibold">Sales boost tools</h2>
+      <p className="mt-1 text-sm text-mist-300">Pick a tool, paste, run. Nothing is sent.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Tool">
           <select value={mode} onChange={(e) => { setMode(e.target.value as Mode); setOut([]); }}>

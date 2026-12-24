@@ -60,16 +60,16 @@ export default function JobsPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">Job Finder — get hired, get paid</h1>
+        <h1 className="text-2xl font-bold">Job Finder</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Add your resume, say the job you want, and Lead Agent matches boards, builds your resume, and prepares each application. You approve every application before submitting — nothing is sent without you.
+          Add your resume and the job you want. You approve every application before submitting.
         </p>
       </header>
 
 
       <Card>
         <h2 className="font-semibold">1. Your resume — upload or paste</h2>
-        <p className="mt-1 text-sm text-mist-300">PDF, Word (.docx) or text — read on this device, never uploaded. {resumeStatus}. Check every line is true.</p>
+        <p className="mt-1 text-sm text-mist-300">PDF, Word or text. Read on this device only. {resumeStatus}. Check every line is true.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Job you want"><input value={role} onChange={e => setRole(e.target.value)} placeholder="customer support, HR manager, data annotation…" /></Field>
           <Field label="Upload resume (PDF, Word, text)"><input type="file" accept=".pdf,.docx,.doc,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" onChange={e => uploadResume(e.target.files?.[0])} /></Field>
@@ -78,7 +78,7 @@ export default function JobsPage() {
         <div className="mt-4"><Field label="Or paste resume text"><textarea rows={7} value={resumeText} onChange={e => setResumeText(e.target.value)} placeholder="Paste your resume here…" /></Field></div>
         {resumeText ? <div className="mt-4 rounded-xl border border-navy-700 p-4 text-sm">
           <p><strong>{profile.name || 'Name not found'}</strong>{profile.headline ? ` — ${profile.headline}` : ''}</p>
-          <p className="mt-1 text-mist-300">Skills found: {profile.skills.join(', ') || 'none yet — add tools like Zendesk, WordPress, Shopify'} {profile.years ? `· ${profile.years}` : ''}</p>
+          <p className="mt-1 text-mist-300">Skills found: {profile.skills.join(', ') || 'none yet'} {profile.years ? `· ${profile.years}` : ''}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button onClick={() => downloadText('resume.txt', builtResume)}>Download improved resume</Button>
             <Button variant="ghost" onClick={() => navigator.clipboard?.writeText(builtResume)}>Copy resume</Button>
@@ -87,7 +87,7 @@ export default function JobsPage() {
           <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-xl bg-navy-800 p-3 text-xs">{builtResume}</pre>
           <div className="mt-4">
             <p className="font-semibold">Resume versions per role</p>
-            <p className="mt-1 text-sm text-mist-300">One saved version for each job type. {roleStatus}.</p>
+            <p className="mt-1 text-sm text-mist-300">One version per job type. {roleStatus}.</p>
             <Button className="mt-2" onClick={() => setVersions(upsertResumeVersion(versions, makeResumeVersion(role, builtResume)))}>Save version for {role || 'this role'}</Button>
             <ul className="mt-3 space-y-2">
               {versions.map(v => <li key={v.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-navy-800 p-3">
@@ -96,15 +96,15 @@ export default function JobsPage() {
                 <Button variant="ghost" onClick={() => navigator.clipboard?.writeText(v.text)}>Copy</Button>
                 <Button variant="ghost" onClick={() => confirm(`Delete the ${v.role} version?`) && setVersions(versions.filter(x => x.id !== v.id))}>Delete</Button>
               </li>)}
-              {versions.length === 0 ? <li className="text-mist-400">No versions yet — save one for this role, then change the job type and save another.</li> : null}
+              {versions.length === 0 ? <li className="text-mist-400">No versions yet.</li> : null}
             </ul>
           </div>
-        </div> : <p className="mt-3 text-sm text-mist-400">No resume yet? Paste what you have — even rough notes — and we will build a clean one.</p>}
+        </div> : <p className="mt-3 text-sm text-mist-400">No resume yet? Paste rough notes and we will tidy them.</p>}
       </Card>
 
       <Card>
-        <h2 className="font-semibold">2. Best boards for you — fresh, small and big</h2>
-        <p className="mt-1 text-sm text-mist-300">Wellfound, Upwork, YC, LinkedIn, remote boards and company career pages. Run search finds fresh public listings; open board to apply there.</p>
+        <h2 className="font-semibold">2. Best boards for you</h2>
+        <p className="mt-1 text-sm text-mist-300">Fresh public listings. Apply on the board or company page.</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {matches.map(m => <div key={m.name} className="rounded-xl border border-navy-700 p-4">
             <p className="font-semibold">{m.name} <span className="text-xs text-teal-glow">{m.group} · match {m.score}</span></p>
@@ -116,7 +116,7 @@ export default function JobsPage() {
             </div>
           </div>)}
         </div>
-        <h3 className="mt-6 font-semibold">Data annotation companies to register — best matches first</h3>
+        <h3 className="mt-6 font-semibold">Data annotation companies</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {annMatches.map(a => <div key={a.name} className="rounded-xl bg-navy-800 p-4 text-sm">
             <p className="font-semibold">{a.name} <span className="text-xs text-teal-glow">match {a.score} · {a.status.replace('-',' ')}</span></p>
@@ -127,8 +127,8 @@ export default function JobsPage() {
       </Card>
 
       <Card>
-        <h2 className="font-semibold">3. Prepare application — you approve, then submit</h2>
-        <p className="mt-1 text-sm text-mist-300">Paste one job post. We write the cover letter and answers from your true resume. Nothing submits automatically.</p>
+        <h2 className="font-semibold">3. Prepare application</h2>
+        <p className="mt-1 text-sm text-mist-300">Paste a job post. We draft from your resume; you approve before submitting.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Company"><input value={company} onChange={e => setCompany(e.target.value)} placeholder="Company name" /></Field>
           <Field label="Role"><input value={role} onChange={e => setRole(e.target.value)} /></Field>
@@ -143,11 +143,11 @@ export default function JobsPage() {
           <Button disabled={!approved} onClick={() => navigator.clipboard?.writeText(pack.cover)}>Copy approved cover letter</Button>
           <Button variant="ghost" disabled={!approved || !company} onClick={() => { track(company, '#', 'job'); setApps(prev => prev.map(a => a.name===company ? {...a, stage:'applied', date:today} : a)); }}>Mark applied after I submit</Button>
         </div>
-        {!approved ? <p className="mt-2 text-sm text-mist-400">Tick approve above to unlock copy. Then submit yourself on the official page.</p> : null}
+        {!approved ? <p className="mt-2 text-sm text-mist-400">Tick approve to copy, then submit on the official page.</p> : null}
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Fresh job search — career pages first</h2>
+        <h2 className="font-semibold">Fresh job search</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Role you want"><input value={role} onChange={e => setRole(e.target.value)} placeholder="customer support, HR manager…" /></Field>
           <label className="check-row self-end"><input type="checkbox" checked={small} onChange={e => setSmall(e.target.checked)} /> Prefer small companies</label>
@@ -160,7 +160,7 @@ export default function JobsPage() {
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-sm text-mist-400">Tip: apply on the company career page when you can, and paste your Upwork/LinkedIn profile link there. Only apply when location says Worldwide, Anywhere, Africa, EMEA or Nigeria.</p>
+        <p className="mt-3 text-sm text-mist-400">Apply on the company career page where possible. Check the location includes Worldwide, Africa, EMEA or Nigeria.</p>
       </Card>
 
       <Card>
@@ -188,7 +188,7 @@ export default function JobsPage() {
 
       <Card>
         <h2 className="font-semibold">Data annotation and AI-training sites</h2>
-        <p className="mt-1 text-sm text-mist-300">Including new and growing platforms. Real platforms never charge you to join. Expect an unpaid assessment first at most of them.</p>
+        <p className="mt-1 text-sm text-mist-300">Real platforms never charge to join. Most start with an assessment.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {([['all','All'],['open','Open now'],['new-growing','New / growing'],['watch','Watch / upcoming'],['closed-nigeria','Closed in Nigeria']] as [AnnotationStatus | 'all', string][]).map(([v, l]) => (
             <Button key={v} variant={filter === v ? 'primary' : 'ghost'} onClick={() => setFilter(v)}>{l}</Button>
@@ -205,7 +205,7 @@ export default function JobsPage() {
               <p className="text-sm"><strong>Best for:</strong> {a.bestFor}</p>
               {a.warning ? <p className="mt-1 text-sm text-amber-200">{a.warning}</p> : null}
               <div className="mt-3 flex flex-wrap gap-2">
-                <a className={linkBtn} href={a.url} target="_blank" rel="noreferrer">Official site — apply / verify</a>
+                <a className={linkBtn} href={a.url} target="_blank" rel="noreferrer">Official site</a>
                 <button type="button" className={ghostBtn} onClick={() => track(a.name, a.url, 'annotation')}>Track</button>
               </div>
             </div>
@@ -220,7 +220,7 @@ export default function JobsPage() {
           <div className="mt-3 text-sm">
             <p className="font-semibold">Risk: {scam.risk}</p>
             {scam.flags.length ? <ul className="mt-1 list-disc space-y-1 pl-5">{scam.flags.map(f => <li key={f}>{f}</li>)}</ul>
-              : <p className="mt-1 text-mist-300">No red flags found. Still apply only on the official site and never pay a fee.</p>}
+              : <p className="mt-1 text-mist-300">No red flags found. Apply only on the official site; never pay a fee.</p>}
           </div>
         ) : null}
       </Card>
@@ -239,7 +239,7 @@ export default function JobsPage() {
               <Button variant="ghost" onClick={() => confirm('Delete this tracked application?') && setApps(apps.filter(x => x.id !== a.id))}>Delete</Button>
             </li>
           ))}
-          {apps.length === 0 ? <li className="text-sm text-mist-400">Nothing tracked yet — tap Track on any portal or site above.</li> : null}
+          {apps.length === 0 ? <li className="text-sm text-mist-400">Nothing tracked yet.</li> : null}
         </ul>
       </Card>
     </div>

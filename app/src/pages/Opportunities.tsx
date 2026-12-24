@@ -105,7 +105,7 @@ export default function OpportunitiesPage() {
       <header>
         <h1>Investors and more</h1>
         <p className="mt-1 text-sm text-mist-300">
-Investors, accelerators, scholarships, embassy grants and tenders for every country, checked {OPP_CHECKED}. Always confirm on the official page. We never pitch or apply for you.
+Investors, accelerators, scholarships, embassy grants and tenders, all countries. Checked {OPP_CHECKED}. Confirm on the official page.
         </p>
       </header>
 
@@ -135,10 +135,9 @@ Investors, accelerators, scholarships, embassy grants and tenders for every coun
 
       {tab === 'calendar' ? (
         <div className="space-y-4">
-          <p className="text-sm text-mist-300">Deadlines from Opportunity Radar + Grant Radar, by month.
-            Tracked items are labelled. Rolling/unknown deadlines don’t appear here.</p>
+          <p className="text-sm text-mist-300">Dated deadlines by month. Rolling deadlines are not shown.</p>
           {calendar.length === 0 ? <EmptyState title="No dated deadlines"
-            body="No concrete deadlines in the checked data right now — most investors are rolling." /> :
+            body="Most investors accept pitches year-round." /> :
             calendar.map(({ month, items }) => (
               <Card key={month}>
                 <h2 className="font-semibold">{month} ({items.length})</h2>
@@ -191,7 +190,7 @@ Investors, accelerators, scholarships, embassy grants and tenders for every coun
           </Card>
 
           {visible.length === 0 ? <EmptyState title="No opportunities match those filters"
-            body="Try All countries, Any stage, or turning off Open — many investors don't state status clearly." /> : (
+            body="Try All countries or clear a filter." /> : (
             <ul className="space-y-3">{visible.map((o) => {
               const key = oppKey(o); const d = daysLeft(parseDeadline(o.deadline));
               const isTracked = tracked.has(key);
@@ -214,9 +213,9 @@ Investors, accelerators, scholarships, embassy grants and tenders for every coun
                       <dd className="text-mist-100">{cleanInline(String(o.stage ?? '')) || 'Not stated — check the official page'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Focus</dt>
                       <dd className="text-mist-100">{cleanInline(String(o.focus ?? ''))}</dd></div>
-                    <div><dt className="font-semibold text-mist-400">Geography / eligible countries</dt>
+                    <div><dt className="font-semibold text-mist-400">Eligible countries</dt>
                       <dd className="text-mist-100">{cleanInline(String(o.country ?? ''))} · {cleanInline(o.eligibility)}</dd></div>
-                    <div><dt className="font-semibold text-mist-400">Deadline / cohort</dt>
+                    <div><dt className="font-semibold text-mist-400">Deadline</dt>
                       <dd className="text-mist-100">{cleanInline(String(o.deadline ?? ''))}
                         {d !== null ? ` — ${d < 0 ? `${-d} days ago (verify new round)` : d === 0 ? 'closes today' : `${d} days left`}` : ''}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Fit for you</dt>
@@ -228,12 +227,10 @@ Investors, accelerators, scholarships, embassy grants and tenders for every coun
                     <a className="inline-flex items-center rounded-lg border border-navy-600 px-3 py-1.5 text-sm hover:bg-navy-700"
                       href={o.url} target="_blank" rel="noreferrer">{o.kind === 'investor' || o.kind === 'accelerator' ? 'Pitch on official page ↗' : 'Apply on official page ↗'}</a>
                     <Button disabled={isTracked || busyKey === key} onClick={() => void track(o)}>
-                      {isTracked ? 'On leads board' : busyKey === key ? 'Tracking…' : 'Track in this workspace'}</Button>
+                      {isTracked ? 'On leads board' : busyKey === key ? 'Tracking…' : 'Track'}</Button>
                   </div>
                   {expanded === key ? (
                     <div className="mt-4 space-y-2 text-sm text-mist-200">
-                      <p><strong>Eligibility:</strong> {cleanInline(o.eligibility)} · Country: {cleanInline(String(o.country ?? ''))}</p>
-                      <p><strong>Fit notes:</strong> {cleanInline(o.fit_notes)}</p>
                       <p><strong>Checked:</strong> {o.date_checked}</p>
                       <p className="text-teal-glow"><strong>Next action:</strong> {oppNextAction(o)}</p>
                     </div>) : null}

@@ -107,7 +107,7 @@ export default function OutreachPage() {
     });
     setSubject(d.subject ?? '');
     setBody(d.body);
-    setNotice('Draft generated from the lead evidence only. Edit it, replace [Name], then save. Nothing has been sent.');
+    setNotice('Draft ready. Edit it, replace [Name], then save. Nothing sent.');
   }
 
   async function saveDraft() {
@@ -118,7 +118,7 @@ export default function OutreachPage() {
       body: body.trim(), status: 'draft', created_by: 'user',
     });
     if (insErr) { setError(errorMessage(insErr, 'Something went wrong.')); return; }
-    setNotice('Draft saved. It still needs your approval before you can copy or mark it sent.');
+    setNotice('Draft saved. Approve it before sending.');
     setBody(''); setSubject('');
     await load();
   }
@@ -141,7 +141,7 @@ export default function OutreachPage() {
       ...(draft.status === 'approved'
         ? { status: 'draft' as DraftStatus, approved_by: null, approved_at: null } : {}),
     }, draft.status === 'approved'
-      ? 'Edited — back to Draft, approve again before sending.'
+      ? 'Edited. Approve again before sending.'
       : 'Draft updated.');
   }
 
@@ -150,9 +150,9 @@ export default function OutreachPage() {
     const text = draft.subject ? `Subject: ${draft.subject}\n\n${draft.body}` : draft.body;
     try {
       await navigator.clipboard.writeText(text);
-      setNotice('Copied. You send it yourself — Lead Agent never sends outreach.');
+      setNotice('Copied. You send it yourself.');
     } catch {
-      setError('Copy failed — select the text and copy manually.');
+      setError('Copy failed. Copy the text manually.');
     }
   }
 
@@ -165,7 +165,7 @@ export default function OutreachPage() {
     const { error: lErr } = await db.from('leads')
       .update({ stage: 'sent' }).eq('id', draft.lead_id);
     setNotice(lErr ? errorMessage(lErr, 'Something went wrong.')
-      : 'Marked sent manually. Lead moved to Sent stage.');
+      : 'Marked sent. Lead moved to Sent.');
     await load();
   }
 
@@ -182,7 +182,7 @@ export default function OutreachPage() {
       <header>
         <h1>Messages to approve</h1>
         <p className="mt-1 text-sm text-mist-300">
-Drafts only — <strong>you approve, then you send</strong>. We never guess personal contacts.
+Drafts only. <strong>You approve, then you send.</strong>
         </p>
       </header>
       <ErrorNote message={error} />
@@ -200,7 +200,7 @@ Drafts only — <strong>you approve, then you send</strong>. We never guess pers
 
       {loading ? <Spinner label="Loading outreach…" /> : leads.length === 0 ? (
         <EmptyState title="No leads yet"
-          body="Run a search first — drafts are generated from a lead's evidence." />
+          body="Run a search first." />
       ) : (
         <>
           <section className="space-y-3 rounded-2xl border border-navy-700 bg-navy-900/50 p-4">
@@ -239,12 +239,12 @@ Drafts only — <strong>you approve, then you send</strong>. We never guess pers
             </div>
             {blocked ? (
               <p className="rounded-lg border border-red-800 bg-red-950/40 px-3 py-2 text-sm text-red-100">
-                🚫 This lead is on your do-not-contact list. Drafts are blocked for it.
+                Do not contact this lead. Drafts are blocked.
               </p>
             ) : null}
             {!blocked && duplicates.length > 0 ? (
               <p className="text-sm text-amber-200">
-                ⚠️ {duplicates.length} live draft(s) already exist for this lead — check below before creating another.
+                ⚠️ {duplicates.length} draft(s) already exist for this lead.
               </p>
             ) : null}
             <Button disabled={blocked || !lead} onClick={generate}>Generate draft</Button>

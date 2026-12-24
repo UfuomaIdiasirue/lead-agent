@@ -33,7 +33,7 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
     const problem = emailFlowProblem({ to, publicList: emails, approved, body: emailBody });
     if (problem) { setEmailResult(problem); return; }
     if (!current) { setEmailResult('Open a workspace first, then send.'); return; }
-    setSending(true); setEmailResult('Saving your approved draft, then sending from your Spacemail mailbox…');
+    setSending(true); setEmailResult('Sending from your mailbox…');
     try {
       const db = requireSupabase();
       const { data: draft, error: insErr } = await db.from('outreach_drafts').insert({
@@ -47,9 +47,9 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
       if (fnErr) throw new Error(fnErr.message);
       if (data?.error) throw new Error(String(data.error));
       await db.from('leads').update({ stage: 'sent' }).eq('id', lead.id);
-      setEmailResult(`Sent from your Spacemail mailbox to ${to}. Lead moved to Sent.`);
+      setEmailResult(`Sent to ${to}. Lead moved to Sent.`);
     } catch (e) {
-      setEmailResult(`Not sent: ${e instanceof Error ? e.message : 'something went wrong'}. Your approved draft is saved in Messages to approve — check Connected accounts if Spacemail setup is unfinished.`);
+      setEmailResult(`Not sent: ${e instanceof Error ? e.message : 'something went wrong'}. Draft saved in Messages to approve.`);
     } finally { setSending(false); }
   }
   function choose(choice: EmailChoice) {
@@ -59,7 +59,7 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
       const problem = emailFlowProblem({ to, publicList: emails, approved, body: emailBody });
       if (problem) { setEmailResult(problem); return; }
       window.location.href = mailtoHref(to, subject, emailBody);
-      setEmailResult('Opened your email app with the draft filled in — you press send there.');
+      setEmailResult('Email app opened. You press send.');
     } else {
       if (!applyUrl) { setEmailResult('No official page link was found for this lead.'); return; }
       window.open(applyUrl, '_blank', 'noreferrer');
@@ -70,7 +70,7 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
     <div className="rounded-2xl border border-teal-900 bg-navy-950/50 p-4 text-sm">
       <h3 className="text-base font-bold text-teal-glow">Approach plan</h3>
       <p className="mt-2"><strong>Who:</strong> {cleanInline(plan.who)}</p>
-      <p className="mt-2 font-semibold">Why they are relevant</p>
+      <p className="mt-2 font-semibold">Why relevant</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-mist-300">
         {plan.whyRelevant.map((r) => <li key={r}>{cleanInline(r)}</li>)}
       </ul>
@@ -94,12 +94,12 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
       <ol className="mt-1 list-decimal space-y-1 pl-5 text-mist-300">
         {plan.steps.map((s) => <li key={s}>{cleanInline(s)}</li>)}
       </ol>
-      <p className="mt-3 font-semibold">Draft message — approve before sending</p>
+      <p className="mt-3 font-semibold">Draft message</p>
       <p className="mt-1 whitespace-pre-line rounded-xl bg-navy-900 p-3 text-mist-200">{plan.draft}</p>
       {emails.length ? (
         <div className="mt-4 rounded-xl border border-teal-800 bg-navy-900/70 p-3">
-          <p className="font-semibold text-teal-glow">Public email found — crafted email ready</p>
-          <p className="mt-1 text-xs text-mist-400">Only an email they published. Nothing guessed, nothing sends without your approval tick.</p>
+          <p className="font-semibold text-teal-glow">Public email found</p>
+          <p className="mt-1 text-xs text-mist-400">Only a published email. Nothing sends without your approval.</p>
           <label className="mt-3 block text-sm">Send to
             <select value={to} onChange={(e) => setTo(e.target.value)} className="mt-1 block w-full">
               {emails.map((e) => <option key={e} value={e}>{e}</option>)}
@@ -127,7 +127,7 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
           {emailResult ? <p className="mt-3 rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100" role="status">{emailResult}</p> : null}
         </div>
       ) : (
-        <p className="mt-3 text-xs text-mist-400">No public email found for this lead, so no email was crafted to a guessed address. Use their official page or reply where you found them.</p>
+        <p className="mt-3 text-xs text-mist-400">No public email found. Use their official page.</p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="ghost" className="px-3 py-1 text-xs"
