@@ -3,7 +3,7 @@ import { DirectoriesPanel, IndustryPacksPanel, WorldPacksPanel } from '../compon
 import { formatDateTime } from '../lib/format';
 import { errorMessage } from '../lib/errors';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
+import { Button, Card, EmptyState, ErrorNote, Field, Spinner, NoWorkspace } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { PLANNED_SOURCES, RECENCY_OPTIONS, SOURCES, planQueries, type RecencyWindow, type SearchPlan, type SourceKey } from '../lib/discovery';
 import { runDiscovery, type RunSummary } from '../lib/runDiscovery';
@@ -317,7 +317,7 @@ export default function SearchesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramsString, current]);
 
-  if (!current) return null;
+  if (!current) return <NoWorkspace />;
 
   function editSearch(search: Search) {
     if (busyRef.current) { setNotice('Wait for the running search to finish, then edit.'); return; }

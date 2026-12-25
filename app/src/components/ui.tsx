@@ -97,3 +97,11 @@ export function Field({
     </div>
   );
 }
+
+/** Copy with honest feedback: resolves true only when clipboard worked. */
+export async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+export function NoWorkspace() {
+  return <EmptyState title="Loading your workspace…" body="If this stays, refresh the page or pick a workspace from the menu at the top." />;
+}

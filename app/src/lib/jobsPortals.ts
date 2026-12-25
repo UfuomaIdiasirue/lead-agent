@@ -80,8 +80,8 @@ export function freshJobQueries(role: string, opts: { small?: boolean; worldwide
     {label:'Career pages (Workable)',query:`site:apply.workable.com "${r}" remote${region}${small}`},
     {label:'Wellfound small companies',query:`site:wellfound.com/jobs "${r}" remote${region}`},
     {label:'YC startups',query:`site:ycombinator.com/jobs "${r}" remote`},
-    {label:'Fresh this week',query:`"${r}" remote job hiring${region} December 2026`},
-    {label:'Data annotation fresh',query:`"data annotation" OR "AI training" remote apply Nigeria OR worldwide December 2026`},
+    {label:'Fresh this week',query:`"${r}" remote job hiring${region} ${new Date().toLocaleString('en-GB',{month:'long',year:'numeric'})}`},
+    {label:'Data annotation fresh',query:`"data annotation" OR "AI training" remote apply Nigeria OR worldwide ${new Date().toLocaleString('en-GB',{month:'long',year:'numeric'})}`},
   ];
 }
 /** Scam guard for job/annotation offers. */

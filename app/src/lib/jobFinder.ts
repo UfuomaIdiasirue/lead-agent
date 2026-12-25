@@ -45,7 +45,7 @@ export function boardMatches(role:string, skills:string[]):BoardMatch[]{
    ['RemoteWork.ng','remotework.ng','Screened open to Nigeria','Africa'],
    ['Jobberman','jobberman.com','Nigerian employers','Nigeria'],
   ] as const;
-  return boards.map(([name,domain,why,group],i)=>({name,url:`https://${domain}`,why,group,score:100-i*2,query:`site:${domain} "${r}" ${s} remote (worldwide OR anywhere OR Africa OR EMEA OR Nigeria) December 2026`}));
+  return boards.map(([name,domain,why,group],i)=>({name,url:`https://${domain}`,why,group,score:100-i*2,query:`site:${domain} "${r}" ${s} remote (worldwide OR anywhere OR Africa OR EMEA OR Nigeria) ${new Date().toLocaleString('en-GB',{month:'long',year:'numeric'})}`}));
 }
 export function annotationMatches(skills:string[]){
   const lower=skills.join(' ').toLowerCase();

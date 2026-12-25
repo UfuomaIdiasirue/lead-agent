@@ -2,7 +2,7 @@ import { cleanInline } from '../lib/markdown';
 import { formatDate } from '../lib/format';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, ErrorNote, Field } from '../components/ui';
+import { Button, Card, EmptyState, ErrorNote, Field, NoWorkspace } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
 import { requireSupabase } from '../lib/supabase';
@@ -77,7 +77,7 @@ export default function OpportunitiesPage() {
     scholarship: OPPORTUNITIES.filter((o) => o.kind === 'scholarship').length,
     embassy_grant: OPPORTUNITIES.filter((o) => o.kind === 'embassy_grant').length,
   };
-  if (!current) return null;
+  if (!current) return <NoWorkspace />;
 
   async function track(o: Opportunity) {
     if (!current) return;

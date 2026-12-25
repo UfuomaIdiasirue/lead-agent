@@ -4,7 +4,7 @@ import { formatNumber, plural } from '../lib/format';
 import { growthShareSummary, shareHtml } from '../lib/shareReport';
 import { downloadText, exportFilename } from '../lib/s4';
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, ErrorNote, Spinner } from '../components/ui';
+import { Button, Card, EmptyState, ErrorNote, Spinner, NoWorkspace } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
 import {
@@ -104,7 +104,7 @@ export default function GrowthPage() {
     }).catch(() => setError('Could not save growth data.'));
   }
 
-  if (!current) return null;
+  if (!current) return <NoWorkspace />;
   if (businesses.length === 0) {
     return (
       <div className="space-y-4">

@@ -1,7 +1,7 @@
 import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, ErrorNote, Field } from '../components/ui';
+import { Button, Card, EmptyState, ErrorNote, Field, NoWorkspace } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
 import {
@@ -71,7 +71,7 @@ export default function GrantsPage() {
     [],
   );
 
-  if (!current) return null;
+  if (!current) return <NoWorkspace />;
 
   async function exportTracked(format: 'csv' | 'json') {
     if (!current) return;

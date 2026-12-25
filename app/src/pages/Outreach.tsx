@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cleanInline } from '../lib/markdown';
 import { formatDateTime } from '../lib/format';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, ErrorNote, Spinner } from '../components/ui';
+import { Button, EmptyState, ErrorNote, Spinner, NoWorkspace } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
@@ -124,7 +124,7 @@ export default function OutreachPage() {
   const draftFingerprint = `${lead?.id ?? ''}|${channel}|${business?.id ?? ''}|${senderName}`;
   const staleGenerated = Boolean(body) && generatedFor !== '' && generatedFor !== draftFingerprint;
 
-  if (!current) return null;
+  if (!current) return <NoWorkspace />;
 
   function generate() {
     if (!lead || blocked) return;

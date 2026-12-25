@@ -85,7 +85,7 @@ test('vague goal "get users iin usa": geography extracted, tooVague, no junk que
 });
 
 test('weak matches surface instead of silent zero, labelled weak', () => {
-  const plan = planQueries({ goal: 'MCP agent security checkpoint', mode: 'users' });
+  const plan = planQueries({ goal: 'MCP agent security checkpoint', mode: 'partners' });
   const weakOnly = [cand({ title: 'Agent chat', quote: 'My agent replied slowly today.', url: 'https://example.com/weak1' })];
   const out = filterCandidates(weakOnly, plan, NOW);
   assert.equal(out.length, 1);
@@ -159,7 +159,7 @@ test('stemming: word forms match, lookalikes do not', () => {
   assert.notEqual(stemWord('customers'), stemWord('custom'));
   assert.notEqual(stemWord('career'), stemWord('car'));
   // Stemmed floor: "managing/hired" satisfies keywords manager/hiring.
-  const plan = planQueries({ goal: 'HR managers hiring wellbeing', mode: 'users' });
+  const plan = planQueries({ goal: 'HR managers hiring wellbeing', mode: 'partners' });
   const kept = filterCandidates([
     cand({ title: 'People team update', quote: 'Managing HR here, we hired two people and wellbeing is our focus.', url: 'https://example.com/stem' }),
   ], plan, NOW);
@@ -196,8 +196,8 @@ test('recency buckets: unknown below dated-fresh, future clamped', () => {
 test('unknown date ranks below dated fresh with identical text', () => {
   const plan = planQueries({ goal: 'MCP agent security', mode: 'users' });
   const kept = filterCandidates([
-    cand({ url: 'https://a.example.com/undated', title: 'MCP agent security help wanted', quote: 'Looking for MCP agent security advice from founders.', publishedAt: null }),
-    cand({ url: 'https://b.example.com/fresh', title: 'MCP agent security question', quote: 'Looking for MCP agent security advice from founders today.', publishedAt: '2026-12-20T12:00:00Z' }),
+    cand({ url: 'https://a.example.com/undated', title: 'MCP agent security help wanted', quote: 'We are looking for MCP agent security advice from founders.', publishedAt: null }),
+    cand({ url: 'https://b.example.com/fresh', title: 'MCP agent security question', quote: 'We are looking for MCP agent security advice from founders today.', publishedAt: '2026-12-20T12:00:00Z' }),
   ], plan, NOW);
   assert.equal(kept.length, 2);
   assert.equal(kept[0].candidate.url, 'https://b.example.com/fresh');
@@ -228,7 +228,7 @@ test('near-duplicate titles dedup syndicated copies, keep distinct posts', () =>
   // Same title a year apart is a new edition: kept, old labelled below.
   const oldEdition = { ...a, url: 'https://news-a.example.com/old', publishedAt: '2024-12-20T00:00:00Z' };
   assert.ok(!isNearDuplicate(a, oldEdition));
-  const plan = planQueries({ goal: 'staff wellbeing burnout', mode: 'users' });
+  const plan = planQueries({ goal: 'staff wellbeing burnout', mode: 'partners' });
   const kept = filterCandidates([
     cand({ ...a, name: 'news-a.example.com' }),
     cand({ ...b, name: 'news-b.example.com' }),
@@ -310,4 +310,25 @@ test('opportunity gate: grants/credits/jobs need apply route, closed and scams r
   assert.match(jobPlan.queries.join(' '), /apply/);
   const grantPlan = planQueries({ goal: 'AI safety', mode: 'grants', now: NOW });
   assert.match(grantPlan.queries.join(' '), /eligibility/);
+});
+
+test('buyer gate adversarial: vendor/article/negation/job-seeker/users-mode leaks rejected', () => {
+  const vendor = cand({ title: 'Looking for employee burnout tools?', quote: 'Our platform helps teams. Book a demo. Trusted by HR leaders.', url: 'https://vendor.example/product' });
+  assert.equal(buyerQuality(vendor, 'customers').reject, true);
+  assert.equal(buyerQuality(vendor, 'users').reject, true);
+  const article = cand({ title: 'Why HR managers are looking for wellbeing tools', quote: 'Companies need recommendations for staff wellbeing.', url: 'https://news.example/blog/wellbeing' });
+  assert.equal(buyerQuality(article, 'customers').reject, true);
+  const neg = cand({ title: 'Wellbeing update', quote: 'We do not need a wellbeing tool and are not looking for a provider.', url: 'https://example.com/update' });
+  assert.equal(buyerQuality(neg, 'customers').reject, true);
+  const seeker = cand({ title: 'HR specialist', quote: 'I need a job in employee wellbeing. Looking for remote HR roles.', url: 'https://example.com/profile' });
+  assert.equal(buyerQuality(seeker, 'customers').reject, true);
+  const posting = cand({ title: 'Hiring: HR Manager', quote: 'We need an HR manager. Our team is struggling with burnout and turnover. Apply now. Salary and responsibilities listed.', url: 'https://example.com/jobs/hr' });
+  assert.equal(buyerQuality(posting, 'customers').reject, true);
+  const template = cand({ title: 'Wellbeing spreadsheet template', quote: 'Download our spreadsheet to track staff wellbeing.', url: 'https://example.com/template' });
+  assert.equal(buyerQuality(template, 'customers').reject, true);
+  const generic = cand({ title: 'Burnout rising', quote: 'Employee stress and burnout are rising as hybrid companies return to office, a report says.', url: 'https://news.example/story' });
+  assert.equal(buyerQuality(generic, 'customers').reject, true);
+  const plan = planQueries({ goal: 'employee burnout wellbeing HR managers', mode: 'customers', geography: 'Nigeria' });
+  assert.ok(plan.queries.slice(0, 6).some((q) => /request for proposals/.test(q)), 'RFP query in first 6');
+  assert.ok(plan.queries.slice(0, 6).some((q) => /reddit\.com/.test(q)), 'social query in first 6');
 });

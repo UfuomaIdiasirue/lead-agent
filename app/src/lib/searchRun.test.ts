@@ -143,7 +143,7 @@ test('signed-in regressions stay fixed (source guards)', async () => {
   const searches = read('src/pages/Searches.tsx');
   // Hooks order: every hook runs before the signed-out early return.
   assert.ok(searches.indexOf('useEffect(() => {\n    if (!current) return;\n    const key = autoRunKey')
-    < searches.indexOf('if (!current) return null;'));
+    < searches.indexOf('if (!current) return <NoWorkspace />;'));
   assert.match(searches, /busyRef/); // global lock
   assert.match(searches, /queueAuto/); // queue, never drop
   assert.match(searches, /onRootClick/); // repeat click on same URL reruns

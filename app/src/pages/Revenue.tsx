@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
+import { Button, Card, EmptyState, ErrorNote, Field, Spinner, NoWorkspace } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
@@ -136,7 +136,7 @@ export default function RevenuePage() {
     } finally { approveBusyRef.current.delete(d.id); }
   }
 
-  if (!current) return null;
+  if (!current) return <NoWorkspace />;
   if (businesses.length === 0) {
     return (
       <div className="space-y-4">
