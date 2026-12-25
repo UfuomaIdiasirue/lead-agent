@@ -10,6 +10,8 @@ import { useAuth } from './AuthContext';
 
 interface WorkspaceState {
   workspaces: Workspace[];
+  /** Every workspace incl. same-name duplicates (for Settings details). */
+  allWorkspaces: Workspace[];
   /** Role per workspace id, for the chooser list. */
   roles: Record<string, Role>;
   /** Workspace this user used last (remembered per user). */
@@ -89,6 +91,7 @@ function dedupeBusinesses(list: Business[]): Business[] {
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [allWorkspaces, setAllWorkspaces] = useState<Workspace[]>([]);
   const [roles, setRoles] = useState<Record<string, Role>>({});
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [lastUsedId, setLastUsedId] = useState<string | null>(null);
@@ -111,7 +114,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
     if (!user) {
       ownerRef.current = null;
-      setWorkspaces([]);
+      setWorkspaces([]); setAllWorkspaces([]);
       setRoles({});
       setBusinesses([]);
       setBusinessesLoading(false);
@@ -126,7 +129,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (ownerRef.current !== user.id) {
       // Different user signed in: never show the previous user's lists.
       ownerRef.current = user.id;
-      setWorkspaces([]);
+      setWorkspaces([]); setAllWorkspaces([]);
       setRoles({});
       setBusinesses([]);
       setCurrentId(null);
@@ -157,7 +160,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
       if (request !== requestRef.current) return;
       if (ids.length === 0) {
-        setWorkspaces([]);
+        setWorkspaces([]); setAllWorkspaces([]);
         setBusinesses([]);
         setHiddenDuplicates(0);
         canonicalRef.current = new Map();
@@ -185,7 +188,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const remembered = rememberedId(user.id);
       const { shown, hidden, canonical } = dedupeWorkspaces(list, preferId, remembered);
       canonicalRef.current = canonical;
-      setWorkspaces(shown);
+      setWorkspaces(shown); setAllWorkspaces(list);
+      setAllWorkspaces(list);
       setHiddenDuplicates(hidden);
       const rememberedShown = remembered ? canonical.get(remembered) ?? null : null;
       setLastUsedId(rememberedShown);
@@ -245,6 +249,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const value: WorkspaceState = {
     workspaces,
+    allWorkspaces,
     roles,
     lastUsedId,
     current,

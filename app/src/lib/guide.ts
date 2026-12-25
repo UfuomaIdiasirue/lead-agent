@@ -39,6 +39,7 @@ export const GUIDE_FEATURES: GuideFeature[] = [
   ['/revenue','Revenue','Your money target, sales log and what it takes to reach your goal.','When you want to track money.','Set your own daily target.'],
   ['/growth','Growth targets','Your user, company and money targets, campaigns and launch places.','When planning growth.','Set targets yourself; nothing is preset.'],
   ['/sprint','7-Day Customer Sprint','A day-by-day plan to look for customers this week.','When you need action now.','Do today’s task and tick it.'],
+  ['/adverts','Adverts Board','Paste one business advert and post it free on universities, job boards, directories, classifieds, apps and social media worldwide, with rules, copy and tracking.','When you want free places to advertise.','Paste your advert title and words.'],
   ['/social','Social calendar','Copywriting help and a posting plan for social media.','When you need posts.','Pick your goal and build the calendar.'],
   ['/news','News','Fresh news about your market and competitors.','When checking what changed.','Tap Check latest news.'],
   ['/predictions','Predictions','Plain outlooks from fresh news. Not a guarantee and not financial advice.','When planning ahead.','Pick a topic and refresh today.'],

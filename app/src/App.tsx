@@ -44,6 +44,7 @@ const SprintPage = lazy(() => import('./pages/Sprint'));
 const JobsPage = lazy(() => import('./pages/Jobs'));
 const PredictionsPage = lazy(() => import('./pages/Predictions'));
 const GuidePage = lazy(loadGuide);
+const AdvertsPage = lazy(() => import('./pages/Adverts'));
 
 const PRELOAD: Record<string, () => Promise<unknown>> = {
   '/': loadDashboard, '/leads': loadLeads, '/searches': loadSearches,
@@ -103,7 +104,7 @@ function RequireWorkspace({ children }: { children: ReactNode }) {
 const TITLES: Record<string, string> = {
   '/': 'Home — find customers and follow up', '/leads': 'Leads — people and chances to follow up', '/searches': 'Searches', '/grants': 'Grant Radar',
   '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
-  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/sprint': '7-Day Customer Sprint', '/jobs': 'Job Finder', '/predictions': 'Predictions', '/spec': 'Feature ideas from competitors', '/settings': 'Settings', '/guide': 'How Lead Agent works', '/login': 'Log in', '/signup': 'Create your account',
+  '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/sprint': '7-Day Customer Sprint', '/jobs': 'Job Finder', '/predictions': 'Predictions', '/spec': 'Feature ideas from competitors', '/settings': 'Settings', '/guide': 'How Lead Agent works', '/adverts': 'Adverts Board — post your advert free', '/login': 'Log in', '/signup': 'Create your account',
   '/onboarding': 'Your workspaces', '/onboarding/business': 'Add your business',
 };
 export default function App() {
@@ -193,6 +194,7 @@ export default function App() {
         <Route path="/tools" element={<Suspense fallback={<PageSkeleton />}><ToolsPage /></Suspense>} />
         <Route path="/pricing" element={<Suspense fallback={<PageSkeleton />}><PricingPage /></Suspense>} />
         <Route path="/guide" element={<Suspense fallback={<PageSkeleton />}><GuidePage /></Suspense>} />
+        <Route path="/adverts" element={<Suspense fallback={<PageSkeleton />}><AdvertsPage /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}><SettingsPage /></Suspense>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

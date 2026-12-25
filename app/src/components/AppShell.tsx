@@ -28,6 +28,7 @@ const MORE_GROUPS: { heading: string; items: { to: string; label: string; end: b
   { heading: 'Reach out', items: [
     { to: '/outreach', label: 'Messages to approve', end: false },
     { to: '/social', label: 'Social calendar', end: false },
+    { to: '/adverts', label: 'Adverts Board', end: false },
     { to: '/news', label: 'News', end: false },
     { to: '/predictions', label: 'Predictions', end: false },
     { to: '/trending', label: 'Trending', end: false },
