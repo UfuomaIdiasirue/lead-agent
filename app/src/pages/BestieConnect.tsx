@@ -79,6 +79,27 @@ export default function BestieConnectPage() {
     <ErrorNote message={err} />
     {msg ? <p role="status" className="rounded-lg border border-teal-800 bg-teal-950/50 px-3 py-2 text-sm text-teal-200">{cleanInline(msg)}</p> : null}
 
+    <Card><h2 className="font-semibold">How Lead Agent and BestieConnect work together</h2>
+      <div className="mt-3 grid gap-5 text-sm text-mist-200 sm:grid-cols-2">
+        <div><h3 className="font-semibold text-mist-100">What you can do from here</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-5"><li>Send leads to BestieConnect, where your team sees them on its Leads page.</li>
+            <li>Give a task on a lead to someone in BestieConnect, with a due date and priority. It counts towards their load there.</li>
+            <li>See every lead task's status, and change status, due date or person, or add a note.</li></ul></div>
+        <div><h3 className="font-semibold text-mist-100">What your team can do in BestieConnect</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-5"><li>Open a lead, add tasks on it and give them to people.</li>
+            <li>Mark lead tasks done or paused. You see it here.</li>
+            <li>Set day, week and month goals under My goals. That stays in BestieConnect.</li></ul></div>
+        <div><h3 className="font-semibold text-mist-100">What each app can see</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-5"><li>Lead Agent sees: names, emails and roles of BestieConnect people, and lead tasks with status, person and due date.</li>
+            <li>BestieConnect sees: the leads you send (business name, website, stage, score, country, link back), and nothing else from Lead Agent.</li>
+            <li>Never shared: moods, Burnout Watch, attendance, goals or tasks that did not come from a lead.</li></ul></div>
+        <div><h3 className="font-semibold text-mist-100">How it works</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-5"><li>A BestieConnect company admin makes a connection key in Integrations.</li>
+            <li>A workspace owner or admin pastes it below. It is stored encrypted on the server, never in the browser.</li>
+            <li>Disconnect in either app and the link stops at once.</li></ul></div>
+      </div>
+    </Card>
+
     <Card><h2 className="font-semibold">Connection</h2>
       {status === null ? <p className="mt-2 text-sm text-mist-300">Checking…</p> : status.connected ? <>
         <p className="mt-2 text-sm text-mist-200">Connected to <strong>{cleanInline(status.company || 'BestieConnect')}</strong>{status.connectedAt ? ` since ${new Date(status.connectedAt).toLocaleDateString()}` : ''}.</p>
