@@ -14,6 +14,7 @@ export default function BestieConnectPage() {
   const { current, currentRole } = useWorkspace();
   const ws = current?.id ?? '';
   const canWrite = currentRole !== 'viewer';
+  const isAdmin = currentRole === 'owner' || currentRole === 'admin';
   const [status, setStatus] = useState<Status | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [employees, setEmployees] = useState<BcEmployee[]>([]);
@@ -37,11 +38,13 @@ export default function BestieConnectPage() {
     if (!ws) return;
     setErr(null);
     try {
-      const s = await bcCall<Status>(ws, 'status');
+      const raw = await bcCall<Partial<Status>>(ws, 'status');
+      // An older server function answers without these fields: treat that as not connected yet.
+      const s: Status = { connected: Boolean(raw.connected), company: raw.company ?? null, connectedAt: raw.connectedAt ?? null, canManage: raw.canManage ?? isAdmin };
       setStatus(s);
       if (s.connected) await loadTeam();
-    } catch (e) { setErr((e as Error).message); setStatus({ connected: false, company: null, connectedAt: null, canManage: false }); }
-  }, [ws, loadTeam]);
+    } catch (e) { setErr((e as Error).message); setStatus({ connected: false, company: null, connectedAt: null, canManage: isAdmin }); }
+  }, [ws, loadTeam, isAdmin]);
 
   useEffect(() => {
     if (!ws) return;
@@ -111,6 +114,7 @@ export default function BestieConnectPage() {
       </> : status.canManage ? <>
         <p className="mt-2 text-sm text-mist-200">Click the button, sign in to BestieConnect if asked, check what Lead Agent can do and see, and click Allow. You come straight back here, connected. A BestieConnect company admin has to allow it.</p>
         <Button className="mt-4" onClick={() => run('connect', async () => { await startBcConnect(ws, current?.name ?? ''); return 'Opening BestieConnect…'; })} disabled={busy === 'connect'}>Connect BestieConnect</Button>
+        <p className="mt-3 text-sm text-mist-300">No BestieConnect account yet? <a className="underline" href="https://bestieconnect.com/register" target="_blank" rel="noopener noreferrer">Create one free</a>, then click Connect BestieConnect.</p>
         <details className="mt-4"><summary className="text-sm text-mist-300">Advanced: connect with a key</summary>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <Field label="BestieConnect connection key"><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="bc_live_…" /></Field>
