@@ -154,8 +154,8 @@ export default function IntegrationsPage() {
             <input autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Leave blank to use your email" />
           </Field>
           <Field label="Password or app password" hint="Never shared in chat. Masked by default.">
-            <span className="flex gap-2"><input type={showPw ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="App password" />
-            <button type="button" className="min-h-11 rounded-lg border border-navy-600 px-3 text-sm" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Hide password' : 'Show password'}>{showPw ? 'Hide' : 'Show'}</button></span>
+            <span className="flex gap-2"><input className="min-w-0 flex-1" type={showPw ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="App password" />
+            <button type="button" className="min-h-11 flex-none whitespace-nowrap rounded-lg border border-navy-600 px-3 text-sm" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Hide password' : 'Show password'}>{showPw ? 'Hide' : 'Show'}</button></span>
           </Field>
           <Field label="Daily send cap (you set it)">
             <input inputMode="numeric" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="Blank = provider limit" />

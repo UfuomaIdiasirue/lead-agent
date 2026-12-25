@@ -6,7 +6,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { predictionQueries, predictionNewsQueries, classifySignal, confidence, scenarios, salesActions, mergeSignals, dailyRefreshDue, signalFromNews, DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
 import { useSyncedState } from '../lib/useSyncedState';
 import { areaOutlook, predictionBrief } from '../lib/salesBoost';
-import { PREDICTION_SUGGESTIONS, seasonalNote, stockDirection, wowOutlook, customerPlan21, autoPredictionTopic, fallbackNewsQueries } from '../lib/predictions';
+import { PREDICTION_SUGGESTIONS, seasonalNote, stockDirection, wowOutlook, customerPlan21, autoPredictionTopic, fallbackNewsQueries, hnFreshSearchUrl, isFreshDate, hasFreshSignal } from '../lib/predictions';
 
 
 export default function PredictionsPage(){
@@ -33,19 +33,19 @@ export default function PredictionsPage(){
   const fresh:Signal[]=[]; let answered=0;
   for(const q of predictionNewsQueries(topicUsed)){
    try{
-    const r=await fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(q.query)}&tags=story&hitsPerPage=5`);
+    const r=await fetch(hnFreshSearchUrl(q.query));
     if(!r.ok) continue; answered++;
     const j=await r.json();
-    for(const h of j.hits??[]) if(h.url&&h.title) fresh.push(signalFromNews(h.title,'Hacker News',h.url,(h.created_at??today).slice(0,10),q.area));
+    for(const h of j.hits??[]) if(h.url&&h.title&&isFreshDate(h.created_at??'')) fresh.push(signalFromNews(h.title,'Hacker News',h.url,(h.created_at??today).slice(0,10),q.area));
    }catch{ /* source down: others still count */ }
   }
   if(fresh.length<5){
    for(const q of fallbackNewsQueries()){
     try{
-     const r=await fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(q.query)}&tags=story&hitsPerPage=5`);
+     const r=await fetch(hnFreshSearchUrl(q.query));
      if(!r.ok) continue; answered++;
      const j=await r.json();
-     for(const h of j.hits??[]) if(h.url&&h.title) fresh.push(signalFromNews(h.title,'Hacker News',h.url,(h.created_at??today).slice(0,10),q.area));
+     for(const h of j.hits??[]) if(h.url&&h.title&&isFreshDate(h.created_at??'')) fresh.push(signalFromNews(h.title,'Hacker News',h.url,(h.created_at??today).slice(0,10),q.area));
     }catch{ /* source down: others still count */ }
    }
   }
@@ -53,22 +53,22 @@ export default function PredictionsPage(){
    const tag=(fresh.length<5?'business':topicUsed).toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ').filter(Boolean)[0]??'';
    if(tag){ const r=await fetch(`https://dev.to/api/articles?tag=${tag}&per_page=8`);
     if(r.ok){ answered++; const j=await r.json();
-     for(const a of j??[]) fresh.push(signalFromNews(a.title,'Dev.to',a.url,(a.published_at??today).slice(0,10),'Online signals')); } }
+     for(const a of j??[]) if(isFreshDate(a.published_at??'')) fresh.push(signalFromNews(a.title,'Dev.to',a.url,(a.published_at??today).slice(0,10),'Online signals')); } }
   }catch{ /* ignore */ }
   setBusy(false);
   if(!answered){ setRefreshNote('News sources did not answer. Nothing changed — try again later.'); return; }
   const merged=mergeSignals(signals,fresh);
   setSignals(merged.signals);
   setMeta({...meta,topic:topic.trim()||meta.topic,lastAutoDate:today});
-  setRefreshNote(merged.added?`Added ${merged.added} new news items for “${topicUsed}”.`:`No new news today for “${topicUsed}” — showing saved evidence.`);
+  setRefreshNote(merged.added?`Added ${merged.added} fresh news items (last 30 days) for “${topicUsed}”.`:`No new fresh news (last 30 days) for “${topicUsed}” — showing saved evidence.`);
  }
  useEffect(()=>{
   if(businessesLoading||!signalsHydrated||!metaHydrated) return;
   const key=`${current?.id}|${effective}|${today}`;
   if(autoRan.current===key) return;
-  if(dailyRefreshDue(meta,today)){ autoRan.current=key; void refreshToday(); }
+  if(dailyRefreshDue(meta,today)||!hasFreshSignal(signals)){ autoRan.current=key; void refreshToday(); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
- },[effective,meta.autoDaily,meta.lastAutoDate]);
+ },[effective,meta.autoDaily,meta.lastAutoDate,signalsHydrated,metaHydrated,businessesLoading]);
  return <div className="space-y-6">
   <header><h1 className="text-2xl font-bold">Predictions</h1>
   <p className="mt-1 text-sm text-mist-300">Outlook from fresh news, with evidence and confidence. Not financial advice. No guarantees.</p><p className="mt-2 text-sm text-teal-glow">Seasonal note: {seasonalNote()}</p><div className="mt-3 flex flex-wrap gap-2">{PREDICTION_SUGGESTIONS.map(x=><button key={x} type="button" onClick={()=>{setTopic(x);setMeta({...meta,topic:x});void refreshToday(x)}} className="rounded-full border border-navy-600 px-3 py-1 text-xs hover:border-teal-glow">{x}</button>)}</div></header>

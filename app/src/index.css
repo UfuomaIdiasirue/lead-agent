@@ -64,6 +64,10 @@ main h1 { font-size: 1.75rem; line-height: 1.15; margin: 0 0 0.25rem; }
 main h2 { font-size: 1.0625rem; line-height: 1.35; margin: 0; }
 main h3 { font-size: 0.9375rem; line-height: 1.4; }
 main p { margin: 0; }
+/* Invoice/quote preview is a white sheet: headings must stay dark on it.
+   (Global heading colour above is near-white for the dark app, and unlayered
+   CSS beats Tailwind's layered text-slate-900 utility.) */
+.print-area, .print-area :where(h1, h2, h3, h4, p, span, b, strong) { color: #0f172a; }
 main ul, main ol { line-height: 1.65; }
 
 /* Cards / surfaces */

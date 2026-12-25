@@ -99,6 +99,23 @@ export function predictionNewsQueries(topic: string): { area: PredictionArea; qu
     { area: 'Company stock', query: `${t} earnings guidance` },
   ];
 }
+/** Fresh = published within the last `days` (default 30) and not future-dated.
+ *  News search without a date filter returns years-old stories, which made
+ *  the outlook say "no fresh evidence" even right after a refresh. */
+export function isFreshDate(date: string, now = new Date(), days = 30): boolean {
+  const d = Date.parse(date);
+  if (Number.isNaN(d)) return false;
+  const age = now.getTime() - d;
+  return age >= -86400000 && age <= days * 86400000;
+}
+export function hasFreshSignal(signals: Signal[], now = new Date(), days = 30): boolean {
+  return signals.some((s) => isFreshDate(s.date, now, days));
+}
+/** Hacker News (Algolia) search URL limited to the last `days`, newest first. */
+export function hnFreshSearchUrl(query: string, now = new Date(), days = 30): string {
+  const cutoff = Math.floor((now.getTime() - days * 86400000) / 1000);
+  return `https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(query)}&tags=story&hitsPerPage=5&numericFilters=${encodeURIComponent(`created_at_i>${cutoff}`)}`;
+}
 export function signalFromNews(title: string, source: string, url: string, date: string, area: PredictionArea): Signal {
   return { title: cleanInline(title), source, url, date, area: classifySignal(title) === 'World news' ? area : classifySignal(title) };
 }

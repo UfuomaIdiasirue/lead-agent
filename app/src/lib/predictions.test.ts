@@ -29,3 +29,19 @@ test('auto topic never empty, even with no business',()=>{
   assert.equal(autoPredictionTopic({savedTopic:'fintech',typed:'  health tech '}).topic,'health tech');
   assert.ok(fallbackNewsQueries().length>=5);
 });
+import { isFreshDate, hasFreshSignal, hnFreshSearchUrl } from './predictions';
+test('predictions fresh: only last 30 days count',()=>{
+  const now=new Date('2026-12-25T12:00:00Z');
+  assert.equal(isFreshDate('2026-12-24',now),true);
+  assert.equal(isFreshDate('2026-11-26',now),true);
+  assert.equal(isFreshDate('2026-11-20',now),false);
+  assert.equal(isFreshDate('2023-01-01',now),false);
+  assert.equal(isFreshDate('2027-06-01',now),false);
+  assert.equal(isFreshDate('',now),false);
+  assert.equal(hasFreshSignal([{title:'old',source:'HN',date:'2024-01-01',url:'https://x',area:'Sales'}],now),false);
+  assert.equal(hasFreshSignal([{title:'new',source:'HN',date:'2026-12-25',url:'https://x',area:'Sales'}],now),true);
+  const url=hnFreshSearchUrl('small business funding',now);
+  assert.match(url,/search_by_date/); assert.match(url,/numericFilters=created_at_i%3E\d+/);
+  const cutoff=Number(decodeURIComponent(url).match(/created_at_i>(\d+)/)![1]);
+  assert.ok(Math.abs(cutoff-(now.getTime()/1000-30*86400))<2);
+});
