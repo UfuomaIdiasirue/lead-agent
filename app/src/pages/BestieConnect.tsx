@@ -6,6 +6,7 @@ import { requireSupabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
 import { BC_SCOPES, BC_CONTRACT, readBcLink, validateLink, readiness, leadToTask, dedupeSync, type BcLink, type BcScope } from '../lib/bestieconnect';
 import type { Lead } from '../lib/types';
+import BestieTeam from '../components/BestieTeam';
 
 export default function BestieConnectPage() {
   const { current, businesses } = useWorkspace();
@@ -40,7 +41,7 @@ export default function BestieConnectPage() {
   const preview = current ? dedupeSync(leads.slice(0, 5).map(l => leadToTask(current.id, l))) : [];
   return <div className="space-y-6">
     <header><h1>BestieConnect</h1>
-      <p className="mt-1 max-w-2xl text-sm text-mist-300">Link BestieConnect so leads become team tasks. Wellbeing returns only as group averages (5+ people).</p></header>
+      <p className="mt-1 max-w-2xl text-sm text-mist-300">Link BestieConnect so leads become team tasks assigned to employees, with day/week/month productivity goals. Wellbeing returns only as group averages (5+ people). BestieConnect itself is not changed from here.</p></header>
     <ErrorNote message={err} />{msg ? <p role="status" className="rounded-lg border border-teal-800 bg-teal-950/50 px-3 py-2 text-sm text-teal-200">{cleanInline(msg ?? '')}</p> : null}
     <Card><h2 className="font-semibold">1. Link your BestieConnect company</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -67,6 +68,7 @@ export default function BestieConnectPage() {
         : <p className="mt-2 text-sm text-mist-300">No leads yet. Run a search first.</p>}
       <Button disabled className="mt-4 opacity-50">Sync now (after BestieConnect setup)</Button>
     </Card>
+    {current ? <BestieTeam workspaceId={current.id} leads={leads} connected={validateLink(link).length === 0} /> : null}
     <Card><h2 className="font-semibold">3. What is ready</h2>
       <ul className="mt-3 space-y-2 text-sm">{readiness(link, false).map(r => <li key={r.step} className="flex gap-3"><span aria-hidden>{r.done ? '✅' : '⏳'}</span><span><strong className="text-mist-100">{cleanInline(String(r.step ?? ''))}</strong><br /><span className="text-mist-300">{cleanInline(String(r.note ?? ''))}</span></span></li>)}</ul>
       <p className="mt-3 text-sm text-mist-300">BestieConnect needs its task area and privacy fixes first, with your approval.</p>
