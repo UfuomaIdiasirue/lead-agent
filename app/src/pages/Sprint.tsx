@@ -17,24 +17,37 @@ const today = () => new Date().toISOString().slice(0, 10);
 const plusDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 export default function SprintPage() {
-  const { current, businesses } = useWorkspace();
+  const { current, businesses, businessesLoading } = useWorkspace();
   const business = businesses[0];
   const keyword = business?.keywords?.[0] ?? '';
-  const plan = sprintPlan(business?.name ?? current?.name ?? '', keyword);
+  const plan = sprintPlan(business?.name ?? '', keyword);
   const wsKey = current?.id ?? 'none';
 
-  const [done, setDone] = useSyncedState<Record<string, boolean>>(`la-sprint-done-${wsKey}`, 'sprintDone', {});
-  const [followUps, setFollowUps] = useSyncedState<FollowUp[]>(`la-followups-${wsKey}`, 'followUps', []);
-  const [proof, setProof] = useSyncedState<ProofItem[]>(`la-proof-${wsKey}`, 'proof', []);
+  const [rawDone, setDone] = useSyncedState<Record<string, boolean>>(`la-sprint-done-${wsKey}`, 'sprintDone', {});
+  const done: Record<string, boolean> = rawDone && typeof rawDone === 'object' && !Array.isArray(rawDone) ? rawDone : {};
+  const [rawFollowUps, setFollowUps] = useSyncedState<FollowUp[]>(`la-followups-${wsKey}`, 'followUps', []);
+  const followUps = Array.isArray(rawFollowUps) ? rawFollowUps : [];
+  const [rawProof, setProof] = useSyncedState<ProofItem[]>(`la-proof-${wsKey}`, 'proof', []);
+  const proof = Array.isArray(rawProof) ? rawProof : [];
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [leadsLoading, setLeadsLoading] = useState(true);
+  const [leadsError, setLeadsError] = useState('');
   const [fu, setFu] = useState({ name: '', channel: 'email', dueAt: plusDays(3) });
   const [pr, setPr] = useState({ name: '', quote: '', result: '', kind: 'testimonial' as ProofItem['kind'], permission: false });
 
   useEffect(() => {
-    if (!current) return;
+    if (!current) { setLeadsLoading(false); return; }
+    let cancelled = false;
+    setLeadsLoading(true); setLeadsError('');
     requireSupabase().from('leads').select('*').eq('workspace_id', current.id)
       .is('deleted_at', null).order('last_seen_at', { ascending: false }).limit(200)
-      .then(({ data }) => setLeads((data ?? []) as Lead[]));
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        setLeadsLoading(false);
+        if (error) setLeadsError(`Your leads could not load: ${error.message}. Reload to try again.`);
+        else setLeads((data ?? []) as Lead[]);
+      });
+    return () => { cancelled = true; };
   }, [current]);
 
   const top10 = dailyTop10(leads);
@@ -49,16 +62,36 @@ export default function SprintPage() {
       <header>
         <h1 className="text-2xl font-bold">7-Day Customer Sprint</h1>
         <p className="mt-1 text-sm text-mist-300">
-          One clear job per day for {cleanInline(business?.name ?? current?.name ?? 'your business')}.
+          One clear job per day for {cleanInline(business?.name ?? 'your business')}.
           A work plan, not a sales guarantee.
           Progress: {doneCount}/{taskCount} tasks done.
         </p>
       </header>
 
+      {!businessesLoading && !business ? (
+        <Card className="border-amber-800">
+          <h2 className="font-semibold text-amber-200">No business added yet in this workspace</h2>
+          <p className="mt-1 text-sm text-mist-300">
+            The top leads, follow-ups and proof below are saved data for the
+            {' '}{cleanInline(current?.name ?? 'this')} workspace. The 7-day plan is
+            general until you add what you sell and your keywords — its searches
+            use general words, not your offer.
+          </p>
+          <Link to="/onboarding/business"
+            className="mt-3 inline-block rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950 hover:bg-teal-glow">
+            Add what I sell
+          </Link>
+        </Card>
+      ) : null}
+
       <Card>
         <h2 className="font-semibold">Today's top 10 leads</h2>
         <p className="mt-1 text-sm text-mist-300">Work these first.</p>
-        {top10.length === 0 ? (
+        {leadsError ? (
+          <p className="mt-3 text-sm text-red-200" role="alert">{cleanInline(leadsError)}</p>
+        ) : leadsLoading ? (
+          <p className="mt-3 text-sm text-mist-400" role="status">Loading your leads...</p>
+        ) : top10.length === 0 ? (
           <p className="mt-3 text-sm text-mist-400">
             No leads yet. <Link className="font-semibold text-teal-glow hover:underline" to="/searches">Run a search</Link> to fill your top 10.
           </p>

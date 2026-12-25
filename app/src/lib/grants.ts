@@ -39,7 +39,22 @@ export function daysLeft(deadline: Date | null, today = new Date()): number | nu
   return Math.round((deadline.getTime() - start) / 86_400_000);
 }
 
-export const isOpen = (g: Grant) => g.status_open_closed_unknown === 'open';
+export type GrantStatus = 'open' | 'expired' | 'closed' | 'unknown';
+/** Live status: a passed deadline is expired even if the last check said open. */
+export function grantStatus(g: Grant, today = new Date()): GrantStatus {
+  const d = daysLeft(parseDeadline(g.rolling_or_deadline), today);
+  if (d !== null && d < 0) return 'expired';
+  const raw = g.status_open_closed_unknown.trim().toLowerCase();
+  return raw === 'open' || raw === 'closed' ? raw : 'unknown';
+}
+export const grantStatusLabel = (g: Grant, today = new Date()): string => {
+  const status = grantStatus(g, today);
+  if (status === 'expired') return 'Expired — deadline passed, verify new round';
+  if (status === 'open') return 'Open';
+  if (status === 'closed') return 'Closed';
+  return 'Status unknown — verify';
+};
+export const isOpen = (g: Grant, today = new Date()) => grantStatus(g, today) === 'open';
 export const nigeriaOk = (g: Grant) => /^yes/i.test(g.nigeria_eligible.trim());
 /**
  * Country eligibility is for every country, not Nigeria only.
@@ -81,11 +96,11 @@ export interface GrantFilters {
 }
 
 export function filterGrants(
-  grants: Grant[], f: GrantFilters, trackedKeys: Set<string>,
+  grants: Grant[], f: GrantFilters, trackedKeys: Set<string>, today = new Date(),
 ): Grant[] {
   const q = f.query.trim().toLowerCase();
   return grants.filter((g) => {
-    if (f.openOnly && !isOpen(g)) return false;
+    if (f.openOnly && !isOpen(g, today)) return false;
     if (!countryMatches(g, f.country)) return false;
     if (f.fastOnly && !isFast(g)) return false;
     if (f.minAmount > 0) {
@@ -119,8 +134,8 @@ export function grantKey(g: Grant): string {
 
 export function nextAction(g: Grant, today = new Date()): string {
   const d = daysLeft(parseDeadline(g.rolling_or_deadline), today);
-  if (!isOpen(g)) return 'Not open at last check — verify on the programme page before spending time.';
-  if (d !== null && d < 0) return 'Deadline date has passed since last check — verify if a new round opened.';
+  if (d !== null && d < 0) return 'Expired: the deadline date has passed — verify if a new round opened before spending time.';
+  if (!isOpen(g, today)) return 'Not open at last check — verify on the programme page before spending time.';
   if (d !== null && d <= 14) return `Urgent: about ${d} day${d === 1 ? '' : 's'} left. Verify eligibility today, then draft.`;
   if (/rolling/i.test(g.rolling_or_deadline)) return 'Rolling — apply when your evidence pack is ready; verify still open first.';
   return 'Verify deadline and eligibility on the programme page, then draft.';

@@ -78,7 +78,7 @@ export function applicantTypes(text: string): string[] {
 }
 
 export interface GrantCard {
-  amount: string; deadline: string; eligibleCountries: string;
+  status: string; amount: string; deadline: string; eligibleCountries: string;
   whoCanApply: string; applicantTypes: string; requirements: string; fit: string;
   applyUrl: string; nextStep: string;
 }
@@ -105,7 +105,12 @@ export function grantCard(lead: Lead, evidence: Evidence[] = [], today = new Dat
     .filter(Boolean).join(' · ') || NOT_STATED;
   const deadline = meta(lead, 'deadline') || statedDeadline(text);
   const d = daysLeft(parseDeadline(deadline), today);
+  const expired = d !== null && d < 0;
   return {
+    status: expired ? 'Expired — deadline passed, verify a new round'
+      : meta(lead, 'status') === 'open' ? 'Open'
+      : meta(lead, 'status') === 'closed' ? 'Closed'
+      : 'Status unknown — verify on the official page',
     amount: meta(lead, 'amount') || statedAmount(text) || NOT_STATED,
     deadline: deadlineLabel(deadline, today),
     eligibleCountries,
@@ -114,7 +119,9 @@ export function grantCard(lead: Lead, evidence: Evidence[] = [], today = new Dat
     requirements,
     fit: fitOutOf5(lead),
     applyUrl: applyUrl(lead, evidence),
-    nextStep: meta(lead, 'next_action')
+    nextStep: expired
+      ? 'Expired: do not apply to this round. Check the official page for a new round first.'
+      : meta(lead, 'next_action')
       || (d !== null && d >= 0 && d <= 14
         ? 'Closing soon: confirm you are eligible today, then apply on the official page.'
         : 'Check eligibility and deadline on the official page, then apply there. We never apply for you.'),

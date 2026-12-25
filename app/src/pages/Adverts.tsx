@@ -8,12 +8,34 @@ import {
 } from '../lib/advertsBoard';
 
 const EMPTY_AD: PastedAd = { title: '', body: '', link: '', audience: '', price: '', contact: '', place: '' };
+/** Saved data in an old/odd shape must never blank this page. */
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+function safeAd(v: unknown): PastedAd {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  return { title: str(o.title), body: str(o.body), link: str(o.link),
+    audience: str(o.audience), price: str(o.price), contact: str(o.contact), place: str(o.place) };
+}
+function safePosts(v: unknown): AdvertPost[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .map((x) => ({
+      id: str(x.id) || Math.random().toString(36).slice(2, 10),
+      routeKey: str(x.routeKey), date: str(x.date), url: str(x.url),
+      status: (['planned', 'posted', 'live', 'expired'].includes(str(x.status))
+        ? str(x.status) : 'planned') as AdvertPost['status'],
+      clicks: Math.max(0, Number(x.clicks) || 0),
+      sales: Math.max(0, Number(x.sales) || 0),
+      revenue: Math.max(0, Number(x.revenue) || 0),
+    })).filter((x) => x.routeKey);
+}
 const uid = () => Math.random().toString(36).slice(2, 10);
 const num = (v: string) => Math.max(0, Number(v) || 0);
 
 export default function AdvertsPage() {
-  const [ad, setAd, adStatus] = useSyncedState<PastedAd>('la-advert-ad', 'advertAd', EMPTY_AD);
-  const [posts, setPosts, postStatus] = useSyncedState<AdvertPost[]>('la-advert-posts', 'advertPosts', []);
+  const [rawAd, setAd, adStatus] = useSyncedState<PastedAd>('la-advert-ad', 'advertAd', EMPTY_AD);
+  const ad = safeAd(rawAd);
+  const [rawPosts, setPosts, postStatus] = useSyncedState<AdvertPost[]>('la-advert-posts', 'advertPosts', []);
+  const posts = safePosts(rawPosts);
   const [cat, setCat] = useState('');
   const [region, setRegion] = useState('');
   const [query, setQuery] = useState('');

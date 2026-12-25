@@ -6,12 +6,24 @@ import { useAuth } from './context/AuthContext';
 import { useWorkspace } from './context/WorkspaceContext';
 import { isSupabaseConfigured } from './lib/supabase';
 import { LoginPage, SetupNeededPage, SignupPage } from './pages/AuthPages';
+/** Lazy page load with one retry: after a new deploy an old tab can ask
+ *  for a chunk that no longer exists — retry, then the error boundary
+ *  shows a plain Reload message instead of a blank page. */
+function lazyWithRetry<T extends { default: React.ComponentType }>(
+  load: () => Promise<T>,
+) {
+  return lazy(() => load().catch(() =>
+    new Promise<T>((resolve, reject) => {
+      window.setTimeout(() => { load().then(resolve, reject); }, 500);
+    })));
+}
+
 // Route loaders are named so main pages can preload on idle / hover,
 // instead of making the user wait after the click.
 const loadDashboard = () => import('./pages/Dashboard');
 const loadLeads = () => import('./pages/Leads');
-const DashboardPage = lazy(loadDashboard);
-const LeadsPage = lazy(loadLeads);
+const DashboardPage = lazyWithRetry(loadDashboard);
+const LeadsPage = lazyWithRetry(loadLeads);
 import { OnboardingBusinessPage, OnboardingWorkspacePage } from './pages/Onboarding';
 const loadSearches = () => import('./pages/Searches');
 const loadOutreach = () => import('./pages/Outreach');
@@ -19,37 +31,38 @@ const loadAnalyser = () => import('./pages/Analyser');
 const loadSettings = () => import('./pages/Settings');
 const loadPipeline = () => import('./pages/Pipeline');
 const loadGuide = () => import('./pages/Guide');
-const SearchesPage = lazy(loadSearches);
-const GrantsPage = lazy(() => import('./pages/Grants'));
-const OpportunitiesPage = lazy(() => import('./pages/Opportunities'));
-const OutreachPage = lazy(loadOutreach);
-const AnalyserPage = lazy(loadAnalyser);
-const SettingsPage = lazy(loadSettings);
-const GrowthPage = lazy(() => import('./pages/Growth'));
-const PipelinePage = lazy(loadPipeline);
-const PricingPage = lazy(() => import('./pages/Pricing'));
-const IntegrationsPage = lazy(() => import('./pages/Integrations'));
-const RevenuePage = lazy(() => import('./pages/Revenue'));
-const SpecPage = lazy(() => import('./pages/Spec'));
-const CopilotPage = lazy(() => import('./pages/Copilot'));
-const BestieConnectPage = lazy(() => import('./pages/BestieConnect'));
-const ToolsPage = lazy(() => import('./pages/Tools'));
-const SocialPage = lazy(() => import('./pages/Social'));
-const NewsPage = lazy(() => import('./pages/News'));
-const ExtrasPage = lazy(() => import('./pages/Extras'));
-const SellPage = lazy(() => import('./pages/Sell'));
-const TrendsPage = lazy(() => import('./pages/Trends').then(m=>({default:m.TrendsPage})));
-const CreditsPage = lazy(() => import('./pages/Trends').then(m=>({default:m.CreditsPage})));
-const SprintPage = lazy(() => import('./pages/Sprint'));
-const JobsPage = lazy(() => import('./pages/Jobs'));
-const PredictionsPage = lazy(() => import('./pages/Predictions'));
-const GuidePage = lazy(loadGuide);
-const AdvertsPage = lazy(() => import('./pages/Adverts'));
+const SearchesPage = lazyWithRetry(loadSearches);
+const GrantsPage = lazyWithRetry(() => import('./pages/Grants'));
+const OpportunitiesPage = lazyWithRetry(() => import('./pages/Opportunities'));
+const OutreachPage = lazyWithRetry(loadOutreach);
+const AnalyserPage = lazyWithRetry(loadAnalyser);
+const SettingsPage = lazyWithRetry(loadSettings);
+const GrowthPage = lazyWithRetry(() => import('./pages/Growth'));
+const PipelinePage = lazyWithRetry(loadPipeline);
+const PricingPage = lazyWithRetry(() => import('./pages/Pricing'));
+const IntegrationsPage = lazyWithRetry(() => import('./pages/Integrations'));
+const RevenuePage = lazyWithRetry(() => import('./pages/Revenue'));
+const SpecPage = lazyWithRetry(() => import('./pages/Spec'));
+const CopilotPage = lazyWithRetry(() => import('./pages/Copilot'));
+const BestieConnectPage = lazyWithRetry(() => import('./pages/BestieConnect'));
+const ToolsPage = lazyWithRetry(() => import('./pages/Tools'));
+const SocialPage = lazyWithRetry(() => import('./pages/Social'));
+const NewsPage = lazyWithRetry(() => import('./pages/News'));
+const ExtrasPage = lazyWithRetry(() => import('./pages/Extras'));
+const SellPage = lazyWithRetry(() => import('./pages/Sell'));
+const TrendsPage = lazyWithRetry(() => import('./pages/Trends').then(m=>({default:m.TrendsPage})));
+const CreditsPage = lazyWithRetry(() => import('./pages/Trends').then(m=>({default:m.CreditsPage})));
+const SprintPage = lazyWithRetry(() => import('./pages/Sprint'));
+const JobsPage = lazyWithRetry(() => import('./pages/Jobs'));
+const PredictionsPage = lazyWithRetry(() => import('./pages/Predictions'));
+const GuidePage = lazyWithRetry(loadGuide);
+const loadAdverts = () => import('./pages/Adverts');
+const AdvertsPage = lazyWithRetry(loadAdverts);
 
 const PRELOAD: Record<string, () => Promise<unknown>> = {
   '/': loadDashboard, '/leads': loadLeads, '/searches': loadSearches,
   '/outreach': loadOutreach, '/analyser': loadAnalyser,
-  '/settings': loadSettings, '/pipeline': loadPipeline, '/guide': loadGuide,
+  '/settings': loadSettings, '/pipeline': loadPipeline, '/guide': loadGuide, '/adverts': loadAdverts,
 };
 function preloadPath(path: string) {
   const load = PRELOAD[path];
@@ -118,7 +131,7 @@ export default function App() {
   }, [pathname]);
   // Preload the main pages when the browser is idle, so taps feel instant.
   useEffect(() => {
-    const paths = ['/', '/searches', '/leads', '/pipeline', '/outreach', '/guide', '/analyser', '/settings'];
+    const paths = ['/', '/searches', '/leads', '/pipeline', '/outreach', '/guide', '/analyser', '/settings', '/adverts'];
     const timers: number[] = [];
     const run = () => paths.forEach((p, i) => {
       timers.push(window.setTimeout(() => preloadPath(p), i * 250));

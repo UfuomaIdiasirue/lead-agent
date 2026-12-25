@@ -450,6 +450,7 @@ export default function LeadsPage() {
                           {(() => { const v = views.get(lead.id)!; const fmt = CATEGORY_FORMAT[v.category];
                             const rows: [string, string][] = v.category === 'grants'
                               ? (() => { const g = grantCard(lead, ev); return [
+                                  ['Status', g.status],
                                   ['Amount', g.amount], ['Deadline', g.deadline],
                                   ['Eligible countries', g.eligibleCountries],
                                   ['Who can apply', g.whoCanApply],
@@ -472,7 +473,7 @@ export default function LeadsPage() {
                             const actionUrl = v.category === 'grants' ? grantCard(lead, ev).applyUrl
                               : v.category === 'investors' ? investorCard(lead, ev).pitchUrl
                               : v.category === 'jobs' ? jobCard(lead, ev).applyUrl : '';
-                            const actionLabel = v.category === 'grants' ? 'Apply on official page'
+                            const actionLabel = v.category === 'grants' ? (grantCard(lead, ev).status.startsWith('Expired') ? 'Check official page for a new round' : 'Apply on official page')
                               : v.category === 'investors' ? 'Pitch on official page'
                               : 'Apply on official page';
                             return (

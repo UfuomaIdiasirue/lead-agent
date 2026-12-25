@@ -164,7 +164,7 @@ test('signed-in regressions stay fixed (source guards)', async () => {
 
   const grants = read('src/pages/Grants.tsx');
   assert.match(grants, /cleanInline\(String\(g\.rolling_or_deadline/);
-  assert.match(grants, /Status unknown — verify/);
+  assert.match(grants, /grantStatusLabel\(g\)/); // live status: expired never labelled open
   assert.match(grants, /busyRef\.current\.has\(key\)/);
 
   for (const [file, key] of [['src/pages/Growth.tsx', 'growth'], ['src/pages/Revenue.tsx', 'revenue']] as const) {

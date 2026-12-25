@@ -5,6 +5,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { CreateWorkspaceForm } from './forms';
 import { Button, Card, Logo } from './ui';
 import { cleanInline } from '../lib/markdown';
+import PageErrorBoundary from './PageErrorBoundary';
 
 export const PUBLIC_HOMEPAGE_URL = 'https://ufuomaidiasirue.github.io/lead-agent/';
 const MAIN_NAV = [
@@ -167,7 +168,7 @@ export default function AppShell() {
           </nav>
         </header>
         <main id="main-content" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
-          <Outlet />
+          <PageErrorBoundary resetKey={pathname}><Outlet /></PageErrorBoundary>
         </main>
       </div>
     </div>

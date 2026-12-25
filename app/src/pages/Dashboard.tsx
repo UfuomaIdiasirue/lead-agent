@@ -34,8 +34,10 @@ export default function DashboardPage() {
   const [newLeads, setNewLeads] = useState<Lead[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);
   const [opps, setOpps] = useState<Opportunity[]>([]);
-  const [predSignals] = useSyncedState<Signal[]>('la-prediction-signals', 'predictionSignals', []);
-  const [predMeta] = useSyncedState<PredictionMeta>('la-prediction-meta', 'predictionMeta', DEFAULT_PREDICTION_META);
+  const [rawPredSignals] = useSyncedState<Signal[]>('la-prediction-signals', 'predictionSignals', []);
+  const predSignals = Array.isArray(rawPredSignals) ? rawPredSignals : [];
+  const [rawPredMeta] = useSyncedState<PredictionMeta>('la-prediction-meta', 'predictionMeta', DEFAULT_PREDICTION_META);
+  const predMeta: PredictionMeta = { ...DEFAULT_PREDICTION_META, ...(rawPredMeta && typeof rawPredMeta === 'object' ? rawPredMeta : {}) };
   const [briefCopied, setBriefCopied] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [countsLoading, setCountsLoading] = useState(true);
@@ -184,6 +186,23 @@ export default function DashboardPage() {
           ))}
         </div>
       </header>
+
+      {!businessesLoading && businesses.length === 0 ? (
+        <Card className="border-amber-800">
+          <h2 className="font-semibold text-amber-200">No business added yet in this workspace</h2>
+          <p className="mt-1 text-sm text-mist-300">
+            The leads, searches and deadlines below are saved data for the
+            {' '}{cleanInline(current.name)} workspace — they are not a business profile,
+            and the daily brief is not personalised yet. Add what you sell below
+            (analyse your website or type your keywords) so searches, messages
+            and predictions use your true offer.
+          </p>
+          <Link to="/onboarding/business"
+            className="mt-3 inline-block rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950 hover:bg-teal-glow">
+            Add what I sell
+          </Link>
+        </Card>
+      ) : null}
 
       <StartWithWebsite />
       {(() => {

@@ -7,7 +7,7 @@ import { errorMessage } from '../lib/errors';
 import {
   GRANTS_CHECKED, parseDeadline, daysLeft, isOpen, nigeriaOk,
   isWorldwide, countryUnknown, fitScore, filterGrants, sortGrants,
-  grantKey, nextAction, type Grant, type GrantSort, type CountryFilter,
+  grantKey, nextAction, grantStatus, grantStatusLabel, type Grant, type GrantSort, type CountryFilter,
 } from '../lib/grants';
 import { GRANTS } from '../lib/grantsData';
 import { requireSupabase } from '../lib/supabase';
@@ -140,7 +140,7 @@ export default function GrantsPage() {
           decision_timeline: g.decision_timeline, tier: g.tier,
           eligibility: g.eligibility, individual_eligible: g.individual_eligible,
           focus: g.focus, application_effort: g.application_effort,
-          fit_notes: g.fit_notes, status: g.status_open_closed_unknown,
+          fit_notes: g.fit_notes, status: grantStatus(g),
           nigeria_eligible: g.nigeria_eligible, date_checked: g.date_checked,
           next_action: nextAction(g),
         },
@@ -261,7 +261,7 @@ export default function GrantsPage() {
                     <div className="flex gap-2 text-xs">
                       <span className="rounded-full bg-navy-700 px-2 py-0.5">Tier {cleanInline(String(g.tier ?? ''))}</span>
                       <span className="rounded-full bg-navy-700 px-2 py-0.5">Fit {fitScore(g)}/5</span>
-                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{g.status_open_closed_unknown === 'unknown' ? 'Status unknown — verify' : cleanInline(String(g.status_open_closed_unknown ?? ''))}</span>
+                      <span className={`rounded-full px-2 py-0.5 ${grantStatus(g) === 'expired' ? 'bg-red-950 font-semibold text-red-200' : grantStatus(g) === 'open' ? 'bg-teal-900 text-teal-100' : 'bg-navy-700'}`}>{grantStatusLabel(g)}</span>
                       {isWorldwide(g) ? <span className="rounded-full bg-navy-700 px-2 py-0.5">Worldwide</span> : null}
                       {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
                     </div>
@@ -299,7 +299,7 @@ export default function GrantsPage() {
                       {expanded === key ? 'Hide details' : 'Details'}
                     </Button>
                     <a className="inline-flex items-center rounded-lg border border-navy-600 px-3 py-1.5 text-sm hover:bg-navy-700"
-                      href={g.url} target="_blank" rel="noreferrer">Apply on official page ↗</a>
+                      href={g.url} target="_blank" rel="noreferrer">{grantStatus(g) === 'expired' ? 'Check official page for a new round ↗' : 'Apply on official page ↗'}</a>
                     <Button disabled={isTracked || busyKey === key} onClick={() => void track(g)}>
                       {isTracked ? 'On leads board' : busyKey === key ? 'Tracking…' : 'Track'}
                     </Button>

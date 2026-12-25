@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
    parseDeadline, daysLeft, filterGrants, sortGrants,
-  amountUsd, grantKey, nextAction, countryMatches, type Grant,
+  amountUsd, grantKey, nextAction, countryMatches, grantStatus, grantStatusLabel, isOpen, type Grant,
 } from './grants';
 import { GRANTS } from './grantsData';
 
@@ -72,4 +72,18 @@ test('country filter defaults to every country', () => {
     ['WW', 'UNK'],
   );
   assert.equal(countryMatches(gs[0], 'all'), true);
+});
+
+test('expired deadline is never labelled open', () => {
+  const after = new Date(Date.UTC(2026, 11, 25));
+  const g = mk({ status_open_closed_unknown: 'open', rolling_or_deadline: 'deadline 2026-12-22' });
+  assert.equal(grantStatus(g, after), 'expired');
+  assert.match(grantStatusLabel(g, after), /Expired/);
+  assert.equal(isOpen(g, after), false);
+  assert.match(nextAction(g, after), /Expired/);
+  const f = { query: '', openOnly: true, country: 'all' as const, fastOnly: false, minAmount: 0, trackedOnly: false };
+  assert.deepEqual(filterGrants([g], f, new Set(), after), []);
+  // Same grant before its deadline is open; rolling stays open.
+  assert.equal(grantStatus(g, today), 'open');
+  assert.equal(grantStatus(mk({ status_open_closed_unknown: 'open', rolling_or_deadline: 'Rolling' }), after), 'open');
 });
