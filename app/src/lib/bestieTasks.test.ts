@@ -1,32 +1,35 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assignedTaskPayload, goalProgress, whyNotCheck, type BcGoal, type BcTask } from './bestieTasks.ts';
+import { leadTaskPayload, leadForBc, countsByLead, isOverdue, type BcTask } from './bestieTasks.ts';
 
-const now = new Date('2026-12-25T10:00:00');
-const task = (patch: Partial<BcTask>): BcTask => ({
-  id: 't1', leadId: 'l1', leadName: 'Acme', title: 'Follow up lead: Acme',
-  assigneeId: 'e1', due: '2026-12-24', priority: 'high', status: 'todo',
-  whyNot: '', createdAt: '2026-12-24', doneAt: '', ...patch,
-});
-const goal: BcGoal = { id: 'g1', employeeId: 'e1', period: 'week', target: 3, whyNot: '' };
+const lead = { id: 'lead-1', name: 'Acme', website_url: 'https://acme.example', stage: 'qualified', score: 80, country: null, classification: 'buyer', industry: 'retail' };
 
-test('productivity goal accomplished check day/week/month', () => {
-  const tasks = [
-    task({ id: 'a', status: 'done', doneAt: '2026-12-25T09:00:00' }),
-    task({ id: 'b', status: 'done', doneAt: '2026-12-23T09:00:00' }),
-    task({ id: 'c', status: 'blocked', whyNot: 'no email' }),
-  ];
-  const week = goalProgress(goal, tasks, now);
-  assert.equal(week.done, 2); assert.equal(week.accomplished, false); assert.equal(week.remaining, 1);
-  const day = goalProgress({ ...goal, period: 'day', target: 1 }, tasks, now);
-  assert.equal(day.done, 1); assert.equal(day.accomplished, true);
-  assert.match(whyNotCheck(goal, tasks, now), /blocked/);
-  assert.match(whyNotCheck({ ...goal, whyNot: 'waiting approvals' }, tasks, now), /waiting approvals/);
-});
-
-test('assigned task payload has assignee, no wellbeing fields, idempotent', () => {
-  const p = assignedTaskPayload('ws1', task({}), { id: 'e1', name: 'Ada', email: 'ada@example.com', role: 'Sales' });
-  assert.equal((p.assignee as { name: string }).name, 'Ada');
+test('lead task payload: assignee, link back, no wellbeing fields, same attempt = same key', () => {
+  const p = leadTaskPayload('ws1', lead, { attempt: 'a1', assigneeId: 7, due: '2027-01-05', priority: 'high', origin: 'https://app.example/' });
+  assert.equal(p.assignee_id, 7);
+  assert.equal(p.url, 'https://app.example/leads?lead=lead-1');
   assert.ok(!JSON.stringify(p).toLowerCase().includes('mood'));
-  assert.equal(p.idempotency_key, assignedTaskPayload('ws1', task({}), null).idempotency_key);
+  const again = leadTaskPayload('ws1', lead, { attempt: 'a1', assigneeId: 7, due: '2027-01-05', priority: 'high', origin: 'https://app.example' });
+  assert.equal(p.idempotency_key, again.idempotency_key);
+  const other = leadTaskPayload('ws1', lead, { attempt: 'a2', assigneeId: 7, due: '', priority: 'normal', origin: 'https://app.example' });
+  assert.notEqual(p.idempotency_key, other.idempotency_key);
+  assert.equal(other.due_date, null);
+});
+
+test('lead sent to BestieConnect has business fields only', () => {
+  const l = leadForBc(lead, 'https://app.example');
+  assert.deepEqual(Object.keys(l).sort(), ['country', 'entity_id', 'name', 'score', 'stage', 'summary', 'url', 'website']);
+  assert.equal(l.summary, 'buyer, retail');
+});
+
+const t = (p: Partial<BcTask>): BcTask => ({ task_id: 1, title: 'x', status: 'todo', bc_status: 'active', due_date: null, priority: 'medium', weight: 'medium',
+  assignee: null, completed_at: null, updated_at: null, entity_id: 'lead-1', entity_name: 'Acme', idempotency_key: 'k', source: 'lead-agent', ...p });
+
+test('counts per lead and overdue', () => {
+  const c = countsByLead([t({}), t({ status: 'done' }), t({ status: 'blocked' }), t({ entity_id: null })]);
+  assert.deepEqual(c['lead-1'], { open: 1, done: 1, blocked: 1 });
+  const now = new Date('2026-12-25T10:00:00');
+  assert.equal(isOverdue(t({ due_date: '2026-12-24' }), now), true);
+  assert.equal(isOverdue(t({ due_date: '2026-12-25' }), now), false);
+  assert.equal(isOverdue(t({ due_date: '2026-12-01', status: 'done' }), now), false);
 });

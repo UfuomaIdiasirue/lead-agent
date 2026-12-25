@@ -1,62 +1,41 @@
-# BestieConnect × Lead Agent — integration plan (started 23 Dec 2026)
+# BestieConnect × Lead Agent integration (live design, 25 Dec 2026)
 
-Owner approved starting integration. Audit-first; BestieConnect existing
-features/auth/data/design/stack are preserved. **Nothing in BestieConnect
-(repo or live) is modified by this slice** — separate approval required.
+Replaces the 23 Dec plan, which was written against an old BestieConnect prototype. The live
+BestieConnect (bestieconnect.com) is a Flask + MySQL app with tasks, projects, companies and roles,
+and it now ships the API below.
 
-## Audit facts that shape the design
-Source: `workspace/bestieconnect/audit/BESTIECONNECT_AUDIT.md` (2026-12-21).
-- BestieConnect: React 18 + Vite + Tailwind SPA, Supabase only, no router,
-  no API layer / Edge Functions, email/password auth, company admin vs
-  employee roles derived from data.
-- **No tasks, projects, teams, workload or automation tables exist.** The
-  sync target must be built (audit Phase 0 safety → Phase 1 foundation).
-- Urgent privacy items before any integration data flows: possible
-  anon-readable `user_relationship_responses` view; Amplitude Session
-  Replay at sample rate 1 on mental-health content; migration set is not
-  a reproducible baseline (core wellbeing schema undefined in repo);
-  fabricated company analytics must not be surfaced as real.
+## What each app does with the other
+- **Lead Agent → BestieConnect:** send leads (business fields only), create tasks on a lead and give
+  them to a BestieConnect person with a due date and priority, change status, due date or assignee,
+  add a note (it shows as a task comment).
+- **BestieConnect → Lead Agent:** the company's people (name, email, role) for assigning; every lead
+  task's live status (Open, Done, Paused), including tasks people add on a lead inside BestieConnect
+  (its Leads page). Lead tasks count towards each person's load in BestieConnect.
+- **Productivity goals** (day, week, month, with met/missed checks and "what got in the way") are a
+  BestieConnect-only feature, under My goals. Lead Agent links to it and does not duplicate it.
+- **Never shared:** moods, Burnout Watch, attendance, mood notes, or tasks that did not come from a lead.
 
-## Ownership split (spec §23–26)
-- Lead Agent owns discovery, qualification, pipeline, campaigns.
-- BestieConnect owns team execution (tasks/projects) and wellbeing.
-- Linking is explicit, consent-based, scoped, revocable. No passwords
-  stored in Lead Agent; API key + webhook secret live in Supabase Secrets.
+## How the connection works
+1. In BestieConnect: Integrations → Lead Agent → Connect Lead Agent. A company admin (or a person
+   without a company) gets a connection key `bc_live_…`, shown once. BestieConnect stores only a
+   SHA-256 hash. Disconnect there revokes it immediately.
+2. In Lead Agent: BestieConnect page → paste the key → Connect. The `bestieconnect-sync` Edge
+   Function checks it against BestieConnect `/me`, then stores it in **Supabase Vault**
+   (`bc_secret_*` functions, migration 0009). The browser never sees it again.
+3. All calls go browser → Edge Function (checks workspace membership and role) → BestieConnect.
 
-## Lead Agent side — built now (live)
-- `/bestieconnect` page: link company (name/ID/URL, non-secret), choose
-  scopes, record consent (who/when), save read-back verified in
-  `businesses.icp.bestieconnect` (no migration), unlink by clearing scopes.
-- Sync preview: top leads → exact task payloads with deterministic
-  idempotency keys; dedupe on retry. Sync button disabled honestly until
-  API + secrets exist — no mock success.
-- `lib/bestieconnect.ts`: validation, lead→task, campaign→tasks,
-  forbidden-field stripping (mood/vent/health/…), wellbeing aggregate
-  guard (cohort ≥ 5, else null), readiness checklist, contract strings.
-- `supabase/functions/bestieconnect-sync`: status booleans; sync checks
-  JWT + workspace writer + saved consent/scope, rejects wellbeing fields,
-  forwards with Bearer key + Idempotency-Key; aggregate action refuses
-  cohort < 5.
+## BestieConnect API (`https://bestieconnect.com/api/ext/v1`, `Authorization: Bearer bc_live_…`)
+- `GET /me` – company and key owner.
+- `GET /employees` – `[{id, name, email, role}]`.
+- `POST /tasks` `{title, body, entity_id, entity_name, url, assignee_id|assignee_email, due_date, priority, weight}`
+  with `Idempotency-Key` → `201 {task_id, task}` first time, `200 {duplicate: true}` on retry.
+- `GET /tasks[?entity_id=]` – lead tasks with status `todo|done|blocked`, assignee, due date, source.
+- `PATCH /tasks/{id}` `{status, due_date, priority, assignee_id|assignee_email, note}`.
+- `POST /leads` `{leads: [{entity_id, name, website, stage, score, country, summary, url}]}` – upsert, up to 100.
+- `GET /leads`, `DELETE /leads/{entity_id}` (archive).
 
-## Contract (for the BestieConnect build, needs approval)
-- `POST /tasks {type,title,body,source,entity_id,idempotency_key}`
-  → `201 {task_id}` first time, `200 {task_id,duplicate:true}` on retry.
-- Webhooks to Lead Agent signed HMAC-SHA256: `task.updated`,
-  `wellbeing.aggregate {company_id,cohort_size>=5,metric,value,period}`.
-  Individual wellbeing data is rejected at both ends.
-- Auth: per-company scoped Bearer key; revoke = unlink. Backoff retries
-  reuse the same idempotency key; conflicts return current state.
-
-## Phases
-0. BestieConnect safety (approval): fix anon view, session replay,
-   schema baseline, remove fabricated metrics.
-1. BestieConnect foundation: unified membership/teams/RBAC + tasks/
-   projects tables + minimal API (above contract) + webhook signing.
-2. Connect: add secrets, deploy `bestieconnect-sync`, test one lead,
-   verify retry creates no duplicate, then enable Sync button.
-3. Two-way: task status back to pipeline; wellbeing aggregates (≥5)
-   into Growth next-best-actions; campaign tasks with approve-before-post.
-
-## Open questions for owner
-Live BestieConnect URL/domain and which Supabase project is authoritative;
-permission for read-only live schema inspection; Phase 0 approval.
+## One-time setup in Supabase (owner)
+1. SQL Editor → run `supabase/migrations/0009_bestieconnect_connection.sql`.
+2. Deploy the `bestieconnect-sync` Edge Function (code in `supabase/functions/bestieconnect-sync`).
+The older `BESTIECONNECT_API_URL` / `BESTIECONNECT_API_KEY` secrets still work as a fallback, but are
+no longer needed.

@@ -1,78 +1,65 @@
-/** BestieConnect team tasks + productivity goals (Lead Agent side only).
- * BestieConnect itself is untouched: tasks/goals are prepared here and
- * only sync when BestieConnect's task area + approval exist.
- * Wellbeing data is never part of a task or goal. */
+/** BestieConnect team tasks on leads (Lead Agent side).
+ * Lead Agent talks to BestieConnect through the bestieconnect-sync Edge Function, which holds the
+ * connection key in Vault. Tasks live in BestieConnect, so status is always read from there.
+ * Day, week and month productivity goals belong to BestieConnect only ("My goals" there).
+ * Wellbeing data is never part of a task, a lead or a response. */
 import { idempotencyKey, stripForbidden } from './bestieconnect';
 
-export interface BcEmployee { id: string; name: string; email: string; role: string }
+export interface BcEmployee { id: number; name: string; email: string; role: string | null }
 export type BcTaskStatus = 'todo' | 'doing' | 'done' | 'blocked';
 export interface BcTask {
-  id: string; leadId: string; leadName: string; title: string;
-  assigneeId: string; due: string; priority: 'low' | 'normal' | 'high';
-  status: BcTaskStatus; whyNot: string; createdAt: string; doneAt: string;
+  task_id: number; title: string; status: BcTaskStatus; bc_status: string;
+  due_date: string | null; priority: string; weight: string;
+  assignee: { id: number; name: string; email: string } | null;
+  completed_at: string | null; updated_at: string | null;
+  entity_id: string | null; entity_name: string | null; idempotency_key: string; source: string;
 }
-export type GoalPeriod = 'day' | 'week' | 'month';
-export interface BcGoal {
-  id: string; employeeId: string; period: GoalPeriod;
-  target: number; // tasks to accomplish — set by the user, never preset
-  whyNot: string; // reason recorded when the goal is missed
-}
-export interface BcTeamState { employees: BcEmployee[]; tasks: BcTask[]; goals: BcGoal[] }
-export const EMPTY_TEAM: BcTeamState = { employees: [], tasks: [], goals: [] };
+export interface LeadForBc { id: string; name: string; website_url?: string | null; stage?: string | null; score?: number | null; country?: string | null; classification?: string | null; industry?: string | null }
 
-export function periodStart(period: GoalPeriod, now = new Date()): Date {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (period === 'week') d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // Monday
-  if (period === 'month') d.setDate(1);
-  return d;
-}
-export function periodLabel(period: GoalPeriod): string {
-  return period === 'day' ? 'Today' : period === 'week' ? 'This week' : 'This month';
+export const STATUS_LABEL: Record<BcTaskStatus, string> = { todo: 'Open', doing: 'In progress', done: 'Done', blocked: 'Paused' };
+
+/** Link back to the lead in Lead Agent, so BestieConnect can open it. */
+export function leadUrl(origin: string, lead: { id: string }): string {
+  return `${origin.replace(/\/$/, '')}/leads?lead=${encodeURIComponent(lead.id)}`;
 }
 
-/** Accomplished check: done tasks in the period vs the user's target. */
-export function goalProgress(goal: BcGoal, tasks: BcTask[], now = new Date()) {
-  const start = periodStart(goal.period, now).getTime();
-  const done = tasks.filter((t) => t.assigneeId === goal.employeeId
-    && t.status === 'done' && t.doneAt && new Date(t.doneAt).getTime() >= start).length;
-  const open = tasks.filter((t) => t.assigneeId === goal.employeeId
-    && (t.status === 'todo' || t.status === 'doing')).length;
-  const blocked = tasks.filter((t) => t.assigneeId === goal.employeeId && t.status === 'blocked').length;
-  const target = Math.max(0, goal.target);
-  return {
-    done, open, blocked, target,
-    pct: target > 0 ? Math.min(100, Math.round((done / target) * 100)) : 0,
-    accomplished: target > 0 && done >= target,
-    remaining: Math.max(0, target - done),
-  };
-}
-
-/** Plain why-not check: what is stopping this goal, from real task state. */
-export function whyNotCheck(goal: BcGoal, tasks: BcTask[], now = new Date()): string {
-  const p = goalProgress(goal, tasks, now);
-  if (p.target === 0) return 'No target set yet — set how many tasks to accomplish.';
-  if (p.accomplished) return 'Accomplished. Well done.';
-  const mine = tasks.filter((t) => t.assigneeId === goal.employeeId);
-  if (mine.length === 0) return 'No tasks assigned yet — assign a lead task first.';
-  const overdue = mine.filter((t) => t.status !== 'done' && t.due
-    && new Date(t.due).getTime() < new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()).length;
-  const parts: string[] = [`${p.remaining} more to accomplish ${periodLabel(goal.period).toLowerCase()}.`];
-  if (p.blocked) parts.push(`${p.blocked} task${p.blocked === 1 ? ' is' : 's are'} blocked — check the why-not note on each.`);
-  if (overdue) parts.push(`${overdue} task${overdue === 1 ? ' is' : 's are'} overdue.`);
-  if (!p.blocked && !overdue && p.open) parts.push(`${p.open} task${p.open === 1 ? ' is' : 's are'} still open — finish those first.`);
-  if (goal.whyNot.trim()) parts.push(`Recorded reason: ${goal.whyNot.trim()}`);
-  return parts.join(' ');
-}
-
-/** Task payload for BestieConnect when connected (assignee + due included).
- *  Forbidden wellbeing fields stripped; idempotent so retries never duplicate. */
-export function assignedTaskPayload(workspaceId: string, task: BcTask, employee: BcEmployee | null) {
+/** New task on a lead. attempt is made once per click and reused on retry, so a retry never makes a second task. */
+export function leadTaskPayload(workspaceId: string, lead: LeadForBc, opts: {
+  attempt: string; assigneeId: number | null; due: string; priority: 'low' | 'normal' | 'high'; title?: string; origin: string;
+}) {
   return stripForbidden({
-    type: 'lead_task', title: task.title,
-    body: `Lead: ${task.leadName}. Priority ${task.priority}${task.due ? `, due ${task.due}` : ''}. Open in Lead Agent for evidence.`,
-    assignee: employee ? { name: employee.name, email: employee.email } : null,
-    due_date: task.due || null, priority: task.priority, status: task.status,
-    source: 'lead-agent', entity_id: task.leadId || task.id,
-    idempotency_key: idempotencyKey(workspaceId, 'lead_task', task.id, `${task.assigneeId}:${task.due}:${task.status}`),
+    type: 'lead_task', title: (opts.title || `Follow up lead: ${lead.name}`).slice(0, 255),
+    body: `Lead: ${lead.name}${lead.stage ? `. Stage ${lead.stage}` : ''}${lead.score != null ? `, score ${lead.score}` : ''}.`,
+    source: 'lead-agent', entity_id: lead.id, entity_name: lead.name, url: leadUrl(opts.origin, lead),
+    assignee_id: opts.assigneeId, due_date: opts.due || null, priority: opts.priority,
+    idempotency_key: idempotencyKey(workspaceId, 'lead_task', lead.id, opts.attempt),
   });
+}
+
+/** Lead as sent to BestieConnect: business fields only. */
+export function leadForBc(lead: LeadForBc, origin: string) {
+  return stripForbidden({
+    entity_id: lead.id, name: lead.name, website: lead.website_url || null, stage: lead.stage || null,
+    score: lead.score ?? null, country: lead.country || null,
+    summary: [lead.classification, lead.industry].filter(Boolean).join(', ') || null,
+    url: leadUrl(origin, lead),
+  });
+}
+
+/** Open / done / paused counts per lead, from BestieConnect tasks. */
+export function countsByLead(tasks: BcTask[]): Record<string, { open: number; done: number; blocked: number }> {
+  const out: Record<string, { open: number; done: number; blocked: number }> = {};
+  for (const t of tasks) {
+    if (!t.entity_id) continue;
+    const c = out[t.entity_id] ?? (out[t.entity_id] = { open: 0, done: 0, blocked: 0 });
+    if (t.status === 'done') c.done += 1; else if (t.status === 'blocked') c.blocked += 1; else c.open += 1;
+  }
+  return out;
+}
+
+/** Overdue = not done and the due date is before today. */
+export function isOverdue(t: BcTask, now = new Date()): boolean {
+  if (t.status === 'done' || !t.due_date) return false;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return new Date(t.due_date + 'T00:00:00').getTime() < today;
 }

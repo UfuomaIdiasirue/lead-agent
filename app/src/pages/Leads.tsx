@@ -39,6 +39,13 @@ export default function LeadsPage() {
   const [category, setCategory] = useState<LeadCategory | 'all'>((params.get('category') as LeadCategory) || 'all');
   const categoryParam = params.get('category');
   useEffect(() => { if (categoryParam) setCategory(categoryParam as LeadCategory); }, [categoryParam]);
+  const leadParam = params.get('lead');
+  useEffect(() => {
+    // Links from BestieConnect open the lead they came from.
+    if (!leadParam) return;
+    const hit = leads.find((l) => l.id === leadParam);
+    if (hit) { setQuery(cleanInline(hit.name)); setOpenId(hit.id); }
+  }, [leadParam, leads]); // eslint-disable-line
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [undoIds, setUndoIds] = useState<string[]>([]);
   const [searchNames, setSearchNames] = useState<Record<string, string>>({});
