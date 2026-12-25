@@ -1,10 +1,16 @@
 import { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { fetchWebsiteDraft, draftFromPastedText, type IcpDraft } from '../lib/icpExtract';
+import { requireSupabase } from '../lib/supabase';
+import { errorMessage } from '../lib/errors';
 import { Button, Card, EmptyState, Field } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
 import { useSyncedState } from '../lib/useSyncedState';
 import {
-  ADVERT_CATEGORIES, ADVERT_ROUTES, advertPlan, advertSearchRoutes,
-  advertStats, tailorAd, type AdvertPost, type PastedAd,
+  ADVERT_CATEGORIES, ADVERT_GOALS, ADVERT_ROUTES, advertFromBusiness, advertPlan,
+  advertSearchRoutes, advertStats, recommendAdvertRoutes, tailorAd,
+  type AdvertGoal, type AdvertPost, type PastedAd,
 } from '../lib/advertsBoard';
 
 const EMPTY_AD: PastedAd = { title: '', body: '', link: '', audience: '', price: '', contact: '', place: '' };
@@ -32,6 +38,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const num = (v: string) => Math.max(0, Number(v) || 0);
 
 export default function AdvertsPage() {
+  const { current, businesses, businessesLoading, addBusiness, refresh } = useWorkspace();
+  const biz = businesses[0];
   const [rawAd, setAd, adStatus] = useSyncedState<PastedAd>('la-advert-ad', 'advertAd', EMPTY_AD);
   const ad = safeAd(rawAd);
   const [rawPosts, setPosts, postStatus] = useSyncedState<AdvertPost[]>('la-advert-posts', 'advertPosts', []);
@@ -44,9 +52,19 @@ export default function AdvertsPage() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const titleRef = useRef<HTMLInputElement | null>(null);
+  const [goal, setGoal] = useState<AdvertGoal>('customers');
+  const [website, setWebsite] = useState('');
+  const [analysing, setAnalysing] = useState(false);
+  const [draft, setDraft] = useState<IcpDraft | null>(null);
+  const [pasteText, setPasteText] = useState('');
+  const [copied, setCopied] = useState<string[]>([]);
+  const [savingBiz, setSavingBiz] = useState(false);
 
   const regions = useMemo(() => [...new Set(ADVERT_ROUTES.map((x) => x.region))].sort(), []);
-  const routes = ADVERT_ROUTES.filter((x) =>
+  const recommendations = useMemo(
+    () => recommendAdvertRoutes(ADVERT_ROUTES, ad, goal), [ad.title, ad.body, ad.audience, ad.place, goal]); // eslint-disable-line
+  const recByKey = useMemo(() => new Map(recommendations.map((x, i) => [x.route.key, { ...x, rank: i + 1 }])), [recommendations]);
+  const routes = recommendations.map((x) => x.route).filter((x) =>
     (!cat || x.category === cat) && (!region || x.region === region) &&
     (!query.trim() || `${x.name} ${x.audience} ${x.bestFor} ${x.region}`.toLowerCase().includes(query.trim().toLowerCase())));
   const stats = advertStats(posts);
@@ -54,7 +72,7 @@ export default function AdvertsPage() {
 
   function requireAd(): boolean {
     if (hasAd) { setError(''); return true; }
-    setError('Paste your advert first: give it a title and the advert words in Step 1, then copy it to any board below.');
+    setError('Create your advert first in Step 1 — analyse your business or paste title + advert words — then approve a board below.');
     titleRef.current?.focus();
     titleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return false;
@@ -67,7 +85,8 @@ export default function AdvertsPage() {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
       await navigator.clipboard.writeText(`${t.title}\n\n${t.body}`);
-      setNotice(`Copied your advert for ${route.name}. Now open ${route.name}, paste it there, and follow its rules.`);
+      setCopied((c) => [...new Set([...c, route.key])]);
+      setNotice(`Copied for ${route.name}. Next: press Open posting page, paste it there, submit on that site, then press I posted it here.`);
       setError('');
     } catch {
       setOpenKey(key);
@@ -81,17 +100,79 @@ export default function AdvertsPage() {
     setNotice('Added to your tracker. After you post, set it to Posted and paste the post link.');
   }
 
-  const set = (patch: Partial<PastedAd>) => setAd({ ...ad, ...patch });
+  function markPosted(key: string) {
+    const route = ADVERT_ROUTES.find((x) => x.key === key)!;
+    const today = new Date().toISOString().slice(0, 10);
+    if (posts.some((p) => p.routeKey === key))
+      setPosts(posts.map((p) => p.routeKey === key ? { ...p, status: 'posted', date: today } : p));
+    else setPosts([{ id: uid(), routeKey: key, date: today, url: '', status: 'posted', clicks: 0, sales: 0, revenue: 0 }, ...posts]);
+    setNotice(`Marked posted on ${route.name}. Paste the post link in its tracker when you have it, and record clicks/sales later.`);
+  }
+  function useAdvert(next: PastedAd, source: string) {
+    setAd(next); setApproved([]); setCopied([]); setError('');
+    setNotice(`${source} Check every word is true, edit anything wrong, then approve a suggested board in Step 2. Nothing is posted yet.`);
+  }
+  function createFromSaved() {
+    if (!biz) { setError('No saved business yet. Type your website above and press Analyse, or set it up on Homepage first.'); return; }
+    useAdvert(advertFromBusiness({
+      name: biz.name, description: biz.description, website: biz.website_url,
+      keywords: biz.keywords, whoUses: biz.icp?.who_uses, whoPays: biz.icp?.who_pays,
+      pains: biz.icp?.pains, geographies: biz.icp?.geographies,
+    }, goal), `Advert created from your saved ${biz.name} setup.`);
+  }
+  async function analyseWebsite() {
+    const input = website.trim() || biz?.website_url || '';
+    if (!input) { setError('Type your company website first, for example bestieconnect.com'); return; }
+    setAnalysing(true); setError(''); setNotice('Analysing your website… finding what you do, who it is for, and keywords.');
+    try {
+      const d = await fetchWebsiteDraft(input); setDraft(d);
+      useAdvert(advertFromBusiness({
+        name: d.name || biz?.name || current?.name || 'Our business', description: d.description,
+        website: d.website, keywords: d.keywords, whoUses: d.whoUses, whoPays: d.whoPays,
+        pains: d.pains, geographies: d.geographies,
+      }, goal), 'Website analysed and advert created.');
+    } catch (e) {
+      setError(`${errorMessage(e, 'Could not read that website.')} Paste the main website text in the box below instead.`);
+    } finally { setAnalysing(false); }
+  }
+  function analysePasted() {
+    if (pasteText.trim().length < 80) { setError('Paste more website text first — at least a few sentences about what you sell and who it helps.'); return; }
+    const d = draftFromPastedText(pasteText, website.trim()); setDraft(d);
+    useAdvert(advertFromBusiness({
+      name: d.name || biz?.name || current?.name || 'Our business', description: d.description,
+      website: d.website, keywords: d.keywords, whoUses: d.whoUses, pains: d.pains, geographies: d.geographies,
+    }, goal), 'Advert created from the text you pasted.');
+  }
+  async function saveDraftBusiness() {
+    if (!current || !draft) return;
+    setSavingBiz(true);
+    const payload = { workspace_id: current.id, name: draft.name || biz?.name || current.name,
+      website_url: draft.website || website, description: draft.description || null,
+      keywords: draft.keywords, competitors: draft.competitors,
+      icp: { ...(biz?.icp ?? {}), who_uses: draft.whoUses || undefined, who_pays: draft.whoPays || undefined,
+        who_decides: draft.whoDecides || undefined, pains: draft.pains || undefined,
+        geographies: draft.geographies || undefined, notes: `Website analysed by user. ${draft.sourceNote}` } };
+    try {
+      const q = biz ? requireSupabase().from('businesses').update(payload).eq('id', biz.id)
+        : requireSupabase().from('businesses').insert(payload);
+      const { data, error } = await q.select('*').single();
+      if (error || !data) throw error ?? new Error('Save returned nothing');
+      addBusiness(data); await refresh(current.id);
+      setNotice('Business setup saved. Next time, press Create advert from my business.');
+    } catch (e) { setError(errorMessage(e, 'Could not save business setup.')); }
+    finally { setSavingBiz(false); }
+  }
+  const set = (patch: Partial<PastedAd>) => { setAd({ ...ad, ...patch }); setApproved([]); setCopied([]); };
 
   return (
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold">Adverts Board</h1>
         <p className="mt-1 max-w-3xl text-sm text-mist-300">
-          Paste one business advert. Lead Agent shows free places worldwide to post it —
-          universities, job boards, directories, classifieds, apps and social media —
-          with each place&apos;s rules. You copy, open the site, and post it yourself.
-          Nothing posts by itself, and free posting never guarantees sales.
+          1. Analyse your business. 2. Lead Agent creates your advert. 3. It suggests free
+          boards worldwide — Indeed and other job boards, directories, universities,
+          classifieds, apps and social media. 4. You approve one board, copy, open it,
+          paste and submit there. Nothing posts by itself, and free posting never guarantees sales.
         </p>
         <p className="mt-1 text-xs text-mist-400">{cleanInline(adStatus)} · {cleanInline(postStatus)}</p>
       </header>
@@ -100,11 +181,60 @@ export default function AdvertsPage() {
       {error ? <p role="alert" className="rounded-xl border border-red-800/70 bg-red-950/50 px-4 py-3 text-sm text-red-200">{cleanInline(error)}</p> : null}
 
       <Card>
-        <h2 className="font-semibold">Step 1 — Paste your advert</h2>
+        <h2 className="font-semibold">Step 1 — Analyse your business, get your advert</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Example title: “BestieConnect — staff wellbeing for remote teams”.
-          Example words: what you sell, who it helps, and one true proof. Only true claims.
+          Pick what you want, then create the advert from your saved setup or your website.
+          You can also paste/edit your own advert below. Only true claims.
         </p>
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Advert goal">
+          {ADVERT_GOALS.map((g) => (
+            <button key={g.value} type="button" aria-pressed={goal === g.value}
+              onClick={() => { setGoal(g.value); setApproved([]); setNotice(`${g.label}: ${g.hint} Press Create advert again so the words and suggested boards match.`); }}
+              className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold ${goal === g.value ? 'border-teal-glow bg-teal-500/15 text-teal-glow' : 'border-navy-600 text-mist-200'}`}>
+              {g.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-mist-400">{ADVERT_GOALS.find((g) => g.value === goal)?.hint}</p>
+        <div className="mt-4 rounded-2xl border border-navy-700 p-4">
+          {businessesLoading ? <p className="text-sm text-mist-300" role="status">Loading your saved business…</p>
+          : biz ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="min-w-56 flex-1 text-sm"><strong>Saved business:</strong> {cleanInline(biz.name)}
+                {biz.description ? ` — ${cleanInline(biz.description)}` : ' — add what you sell on Homepage for a stronger advert.'}</p>
+              <Button onClick={createFromSaved}>Create advert from my business</Button>
+            </div>
+          ) : (
+            <p className="text-sm text-mist-300">No saved business in this workspace yet. Analyse your website here,
+              or <Link className="font-semibold text-teal-glow underline" to="/">set it up on Homepage</Link> first.</p>
+          )}
+          <form className="mt-4 flex flex-wrap gap-3" onSubmit={(e) => { e.preventDefault(); void analyseWebsite(); }}>
+            <div className="min-w-64 flex-1">
+              <Field label="Or type your company website">
+                <input className="w-full" value={website} placeholder="bestieconnect.com" inputMode="url"
+                  onChange={(e) => setWebsite(e.target.value)} />
+              </Field>
+            </div>
+            <div className="self-end"><Button type="submit" disabled={analysing}>
+              {analysing ? 'Analysing website…' : 'Analyse website + create advert'}</Button></div>
+          </form>
+          <details className="mt-3">
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-mist-200">Website will not read? Paste its main text</summary>
+            <textarea className="min-h-24 w-full" value={pasteText} aria-label="Paste website text"
+              placeholder="Paste what your website says: what you sell, who it helps, where you serve…"
+              onChange={(e) => setPasteText(e.target.value)} />
+            <Button variant="ghost" className="mt-2" onClick={analysePasted}>Create advert from pasted text</Button>
+          </details>
+          {draft ? (
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+              <span>Found: <strong>{cleanInline(draft.name || 'your business')}</strong>
+                {draft.keywords.length ? ` · keywords: ${cleanInline(draft.keywords.slice(0, 6).join(', '))}` : ''}</span>
+              <Button variant="ghost" disabled={savingBiz} onClick={() => void saveDraftBusiness()}>
+                {savingBiz ? 'Saving setup…' : 'Save this business setup'}</Button>
+            </div>
+          ) : null}
+        </div>
+        <h3 className="mt-5 font-semibold">Check / edit your advert</h3>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Advert title">
             <input ref={titleRef} className="w-full" value={ad.title} placeholder="What are you advertising?"
@@ -140,8 +270,8 @@ export default function AdvertsPage() {
         </div>
         <p className="mt-3 text-sm text-mist-300" role="status">
           {hasAd
-            ? 'Advert ready. Pick a board in Step 2, approve it, copy it, then open the board and paste.'
-            : 'Add a title and the advert words above — then every board below can copy your advert.'}
+            ? 'Advert ready. Step 2 boards are ranked for you — approve one, copy, open it, paste there, then mark posted.'
+            : 'Create the advert above, or add a title and advert words — then suggested boards below can copy it.'}
         </p>
       </Card>
 
@@ -162,12 +292,18 @@ export default function AdvertsPage() {
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Step 2 — Choose where to post (free boards worldwide)</h2>
+        <h2 className="font-semibold">Step 2 — Suggested free boards for you (worldwide)</h2>
         <p className="mt-1 text-sm text-mist-300">
-          {ADVERT_ROUTES.length} boards. Free tiers and rules change — always verify on the site.
+          {ADVERT_ROUTES.length} boards, ranked for “{ADVERT_GOALS.find((g) => g.value === goal)?.label}”.
+          Start with the top suggestions. Free tiers and rules change — always verify on the site;
+          boards that may cost money say so and rank lower.
           Tracker: {stats.posted} posted · {stats.planned} planned · {stats.clicks} clicks · {stats.sales} sales
           {stats.best ? ` · best so far: ${ADVERT_ROUTES.find((x) => x.key === stats.best!.routeKey)?.name ?? stats.best.routeKey}` : ''}.
         </p>
+        <div className="mt-3 rounded-xl bg-navy-800/60 p-3 text-sm">
+          <strong>Start here:</strong>{' '}
+          {recommendations.slice(0, 6).map((x, i) => `${i + 1}. ${x.route.name}`).join(' · ')}
+        </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <Field label="Type of board">
             <select className="w-full" value={cat} onChange={(e) => setCat(e.target.value)}>
@@ -199,7 +335,11 @@ export default function AdvertsPage() {
               const post = posts.find((p) => p.routeKey === route.key);
               return (
                 <article key={route.key} className="rounded-xl border border-navy-700 p-4 text-sm">
-                  <h3 className="font-semibold text-mist-100">{cleanInline(route.name)}</h3>
+                  <h3 className="font-semibold text-mist-100">{cleanInline(route.name)}
+                    {(recByKey.get(route.key)?.rank ?? 99) <= 6
+                      ? <span className="ml-2 rounded-full bg-teal-500/15 px-2 py-0.5 text-xs text-teal-glow">Suggested #{recByKey.get(route.key)?.rank}</span> : null}
+                  </h3>
+                  <p className="mt-1 text-teal-100">Why suggested: {cleanInline((recByKey.get(route.key)?.reasons ?? []).join(' · '))}.</p>
                   <p className="mt-0.5 text-mist-400">{cleanInline(route.category)} · {cleanInline(route.region)} · {cleanInline(route.cost)}</p>
                   <p className="mt-1 text-mist-300">Who sees it: {cleanInline(route.audience)}. Best for: {cleanInline(route.bestFor)}.</p>
                   <p className="mt-1 text-mist-400">Rules: {cleanInline(route.rules)}</p>
@@ -226,11 +366,23 @@ export default function AdvertsPage() {
                       onClick={() => void copyAd(route.key)}>
                       {isApproved ? 'Copy advert' : 'Copy (approve first)'}
                     </Button>
-                    <a href={route.postUrl} target="_blank" rel="noreferrer"
-                      aria-label={`Open ${route.name} posting page in a new tab`}
-                      className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 bg-navy-800/50 px-5 py-2.5 text-sm font-semibold text-mist-200 hover:border-teal-glow/60">
-                      Open posting page ↗
-                    </a>
+                    {isApproved && hasAd ? (
+                      <a href={route.postUrl} target="_blank" rel="noreferrer"
+                        aria-label={`Open ${route.name} posting page in a new tab`}
+                        onClick={() => setNotice(`Opened ${route.name}. Paste your copied advert there, submit on that site, then come back and press I posted it.`)}
+                        className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 bg-navy-800/50 px-5 py-2.5 text-sm font-semibold text-mist-200 hover:border-teal-glow/60">
+                        Open posting page ↗
+                      </a>
+                    ) : (
+                      <Button variant="ghost" disabled title="Approve this board and create your advert first">
+                        Open posting page (approve first)
+                      </Button>
+                    )}
+                    <Button variant="ghost" disabled={!isApproved || !hasAd}
+                      title={isApproved ? 'Use after you submit on the board site' : 'Approve first'}
+                      onClick={() => markPosted(route.key)}>
+                      {copied.includes(route.key) ? 'I posted it ✓' : 'I posted it'}
+                    </Button>
                     {!post ? <Button variant="ghost" onClick={() => track(route.key)}>Track this posting</Button> : null}
                   </div>
 

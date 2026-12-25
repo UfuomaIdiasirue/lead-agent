@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ADVERT_CATEGORIES, ADVERT_ROUTES, advertPlan, advertSearchRoutes, advertStats, tailorAd } from './advertsBoard.ts';
+import { ADVERT_CATEGORIES, ADVERT_ROUTES, advertFromBusiness, advertPlan, advertSearchRoutes, advertStats, recommendAdvertRoutes, tailorAd } from './advertsBoard.ts';
 
 const ad = { title: 'BestieConnect wellbeing', body: 'Staff wellbeing for remote teams.', link: 'https://bestieconnect.example/', audience: 'HR managers', price: 'Free to start', contact: 'hi@example.com', place: 'Port Harcourt, Nigeria' };
 
@@ -39,4 +39,31 @@ test('search routes use place and stats/plan work', () => {
   ]);
   assert.equal(stats.posted, 1); assert.equal(stats.best?.routeKey, 'jiji_post');
   assert.ok(advertPlan(ADVERT_ROUTES).length >= 4);
+});
+
+
+test('advertFromBusiness creates advert only from analysed facts', () => {
+  const made = advertFromBusiness({
+    name: 'BestieConnect', description: 'Staff wellbeing for remote teams',
+    website: 'https://example.com', keywords: ['employee burnout', 'HR dashboard'],
+    whoUses: 'HR managers', pains: 'employee burnout', geographies: 'Nigeria',
+  }, 'customers');
+  assert.match(made.title, /BestieConnect/);
+  assert.match(made.body, /Staff wellbeing/);
+  assert.match(made.body, /HR managers/);
+  assert.doesNotMatch(made.body, /guarantee|best in the world|10,000 customers/i);
+  const hiring = advertFromBusiness({ name: 'Acme', description: 'Delivery app' }, 'hiring');
+  assert.match(hiring.body, /exact role, pay, place/);
+});
+
+test('recommendations rank Indeed for hiring and campus for students, worldwide boards included', () => {
+  const hiring = recommendAdvertRoutes(ADVERT_ROUTES, { ...ad, audience: 'job seekers' }, 'hiring');
+  assert.equal(hiring[0].route.category, 'Job boards');
+  assert.ok(hiring.slice(0, 5).some((x) => x.route.key === 'indeed_employer'));
+  const students = recommendAdvertRoutes(ADVERT_ROUTES, ad, 'students');
+  assert.equal(students[0].route.category, 'Universities & students');
+  assert.ok(ADVERT_ROUTES.length >= 75);
+  assert.ok(ADVERT_ROUTES.some((x) => x.key === 'ziprecruiter'));
+  assert.ok(ADVERT_ROUTES.some((x) => x.key === 'hotfrog'));
+  for (const x of hiring) assert.ok(x.reasons.length > 0, x.route.key);
 });

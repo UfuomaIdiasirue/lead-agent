@@ -91,6 +91,30 @@ export const ADVERT_ROUTES: AdvertRoute[] = [
       region: 'Worldwide', postUrl: c.url,
     })),
 
+
+  // ---- More job boards & directories worldwide (free options vary — verify) ----
+  r({ key:'ziprecruiter', name:'ZipRecruiter (employers)', category:'Job boards', region:'US, Canada, UK', audience:'Job seekers', cost:'Free trial / paid plans — verify before posting', rules:'Real job with clear pay, place and apply route', bestFor:'US hiring reach', postUrl:'https://www.ziprecruiter.com/employers' }),
+  r({ key:'glassdoor_employer', name:'Glassdoor (employers)', category:'Job boards', region:'Worldwide', audience:'Job seekers researching employers', cost:'Free company profile; jobs may be paid — verify', rules:'Accurate company facts; never fake reviews', bestFor:'Employer credibility + hiring', postUrl:'https://www.glassdoor.com/employers/' }),
+  r({ key:'simplyhired_employer', name:'SimplyHired (employers)', category:'Job boards', region:'US + worldwide', audience:'Job seekers', cost:'Free posting options in some markets — verify', rules:'Real vacancy; no applicant fees', bestFor:'Extra job reach', postUrl:'https://www.simplyhired.com/employers' }),
+  r({ key:'jooble', name:'Jooble (employers)', category:'Job boards', region:'Worldwide', audience:'Job seekers in many countries', cost:'Free/paid options by country — verify', rules:'Real vacancy with clear location and apply route', bestFor:'International hiring', postUrl:'https://jooble.org/employers' }),
+  r({ key:'adzuna', name:'Adzuna (employers)', category:'Job boards', region:'UK, US, Europe, AU + more', audience:'Job seekers', cost:'Free/paid options by country — verify', rules:'Real vacancy; accurate salary/location', bestFor:'UK/global hiring', postUrl:'https://www.adzuna.com/hire' }),
+  r({ key:'careerjet', name:'CareerJet (employers)', category:'Job boards', region:'Worldwide', audience:'Job seekers by country', cost:'Free/paid options by country — verify', rules:'Real vacancy only', bestFor:'Country-by-country hiring', postUrl:'https://www.careerjet.com/partners/' }),
+  r({ key:'seek_employer', name:'SEEK (employers)', category:'Job boards', region:'Australia, NZ, Asia', audience:'Job seekers', cost:'Paid mostly; free options may apply — verify', rules:'Real vacancy with clear pay/place', bestFor:'Australia/NZ/Asia hiring', postUrl:'https://www.seek.com.au/employers' }),
+  r({ key:'jobstreet_employer', name:'JobStreet (employers)', category:'Job boards', region:'Southeast Asia', audience:'Job seekers', cost:'Free/paid tiers — verify', rules:'Real vacancy; no applicant fees', bestFor:'Southeast Asia hiring', postUrl:'https://www.jobstreet.com/employers' }),
+  r({ key:'bayt_employer', name:'Bayt (employers)', category:'Job boards', region:'Middle East & North Africa', audience:'Job seekers', cost:'Free/paid tiers — verify', rules:'Real vacancy with clear requirements', bestFor:'MENA hiring', postUrl:'https://www.bayt.com/en/employers/' }),
+  r({ key:'naukri_employer', name:'Naukri (employers)', category:'Job boards', region:'India, Gulf', audience:'Job seekers', cost:'Paid mostly; free options may apply — verify', rules:'Real vacancy only', bestFor:'India hiring', postUrl:'https://www.naukri.com/recruiters' }),
+  r({ key:'reed_employer', name:'Reed (employers)', category:'Job boards', region:'UK', audience:'UK job seekers', cost:'Free/paid options — verify', rules:'Real vacancy; clear salary/location', bestFor:'UK hiring', postUrl:'https://www.reed.co.uk/recruiters' }),
+  r({ key:'stepstone_employer', name:'StepStone (employers)', category:'Job boards', region:'Europe', audience:'European job seekers', cost:'Paid mostly; verify free options', rules:'Real vacancy only', bestFor:'European hiring', postUrl:'https://www.stepstone.com/recruiters/' }),
+  r({ key:'remoteok_post', name:'Remote OK (post a job)', category:'Job boards', region:'Worldwide, remote', audience:'Remote workers', cost:'Paid posting; verify current price', rules:'Fully remote real role; clear pay', bestFor:'Remote hiring', postUrl:'https://remoteok.com/hire-remotely' }),
+  r({ key:'weworkremotely_post', name:'We Work Remotely (post a job)', category:'Job boards', region:'Worldwide, remote', audience:'Remote workers', cost:'Paid posting; verify current price', rules:'Remote role; honest requirements', bestFor:'Remote hiring', postUrl:'https://weworkremotely.com/hire' }),
+  r({ key:'himalayas_hire', name:'Himalayas (hire)', category:'Job boards', region:'Worldwide, remote', audience:'Remote talent', cost:'Free/paid options — verify', rules:'Remote role with timezone/pay clarity', bestFor:'Remote startup hiring', postUrl:'https://himalayas.app/companies' }),
+  r({ key:'yellowpages', name:'Yellow Pages / local directories', category:'Directories & maps', region:'Worldwide, by country', audience:'Local service searchers', cost:'Free basic listing in many countries — verify', rules:'Real business details; correct category', bestFor:'Local trust and calls', postUrl:'https://www.google.com/search?q=yellow+pages+free+business+listing+add+your+business' }),
+  r({ key:'hotfrog', name:'Hotfrog', category:'Directories & maps', region:'Worldwide', audience:'Local business searchers', cost:'Free basic listing — verify', rules:'Accurate business profile', bestFor:'Local directory presence', postUrl:'https://www.hotfrog.com/' }),
+  r({ key:'cylex', name:'Cylex', category:'Directories & maps', region:'Europe + worldwide', audience:'Local service searchers', cost:'Free basic listing — verify', rules:'Accurate details and opening hours', bestFor:'Local services', postUrl:'https://www.cylex.net/' }),
+  r({ key:'brownbook', name:'Brownbook', category:'Directories & maps', region:'Worldwide', audience:'Local business searchers', cost:'Free basic listing — verify', rules:'Claim and keep details accurate', bestFor:'Extra local visibility', postUrl:'https://www.brownbook.net/' }),
+  r({ key:'alignable', name:'Alignable', category:'Directories & maps', region:'US, Canada + growing', audience:'Small business owners', cost:'Free profile — verify', rules:'Real local business; helpful networking, no spam', bestFor:'SMB referrals', postUrl:'https://www.alignable.com/' }),
+  r({ key:'trustpilot_biz', name:'Trustpilot (business)', category:'Directories & maps', region:'Worldwide', audience:'Customers checking reviews', cost:'Free profile — verify', rules:'Invite real customers only; never fake reviews', bestFor:'Trust for online businesses', postUrl:'https://business.trustpilot.com/' }),
+
   // ---- Local & campus ----
   r({ key:'newspapers_local', name:'Local newspapers — free classifieds', category:'Local & campus', region:'Your city', audience:'Local readers', cost:'Free/cheap lines — verify per paper', rules:'Short honest ad; category rules', bestFor:'Local services, older audience', postUrl:'https://www.google.com/search?q=local+newspaper+free+classified+ads+post' }),
   r({ key:'radio_community', name:'Community radio / local blogs', category:'Local & campus', region:'Your city', audience:'Local listeners/readers', cost:'Often free community slots — ask', rules:'Community value; ask the station/blog first', bestFor:'Local trust & events', postUrl:'https://www.google.com/search?q=community+radio+advertise+local+business' }),
@@ -177,4 +201,95 @@ export function advertPlan(routes: AdvertRoute[]): { day: string; names: string[
     { day: 'Day 4', names: by('Social & apps').slice(0, 4), note: 'Social/apps: story first, reply to every comment.' },
     { day: 'Weekly', names: [...by('Communities').slice(0, 2), ...by('Local & campus').slice(0, 2)], note: 'Communities + local boards: help first, record clicks/sales here.' },
   ].filter((x) => x.names.length > 0);
+}
+
+
+export type AdvertGoal = 'customers' | 'hiring' | 'students' | 'local' | 'launch';
+export const ADVERT_GOALS: { value: AdvertGoal; label: string; hint: string }[] = [
+  { value: 'customers', label: 'Get customers', hint: 'Directories, social, communities and classifieds first.' },
+  { value: 'hiring', label: 'Hire people', hint: 'Indeed and other job boards first. Post a real job only.' },
+  { value: 'students', label: 'Reach students', hint: 'Universities, student unions and campus boards first.' },
+  { value: 'local', label: 'Local customers', hint: 'Maps, local directories, classifieds and community boards first.' },
+  { value: 'launch', label: 'Launch a product', hint: 'Launch sites, startup directories and founder communities first.' },
+];
+
+export interface BusinessForAdvert {
+  name: string; description?: string | null; website?: string | null;
+  keywords?: string[]; whoUses?: string; whoPays?: string; pains?: string;
+  geographies?: string;
+}
+
+const cleanSentence = (v: string) => v.replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+
+/** Create an advert ONLY from analysed/saved business facts. No invented
+ *  proof, price, results or guarantees — user checks/edits before approving. */
+export function advertFromBusiness(biz: BusinessForAdvert, goal: AdvertGoal = 'customers'): PastedAd {
+  const name = cleanSentence(biz.name || 'Our business');
+  const desc = cleanSentence(biz.description || '');
+  const keywords = (biz.keywords ?? []).map(cleanSentence).filter(Boolean).slice(0, 6);
+  const audience = cleanSentence(biz.whoUses || biz.whoPays || '');
+  const place = cleanSentence(biz.geographies || '');
+  const what = desc || (keywords.length ? `${name} helps with ${keywords.join(', ')}` : name);
+  const opening =
+    goal === 'hiring' ? `We are hiring at ${name}. ${what}.`
+    : goal === 'students' ? `For students: ${what}.`
+    : goal === 'local' ? `${what}${place ? ` in ${place}` : ''}.`
+    : goal === 'launch' ? `We built ${name}. ${what}.`
+    : `${what}.`;
+  const lines = [opening];
+  if (audience) lines.push(`Who it is for: ${audience}.`);
+  if (biz.pains?.trim()) lines.push(`Problem it helps with: ${cleanSentence(biz.pains)}.`);
+  if (keywords.length && desc) lines.push(`Includes: ${keywords.join(', ')}.`);
+  lines.push(goal === 'hiring'
+    ? 'Apply through the link. Please add the exact role, pay, place and requirements before you approve this advert.'
+    : 'See the link to learn more. Questions welcome — we reply ourselves.');
+  const title =
+    goal === 'hiring' ? `${name} is hiring`
+    : goal === 'students' ? `${name} for students`
+    : desc ? `${name} — ${desc.slice(0, 70)}`
+    : name;
+  return {
+    title: title.slice(0, 110), body: lines.join('\n'),
+    link: (biz.website || '').trim(), audience, price: '', contact: '', place,
+  };
+}
+
+export interface AdvertRecommendation {
+  route: AdvertRoute; score: number; reasons: string[];
+}
+
+const GOAL_CATEGORIES: Record<AdvertGoal, AdvertCategory[]> = {
+  customers: ['Directories & maps', 'Social & apps', 'Communities', 'Classifieds & marketplaces', 'Launch & startup'],
+  hiring: ['Job boards', 'Universities & students', 'Social & apps'],
+  students: ['Universities & students', 'Social & apps', 'Communities', 'Local & campus'],
+  local: ['Directories & maps', 'Classifieds & marketplaces', 'Local & campus', 'Social & apps'],
+  launch: ['Launch & startup', 'Communities', 'Directories & maps', 'Social & apps'],
+};
+
+/** Rank free boards for this advert/goal. Explains why in plain words.
+ *  Region/audience/keyword matches boost; paid-mostly boards sink but stay
+ *  visible and labelled — never presented as free when they are not. */
+export function recommendAdvertRoutes(
+  routes: AdvertRoute[], ad: PastedAd, goal: AdvertGoal,
+): AdvertRecommendation[] {
+  const hay = `${ad.title} ${ad.body} ${ad.audience} ${ad.place}`.toLowerCase();
+  const placeWords = ad.place.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3);
+  const audienceWords = ad.audience.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3);
+  return routes.map((route) => {
+    let score = 0; const reasons: string[] = [];
+    const catIndex = GOAL_CATEGORIES[goal].indexOf(route.category);
+    if (catIndex >= 0) { score += 50 - catIndex * 8; reasons.push(`Good for ${ADVERT_GOALS.find((g) => g.value === goal)?.label.toLowerCase()}`); }
+    const routeText = `${route.name} ${route.audience} ${route.bestFor} ${route.region}`.toLowerCase();
+    if (/^free\b|free basic|free listing|free posts|free profile|usually free|often free/i.test(route.cost)) {
+      score += 18; reasons.push('Free option');
+    } else if (/paid/i.test(route.cost)) { score -= 14; reasons.push('May cost money — check first'); }
+    if (/worldwide/i.test(route.region)) { score += 8; reasons.push('Worldwide'); }
+    if (placeWords.some((w) => routeText.includes(w))) { score += 24; reasons.push(`Matches your place: ${ad.place}`); }
+    if (audienceWords.some((w) => routeText.includes(w))) { score += 16; reasons.push('Matches who it is for'); }
+    if (goal === 'hiring' && route.key === 'indeed_employer') { score += 20; reasons.push('Big job board — start here for hiring'); }
+    if ((hay.includes('student') || goal === 'students') && route.category === 'Universities & students') score += 10;
+    if ((hay.includes('software') || hay.includes('saas') || hay.includes('app')) &&
+      ['g2', 'capterra', 'product_hunt', 'devhunt'].includes(route.key)) { score += 12; reasons.push('Software buyers look here'); }
+    return { route, score, reasons: [...new Set(reasons)].slice(0, 3) };
+  }).sort((a, b) => b.score - a.score || a.route.name.localeCompare(b.route.name));
 }
