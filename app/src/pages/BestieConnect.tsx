@@ -97,12 +97,12 @@ export default function BestieConnectPage() {
             <li>Mark lead tasks done or paused. You see it here.</li>
             <li>Set day, week and month goals under My goals. That stays in BestieConnect.</li></ul></div>
         <div><h3 className="font-semibold text-mist-100">What each app can see</h3>
-          <ul className="mt-1 list-disc space-y-1 pl-5"><li>Lead Agent sees: names, emails and roles of BestieConnect people, and lead tasks with status, person and due date.</li>
+          <ul className="mt-1 list-disc space-y-1 pl-5"><li>Lead Agent sees: names, emails and roles of BestieConnect people (only your own if you are not an admin or manager), and lead tasks with status, person and due date.</li>
             <li>BestieConnect sees: the leads you send (business name, website, stage, score, country, link back), and nothing else from Lead Agent.</li>
             <li>Never shared: moods, Burnout Watch, attendance, goals or tasks that did not come from a lead.</li></ul></div>
         <div><h3 className="font-semibold text-mist-100">How it works</h3>
-          <ul className="mt-1 list-disc space-y-1 pl-5"><li>A workspace owner or admin clicks Connect BestieConnect below.</li>
-            <li>A BestieConnect company admin clicks Allow. The connection is stored encrypted on the server, never in the browser.</li>
+          <ul className="mt-1 list-disc space-y-1 pl-5"><li>Click Connect BestieConnect below and sign in to BestieConnect, or create a free account.</li>
+            <li>Click Allow. BestieConnect admins and managers can give lead tasks to anyone in their company; everyone else works with their own. The connection is stored encrypted on the server.</li>
             <li>Disconnect in either app and the link stops at once.</li></ul></div>
       </div>
     </Card>
@@ -112,7 +112,7 @@ export default function BestieConnectPage() {
         <p className="mt-2 text-sm text-mist-200">Connected to <strong>{cleanInline(status.company || 'BestieConnect')}</strong>{status.connectedAt ? ` since ${new Date(status.connectedAt).toLocaleDateString()}` : ''}.</p>
         {status.canManage ? <Button variant="ghost" className="mt-3" onClick={disconnect} disabled={busy === 'disconnect'}>Disconnect</Button> : null}
       </> : status.canManage ? <>
-        <p className="mt-2 text-sm text-mist-200">Click the button, sign in to BestieConnect if asked, check what Lead Agent can do and see, and click Allow. You come straight back here, connected. A BestieConnect company admin has to allow it.</p>
+        <p className="mt-2 text-sm text-mist-200">Click the button, sign in to BestieConnect if asked, check what Lead Agent can do and see, and click Allow. You come straight back here, connected. Anyone with a BestieConnect account can connect; what Lead Agent can do follows your BestieConnect role.</p>
         <Button className="mt-4" onClick={() => run('connect', async () => { await startBcConnect(ws, current?.name ?? ''); return 'Opening BestieConnect…'; })} disabled={busy === 'connect'}>Connect BestieConnect</Button>
         <p className="mt-3 text-sm text-mist-300">No BestieConnect account yet? <a className="underline" href="https://bestieconnect.com/register" target="_blank" rel="noopener noreferrer">Create one free</a>, then click Connect BestieConnect.</p>
         <details className="mt-4"><summary className="text-sm text-mist-300">Advanced: connect with a key</summary>
