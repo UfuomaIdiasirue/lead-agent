@@ -16,7 +16,7 @@ and it now ships the API below.
 - **Never shared:** moods, Burnout Watch, attendance, mood notes, or tasks that did not come from a lead.
 
 ## How the connection works
-1. In BestieConnect: Integrations → Lead Agent → Connect Lead Agent. A company admin (or a person
+1. In Lead Agent: BestieConnect page → **Connect BestieConnect**. BestieConnect shows an Allow screen; a company admin (or a person
    without a company) gets a connection key `bc_live_…`, shown once. BestieConnect stores only a
    SHA-256 hash. Disconnect there revokes it immediately.
 2. In Lead Agent: BestieConnect page → paste the key → Connect. The `bestieconnect-sync` Edge

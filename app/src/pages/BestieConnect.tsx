@@ -3,7 +3,7 @@ import { cleanInline } from '../lib/markdown';
 import { Card, Field, Button, ErrorNote } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { requireSupabase } from '../lib/supabase';
-import { bcCall } from '../lib/bestieconnectClient';
+import { bcCall, startBcConnect, finishBcConnect } from '../lib/bestieconnectClient';
 import { leadForBc, countsByLead, type BcEmployee, type BcTask } from '../lib/bestieTasks';
 import type { Lead } from '../lib/types';
 import BestieTeam from '../components/BestieTeam';
@@ -43,7 +43,11 @@ export default function BestieConnectPage() {
     } catch (e) { setErr((e as Error).message); setStatus({ connected: false, company: null, connectedAt: null, canManage: false }); }
   }, [ws, loadTeam]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!ws) return;
+    finishBcConnect().then((r) => { if (r) { if (r.ok) setMsg(r.message); else setErr(r.message); } load(); })
+      .catch((e) => { setErr((e as Error).message); load(); });
+  }, [ws]); // eslint-disable-line
   useEffect(() => {
     if (!ws) return;
     requireSupabase().from('leads').select('*').eq('workspace_id', ws).order('score', { ascending: false }).limit(50)
@@ -94,8 +98,8 @@ export default function BestieConnectPage() {
             <li>BestieConnect sees: the leads you send (business name, website, stage, score, country, link back), and nothing else from Lead Agent.</li>
             <li>Never shared: moods, Burnout Watch, attendance, goals or tasks that did not come from a lead.</li></ul></div>
         <div><h3 className="font-semibold text-mist-100">How it works</h3>
-          <ul className="mt-1 list-disc space-y-1 pl-5"><li>A BestieConnect company admin makes a connection key in Integrations.</li>
-            <li>A workspace owner or admin pastes it below. It is stored encrypted on the server, never in the browser.</li>
+          <ul className="mt-1 list-disc space-y-1 pl-5"><li>A workspace owner or admin clicks Connect BestieConnect below.</li>
+            <li>A BestieConnect company admin clicks Allow. The connection is stored encrypted on the server, never in the browser.</li>
             <li>Disconnect in either app and the link stops at once.</li></ul></div>
       </div>
     </Card>
@@ -105,17 +109,16 @@ export default function BestieConnectPage() {
         <p className="mt-2 text-sm text-mist-200">Connected to <strong>{cleanInline(status.company || 'BestieConnect')}</strong>{status.connectedAt ? ` since ${new Date(status.connectedAt).toLocaleDateString()}` : ''}.</p>
         {status.canManage ? <Button variant="ghost" className="mt-3" onClick={disconnect} disabled={busy === 'disconnect'}>Disconnect</Button> : null}
       </> : status.canManage ? <>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-mist-200">
-          <li>In BestieConnect, open Integrations, then Lead Agent, and click Connect Lead Agent.</li>
-          <li>Copy the connection key it shows (it starts with bc_live_).</li>
-          <li>Paste it here and click Connect.</li>
-        </ol>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="BestieConnect connection key"><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="bc_live_…" /></Field>
-          <Field label="BestieConnect address" hint="Leave empty for bestieconnect.com"><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://bestieconnect.com/api/ext/v1" /></Field>
-        </div>
-        <Button className="mt-4" onClick={connect} disabled={!key.trim() || busy === 'connect'}>{busy === 'connect' ? 'Connecting…' : 'Connect'}</Button>
-        <p className="mt-3 text-xs text-mist-400">The key is stored encrypted on the server and never shown again. No password is stored.</p>
+        <p className="mt-2 text-sm text-mist-200">Click the button, sign in to BestieConnect if asked, check what Lead Agent can do and see, and click Allow. You come straight back here, connected. A BestieConnect company admin has to allow it.</p>
+        <Button className="mt-4" onClick={() => run('connect', async () => { await startBcConnect(ws, current?.name ?? ''); return 'Opening BestieConnect…'; })} disabled={busy === 'connect'}>Connect BestieConnect</Button>
+        <details className="mt-4"><summary className="text-sm text-mist-300">Advanced: connect with a key</summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <Field label="BestieConnect connection key"><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="bc_live_…" /></Field>
+            <Field label="BestieConnect address" hint="Leave empty for bestieconnect.com"><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://bestieconnect.com/api/ext/v1" /></Field>
+          </div>
+          <Button variant="ghost" className="mt-3" onClick={connect} disabled={!key.trim() || busy === 'connect'}>Connect with key</Button>
+        </details>
+        <p className="mt-3 text-xs text-mist-400">The connection is stored encrypted on the server, never in the browser. No password is stored.</p>
       </> : <p className="mt-2 text-sm text-mist-300">Not connected yet. Ask a workspace owner or admin to connect BestieConnect.</p>}
     </Card>
 

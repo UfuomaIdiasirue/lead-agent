@@ -6,7 +6,8 @@
  *
  * Actions (all need a signed-in workspace member; changes need a writer, connect/disconnect need owner/admin):
  *  status                          -> {connected, company, connectedAt}
- *  connect {apiKey, apiUrl?}       -> checks the key against BestieConnect /me, then stores it
+ *  exchange {code, verifier, redirectUri} -> Connect button: one-time code + PKCE swapped for a key
+ *  connect {apiKey, apiUrl?}       -> advanced: paste a key by hand
  *  disconnect
  *  employees                       -> BestieConnect people (name, email, role). No wellbeing data.
  *  tasks {entityId?}               -> lead tasks and their status (made in either app)
@@ -54,6 +55,23 @@ Deno.serve(async (req) => {
 
   if (action === 'status') {
     return json({ connected: Boolean(conn), company: conn?.company_name || null, connectedAt: conn?.connected_at || null, canManage: admin });
+  }
+
+  if (action === 'exchange') {
+    // "Connect BestieConnect" button: swap the one-time code (with its PKCE verifier) for a connection key.
+    if (!admin) return json({ error: 'Only workspace owners and admins can connect BestieConnect' }, 403);
+    const site = (env('BESTIECONNECT_SITE') || 'https://bestieconnect.com').replace(/\/$/, '');
+    const r = await fetch(site + '/api/ext/v1/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: String(body.code ?? ''), code_verifier: String(body.verifier ?? ''), redirect_uri: String(body.redirectUri ?? '') }) }).catch(() => null);
+    if (!r) return json({ error: 'Could not reach BestieConnect. Try again.' }, 502);
+    const t = await r.json().catch(() => ({}));
+    if (!r.ok || !t?.key) return json({ error: 'BestieConnect did not confirm the connection. Click Connect BestieConnect again.' }, 400);
+    const { error: vErr } = await db.rpc('bc_secret_store', { p_ws: ws, p_secret: String(t.key) });
+    if (vErr) return json({ error: 'Could not store the connection securely. Has migration 0009 been run?' }, 500);
+    const row = { workspace_id: ws, api_url: String(t.api_url || site + '/api/ext/v1'), company_name: t?.company?.name ?? t?.owner?.name ?? '', company_id: String(t?.company?.id ?? ''), connected_by: user.id, connected_at: new Date().toISOString(), last_ok_at: new Date().toISOString() };
+    const { error: cErr } = await db.from('bestieconnect_connections').upsert(row);
+    if (cErr) return json({ error: 'Could not save the connection.' }, 500);
+    return json({ connected: true, company: row.company_name });
   }
 
   if (action === 'connect') {
