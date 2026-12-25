@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, ErrorNote, Field, Spinner, NoWorkspace } from '../components/ui';
+import { Button, Card, ErrorNote, Field, Spinner, NoWorkspace } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
@@ -21,7 +21,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 interface DraftRow { id: string; lead_id: string; subject: string | null; body: string; status: string; created_at: string }
 
 export default function RevenuePage() {
-  const { current, businesses, refresh } = useWorkspace();
+  const { current, businesses, businessesLoading, refresh } = useWorkspace();
   const { user } = useAuth();
   const [bizId, setBizId] = useState('');
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -137,12 +137,17 @@ export default function RevenuePage() {
   }
 
   if (!current) return <NoWorkspace />;
+  if (businessesLoading) return <Spinner label="Loading revenue…" />;
   if (businesses.length === 0) {
+    const hot0 = hotLeads(leads); const roi0 = sourceRoi(leads);
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-bold">Revenue</h1>
-        <EmptyState title="Add a business first" body="Add a business to track revenue." />
-        <Link to="/settings" className="font-semibold text-teal-glow hover:underline">Go to Settings →</Link>
+        <p className="rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">No business added yet in this workspace, so offer/target tracking is off — but your {leads.length} saved leads still count below. <Link to="/settings" className="font-semibold underline">Add what you sell</Link></p>
+        <Card><h2 className="font-semibold">Hot leads ({hot0.length} of {leads.length} leads)</h2>
+        {hot0.length===0?<p className="mt-2 text-sm text-mist-400">No hot leads yet. <Link className="text-teal-glow hover:underline" to="/searches">Find customers</Link></p>:<ul className="mt-2 space-y-1 text-sm">{hot0.slice(0,10).map(h=><li key={h.lead.id}>{cleanInline(h.lead.name)}</li>)}</ul>}
+        <p className="mt-2 text-sm">Recorded from leads: ${formatNumber(conversionRevenue(leads))} · Drafts waiting: {drafts.length}</p>
+        {roi0.length?<p className="mt-1 text-sm text-mist-300">Sources: {roi0.map(r=>`${r.source} ${r.leads}`).join(' · ')}</p>:null}</Card>
       </div>
     );
   }
@@ -163,9 +168,9 @@ export default function RevenuePage() {
   return (
     <div className="space-y-5">
       <header>
-        <h1>Revenue — ${formatNumber(state.dailyTarget)} a day</h1>
+        <h1>{state.dailyTarget>0?`Revenue — $${formatNumber(state.dailyTarget)} a day`:'Revenue — set your daily target'}</h1>
         <p className="mt-1 text-sm text-mist-300">
-No one can guarantee ${formatNumber(state.dailyTarget)} a day. Track your offer, hot leads and daily total here.
+{state.dailyTarget>0?`No one can guarantee $${formatNumber(state.dailyTarget)} a day.`:'Your target starts blank — you set it.'} Track your offer, hot leads and daily total here.
         </p>
       </header>
       <ErrorNote message={error} />

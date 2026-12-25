@@ -34,7 +34,7 @@ export default function IntegrationsPage() {
   const [fromEmail, setFromEmail] = useState('');
   const [fromName, setFromName] = useState('');
   const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(''); const [showPw, setShowPw] = useState(false);
   const [cap, setCap] = useState('');
   const [approved, setApproved] = useState(false);
   const [busy, setBusy] = useState('');
@@ -56,7 +56,7 @@ export default function IntegrationsPage() {
   const currentId = current?.id ?? null;
   useEffect(() => {
     // Replies belong to one workspace: clear them on switch.
-    setReplies([]); setResult(null); setError(null);
+    setReplies([]); setResult(null); setError(null); setPassword(''); setShowPw(false); void refresh();
   }, [currentId]);
 
   function pickProvider(id: string) {
@@ -93,7 +93,7 @@ export default function IntegrationsPage() {
     setBusy('disconnect'); setError(null); setResult(null);
     try {
       await invokeEmail({ action: 'disconnect' });
-      setResult('Email disconnected. The saved password was deleted.');
+      setPassword(''); setShowPw(false); setResult('Email disconnected. The saved password was deleted.');
       await refresh();
     } catch (e) { setError(errorMessage(e, 'Could not disconnect.')); }
     finally { setBusy(''); }
@@ -153,8 +153,9 @@ export default function IntegrationsPage() {
           <Field label="Username (usually your full email)">
             <input autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Leave blank to use your email" />
           </Field>
-          <Field label="Password or app password">
-            <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Never shared in chat" />
+          <Field label="Password or app password" hint="Never shared in chat. Masked by default.">
+            <span className="flex gap-2"><input type={showPw ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="App password" />
+            <button type="button" className="min-h-11 rounded-lg border border-navy-600 px-3 text-sm" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Hide password' : 'Show password'}>{showPw ? 'Hide' : 'Show'}</button></span>
           </Field>
           <Field label="Daily send cap (you set it)">
             <input inputMode="numeric" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="Blank = provider limit" />
@@ -219,14 +220,14 @@ export default function IntegrationsPage() {
         {copyNote ? <p className="mt-2 text-sm text-teal-100" aria-live="polite">{copyNote}</p> : null}
       </Card>
       <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-2">
-        <summary>Social accounts you can connect</summary>
+        <summary>Social accounts — direct connect needs setup</summary>
         <div className="grid gap-4 pb-4 md:grid-cols-2">
           {SOCIAL.map((s) => (
             <Card key={s.id}>
               <h2 className="font-semibold">{cleanInline(String(s.name ?? ''))}</h2>
               <p className="mt-1 text-sm text-mist-300">{cleanInline(String(s.enables ?? ''))}.</p>
               <p className="mt-1 text-sm text-mist-300">Approval: {cleanInline(String(s.approval ?? ''))}.</p>
-              <p className="mt-2 text-xs text-mist-400">Direct connect needs {cleanInline(s.approval.toLowerCase())}. Posting yourself works now below.</p>
+              <p className="mt-2 text-xs text-mist-400">Direct connect needs {cleanInline(s.approval.toLowerCase())}. Posting yourself works now with the composer above.</p>
             </Card>
           ))}
         </div>

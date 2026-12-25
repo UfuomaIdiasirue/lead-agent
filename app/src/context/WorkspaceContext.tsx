@@ -78,9 +78,16 @@ function dedupeWorkspaces(
 }
 
 /** Same business listed twice (same name + website) shows once. */
+function businessScore(b: Business): number {
+  const icp = (b.icp ?? {}) as Record<string, unknown>;
+  const kw = (b.keywords?.length ?? 0) + (Array.isArray(icp.keywords) ? icp.keywords.length : 0);
+  return kw * 10 + (b.description ? 5 : 0) + (b.website_url ? 3 : 0) + (b.name ? 1 : 0);
+}
 function dedupeBusinesses(list: Business[]): Business[] {
   const seen = new Set<string>();
-  return list.filter((b) => {
+  // Primary business first: the one with keywords/description, not an empty shell.
+  const sorted = [...list].sort((a, b) => businessScore(b) - businessScore(a));
+  return sorted.filter((b) => {
     const key = `${b.workspace_id}|${normalizeWorkspaceName(b.name)}|${(b.website_url ?? '').trim().toLowerCase()}`;
     if (seen.has(b.id) || seen.has(key)) return false;
     seen.add(b.id); seen.add(key);
@@ -99,6 +106,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [businessesLoading, setBusinessesLoading] = useState(false);
   const [hiddenDuplicates, setHiddenDuplicates] = useState(0);
+  const [businessNonce, setBusinessNonce] = useState(0);
   const canonicalRef = useRef<Map<string, string>>(new Map());
   const ownerRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -136,7 +144,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setLastUsedId(null);
       setHiddenDuplicates(0);
     }
-    setLoading(true);
+    if (allWorkspaces.length === 0) setLoading(true);
     setError(null);
     try {
       const db = requireSupabase();
@@ -191,13 +199,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setWorkspaces(shown); setAllWorkspaces(list);
       setAllWorkspaces(list);
       setHiddenDuplicates(hidden);
-      const rememberedShown = remembered ? canonical.get(remembered) ?? null : null;
+      const rememberedShown = remembered && list.some((w) => w.id === remembered) ? remembered : null;
       setLastUsedId(rememberedShown);
-      const preferShown = preferId ? canonical.get(preferId) ?? preferId : undefined;
-      const next = pickWorkspaceId(shown, preferShown, rememberedShown);
+      const preferShown = preferId && list.some((w) => w.id === preferId) ? preferId : undefined;
+      const next = pickWorkspaceId(list, preferShown, rememberedShown);
       if (preferShown && next === preferShown) setLastUsedId(next);
       setCurrentId((prev) => (prev === next ? prev : next));
       if (next) rememberId(user.id, next);
+      setBusinessNonce((n) => n + 1);
     } catch (e) {
       if (request === requestRef.current) {
         setError(errorMessage(e, 'Could not load your previous workspaces.'));
@@ -205,15 +214,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
-  }, [user, authLoading]);
+  }, [user, authLoading, allWorkspaces.length]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
   const current = useMemo(
-    () => workspaces.find((w) => w.id === currentId) ?? null,
-    [workspaces, currentId],
+    () => allWorkspaces.find((w) => w.id === currentId) ?? workspaces.find((w) => w.id === currentId) ?? null,
+    [allWorkspaces, workspaces, currentId],
   );
 
   const currentIdOnly = current?.id ?? null;
@@ -245,7 +254,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [currentIdOnly]);
+  }, [currentIdOnly, businessNonce]);
 
   const value: WorkspaceState = {
     workspaces,
@@ -260,26 +269,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     loading,
     error,
     selectWorkspace(id) {
-      const shownId = canonicalRef.current.get(id) ?? id;
-      if (workspaces.length && !workspaces.some((w) => w.id === shownId)) return;
+      const shownId = id;
+      if (allWorkspaces.length && !allWorkspaces.some((w) => w.id === shownId)) return;
       setError(null);
       setCurrentId(shownId);
       setLastUsedId(shownId);
       if (user) rememberId(user.id, shownId);
     },
     addWorkspace(ws) {
-      const dupe = workspaces.find((w) => w.id !== ws.id
-        && normalizeWorkspaceName(w.name) === normalizeWorkspaceName(ws.name)
-        && w.business_model === ws.business_model);
-      if (dupe) {
-        // Same workspace already shown: open it instead of listing twice.
-        canonicalRef.current.set(ws.id, dupe.id);
-        setHiddenDuplicates((n) => n + 1);
-        setCurrentId(dupe.id);
-        setLastUsedId(dupe.id);
-        if (user) rememberId(user.id, dupe.id);
-        return;
-      }
+      setAllWorkspaces((prev) => (prev.some((w) => w.id === ws.id) ? prev : [...prev, ws]));
       setWorkspaces((prev) => (prev.some((w) => w.id === ws.id) ? prev : [...prev, ws]));
       setRoles((prev) => ({ ...prev, [ws.id]: prev[ws.id] ?? 'owner' }));
       setCurrentId(ws.id);
@@ -287,7 +285,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (user) rememberId(user.id, ws.id);
     },
     addBusiness(b) {
-      setBusinesses((prev) => dedupeBusinesses([...prev, b]));
+      setBusinesses((prev) => dedupeBusinesses([b, ...prev.filter((x) => x.id !== b.id)]));
     },
     refresh,
   };

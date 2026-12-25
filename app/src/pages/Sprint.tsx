@@ -93,7 +93,7 @@ export default function SprintPage() {
           <p className="mt-3 text-sm text-mist-400" role="status">Loading your leads...</p>
         ) : top10.length === 0 ? (
           <p className="mt-3 text-sm text-mist-400">
-            No leads yet. <Link className="font-semibold text-teal-glow hover:underline" to="/searches">Run a search</Link> to fill your top 10.
+            {leads.length>0?`${leads.length} leads loaded, but none are eligible for today's top 10 (already customers, not interested, or do-not-contact).`:'No leads yet.'} <Link className="font-semibold text-teal-glow hover:underline" to="/searches">Run a search</Link> to fill your top 10.
           </p>
         ) : (
           <ol className="mt-3 space-y-2">

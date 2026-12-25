@@ -154,7 +154,7 @@ export function SignupPage() {
         <form onSubmit={submit} className="space-y-4">
           <ErrorNote message={error} />
           <Field label="Your name">
-            <input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ufuoma" />
+            <input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
           </Field>
           <Field label="Email">
             <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />

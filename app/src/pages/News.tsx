@@ -23,7 +23,7 @@ async function fetchHn(query: string, competitors: string[]): Promise<NewsItem[]
   }));
 }
 async function fetchDevto(tag: string, competitors: string[]): Promise<NewsItem[]> {
-  const t = tag.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const t = tag.toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
   if (!t) return [];
   const r = await fetch(`https://dev.to/api/articles?tag=${t}&per_page=8`);
   if (!r.ok) throw new Error('Dev.to unavailable');
@@ -53,9 +53,12 @@ export default function NewsPage() {
 
   useEffect(() => { if(savedLoaded.current===storageKey) localStorage.setItem(storageKey, JSON.stringify(saved)); }, [saved, storageKey]);
 
+  const genRef = useRef(0);
   const refresh = useCallback(async () => {
     if (!current) return;
+    const gen = ++genRef.current;
     setBusy(true); setNote('Loading latest dated news…');
+    try {
     const queries = newsQueries(keywords, competitors);
     const errors: string[] = [];
     const jobs: Promise<NewsItem[]>[] = [
@@ -69,13 +72,18 @@ export default function NewsPage() {
         fetchDevto(k, competitors).catch(() => { errors.push('Dev.to'); return [] as NewsItem[]; })),
     ];
     const results = (await Promise.all(jobs)).flat();
+    if (gen !== genRef.current) return;
     const fresh = dedupeSortNews(results).slice(0, 80);
-    setItems(fresh); setBusy(false);
+    setItems(fresh);
+    const dates = fresh.map((i) => i.date).filter(Boolean).sort() as string[];
     setNote(fresh.length
-      ? `Latest loaded just now — ${fresh.length} dated stories, newest first.${errors.length ? ` Some sources did not answer (${[...new Set(errors)].join(', ')}).` : ''}`
+      ? `Loaded just now — ${fresh.length} stories${dates.length ? `, ${dates[0]} to ${dates[dates.length-1]}, newest first` : ' (dates unknown)'}. Older than 30 days is labelled old.${errors.length ? ` Some sources did not answer (${[...new Set(errors)].join(', ')}).` : ''}`
       : 'No news came back this time. Tap Check latest news again, or open a news directory below.');
+    } catch { if (gen === genRef.current) setNote('News could not load. Tap Check latest news to retry.'); }
+    finally { if (gen === genRef.current) setBusy(false); }
   }, [current, keywords.join('|'), competitors.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const autoKey = useRef('');
+  useEffect(() => { setItems([]); setNote(''); genRef.current++; }, [current?.id]);
   useEffect(() => {
     const key = `${current?.id ?? ''}|${keywords.join(',')}|${competitors.join(',')}`;
     if (!current || autoKey.current === key) return;
@@ -113,7 +121,7 @@ export default function NewsPage() {
         <EmptyState title="No news loaded yet" body={busy ? "Loading latest news now…" : "Tap Check latest news, or open a directory below."} />
       ) : (
         <Card>
-          <h2 className="font-semibold">Latest ({shown.length})</h2>
+          <h2 className="font-semibold">News ({shown.length} shown)</h2>
           <ul className="mt-3 divide-y divide-navy-700">
             {shown.map((i) => (
               <li key={i.id} className="py-3">
@@ -121,7 +129,7 @@ export default function NewsPage() {
                   <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">{KIND_LABEL[i.kind]}</span>{' '}
                   <a className="font-medium hover:underline" href={i.url} target="_blank" rel="noreferrer">{cleanInline(i.title)}</a>
                 </p>
-                <p className="mt-1 text-xs text-mist-400">{i.source}{i.date ? ` · ${i.date}` : ' · no date shown'}</p>
+                <p className="mt-1 text-xs text-mist-400">{i.source}{i.date ? ` · ${i.date}${Date.now()-new Date(i.date).getTime()>30*86400000?' · old':''}` : ' · date unknown'}</p>
                 {i.snippet ? <p className="mt-1 text-sm text-mist-300">{cleanInline(i.snippet)}</p> : null}
                 <Button variant="ghost" className="mt-2"
                   onClick={() => setSaved(isSaved(i.id) ? saved.filter((s) => s.id !== i.id) : [i, ...saved])}>

@@ -35,7 +35,7 @@ export interface RevenueState {
 }
 
 export const EMPTY_REVENUE: RevenueState = {
-  dailyTarget: 500,
+  dailyTarget: 0, // blank until user sets it
   calc: { price: 0, replyRatePct: 0, closeRatePct: 0 },
   offer: {
     product: '', price: 0, currency: '', guarantee: '', bonus: '', urgency: '',
@@ -89,7 +89,7 @@ export interface RevenueMath {
 export function revenueMath(target: number, price: number, replyRatePct: number, closeRatePct: number): RevenueMath {
   const monthlyTarget = Math.max(0, target) * 30;
   if (!(target > 0) || !(price > 0)) {
-    return { salesPerDay: null, conversationsPerDay: null, outreachPerDay: null, leadsPerDay: null, pipelineValueNeeded: null, monthlyTarget, verdict: 'Enter your price to see the daily math. Nothing here is preset for you.' };
+    return { salesPerDay: null, conversationsPerDay: null, outreachPerDay: null, leadsPerDay: null, pipelineValueNeeded: null, monthlyTarget, verdict: target > 0 ? 'Enter your price to see the daily math.' : 'Set your daily target first — nothing is preset for you.' };
   }
   const sales = Math.ceil(target / price);
   const conversations = closeRatePct > 0 ? Math.ceil(sales / (closeRatePct / 100)) : null;

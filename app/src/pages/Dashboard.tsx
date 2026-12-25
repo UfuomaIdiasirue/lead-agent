@@ -24,7 +24,7 @@ interface Counts {
 }
 
 export default function DashboardPage() {
-  const { current, businesses, businessesLoading, hiddenDuplicates, error, workspaces, selectWorkspace } = useWorkspace();
+  const { current, businesses, businessesLoading, hiddenDuplicates, error, allWorkspaces, selectWorkspace } = useWorkspace();
   const [counts, setCounts] = useState<Counts | null>(null);
   const [master, setMaster] = useState<WorkspaceTotals[]>([]);
   const [countError, setCountError] = useState<string | null>(null);
@@ -59,8 +59,9 @@ export default function DashboardPage() {
     setCountsLoading(true);
     let cancelled = false;
     const db = requireSupabase();
-    const count = (table: string) =>
-      db.from(table).select('id', { count: 'exact', head: true }).eq('workspace_id', current.id);
+    const count = (table: string) => table === 'leads'
+      ? db.from(table).select('id', { count: 'exact', head: true }).eq('workspace_id', current.id).is('deleted_at', null)
+      : db.from(table).select('id', { count: 'exact', head: true }).eq('workspace_id', current.id);
     Promise.all([
       count('leads'), count('searches'), count('workspace_members'),
       db.from('searches').select('*').eq('workspace_id', current.id),
@@ -111,10 +112,10 @@ export default function DashboardPage() {
   // Master dashboard: totals across every workspace this user belongs to.
   // Row-level security means only their own workspaces can ever be counted.
   useEffect(() => {
-    if (!workspaces.length) return;
+    if (!allWorkspaces.length) return;
     let cancelled = false;
     const db = requireSupabase();
-    void Promise.all(workspaces.map(async (w) => {
+    void Promise.all(allWorkspaces.map(async (w) => {
       const [leads, searches] = await Promise.all([
         db.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id).is('deleted_at', null),
         db.from('searches').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id),
@@ -124,7 +125,7 @@ export default function DashboardPage() {
     })).then((rows) => { if (!cancelled) setMaster(rows); })
       .catch(() => { if (!cancelled) setNotice('Totals for all your workspaces could not load. This workspace still works.'); });
     return () => { cancelled = true; };
-  }, [workspaces]);
+  }, [allWorkspaces]);
 
   useEffect(() => {
     if (alertInputs) {
@@ -234,7 +235,7 @@ export default function DashboardPage() {
             <div className="mt-4 grid gap-4 lg:grid-cols-3">
               <div className="rounded-xl border border-navy-700 p-4">
                 <h3 className="font-semibold">Hot leads first</h3>
-                {brief.hot.length === 0 ? <p className="mt-2 text-sm text-mist-400">No leads yet. <Link className="text-teal-glow hover:underline" to="/searches">Run Find customers</Link>.</p> : (
+                {brief.hot.length === 0 ? <p className="mt-2 text-sm text-mist-400">{(counts?.leads ?? 0) > 0 ? `${counts!.leads} leads saved — none are hot yet. Work the warm ones in Leads.` : 'No leads yet.'} <Link className="text-teal-glow hover:underline" to="/searches">Run Find customers</Link>.</p> : (
                   <ol className="mt-2 space-y-2 text-sm">
                     {brief.hot.map((h) => (
                       <li key={h.id}><Link className="font-semibold text-teal-glow hover:underline" to="/leads">{h.name}</Link>
@@ -276,7 +277,7 @@ export default function DashboardPage() {
       <ErrorNote message={error ?? countError} />
 
       <DailyUpdatePanel leads={alertInputs?.leads ?? []} signals={predSignals} dueSearches={dueSearches.length}
-        closingSoon={closingGrants.length + closingOpps.length} predictionLastRefresh={predMeta.lastAutoDate} />
+        closingSoon={closingGrantsAll.length + closingOppsAll.length} predictionLastRefresh={predMeta.lastAutoDate} />
 
       <EvolvePanel input={{ leads: alertInputs?.leads ?? [], signals: predSignals, searchesRun: counts?.searches ?? 0, feedback: {
         relevant: (alertInputs?.leads ?? []).filter((l) => l.stage === 'interested').length,
@@ -360,7 +361,7 @@ export default function DashboardPage() {
           )}
         </Card>
         <Card>
-          <h2 className="font-semibold">Closing soon ({closingGrants.length + closingOpps.length})</h2>
+          <h2 className="font-semibold">Closing soon ({closingGrantsAll.length + closingOppsAll.length})</h2>
           {closingGrants.length === 0 && closingOpps.length === 0 ? (
             <p className="mt-2 text-sm text-mist-400">Nothing closing in the next 3 weeks.</p>
           ) : (
@@ -380,7 +381,7 @@ export default function DashboardPage() {
           )}
         </Card>
         <Card>
-          <h2 className="font-semibold">New leads, last 7 days ({newLeads.length})</h2>
+          <h2 className="font-semibold">New leads, last 7 days (showing {newLeads.length})</h2>
           {newLeads.length === 0 ? (
             <p className="mt-2 text-sm text-mist-400">{countsLoading ? 'Loading...' : 'No new leads this week.'}</p>
           ) : (

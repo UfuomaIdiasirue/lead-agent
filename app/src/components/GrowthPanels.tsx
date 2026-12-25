@@ -148,9 +148,9 @@ export function EvolvePanel({ input }: { input: EvolveInput }) {
 import { INDUSTRIES, NEXT_RANKED, industryPack } from '../lib/industries';
 export function IndustryPacksPanel() {
   const [copiedPitch, setCopiedPitch] = useState('');
-  const [name, setName] = useState(INDUSTRIES[0].name);
+  const [name, setName] = useState('');
   const [topic, setTopic] = useState('');
-  const pack = useMemo(() => industryPack(name, topic), [name, topic]);
+  const pack = useMemo(() => name ? industryPack(name, topic) : null, [name, topic]);
   const section = (title: string, rows: { label: string; query: string }[], mode = 'customers') => (
     <div>
       <h3 className="font-semibold">{title}</h3>
@@ -172,18 +172,20 @@ export function IndustryPacksPanel() {
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Industry">
           <select value={name} onChange={(e) => setName(e.target.value)}>
+            <option value="">Choose your industry…</option>
             {INDUSTRIES.map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}
           </select>
         </Field>
-        <Field label="Your offer / topic (optional)"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={pack.industry.keywords} /></Field>
+        <Field label="Your offer / topic (optional)"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={pack?.industry.keywords ?? 'Your offer'} /></Field>
       </div>
+{!pack ? <p className="mt-3 text-sm text-mist-300">Pick your industry above — searches appear for that industry only, nothing is pre-filled from another industry.</p> : <>
       <p className="mt-3 text-sm text-mist-300"><strong>Buyers:</strong> {pack.industry.buyers}. <strong>Pains:</strong> {pack.industry.pains.join(', ')}.</p>
       <div className="mt-5 space-y-6">
         {section(name === 'NGOs and Charities' ? 'NGO searches — grants, donors, volunteers, partnerships' : 'Sales searches', pack.searches, name === 'NGOs and Charities' ? 'ngos' : 'customers')}
         {section('Prediction signals to watch', pack.predictions, 'signals')}
         {section('Grants and funding sources', pack.grants, name === 'NGOs and Charities' ? 'ngo_grants' : 'grants')}
         {section('Jobs and volunteers', pack.jobs, name === 'NGOs and Charities' ? 'ngo_volunteers' : 'jobs')}
-        {section('Directories', pack.directories, name === 'NGOs and Charities' ? 'ngos' : 'customers')}
+        {section('Directories', pack.directories, 'partners')}
         <div>
           <h3 className="font-semibold">Pitch angles for this industry</h3>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -202,7 +204,7 @@ export function IndustryPacksPanel() {
             {NEXT_RANKED.map((n) => <li key={n}>{n}</li>)}
           </ol>
         </details>
-      </div>
+      </div></>}
     </Card>
   );
 }

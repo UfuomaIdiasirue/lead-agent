@@ -79,8 +79,10 @@ export async function checkServerStatus(): Promise<ServerStatus> {
 
 export interface ServerNewsItem { title: string; url: string; source: string; date: string | null; snippet: string }
 export async function fetchServerNews(workspaceId: string, queries: string[]): Promise<ServerNewsItem[]> {
-  const data = await invokeDiscover({ action: 'news', workspaceId, queries: queries.slice(0, 8) }) as { items?: ServerNewsItem[] };
-  return Array.isArray(data?.items) ? data.items : [];
+  const data = await invokeDiscover({ action: 'news', workspaceId, queries: queries.slice(0, 8) }) as { items?: ServerNewsItem[]; errors?: string[] };
+  const items = Array.isArray(data?.items) ? data.items : [];
+  if (!items.length && data?.errors?.length) throw new Error(`Wider web news failed: ${data.errors[0]}`);
+  return items;
 }
 export async function runServerDiscovery(input: {
   workspaceId: string;

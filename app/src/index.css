@@ -210,7 +210,10 @@ main tr:last-child td { border-bottom: 0; }
   }
 }
 @media print {
-  aside, header { display: none !important; }
+  aside, header, button, input, select, textarea, details, nav { display: none !important; }
   main { max-width: 100%; }
-  body { background: #fff; color: #111; }
+  body, main, main * { background: #fff !important; color: #111 !important; border-color: #ccc !important; }
+  body:has(.print-area) main * { visibility: hidden; }
+  body:has(.print-area) .print-area, body:has(.print-area) .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0; }
 }

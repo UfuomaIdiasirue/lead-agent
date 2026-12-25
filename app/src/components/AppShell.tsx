@@ -47,12 +47,12 @@ const MORE_GROUPS: { heading: string; items: { to: string; label: string; end: b
   ]},
 ];
 function NavItem({item}:{item:{to:string;label:string;end:boolean}}) {
-  return <NavLink to={item.to} end={item.end} className={({isActive})=>`flex min-h-11 items-center rounded-xl px-3 py-2 text-[15px] font-medium transition ${isActive?'bg-teal-500/12 font-semibold text-teal-glow shadow-[inset_3px_0_0_#2dd4bf]':'text-mist-300 hover:bg-navy-800/70 hover:text-mist-100'}`}>{item.label}</NavLink>;
+  return <NavLink to={item.to} end={item.end} className={({isActive,isPending})=>`flex min-h-11 ${isPending?'opacity-60':''}  items-center rounded-xl px-3 py-2 text-[15px] font-medium transition ${isActive?'bg-teal-500/12 font-semibold text-teal-glow shadow-[inset_3px_0_0_#2dd4bf]':'text-mist-300 hover:bg-navy-800/70 hover:text-mist-100'}`}>{({isPending})=>(<>{item.label}{isPending?' …':''}</>)}</NavLink>;
 }
 
 export default function AppShell() {
   const { user, signOut } = useAuth();
-  const { workspaces, current, currentRole, selectWorkspace, refresh, addWorkspace, error: wsError } = useWorkspace();
+  const { workspaces, allWorkspaces, current, currentRole, selectWorkspace, refresh, addWorkspace, error: wsError } = useWorkspace();
   const [showNewWorkspace, setShowNewWorkspace] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
@@ -82,9 +82,7 @@ export default function AppShell() {
             value={current?.id ?? ''}
             onChange={(e) => selectWorkspace(e.target.value)}
           >
-            {workspaces.map((w) => (
-              <option key={w.id} value={w.id}>{cleanInline(w.name)}</option>
-            ))}
+            {allWorkspaces.map((w) => { const dup=allWorkspaces.filter(x=>x.name===w.name).length>1; return <option key={w.id} value={w.id}>{cleanInline(w.name)}{dup?` (${allWorkspaces.filter(x=>x.name===w.name).indexOf(w)+1} of ${allWorkspaces.filter(x=>x.name===w.name).length})`:''}</option>; })}
           </select>
           <div className="mt-2 flex items-center justify-between">
             <span className="text-xs capitalize text-mist-400">
@@ -168,7 +166,7 @@ export default function AppShell() {
           </nav>
         </header>
         <main id="main-content" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
-          <PageErrorBoundary resetKey={pathname}><Outlet /></PageErrorBoundary>
+          <PageErrorBoundary key={pathname} resetKey={pathname}><Outlet key={pathname} /></PageErrorBoundary>
         </main>
       </div>
     </div>

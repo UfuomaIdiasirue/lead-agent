@@ -69,9 +69,9 @@ test('experiment winner needs sample; affiliates owed', () => {
   assert.equal(t.owed, 60);
 });
 
-test('readRevenue defaults to user-stated 500, blank offer', () => {
+test('readRevenue defaults blank target, blank offer', () => {
   const r = readRevenue(null);
-  assert.equal(r.dailyTarget, 500);
+  assert.equal(r.dailyTarget, 0);
   assert.equal(r.offer.price, 0);
   assert.equal(readRevenue({ revenue: { dailyTarget: 1000 } }).dailyTarget, 1000);
 });

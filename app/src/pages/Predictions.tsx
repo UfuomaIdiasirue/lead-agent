@@ -10,13 +10,13 @@ import { PREDICTION_SUGGESTIONS, seasonalNote, stockDirection, wowOutlook, custo
 
 
 export default function PredictionsPage(){
- const {businesses,current}=useWorkspace(); const biz=businesses[0];
+ const {businesses,current,businessesLoading}=useWorkspace(); const biz=businesses[0];
  const [topic,setTopic]=useState('');
- const [signals,setSignals,signalsStatus]=useSyncedState<Signal[]>('la-prediction-signals','predictionSignals',[]);
- const [meta,setMeta]=useSyncedState<PredictionMeta>('la-prediction-meta','predictionMeta',DEFAULT_PREDICTION_META);
+ const [signals,setSignals,signalsStatus,signalsHydrated]=useSyncedState<Signal[]>('la-prediction-signals','predictionSignals',[]);
+ const [meta,setMeta,,metaHydrated]=useSyncedState<PredictionMeta>('la-prediction-meta','predictionMeta',DEFAULT_PREDICTION_META);
  const [refreshNote,setRefreshNote]=useState('');
  const [busy,setBusy]=useState(false);
- const autoRan=useRef(false);
+ const autoRan=useRef('');
  const today=new Date().toISOString().slice(0,10);
  const auto=autoPredictionTopic({typed:topic,savedTopic:meta.topic,businessKeywords:biz?.keywords,businessName:biz?.name,workspaceName:current?.name,businessModel:current?.business_model});
  const effective=auto.topic;
@@ -26,9 +26,9 @@ export default function PredictionsPage(){
  const conf=useMemo(()=>confidence(signals),[signals]);
  const grouped=useMemo(()=>{const m=new Map<string,Signal[]>();signals.forEach(s=>m.set(s.area,[...(m.get(s.area)??[]),s]));return [...m.entries()]},[signals]);
  function add(){if(!form.title.trim())return;setSignals([{title:form.title,source:form.source||'Manual',url:form.url,date:form.date,area:classifySignal(form.title)},...signals]);setForm({...form,title:'',url:''})}
- async function refreshToday(){
+ async function refreshToday(topicOverride?:string){
   if(busy) return;
-  const topicUsed=effective;
+  const topicUsed=topicOverride||effective;
   setBusy(true); setRefreshNote(`Checking fresh public news for “${topicUsed}” (${auto.source})…`);
   const fresh:Signal[]=[]; let answered=0;
   for(const q of predictionNewsQueries(topicUsed)){
@@ -63,13 +63,15 @@ export default function PredictionsPage(){
   setRefreshNote(merged.added?`Added ${merged.added} new news items for “${topicUsed}”.`:`No new news today for “${topicUsed}” — showing saved evidence.`);
  }
  useEffect(()=>{
-  if(autoRan.current) return;
-  if(dailyRefreshDue(meta,today)){ autoRan.current=true; void refreshToday(); }
+  if(businessesLoading||!signalsHydrated||!metaHydrated) return;
+  const key=`${current?.id}|${effective}|${today}`;
+  if(autoRan.current===key) return;
+  if(dailyRefreshDue(meta,today)){ autoRan.current=key; void refreshToday(); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[effective,meta.autoDaily,meta.lastAutoDate]);
  return <div className="space-y-6">
   <header><h1 className="text-2xl font-bold">Predictions</h1>
-  <p className="mt-1 text-sm text-mist-300">Outlook from fresh news, with evidence and confidence. Not financial advice. No guarantees.</p><p className="mt-2 text-sm text-teal-glow">Seasonal note: {seasonalNote()}</p><div className="mt-3 flex flex-wrap gap-2">{PREDICTION_SUGGESTIONS.map(x=><button key={x} type="button" onClick={()=>{setTopic(x);setMeta({...meta,topic:x})}} className="rounded-full border border-navy-600 px-3 py-1 text-xs hover:border-teal-glow">{x}</button>)}</div></header>
+  <p className="mt-1 text-sm text-mist-300">Outlook from fresh news, with evidence and confidence. Not financial advice. No guarantees.</p><p className="mt-2 text-sm text-teal-glow">Seasonal note: {seasonalNote()}</p><div className="mt-3 flex flex-wrap gap-2">{PREDICTION_SUGGESTIONS.map(x=><button key={x} type="button" onClick={()=>{setTopic(x);setMeta({...meta,topic:x});void refreshToday(x)}} className="rounded-full border border-navy-600 px-3 py-1 text-xs hover:border-teal-glow">{x}</button>)}</div></header>
 
   {(() => { const wow = wowOutlook(effective, signals); return (
   <Card>

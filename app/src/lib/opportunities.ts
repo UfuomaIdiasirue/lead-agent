@@ -16,7 +16,8 @@ export { parseDeadline, daysLeft };
 
 export const oppKey = (o: Opportunity) =>
   `opp:${o.kind}:` + `${o.org}-${o.name}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 110);
-export const oppOpen = (o: Opportunity) => o.status === 'open';
+export const oppOpen = (o: Opportunity, today = new Date()) => o.status === 'open' && !(daysLeft(parseDeadline(o.deadline), today) !== null && daysLeft(parseDeadline(o.deadline), today)! < 0);
+export const oppExpired = (o: Opportunity, today = new Date()) => { const d = daysLeft(parseDeadline(o.deadline), today); return d !== null && d < 0; };
 export type OppCountry = 'all' | 'worldwide' | 'africa' | 'nigeria' | 'unknown';
 export function oppCountryMatches(o: Opportunity, c: OppCountry): boolean {
   const t = `${o.country} ${o.eligibility}`.toLowerCase();
@@ -83,7 +84,7 @@ export function buildCalendar(
   const items: CalendarItem[] = [];
   for (const o of opps) {
     const date = parseDeadline(o.deadline); const d = daysLeft(date, today);
-    if (!date || d === null || d < -30) continue;
+    if (!date || d === null || d < 0) continue;
     items.push({ key: oppKey(o), title: o.name, org: o.org, kind: o.kind, date, days: d,
       amount: o.amount, url: o.url, tracked: trackedOppKeys.has(oppKey(o)), href: '/opportunities' });
   }

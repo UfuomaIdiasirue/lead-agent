@@ -14,7 +14,10 @@ function lazyWithRetry<T extends { default: React.ComponentType }>(
 ) {
   return lazy(() => load().catch(() =>
     new Promise<T>((resolve, reject) => {
-      window.setTimeout(() => { load().then(resolve, reject); }, 500);
+      window.setTimeout(() => { load().then(resolve, (e) => {
+        try { if (!sessionStorage.getItem('la-chunk-reload')) { sessionStorage.setItem('la-chunk-reload','1'); window.location.reload(); return; } } catch {}
+        reject(e);
+      }); }, 500);
     })));
 }
 
@@ -32,29 +35,29 @@ const loadSettings = () => import('./pages/Settings');
 const loadPipeline = () => import('./pages/Pipeline');
 const loadGuide = () => import('./pages/Guide');
 const SearchesPage = lazyWithRetry(loadSearches);
-const GrantsPage = lazyWithRetry(() => import('./pages/Grants'));
-const OpportunitiesPage = lazyWithRetry(() => import('./pages/Opportunities'));
+const loadGrants=()=>import('./pages/Grants'); const GrantsPage=lazyWithRetry(loadGrants);
+const loadOpportunities=()=>import('./pages/Opportunities'); const OpportunitiesPage=lazyWithRetry(loadOpportunities);
 const OutreachPage = lazyWithRetry(loadOutreach);
 const AnalyserPage = lazyWithRetry(loadAnalyser);
 const SettingsPage = lazyWithRetry(loadSettings);
-const GrowthPage = lazyWithRetry(() => import('./pages/Growth'));
+const loadGrowth=()=>import('./pages/Growth'); const GrowthPage=lazyWithRetry(loadGrowth);
 const PipelinePage = lazyWithRetry(loadPipeline);
-const PricingPage = lazyWithRetry(() => import('./pages/Pricing'));
-const IntegrationsPage = lazyWithRetry(() => import('./pages/Integrations'));
-const RevenuePage = lazyWithRetry(() => import('./pages/Revenue'));
-const SpecPage = lazyWithRetry(() => import('./pages/Spec'));
-const CopilotPage = lazyWithRetry(() => import('./pages/Copilot'));
-const BestieConnectPage = lazyWithRetry(() => import('./pages/BestieConnect'));
-const ToolsPage = lazyWithRetry(() => import('./pages/Tools'));
-const SocialPage = lazyWithRetry(() => import('./pages/Social'));
-const NewsPage = lazyWithRetry(() => import('./pages/News'));
-const ExtrasPage = lazyWithRetry(() => import('./pages/Extras'));
-const SellPage = lazyWithRetry(() => import('./pages/Sell'));
+const loadPricing=()=>import('./pages/Pricing'); const PricingPage=lazyWithRetry(loadPricing);
+const loadIntegrations=()=>import('./pages/Integrations'); const IntegrationsPage=lazyWithRetry(loadIntegrations);
+const loadRevenue=()=>import('./pages/Revenue'); const RevenuePage=lazyWithRetry(loadRevenue);
+const loadSpec=()=>import('./pages/Spec'); const SpecPage=lazyWithRetry(loadSpec);
+const loadCopilot=()=>import('./pages/Copilot'); const CopilotPage=lazyWithRetry(loadCopilot);
+const loadBestie=()=>import('./pages/BestieConnect'); const BestieConnectPage=lazyWithRetry(loadBestie);
+const loadTools=()=>import('./pages/Tools'); const ToolsPage=lazyWithRetry(loadTools);
+const loadSocial=()=>import('./pages/Social'); const SocialPage=lazyWithRetry(loadSocial);
+const loadNews=()=>import('./pages/News'); const NewsPage=lazyWithRetry(loadNews);
+const loadExtras=()=>import('./pages/Extras'); const ExtrasPage=lazyWithRetry(loadExtras);
+const loadSell=()=>import('./pages/Sell'); const SellPage=lazyWithRetry(loadSell);
 const TrendsPage = lazyWithRetry(() => import('./pages/Trends').then(m=>({default:m.TrendsPage})));
 const CreditsPage = lazyWithRetry(() => import('./pages/Trends').then(m=>({default:m.CreditsPage})));
-const SprintPage = lazyWithRetry(() => import('./pages/Sprint'));
-const JobsPage = lazyWithRetry(() => import('./pages/Jobs'));
-const PredictionsPage = lazyWithRetry(() => import('./pages/Predictions'));
+const loadSprint=()=>import('./pages/Sprint'); const SprintPage=lazyWithRetry(loadSprint);
+const loadJobs=()=>import('./pages/Jobs'); const JobsPage=lazyWithRetry(loadJobs);
+const loadPredictions=()=>import('./pages/Predictions'); const PredictionsPage=lazyWithRetry(loadPredictions);
 const GuidePage = lazyWithRetry(loadGuide);
 const loadAdverts = () => import('./pages/Adverts');
 const AdvertsPage = lazyWithRetry(loadAdverts);
@@ -63,6 +66,11 @@ const PRELOAD: Record<string, () => Promise<unknown>> = {
   '/': loadDashboard, '/leads': loadLeads, '/searches': loadSearches,
   '/outreach': loadOutreach, '/analyser': loadAnalyser,
   '/settings': loadSettings, '/pipeline': loadPipeline, '/guide': loadGuide, '/adverts': loadAdverts,
+  '/grants': loadGrants, '/opportunities': loadOpportunities, '/growth': loadGrowth,
+  '/pricing': loadPricing, '/integrations': loadIntegrations, '/revenue': loadRevenue,
+  '/spec': loadSpec, '/copilot': loadCopilot, '/bestieconnect': loadBestie,
+  '/tools': loadTools, '/social': loadSocial, '/news': loadNews, '/extras': loadExtras,
+  '/sell': loadSell, '/sprint': loadSprint, '/jobs': loadJobs, '/predictions': loadPredictions,
 };
 function preloadPath(path: string) {
   const load = PRELOAD[path];
@@ -96,7 +104,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 /** Requires at least one workspace; new users go to onboarding. */
 function RequireWorkspace({ children }: { children: ReactNode }) {
   const { workspaces, loading, error, refresh } = useWorkspace();
-  if (loading) return <Spinner label="Loading your previous workspaces…" />;
+  if (loading && workspaces.length === 0) return <Spinner label="Loading your previous workspaces…" />;
   if (error && workspaces.length === 0) {
     return (
       <div className="mx-auto max-w-md space-y-4 px-4 py-16" role="alert">
@@ -131,7 +139,7 @@ export default function App() {
   }, [pathname]);
   // Preload the main pages when the browser is idle, so taps feel instant.
   useEffect(() => {
-    const paths = ['/', '/searches', '/leads', '/pipeline', '/outreach', '/guide', '/analyser', '/settings', '/adverts'];
+    const paths = Object.keys(PRELOAD);
     const timers: number[] = [];
     const run = () => paths.forEach((p, i) => {
       timers.push(window.setTimeout(() => preloadPath(p), i * 250));

@@ -75,7 +75,7 @@ function AiPlan({ report }: { report: SiteReport }) {
     <Card>
       <h3 className="font-semibold">Improve your AI standings</h3>
       <p className="mt-1 text-sm text-mist-300">
-        Steps to help AI answers cite you correctly. Use true facts only. No ranking is guaranteed.
+        Steps to help AI answers cite you correctly. Use true facts only. No ranking is guaranteed. Warning: copy blocks may contain [bracket] placeholders and example page links — replace brackets and check every link exists before publishing.
       </p>
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         {list('Title suggestions', plan.titleSuggestions)}
@@ -109,7 +109,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
         </div>
         <div className="text-center">
           <p className="text-4xl font-bold text-teal-glow">{report.score ?? '—'}</p>
-          <p className="text-xs text-mist-400">checklist score /100<br />(unknowns excluded)</p>
+          <p className="text-xs text-mist-400">checklist score /100<br />based on {report.checks.filter(c=>c.status!=='unknown').length} of {report.checks.length} checks</p>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -134,7 +134,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
             ))}
           </ol>
         </Card>
-      ) : <Card className="border-teal-800"><p className="text-sm">No problems found. Re-check after changes.</p></Card>}
+      ) : <Card className="border-teal-800"><p className="text-sm">{report.checks.some(c=>c.status==='unknown')?'No problems found in the checks that could be read — some checks are unknown. Paste page source for a full check.':'No problems found. Re-check after changes.'}</p></Card>}
       <AiPlan report={report} />
       <details>
         <summary className="cursor-pointer text-sm font-semibold text-teal-glow">All checks ({report.checks.length})</summary>
@@ -214,7 +214,7 @@ export default function AnalyserPage() {
     setBusy(true); setError(null); setNotice(null); setCompetitor(null);
     try {
       const main = await analyseWebsite(url, pasted);
-      if (githubUrl.trim()) main.github = await analyseGithub(githubUrl);
+      if (githubUrl.trim()) { try { main.github = await analyseGithub(githubUrl); } catch (e) { setNotice(`Website report ready. GitHub could not be read: ${errorMessage(e, 'blocked')}`); } }
       setReport(main);
       if (competitorUrl.trim()) {
         try { setCompetitor(await analyseWebsite(competitorUrl)); }
@@ -280,7 +280,7 @@ export default function AnalyserPage() {
       <Card>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Your website address">
-            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://staycai.lifestyle" inputMode="url" />
+            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-company.com" inputMode="url" />
           </Field>
           <Field label="A competitor's website (optional — compare side by side)">
             <input value={competitorUrl} onChange={(e) => setCompetitorUrl(e.target.value)} placeholder="https://competitor.example" inputMode="url" />

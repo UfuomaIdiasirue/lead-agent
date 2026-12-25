@@ -23,7 +23,7 @@ test('validateDiscoverRequest accepts a good request, caps queries', () => {
   });
   assert.ok(v.ok);
   if (v.ok) {
-    assert.equal(v.value.queries.length, 6);
+    assert.equal(v.value.queries.length, 7); // cap raised to 12 so everywhere queries run
     assert.deepEqual(v.value.sources, ['brave', 'exa']); // craigslist never a source
     assert.deepEqual(v.value.keywords, ['mcp', 'security']);
   }

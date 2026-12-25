@@ -32,7 +32,7 @@ const meta = (html: string, key: string) => {
 
 export interface ProbeResult { llms: boolean | null; robots: boolean | null; sitemap: boolean | null; robotsText?: string }
 
-const ALIGN_STOP = new Set(('the and for with your you our are that this from into per all any can will has have not but who what when how why get use using used help helps make made bestieconnect lead agent').split(' '));
+const ALIGN_STOP = new Set(('the and for with your you our are that this from into per all any can will has have not but who what when how why get use using used help helps make made ').split(' '));
 export function alignmentTerms(text: string): string[] {
   const seen = new Set<string>(); const out: string[] = [];
   for (const w of text.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/)) {
@@ -45,16 +45,17 @@ export function alignmentTerms(text: string): string[] {
 export function keywordAlignment(title: string, metaDescription: string, h1s: string[], body: string) {
   const headTerms = alignmentTerms(`${title} ${metaDescription}`);
   const pageText = `${h1s.join(' ')} ${body}`.toLowerCase();
-  const matched = headTerms.filter((term) => pageText.includes(term));
-  const missing = headTerms.filter((term) => !pageText.includes(term));
+  const has = (term: string) => new RegExp(`(^|[^a-z0-9])${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(pageText);
+  const matched = headTerms.filter(has);
+  const missing = headTerms.filter((term) => !has(term));
   return { headTerms, matched, missing };
 }
 
-export function analyseHtml(url: string, html: string, probes: ProbeResult, sourceNote: string, now = new Date()): SiteReport {
+export function analyseHtml(url: string, html: string, probes: ProbeResult, sourceNote: string, now = new Date(), htmlKnown = true): SiteReport {
   const page = parseHtml(html);
   const checks: Check[] = [];
   const add = (c: Check) => checks.push(c);
-  const isHtml = /<html|<!doctype|<head|<title/i.test(html);
+  const isHtml = htmlKnown && /<html|<!doctype|<head|<title/i.test(html);
   const unknownIf = (cond: boolean): CheckStatus | null => (!isHtml ? 'unknown' : cond ? 'pass' : null);
 
   add({ id: 'https', category: 'SEO basics', label: 'HTTPS', weight: 10, effort: 'medium',
@@ -67,13 +68,14 @@ export function analyseHtml(url: string, html: string, probes: ProbeResult, sour
     evidence: page.title ? `"${page.title}" (${tLen} chars)` : 'No <title> found',
     fix: 'Write a clear 15–65 character title: what it is + who it is for.' });
 
-  const dLen = page.metaDescription.length;
+  const realMeta = meta(html, 'description');
+  const dLen = realMeta.length;
   add({ id: 'meta-desc', category: 'SEO basics', label: 'Meta description', weight: 15, effort: 'quick',
     status: unknownIf(dLen >= 70 && dLen <= 170) ?? (dLen ? 'warn' : 'fail'),
-    evidence: page.metaDescription ? `"${page.metaDescription.slice(0, 180)}" (${dLen} chars)` : 'No meta description found',
+    evidence: realMeta ? `"${realMeta.slice(0, 180)}" (${dLen} chars)` : 'No meta description found (og:description does not count)',
     fix: 'Add a 70–170 character meta description saying what, who, and the main benefit.' });
 
-  const canonical = html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)?.[1] ?? '';
+  const canonical = html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)?.[1] ?? html.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i)?.[1] ?? '';
   add({ id: 'canonical', category: 'SEO basics', label: 'Canonical URL', weight: 10, effort: 'quick',
     status: unknownIf(!!canonical) ?? 'fail', evidence: canonical || 'No rel=canonical link',
     fix: 'Add <link rel="canonical"> pointing to the preferred URL of this page.' });
@@ -102,7 +104,7 @@ export function analyseHtml(url: string, html: string, probes: ProbeResult, sour
     fix: 'Give meaningful images short descriptive alt text (helps search + accessibility).' });
 
   const links = [...html.matchAll(/<a\b[^>]+href=["']([^"']+)["']/gi)].map((m) => m[1]);
-  const internal = links.filter((l) => l.startsWith('/') || l.includes(new URL(url).hostname)).length;
+  const internal = links.filter((l) => { try { return new URL(l, url).hostname === new URL(url).hostname; } catch { return false; } }).length;
   add({ id: 'links', category: 'SEO basics', label: 'Internal links', weight: 10, effort: 'medium',
     status: unknownIf(internal >= 5) ?? (internal ? 'warn' : 'fail'),
     evidence: `${internal} internal / ${links.length} total links on page`,
@@ -134,12 +136,12 @@ export function analyseHtml(url: string, html: string, probes: ProbeResult, sour
     } catch { /* invalid JSON-LD counts below */ }
   }
   add({ id: 'jsonld', category: 'AI-search readiness', label: 'Structured data (JSON-LD)', weight: 25, effort: 'medium',
-    status: !isHtml ? 'unknown' : ldValid ? 'pass' : ldBlocks.length ? 'fail' : 'fail',
+    status: !isHtml ? 'unknown' : ldValid && ldTypes.length ? 'pass' : 'fail',
     evidence: ldBlocks.length ? `${ldValid}/${ldBlocks.length} valid block(s); types: ${[...new Set(ldTypes)].join(', ') || 'none'}` : 'No JSON-LD found',
     fix: 'Add JSON-LD (Organization + WebSite/SoftwareApplication/Product as fits) so search + AI tools can identify you correctly.' });
 
   const faqSchema = ldTypes.some((t) => /faq/i.test(t));
-  const faqContent = /\b(faq|frequently asked|common questions)\b/i.test(page.text) || page.headings.some((h) => h.endsWith('?'));
+  const faqContent = /\b(faq|frequently asked questions|common questions)\b/i.test(page.text) || page.headings.filter((h) => h.trim().endsWith('?')).length >= 3;
   const questionHeadings = page.headings.filter((h) => h.trim().endsWith('?')).length;
   add({ id: 'faq', category: 'AI-search readiness', label: 'FAQ section (important for AI answers)', weight: 20, effort: 'medium',
     status: !isHtml ? 'unknown' : faqSchema || faqContent ? 'pass' : 'fail',
@@ -158,12 +160,14 @@ export function analyseHtml(url: string, html: string, probes: ProbeResult, sour
   probe('llms', 'llms.txt for AI tools', probes.llms, 20, 'Add /llms.txt: plain summary of what you do, key pages and docs links for AI assistants.', 'llms.txt');
   probe('robots', 'robots.txt', probes.robots, 15, 'Add /robots.txt allowing search/AI crawlers you want, pointing to your sitemap.', 'robots.txt');
   probe('sitemap', 'Sitemap', probes.sitemap, 15, 'Add /sitemap.xml listing key pages and reference it in robots.txt.', 'sitemap.xml');
-  if (probes.robotsText && /user-agent:\s*(gptbot|claudebot|perplexitybot|google-extended)[\s\S]{0,120}?disallow:\s*\//i.test(probes.robotsText)) {
+  if (probes.robotsText && /user-agent:\s*(gptbot|claudebot|perplexitybot|google-extended)[^\n]*(\n[^\n]*)*?\ndisallow:\s*\/\s*($|\n)/i.test(probes.robotsText)) {
     add({ id: 'ai-crawlers', category: 'AI-search readiness', label: 'AI crawlers not blocked', weight: 10, effort: 'quick',
       status: 'warn', evidence: 'robots.txt appears to block at least one AI crawler (GPTBot/ClaudeBot/PerplexityBot/Google-Extended)',
       fix: 'Only block AI crawlers on purpose — blocking them removes you from AI answers.' });
   }
 
+  else add({ id: 'ai-crawlers', category: 'AI-search readiness', label: 'AI crawlers not blocked', weight: 10, effort: 'quick',
+    status: probes.robotsText ? 'pass' : 'unknown', evidence: probes.robotsText ? 'robots.txt read; no full AI-crawler block found' : 'robots.txt could not be read', fix: 'Only block AI crawlers on purpose.' });
   // Clarity / entity
   const keywords = extractKeywords(page.text, page.headings);
   const headText = `${page.title} ${page.metaDescription} ${h1s.join(' ')}`.toLowerCase();
@@ -273,13 +277,13 @@ export function analyseGithubData(repo: string, data: Record<string, unknown>, r
 }
 
 // ---- fetching (browser, public only) ----
-async function fetchText(url: string, timeoutMs = 12000): Promise<{ ok: boolean; text: string; status: number } | null> {
+async function fetchText(url: string, timeoutMs = 12000): Promise<{ ok: boolean; text: string; status: number; finalUrl?: string } | null> {
   try {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), timeoutMs);
     const res = await fetch(url, { signal: ctl.signal, redirect: 'follow', cache: 'no-store' });
     clearTimeout(timer);
-    return { ok: res.ok, text: (await res.text()).slice(0, 800_000), status: res.status };
+    return { ok: res.ok, text: (await res.text()).slice(0, 800_000), status: res.status, finalUrl: res.url || url };
   } catch { return null; }
 }
 
@@ -292,7 +296,9 @@ export async function probeFile(origin: string, file: string): Promise<{ found: 
     if (direct.status === 404) return { found: false };
   }
   const readable = await fetchText(`https://r.jina.ai/${origin}/${file}`, 12000);
-  if (readable?.ok && readable.text.trim().length > 40 && !/404|not found/i.test(readable.text.slice(0, 200))) {
+  const shapeOk = (txt: string) => file === 'sitemap.xml' ? /<urlset|<sitemapindex/i.test(txt)
+    : file === 'robots.txt' ? /user-agent\s*:/i.test(txt) : txt.trim().length > 40;
+  if (readable?.ok && shapeOk(readable.text) && !/404|not found/i.test(readable.text.slice(0, 200))) {
     return { found: true, text: readable.text };
   }
   return { found: direct?.status === 404 ? false : null };
@@ -315,11 +321,12 @@ export async function analyseWebsite(input: string, pasted = ''): Promise<SiteRe
   if (pasted.trim()) {
     const isHtml = /<html|<!doctype|<head|<title/i.test(pasted);
     return analyseHtml(url, isHtml ? pasted : `<html><body>${pasted}</body></html>`, probes,
-      isHtml ? 'Analysed from HTML you pasted; llms/robots/sitemap checked live.' : 'Analysed from text you pasted — HTML checks (title/meta/OG/schema) are marked unknown, not failed.');
+      isHtml ? 'Analysed from HTML you pasted; llms/robots/sitemap checked live.' : 'Analysed from text you pasted — HTML checks (title/meta/OG/schema) are marked unknown, not failed.', new Date(), isHtml);
   }
   const direct = await fetchText(url, 15000);
   if (direct?.ok && /<html|<!doctype/i.test(direct.text)) {
-    return analyseHtml(url, direct.text, probes, `Fetched fresh (no cache) from ${url} at ${new Date().toISOString()}. Title/meta below are the exact live values.`);
+    const finalUrl = direct.finalUrl || url;
+    return analyseHtml(finalUrl, direct.text, probes, `Fetched fresh (no cache) from ${finalUrl}${finalUrl !== url ? ` (redirected from ${url})` : ''} at ${new Date().toISOString()}. Title/meta below are the values in that fetched page.`);
   }
   const readable = await fetchText(`https://r.jina.ai/${url}`, 20000);
   if (readable?.ok && readable.text.length > 200) {
@@ -329,7 +336,7 @@ export async function analyseWebsite(input: string, pasted = ''): Promise<SiteRe
       `Site blocks direct browser reads; fetched readable text at ${new Date().toISOString()}. Title/meta/HTML-only checks are marked unknown, not failed — paste page source for exact title/meta.`);
     // Title came from readable service; HTML-only checks must not fail on synthetic shell.
     report.checks = report.checks.map((c) =>
-      ['canonical', 'viewport', 'lang', 'h1', 'img-alt', 'links', 'og', 'og-image', 'twitter-card', 'jsonld', 'meta-desc', 'keyword-alignment', ...(title ? [] : ['title'])].includes(c.id)
+      ['canonical', 'viewport', 'lang', 'h1', 'img-alt', 'links', 'og', 'og-image', 'twitter-card', 'jsonld', 'meta-desc', 'keyword-alignment', 'faq', 'keyword-clarity', 'content-depth', 'contact-findable', 'pricing-or-how-to-start-findable', 'about-who-we-are-findable', ...(title ? [] : ['title'])].includes(c.id)
         ? { ...c, status: 'unknown' as CheckStatus, evidence: 'Could not read page HTML from the browser, so this is unknown (not missing) — paste page source to check the exact value.' }
         : c);
     report.categories = scoreCategories(report.checks);

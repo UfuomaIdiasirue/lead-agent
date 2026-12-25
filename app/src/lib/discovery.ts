@@ -176,7 +176,7 @@ export function extractKeywords(goal: string, businessKeywords: string[] = []): 
     .filter((w) => (w.length >= 3 || ['ai', 'ml', 'hr', 'ux', 'ui', 'ngo', 'oss'].includes(w)) && !STOPWORDS.has(w));
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const w of [...businessKeywords.map((k) => k.toLowerCase().trim()), ...fromGoal]) {
+  for (const w of [...fromGoal.slice(0, 3), ...businessKeywords.map((k) => k.toLowerCase().trim()), ...fromGoal.slice(3)]) { // goal first: explicit topic beats business keywords
     // Dedupe by stem so "managers managing management" spends one slot.
     const key = w.split(/\s+/).map(stemWord).join(' ');
     if (w && !seen.has(key)) {
@@ -685,6 +685,7 @@ export function buyerQuality(
   const wantsNow = /\b(i|we|our team|our company|my team|my company|our school|our organisation|our organization)\b[^.]{0,90}\b(looking for|need|want|seeking|searching for|recommend|buy|hire|vendor|provider|help with)\b/.test(text)
     || /\b(any recommendations|can anyone recommend|what do you use|who can help|request for proposals|rfp|vendor selection|request a quote|looking to buy|need a vendor|need a provider|recommendations please)\b/.test(text);
   // 2) Unhappy with current/competitor and seeking better.
+  const reportedNeed = /\b(says|said|told us|according to|managers say|directors say)\b/.test(text);
   const unhappy = /\b(unhappy|frustrated|disappointed|terrible|awful|bad experience|is bad|was bad|so bad|poor service|not working|keeps failing|downtime|outage|cancel(led|ling)?|refund)\b/.test(text);
   const seekingBetter = /\b(switching|alternative|better|replace|replacement|instead|recommend|looking for|anyone else|other options|move away|leaving)\b/.test(text);
   const unhappySwitch = (unhappy && seekingBetter)
@@ -699,11 +700,11 @@ export function buyerQuality(
   const painTrigger = pain && trigger && ownPain;
   const procurement = /\b(request for proposals|rfp|procurement|vendor selection|tender|invitation to bid)\b/.test(text);
   // Already has a system / is the vendor: skip unless explicitly switching.
-  const alreadyHas = /\b(we (use|used|built|created|launched|introduced|offer|provide|run|have)|our (platform|software|system|programme|program|solution|tool|service|eap|wellbeing programme|wellness program)|i (built|created|launched) (a|our|my)|we'?re happy with|happy with our|current provider is great)\b/.test(text);
-  const vendor = /\b(book a demo|start (your )?free trial|free trial|our platform|our software|our solution|we help companies|we help teams|pricing plans|get started free|sign up free|trusted by|customers include|platform for|software for|leading provider|best-in-class|all-in-one)\b/.test(text)
-    || /\/(pricing|features|solutions|product|demo|signup|sign-up)(\/|$)/.test(path);
+  const alreadyHas = /\b(we (use|used|built|created|launched|introduced|offer|provide|run|have)|our (platform|software|system|programme|program|solution|tool|service|eap|wellbeing programme|wellness program)|i (built|created|launched) (a|our|my)|we'?re happy with|happy with our|current provider is great|our team uses|currently using|currently with|contract runs|contract until)\b/.test(text);
+  const vendor = /\b(book a demo|request a demo|start (your )?free trial|start free|get started|free trial|our platform|our software|our solution|our customers|case study|testimonial|we help companies|we help teams|pricing plans|get started free|sign up free|trusted by|customers include|platform for|software for|leading provider|best-in-class|all-in-one)\b/.test(text)
+    || /\/(pricing|features|solutions|product|demo|signup|sign-up|customers|case-studies|insights|stories|press)(\/|$)/.test(path);
   const content = /\b(top \d+|best \d+|ultimate guide|complete guide|how to|what is|checklist|tutorial|listicle|blog|resources|learn more|everything you need to know)\b/.test(`${c.title} ${path}`)
-    || /\/(blog|guide|guides|resources|learn|articles?|news)(\/|$)/.test(path);
+    || /\/(blog|guide|guides|resources|learn|articles?|news|insights|stories|press)(\/|$)/.test(path);
   const aggregator = AGGREGATOR_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
   const decision = /\b(founder|ceo|cto|chief|head of|hr manager|hr director|people ops|operations manager|managing director|director|owner|procurement)\b/.test(text);
   const publicContact = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(c.quote);
@@ -727,7 +728,9 @@ export function buyerQuality(
   if (negated || jobSeeker || jobPosting) { signal = 'none'; reasons.push('Skip: not a buyer — negated need, job seeker, or job posting'); }
   const buyerSignal = ['wants_now', 'unhappy_switch', 'no_system', 'pain_trigger'].includes(signal);
   const gated = BUYER_MODES.includes(mode);
-  const reject = gated && !buyerSignal;
+  const oppMode = ['grants','grant_givers','ngo_grants','embassy_grants','scholarships','credits','bids_tenders','jobs','freelance','signals','trending'].includes(mode);
+  const hardSkip = !oppMode && (['vendor','content','aggregator','already_has'].includes(signal) || reportedNeed && signal==='wants_now');
+  const reject = hardSkip || (gated && !buyerSignal);
   const label = signal === 'wants_now' ? 'Wants this now'
     : signal === 'unhappy_switch' ? 'Unhappy — wants better'
     : signal === 'no_system' ? 'No system yet'
@@ -750,10 +753,10 @@ export function opportunityQuality(
   let path = '';
   try { path = new URL(c.url).pathname.toLowerCase(); } catch { /* ignore */ }
   const article = /\b(blog|guide|how to|top \d+|best \d+|list of|news|announces?|launches?)\b/.test(`${c.title.toLowerCase()} ${path}`)
-    || /\/(blog|guide|guides|resources|learn|articles?|news)(\/|$)/.test(path);
+    || /\/(blog|guide|guides|resources|learn|articles?|news|insights|stories|press)(\/|$)/.test(path);
   if (['grants','grant_givers','ngo_grants','embassy_grants','scholarships','credits'].includes(mode)) {
-    const pastDeadline = (() => { const m = text.match(/deadline[^0-9a-z]{0,12}(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(20\d\d)/) || text.match(/deadline[^0-9]{0,12}(20\d\d)-(\d{2})-(\d{2})/); if (!m) return false; const months: Record<string, number> = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 }; const d = m[2] && months[m[2]] !== undefined ? new Date(Number(m[3]), months[m[2]], Number(m[1])) : new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])); return d.getTime() < Date.now() - 86400000; })();
-    const closed = pastDeadline || /\b(applications closed|closed for applications|deadline passed|expired|no longer accepting|paused|waitlist only)\b/.test(text);
+    const pastDeadline = (() => { const m = text.match(/deadline[^0-9a-z]{0,12}(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(20\d\d)/) || text.match(/deadline[^0-9]{0,12}(20\d\d)-(\d{2})-(\d{2})/) || (()=>{const x=text.match(/deadline[^a-z]{0,12}(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2}),?\s+(20\d\d)/); return x?[x[0],x[2],x[1],x[3]]:null;})(); if (!m) return false; const months: Record<string, number> = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 }; const d = m[2] && months[m[2]] !== undefined ? new Date(Number(m[3]), months[m[2]], Number(m[1])) : new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])); return d.getTime() < Date.now() - 86400000; })();
+    const closed = pastDeadline || /\b(applications closed|applications are now closed|call closed|closed for applications|deadline passed|deadline has passed|expired|no longer accepting|no longer open|round ended|paused|waitlist only)\b/.test(text);
     const applyRoute = /\b(apply|applications? open|call for proposals|eligibility|eligible|deadline|submit|register|sign up|credits|grant programme|funding call)\b/.test(text);
     if (closed) return { reject: true, label: 'Closed / expired — skip', reasons: ['Skip: closed, paused or deadline passed'] };
     if (article && !applyRoute) return { reject: true, label: 'Article about grants — skip', reasons: ['Skip: article/news, no apply route stated'] };

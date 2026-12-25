@@ -166,7 +166,7 @@ export default function GrantsPage() {
       <header>
         <h1>Grants</h1>
         <p className="mt-1 text-sm text-mist-300">
-{GRANTS.length} grants, all countries, checked {GRANTS_CHECKED}. Confirm details on the official page before applying.
+{GRANTS.filter((g)=>isOpen(g)).length} open now of {GRANTS.length} tracked grants, all countries, checked {GRANTS_CHECKED}. Confirm details on the official page before applying.
         </p>
       </header>
 
@@ -200,7 +200,7 @@ export default function GrantsPage() {
           </Field>
           <Field label="Country eligibility">
             <select value={country} onChange={(e) => setCountry(e.target.value as CountryFilter)}>
-              <option value="all">All countries ({GRANTS.length})</option>
+              <option value="all">All countries ({GRANTS.filter((g)=>isOpen(g)).length} open)</option>
               <option value="worldwide">Worldwide / global ({GRANTS.filter(isWorldwide).length})</option>
               <option value="nigeria">Nigeria eligible ({GRANTS.filter(nigeriaOk).length})</option>
               <option value="unknown">Unknown — verify ({GRANTS.filter(countryUnknown).length})</option>
@@ -235,7 +235,7 @@ export default function GrantsPage() {
           ))}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="text-xs text-mist-400">Showing {visible.length} of {GRANTS.length} programmes · {tracked.size} tracked.</p>
+          <p className="text-xs text-mist-400">Showing {visible.length} matching programmes ({GRANTS.filter((g)=>isOpen(g)).length} open now of {GRANTS.length} tracked) · {tracked.size} tracked by you.</p>
           <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('csv')}>Export tracked CSV</Button>
           <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('json')}>Export tracked JSON</Button>
         </div>

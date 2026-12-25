@@ -114,7 +114,7 @@ export function CreateWorkspaceForm({
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="BestieConnect"
+          placeholder="Your company"
           maxLength={80}
         />
       </Field>
@@ -239,7 +239,7 @@ export function CreateBusinessForm({
         <div className="flex flex-wrap gap-2">
           <input
             type="url" value={draftUrl} onChange={(e) => setDraftUrl(e.target.value)}
-            placeholder="https://staycai.lifestyle" className="min-w-0 flex-1"
+            placeholder="https://your-company.com" className="min-w-0 flex-1"
             aria-label="Website to draft from"
           />
           <Button type="button" disabled={drafting} onClick={draftFromWebsite}>
@@ -291,7 +291,7 @@ export function CreateBusinessForm({
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Business name">
-          <input required value={form.name} onChange={set('name')} placeholder="BestieConnect" maxLength={120} />
+          <input required value={form.name} onChange={set('name')} placeholder="Your company" maxLength={120} />
         </Field>
         <Field label="Website (optional)">
           <input type="url" value={form.website} onChange={set('website')} placeholder="https://example.com" />

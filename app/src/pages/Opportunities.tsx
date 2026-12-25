@@ -9,7 +9,7 @@ import { requireSupabase } from '../lib/supabase';
 import { downloadText, exportFilename, toCsv } from '../lib/s4';
 import {
    OPP_CHECKED, parseDeadline, daysLeft, oppKey, filterOpps,
-  sortOpps, closingSoonOpps, oppNextAction, buildCalendar, oppExportRows,
+  sortOpps, closingSoonOpps, oppNextAction, oppExpired, oppOpen, buildCalendar, oppExportRows,
   OPP_EXPORT_COLUMNS, type Opportunity, type OppCountry, type OppKind, type OppSort,
 } from '../lib/opportunities';
 import { OPPORTUNITIES } from '../lib/opportunitiesData';
@@ -225,7 +225,7 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
                     <div className="flex gap-2 text-xs">
                       <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{cleanInline(String(o.kind ?? '').replaceAll('_', ' '))}</span>
                       <span className="rounded-full bg-navy-700 px-2 py-0.5">Fit {o.fit}/5</span>
-                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{cleanInline(String(o.status ?? ''))}</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{oppExpired(o)?'Expired — deadline passed':oppOpen(o)?'Open':cleanInline(String(o.status ?? ''))}</span>
                       {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
                     </div>
                   </div>

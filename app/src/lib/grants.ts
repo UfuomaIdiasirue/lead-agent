@@ -23,7 +23,15 @@ const MONTHS: Record<string, number> = {
 
 /** Parse a concrete deadline date from free text, or null if none/rolling. */
 export function parseDeadline(text: string): Date | null {
-  const t = text.toLowerCase();
+  const t = (text ?? '').toLowerCase();
+  // "window closed Nov 1 2026, next ... Jul 2027": the next round is the deadline.
+  const nextIdx = t.search(/\bnext\b/);
+  if (nextIdx >= 0 && /closed|passed/.test(t.slice(0, nextIdx))) {
+    const rest = parseDeadline(t.slice(nextIdx));
+    if (rest) return rest;
+  }
+  const num = t.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+  if (num) return new Date(Date.UTC(+num[3], +num[2] - 1, +num[1]));
   const iso = t.match(/(20\d{2})-(\d{2})-(\d{2})/);
   if (iso) return new Date(Date.UTC(+iso[1], +iso[2] - 1, +iso[3]));
   const dmy = t.match(/(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(20\d{2})/);
@@ -45,7 +53,12 @@ export function grantStatus(g: Grant, today = new Date()): GrantStatus {
   const d = daysLeft(parseDeadline(g.rolling_or_deadline), today);
   if (d !== null && d < 0) return 'expired';
   const raw = g.status_open_closed_unknown.trim().toLowerCase();
-  return raw === 'open' || raw === 'closed' ? raw : 'unknown';
+  if (raw === 'open') {
+    const checked = parseDeadline(g.date_checked);
+    if (checked && daysLeft(checked, today) !== null && daysLeft(checked, today)! < -45 && d === null) return 'unknown';
+    return 'open';
+  }
+  return raw === 'closed' ? 'closed' : 'unknown';
 }
 export const grantStatusLabel = (g: Grant, today = new Date()): string => {
   const status = grantStatus(g, today);

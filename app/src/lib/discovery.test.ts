@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   classify, dateLabel, dedupKeyFor, extractKeywords, filterCandidates,
   filterCandidatesWithStats, isJunkCandidate, isNearDuplicate, normalizeUrl,
-  buyerQuality, planQueries, recencyCutoff, recencyPoints, relevancePoints, scoreCandidate,
+  buyerQuality, opportunityQuality, planQueries, recencyCutoff, recencyPoints, relevancePoints, scoreCandidate,
   stemWord, titleSimilarity, type Candidate,
 } from './discovery';
 
@@ -18,9 +18,9 @@ function cand(partial: Partial<Candidate>): Candidate {
   };
 }
 
-test('extractKeywords drops stopwords, keeps business keywords first', () => {
+test('extractKeywords drops stopwords, goal words first then business keywords', () => {
   const kws = extractKeywords('developers asking for MCP agent security tools', ['checkpoint']);
-  assert.equal(kws[0], 'checkpoint');
+  assert.equal(kws[0], 'mcp'); assert.ok(kws.includes('checkpoint'));
   assert.ok(kws.includes('mcp') && kws.includes('agent'));
   assert.ok(!kws.includes('asking') && !kws.includes('tools'));
 });
@@ -331,4 +331,16 @@ test('buyer gate adversarial: vendor/article/negation/job-seeker/users-mode leak
   const plan = planQueries({ goal: 'employee burnout wellbeing HR managers', mode: 'customers', geography: 'Nigeria' });
   assert.ok(plan.queries.slice(0, 6).some((q) => /request for proposals/.test(q)), 'RFP query in first 6');
   assert.ok(plan.queries.slice(0, 6).some((q) => /reddit\.com/.test(q)), 'social query in first 6');
+});
+
+test('goal-first keywords: explicit crypto goal beats business keywords', () => {
+  const plan = planQueries({ goal: 'crypto wallet grants deadline', mode: 'grants', businessKeywords: ['staff wellbeing','employee burnout','hr software','mental health','people ops','retention','wellbeing programme'] });
+  assert.ok(plan.keywords.slice(0,3).join(' ').includes('crypto'));
+  assert.ok(plan.queries[0].includes('crypto'));
+});
+test('buyer gate rejects vendor case study and reported need, partners vendor too', () => {
+  assert.equal(buyerQuality({title:'Acme wellbeing for modern teams',quote:'"We need happier staff," says an HR director. Acme delivers. Start free today.',url:'https://acme.example/customers/x'},'customers').reject,true);
+  assert.equal(buyerQuality({title:'Top wellbeing platforms',quote:'Our platform. Book a demo',url:'https://x.example/'},'partners').reject,true);
+  assert.equal(opportunityQuality({title:'Grant',quote:'Deadline January 31, 2020. Apply now. Eligibility NGOs.',url:'https://x.example/grant'},'grants').reject,true);
+  assert.equal(opportunityQuality({title:'Grant',quote:'Applications are now closed. Eligibility NGOs.',url:'https://x.example/grant'},'grants').reject,true);
 });

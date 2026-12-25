@@ -54,7 +54,7 @@ export default function StartWithWebsite() {
       {!showManual?<Button variant="ghost" className="mt-3" onClick={()=>setShowManual(true)}>Type my 10–15 keywords / features</Button>:
       <div className="mt-3 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Company name"><input value={manual.name} onChange={e=>setManual({...manual,name:e.target.value})} placeholder="e.g. BestieConnect" /></Field>
+          <Field label="Company name"><input value={manual.name} onChange={e=>setManual({...manual,name:e.target.value})} placeholder="e.g. Your company" /></Field>
           <Field label="Who is it for?"><input value={manual.who} onChange={e=>setManual({...manual,who:e.target.value})} placeholder="e.g. HR managers, remote teams" /></Field>
         </div>
         <Field label="What your company does (one plain sentence)"><input value={manual.what} onChange={e=>setManual({...manual,what:e.target.value})} placeholder="e.g. Helps companies prevent employee burnout" /></Field>

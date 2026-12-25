@@ -24,11 +24,11 @@ async function fetchIcp(bizId: string): Promise<unknown> {
  *  Read-back verified after every account save. No business yet =
  *  device-only, said plainly in the status line. */
 export function useSyncedState<T>(localKey: string, field: string, fallback: T) {
-  const { businesses } = useWorkspace();
+  const { businesses, current } = useWorkspace();
   const biz = businesses[0];
-  const [value, setValue] = useState<T>(() => {
-    try { return JSON.parse(localStorage.getItem(localKey) || '') ?? fallback; } catch { return fallback; }
-  });
+  const scopedKey = `${localKey}:${current?.id ?? 'no-workspace'}:${biz?.id ?? 'no-business'}`;
+  const [value, setValue] = useState<T>(fallback);
+  const [hydrated, setHydrated] = useState(false);
   const [status, setStatus] = useState('Saved on this device');
   const hydratedFor = useRef<string | null>(null);
   const valueRef = useRef(value);
@@ -37,19 +37,22 @@ export function useSyncedState<T>(localKey: string, field: string, fallback: T) 
 
   // Load account copy once per business; push local up if account is empty.
   useEffect(() => {
-    if (!biz || hydratedFor.current === biz.id) return;
-    hydratedFor.current = biz.id;
+    setHydrated(false);
+    try { const raw = localStorage.getItem(scopedKey); setValue(raw ? JSON.parse(raw) : fallback); valueRef.current = raw ? JSON.parse(raw) : fallback; } catch { setValue(fallback); valueRef.current = fallback; }
+    if (!biz) { setHydrated(true); return; }
+    if (hydratedFor.current === scopedKey) { setHydrated(true); return; }
+    hydratedFor.current = scopedKey;
     let cancelled = false;
     (async () => {
       try {
         const icp = await fetchIcp(biz.id);
         if (cancelled) return;
         const remote = readSyncField<T>(icp, field);
-        const localSyncedAt = localStorage.getItem(`${localKey}:syncedAt`);
+        const localSyncedAt = localStorage.getItem(`${scopedKey}:syncedAt`);
         if (shouldUseRemote(localSyncedAt, valueRef.current, remote)) {
           setValue(remote!.value);
-          localStorage.setItem(localKey, JSON.stringify(remote!.value));
-          localStorage.setItem(`${localKey}:syncedAt`, remote!.updatedAt);
+          localStorage.setItem(scopedKey, JSON.stringify(remote!.value));
+          localStorage.setItem(`${scopedKey}:syncedAt`, remote!.updatedAt);
           setStatus('Synced from your account — same on phone and desktop');
         } else if (!isEmptyValue(valueRef.current) && JSON.stringify(remote?.value) !== JSON.stringify(valueRef.current)) {
           await push(biz.id, valueRef.current);
@@ -58,11 +61,11 @@ export function useSyncedState<T>(localKey: string, field: string, fallback: T) 
         }
       } catch {
         if (!cancelled) setStatus('Saved on this device — account sync will retry when you change something');
-      }
+      } finally { if (!cancelled) setHydrated(true); }
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [biz?.id]);
+  }, [scopedKey]);
 
   async function push(bizId: string, next: T) {
     const updatedAt = new Date().toISOString();
@@ -75,7 +78,7 @@ export function useSyncedState<T>(localKey: string, field: string, fallback: T) 
       const check = readSyncField(await fetchIcp(bizId), field); // read-back
       if (!check || check.updatedAt !== updatedAt) throw new Error('read-back differed');
     });
-    localStorage.setItem(`${localKey}:syncedAt`, updatedAt);
+    localStorage.setItem(`${scopedKey}:syncedAt`, updatedAt);
     setStatus('Synced to your account — same on phone and desktop');
   }
 
@@ -83,7 +86,7 @@ export function useSyncedState<T>(localKey: string, field: string, fallback: T) 
     const resolved = typeof next === 'function' ? (next as (p: T) => T)(valueRef.current) : next;
     setValue(resolved);
     valueRef.current = resolved;
-    try { localStorage.setItem(localKey, JSON.stringify(resolved)); } catch { /* private mode */ }
+    try { localStorage.setItem(scopedKey, JSON.stringify(resolved)); } catch { /* private mode */ }
     if (!biz) {
       setStatus('Saved on this device only — add a business in Settings to sync across devices');
       return;
@@ -97,5 +100,5 @@ export function useSyncedState<T>(localKey: string, field: string, fallback: T) 
     }, 700);
   }
 
-  return [value, set, status] as const;
+  return [value, set, status, hydrated] as const;
 }
