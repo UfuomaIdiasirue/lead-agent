@@ -17,3 +17,15 @@ test('wow outlook concrete, honest, dynamic date',()=>{
 });
 import { customerPlan21 } from './predictions';
 test('21 day customer plan',()=>{const p=customerPlan21('wellbeing');assert.equal(p.length,4);assert.match(JSON.stringify(p),/Daily/);assert.match(JSON.stringify(p),/Grants/)}); 
+import { autoPredictionTopic, fallbackNewsQueries, FRESH_NEWS_TOPIC } from './predictions';
+test('auto topic never empty, even with no business',()=>{
+  assert.equal(autoPredictionTopic({}).topic, FRESH_NEWS_TOPIC);
+  assert.match(autoPredictionTopic({}).source, /no business needed/);
+  assert.equal(autoPredictionTopic({workspaceName:'Staycai'}).topic,'Staycai');
+  assert.match(autoPredictionTopic({workspaceName:'Staycai'}).source,/workspace/);
+  assert.equal(autoPredictionTopic({workspaceName:'My Workspace'}).topic, FRESH_NEWS_TOPIC);
+  assert.equal(autoPredictionTopic({workspaceName:'Staycai',businessKeywords:['AI agents','MCP','safety','extra']}).topic,'AI agents MCP safety');
+  assert.equal(autoPredictionTopic({workspaceName:'Staycai',savedTopic:'fintech Nigeria'}).topic,'fintech Nigeria');
+  assert.equal(autoPredictionTopic({savedTopic:'fintech',typed:'  health tech '}).topic,'health tech');
+  assert.ok(fallbackNewsQueries().length>=5);
+});

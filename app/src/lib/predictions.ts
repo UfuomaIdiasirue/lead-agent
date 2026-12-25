@@ -224,3 +224,42 @@ export function customerPlan21(topic: string) {
     ]},
   ];
 }
+
+/** Topic Predictions uses when the user typed nothing. Never empty:
+ *  typed > saved > business keywords > business name > workspace name >
+ *  a fresh-news default, so it works with no business profile at all. */
+export interface AutoTopicInput {
+  typed?: string; savedTopic?: string; businessKeywords?: string[];
+  businessName?: string; workspaceName?: string; businessModel?: string;
+}
+export const FRESH_NEWS_TOPIC = 'small business sales marketing funding hiring';
+const GENERIC_WORKSPACE = /^(my )?(workspace|business|company|team|untitled|new workspace|default)$/i;
+export function autoPredictionTopic(input: AutoTopicInput): { topic: string; source: string } {
+  const typed = cleanInline(input.typed ?? '');
+  if (typed) return { topic: typed, source: 'your topic' };
+  const saved = cleanInline(input.savedTopic ?? '');
+  if (saved) return { topic: saved, source: 'your saved topic' };
+  const keywords = (input.businessKeywords ?? []).map((k) => cleanInline(k)).filter(Boolean).slice(0, 3);
+  if (keywords.length) return { topic: keywords.join(' '), source: 'your business keywords' };
+  const biz = cleanInline(input.businessName ?? '');
+  if (biz) return { topic: biz, source: 'your business' };
+  const ws = cleanInline(input.workspaceName ?? '');
+  if (ws && !GENERIC_WORKSPACE.test(ws)) {
+    const model = cleanInline(input.businessModel ?? '');
+    return { topic: model && model.toLowerCase() !== 'mixed' && !GENERIC_WORKSPACE.test(model) ? `${ws} ${model}` : ws, source: 'your workspace name — no business needed' };
+  }
+  return { topic: FRESH_NEWS_TOPIC, source: 'fresh business news — no business needed' };
+}
+/** Broad fresh-news queries used when the topic itself returns little
+ *  (e.g. a new workspace name nobody has written about yet), so the
+ *  outlook always has real evidence instead of staying empty. */
+export function fallbackNewsQueries(): { area: PredictionArea; query: string }[] {
+  return [
+    { area: 'Sales', query: 'small business sales marketing customers growth' },
+    { area: 'Funding', query: 'startup funding raised investment' },
+    { area: 'Hiring', query: 'companies hiring expansion jobs' },
+    { area: 'Markets', query: 'market growth demand economy' },
+    { area: 'Inflation', query: 'inflation interest rates prices economy' },
+    { area: 'Takeovers', query: 'acquisition merger takeover company' },
+  ];
+}
