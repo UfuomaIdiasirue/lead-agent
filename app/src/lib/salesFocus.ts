@@ -5,6 +5,7 @@
  * every signal comes from the lead/evidence already stored.
  */
 import type { Evidence, Lead } from './types';
+import { signalStack } from './gtm';
 
 export type LeadCategory = 'sales' | 'grants' | 'investors' | 'jobs' | 'news' | 'individual' | 'company' | 'competitor';
 
@@ -117,6 +118,8 @@ export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now
   if (/\b(hiring|funding|raised|expanding|request for proposals|procurement)\b/i.test(text)) {
     score += 8; reasons.push('Why-now trigger: hiring/funding/procurement');
   }
+  const stack = signalStack(text);
+  if (stack.layers.length) { score += Math.round(stack.stackScore * 0.6); reasons.push(stack.whyNow); }
   if (lead.stage === 'replied' || lead.stage === 'interested') { score += 12; reasons.push('Already replied / interested'); }
   if (lead.stage === 'customer') { score = Math.max(score, 90); reasons.push('Already a customer — upsell / referral'); }
   if (lead.stage === 'not_interested') score = Math.min(score, 20);

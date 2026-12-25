@@ -88,6 +88,20 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
     ];
     for (const [goal, mode, group, why] of campaign) add({ goal, mode, group, geography, why });
   }
+  // GTM signal searches (Apollo/Clay/6sense/Common Room/UserGems ideas):
+  // start from the trigger, not a static list.
+  for (const kw of keywords.slice(0, 2)) {
+    add({ goal: `site:linkedin.com/posts "joined" OR "new role" OR "started as" ${kw} leader`, mode: 'customers', group: 'Customers', geography,
+      why: 'Champion/leader changed job — warmest opener; new leaders buy in first 90 days.' });
+    add({ goal: `companies raised funding OR expanding hiring ${kw}${geoSuffix}`, mode: 'customers', group: 'Customers', geography,
+      why: 'Funding + hiring trigger: budget exists and pain is live.' });
+    add({ goal: `site:linkedin.com/posts ${kw} "looking for" OR recommendations OR "any advice"`, mode: 'customers', group: 'Customers', geography,
+      why: 'LinkedIn public posts asking for help — intent in their own words.' });
+    add({ goal: `people asking research help survey participants ${kw}`, mode: 'conversations', group: 'Users', geography,
+      why: 'Research-help opening: help with a survey/study, earn the conversation.' });
+    add({ goal: `community webinar event people discussing ${kw} problems recommendations`, mode: 'conversations', group: 'Communities', geography,
+      why: 'Community signal: people already talking about the problem in public.' });
+  }
   for (const kw of keywords.slice(0, 3)) {
     add({
       goal: `${whoUses || 'people'} asking for recommendations for ${kw}${geoSuffix}`,

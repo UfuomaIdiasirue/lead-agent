@@ -5,6 +5,7 @@
  */
 import { cleanInline } from './markdown';
 import { generateDraft } from './outreach';
+import { cadenceSteps, signalStack, waterfallChecklist } from './gtm';
 import type { Business, Evidence, Lead } from './types';
 
 export interface ApproachPlan {
@@ -103,14 +104,14 @@ export function approachPlan(
 
   const contacts = publicContacts(lead, evidence);
   const hasDirect = contacts.some((c) => c.label.startsWith('Email') || c.label.startsWith('Social'));
+  const stack = signalStack(evidence.map((e) => e.quote).join(' '));
   const steps = [
-    'Open the proof link and read what they actually said.',
-    hasDirect
-      ? 'Use the public contact below — it is the one they published.'
-      : 'No public email or social link was stated. Reply where you found them, or use the contact page on their public site. Never guess an email.',
-    'Send the draft below only after you approve it. Personalise the first line.',
-    'Wait 3–4 days, then one gentle follow-up. Stop if they say no.',
-    'Move them in Sales pipeline and set your next step + date.',
+    stack.whyNow,
+    'Contact waterfall (public routes only): ' + waterfallChecklist(
+      contacts.some((c) => c.label.startsWith('Email')),
+      contacts.some((c) => c.label.startsWith('Social')),
+      Boolean(lead.website_url)).join(' '),
+    ...cadenceSteps(hasDirect),
   ];
 
   const author = cleanInline(String(lead.metadata?.author ?? ''));
