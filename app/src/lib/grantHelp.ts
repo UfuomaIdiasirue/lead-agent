@@ -18,7 +18,30 @@ export function grantExplainer(g: Grant, today = new Date()) {
   };
 }
 
-export interface DeepGrantQuery { group: string; label: string; query: string }
+export interface DeepGrantQuery { group: string; label: string; query: string; mode: string }
+
+export interface GrantSource { name: string; category: string; url: string; bestFor: string }
+/** Official grant, research and bidding directories to open directly. */
+export const GRANT_SOURCES: GrantSource[] = [
+  { name: 'FundsforNGOs', category: 'NGO grants', url: 'https://www.fundsforngos.org', bestFor: 'Latest NGO grants and calls, by country and theme' },
+  { name: 'FundsforCompanies', category: 'Company grants', url: 'https://www.fundsforcompanies.com', bestFor: 'Grants and funding for companies and startups' },
+  { name: 'Grants.gov', category: 'Government grants', url: 'https://www.grants.gov/search-grants', bestFor: 'US federal grants for organisations and researchers' },
+  { name: 'EU Funding & Tenders', category: 'Government grants', url: 'https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/home', bestFor: 'EU grants, research and tenders worldwide partners' },
+  { name: 'UKRI Funding Finder', category: 'University & research', url: 'https://www.ukri.org/opportunity/', bestFor: 'UK research and innovation grants' },
+  { name: 'ReliefWeb Jobs & funding', category: 'NGO grants', url: 'https://reliefweb.int/jobs', bestFor: 'Humanitarian calls, NGO work and funding notices' },
+  { name: 'Devex Funding', category: 'NGO grants', url: 'https://www.devex.com/funding', bestFor: 'Development funding, grants and tenders' },
+  { name: 'DevelopmentAid', category: 'Bidding & tenders', url: 'https://www.developmentaid.org/tenders', bestFor: 'Tenders and grants from donors and countries' },
+  { name: 'UNGM', category: 'Bidding & tenders', url: 'https://www.ungm.org/Public/Notice', bestFor: 'UN tenders companies can bid for' },
+  { name: 'TED — EU tenders', category: 'Bidding & tenders', url: 'https://ted.europa.eu/en/search/result', bestFor: 'European public tenders and contracts' },
+  { name: 'SAM.gov Contract Opportunities', category: 'Bidding & tenders', url: 'https://sam.gov/search/?index=opp', bestFor: 'US government contracts to bid for' },
+  { name: 'World Bank Procurement', category: 'Bidding & tenders', url: 'https://projects.worldbank.org/en/projects-operations/procurement', bestFor: 'World Bank project tenders by country' },
+  { name: 'African Development Bank Procurement', category: 'Bidding & tenders', url: 'https://www.afdb.org/en/projects-and-operations/procurement', bestFor: 'AfDB tenders and consultancy calls in Africa' },
+  { name: 'GlobalGiving', category: 'NGO grants', url: 'https://www.globalgiving.org/nonprofits/', bestFor: 'NGO crowdfunding and corporate grant routes' },
+  { name: 'Idealist', category: 'NGO grants', url: 'https://www.idealist.org/en/nonprofit-jobs', bestFor: 'NGO opportunities and partnerships' },
+  { name: 'Candid / Foundation Directory', category: 'Hidden grants', url: 'https://candid.org', bestFor: 'Find foundations that give grants quietly' },
+  { name: 'ProPublica Nonprofit Explorer', category: 'Hidden grants', url: 'https://projects.propublica.org/nonprofits/', bestFor: 'See which foundations gave money, and to whom' },
+  { name: 'GrantWatch', category: 'Directories', url: 'https://www.grantwatch.com', bestFor: 'Grant listings by country, type and deadline' },
+];
 
 /** Company grant/credit programmes monitored everywhere — not one company.
  * Batches of official company domains searched via public indexed pages. */
@@ -34,8 +57,31 @@ export function deepGrantQueries(topic: string, country = ''): DeepGrantQuery[] 
   const t = cleanInline(topic) || 'your project';
   const c = cleanInline(country);
   const where = c ? ` ${c}` : '';
-  const q = (group: string, label: string, query: string): DeepGrantQuery => ({ group, label, query });
+  const q = (group: string, label: string, query: string): DeepGrantQuery => ({ group, label, query, mode: /bidding|tender/i.test(group) ? 'bids_tenders' : /investor|accelerator/i.test(group) ? 'investors' : /ngo/i.test(group) ? 'ngo_grants' : 'grants' });
   return [
+    q('FundsforNGOs and NGO grants', 'FundsforNGOs — latest grants', `site:fundsforngos.org ${t} grant deadline applications${where}`),
+    q('FundsforNGOs and NGO grants', 'FundsforNGOs by country and theme', `site:fundsforngos.org grants ${where || 'Africa'} ${t} NGOs eligible countries deadline`),
+    q('FundsforNGOs and NGO grants', 'NGO grants worldwide', `(site:reliefweb.int OR site:devex.com OR site:globalgiving.org OR site:idealist.org) grant call proposals ${t}${where} deadline`),
+    q('Grants by country', 'Grants targeted to my country', `${t} grant ${where || 'Nigeria Africa'} eligible countries applications open deadline official`),
+    q('Grants by country', 'Africa and developing-country grants', `${t} grant Africa OR "developing countries" OR "low-income countries" eligible apply deadline`),
+    q('Grants by country', 'Country government grant programmes', `government grant programme ${t}${where} applications open eligibility deadline`),
+    q('Grants for individuals', 'Individuals can apply', `${t} grant "individuals can apply" OR "individual applicants" OR "personal grant" deadline eligibility`),
+    q('Grants for individuals', 'Founder and creator grants', `${t} grant founder OR creator OR researcher individual apply funding deadline`),
+    q('Grants for organisations', 'NGO and charity grants', `${t} grant NGOs charities nonprofit organisations eligible countries deadline apply`),
+    q('Grants for organisations', 'Company and startup grants', `${t} grant companies startups SMEs social enterprises eligible apply deadline`),
+    q('Hidden grants people do not know', 'Little-known grants, rolling', `${t} "small grants" rolling applications open little-known foundation deadline`),
+    q('Hidden grants people do not know', 'Community and local foundations', `"community foundation" grants ${t}${where} applications open eligibility`),
+    q('Hidden grants people do not know', 'No-deadline and year-round grants', `${t} grant "no deadline" OR "year-round" OR "rolling basis" apply`),
+    q('University and research grants', 'University research grants', `university research grant ${t}${where} call for proposals deadline eligibility`),
+    q('University and research grants', 'Research fellowships and PhD funding', `${t} research fellowship OR PhD funding OR postdoctoral grant applications open deadline`),
+    q('University and research grants', 'Research councils and institutes', `(site:ukri.org OR site:nsf.gov OR site:nih.gov OR site:erc.europa.eu) research grant ${t} deadline`),
+    q('University and research grants', 'Academic and lab grants worldwide', `${t} academic grant laboratory research funding university partners eligible countries`),
+    q('All directories and search engines', 'Grant directories everywhere', `(site:grantwatch.com OR site:candid.org OR site:fundsforngos.org OR site:devex.com OR site:developmentaid.org) ${t} grant deadline`),
+    q('All directories and search engines', 'Government grant portals', `(site:grants.gov OR site:ec.europa.eu OR site:gov.uk) grant funding ${t} eligibility deadline`),
+    q('Bidding and tenders', 'Companies asking for bids (RFP)', `${t} "request for proposals" OR RFP OR "invitation to bid" services deadline${where}`),
+    q('Bidding and tenders', 'Government tenders by country', `${t} government tender procurement bid deadline${where} official notice`),
+    q('Bidding and tenders', 'UN, World Bank and AfDB tenders', `(site:ungm.org OR site:worldbank.org OR site:afdb.org OR site:ted.europa.eu OR site:sam.gov) tender ${t} bid deadline`),
+    q('Bidding and tenders', 'NGO and donor procurement', `(site:reliefweb.int OR site:devex.com OR site:developmentaid.org) tender procurement ${t}${where} deadline`),
     q('Companies and credits', 'Company grant and credit programmes', `"for startups" OR "for open source" ${t} credits grant apply eligibility`),
     ...COMPANY_GRANT_WATCH.map((b) => q('All companies — grant and credits monitor', b.label,
       `(${b.domains.map((d) => `site:${d}`).join(' OR ')}) grant OR credits OR funding ${t} apply eligibility`)),

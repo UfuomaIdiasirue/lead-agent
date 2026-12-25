@@ -260,17 +260,23 @@ export function planQueries(input: {
   if (geo && !(input.geography ?? '').trim()) {
     warnings.push(`Geography read from your goal: ${geo}.`);
   }
-  const grantFamily = ['grants', 'grant_givers', 'credits', 'ngo_grants'].includes(input.mode);
+  const grantFamily = ['grants', 'grant_givers', 'credits', 'ngo_grants', 'bids_tenders', 'embassy_grants', 'scholarships'].includes(input.mode);
   const exactGoal = /site:|\bOR\b|"/.test(input.goal) ? input.goal.trim().slice(0, 200) : '';
   const year = (input.now ?? new Date()).getFullYear();
-  const everywhere = grantFamily ? [
+  const everywhere = !grantFamily ? [] : input.mode === 'bids_tenders' ? [
+    `${core} tender OR "request for proposals" OR "invitation to bid" deadline ${year}${geo ? ` ${geo}` : ''}`,
+    `(site:ungm.org OR site:worldbank.org OR site:afdb.org OR site:ted.europa.eu OR site:sam.gov) tender ${core} bid deadline`,
+    `(site:reliefweb.int OR site:devex.com OR site:developmentaid.org) tender procurement ${core} deadline`,
+    `${core} government procurement bid services official notice eligible countries`,
+    `company "request for proposals" ${core} services vendor deadline`,
+  ] : [
     `${core} ${input.mode === 'credits' ? 'credits' : 'grant'} applications open eligibility deadline ${year}${geo ? ` ${geo}` : ''}`,
+    `(site:fundsforngos.org OR site:devex.com OR site:reliefweb.int OR site:grantwatch.com OR site:f6s.com) ${core} grant deadline eligible countries`,
+    `${core} grant eligibility countries individual company NGO organisations apply official page`,
+    `university research grant fellowship ${core} call for proposals deadline`,
     `site:x.com ${core} grant OR credits OR funding apply`,
-    `"for startups" OR "for open source" ${core} credits grant apply eligibility`,
-    `(site:f6s.com OR site:vc4a.com OR site:openvc.app OR site:wellfound.com OR site:github.com OR site:stripe.com) ${core} grant credits funding`,
-    `(site:startupscredits.com OR site:creditforstartups.com OR site:grabaicredits.com OR site:fundsforngos.org) ${core} credits grant`,
-    `${core} grant eligibility countries individual company NGO apply official page`,
-  ] : [];
+    `(site:startupscredits.com OR site:creditforstartups.com) "for startups" OR "for open source" ${core} credits grant apply eligibility`,
+  ];
   // Exact phrase first: quote the first two topic words (a multi-word
   // business keyword is already a phrase), keep the third as a loose term.
   const phraseQuery = keywords.length >= 3

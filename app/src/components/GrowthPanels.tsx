@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from './ui';
 import { DIRECTORY_CATEGORIES, directoryMatches } from '../lib/directories';
-import { deepGrantQueries, grantAnswerHelp } from '../lib/grantHelp';
+import { deepGrantQueries, grantAnswerHelp, GRANT_SOURCES } from '../lib/grantHelp';
 import { evolveScore, evolveSuggestions, type EvolveInput } from '../lib/evolve';
 import { useSyncedState } from '../lib/useSyncedState';
 import { runSearchHref } from '../lib/searchRun';
@@ -43,6 +43,7 @@ export function DirectoriesPanel() {
 export function DeepGrantsPanel() {
   const [topic, setTopic] = useState('');
   const [country, setCountry] = useState('');
+  const [cat, setCat] = useState('All categories');
   const [question, setQuestion] = useState('');
   const [facts, setFacts] = useState({ project: '', who: '', evidence: '', budget: '', timeline: '' });
   const [approved, setApproved] = useState(false);
@@ -50,16 +51,25 @@ export function DeepGrantsPanel() {
   const queries = useMemo(() => deepGrantQueries(topic, country), [topic, country]);
   const help = useMemo(() => grantAnswerHelp(question, facts), [question, facts]);
   const groups = [...new Set(queries.map((q) => q.group))];
+  const shown = cat === 'All categories' ? groups : groups.filter((g) => g === cat);
   return (
     <Card>
-      <h2 className="font-semibold">Deep grant and investor search</h2>
-      <p className="mt-1 text-sm text-mist-300">Companies, directories, X, embassies, foundations, hidden grants and quiet investors. Save as Daily for fresh results each morning.</p>
+      <h2 className="font-semibold">Plenty grants — search everywhere, updated daily</h2>
+      <p className="mt-1 text-sm text-mist-300">FundsforNGOs, grants by country, for individuals and organisations, hidden grants, university research grants, all directories, and bidding/tenders. Run one now, then save it as <strong>Daily</strong> on Find customers so fresh grants come every morning. Every result shows amount, deadline, eligible countries and who can apply — or “not stated”, never invented.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <Field label="Your project / topic"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. AI safety tool for agent builders" /></Field>
+        <Field label="Your project / topic"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. staff wellbeing, AI safety, education" /></Field>
         <Field label="Country (blank = all countries)"><input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="All countries" /></Field>
       </div>
+      <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Grant categories">
+        {['All categories', ...groups].map((g) => (
+          <button key={g} type="button" onClick={() => setCat(g)}
+            className={`rounded-full border px-3 py-1.5 text-sm ${cat === g ? 'border-teal-glow bg-teal-900 font-semibold' : 'border-navy-600 hover:bg-navy-700'}`}>
+            {g}{g === 'All categories' ? ` (${queries.length})` : ` (${queries.filter((q) => q.group === g).length})`}
+          </button>
+        ))}
+      </div>
       <div className="mt-4 space-y-4">
-        {groups.map((g) => (
+        {shown.map((g) => (
           <div key={g}>
             <h3 className="font-semibold">{g}</h3>
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -67,11 +77,22 @@ export function DeepGrantsPanel() {
                 <div key={q.label} className="rounded-xl border border-navy-700 p-4">
                   <p className="font-semibold">{q.label}</p>
                   <p className="mt-1 break-words text-sm text-mist-300">{q.query}</p>
-                  <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={runSearchHref(q.query, /investor|accelerator/i.test(g) ? 'investors' : 'grants')}>Run search now →</Link>
-                  <p className="mt-1 text-xs text-mist-400">Results land under {/investor|accelerator/i.test(g) ? 'Investors' : 'Grants'} on Leads.</p>
+                  <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={runSearchHref(q.query, q.mode)}>Run search now →</Link>
+                  <p className="mt-1 text-xs text-mist-400">Results land under {q.mode === 'investors' ? 'Investors' : 'Grants'} on Leads, with eligibility shown.</p>
                 </div>
               ))}
             </div>
+          </div>
+        ))}
+      </div>
+      <h3 className="mt-6 font-semibold">Open grant and bidding directories directly</h3>
+      <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {GRANT_SOURCES.map((r) => (
+          <div key={r.name} className="rounded-xl border border-navy-700 p-4">
+            <p className="font-semibold">{r.name}</p>
+            <p className="mt-1 text-xs text-mist-400">{r.category}</p>
+            <p className="mt-1 text-sm text-mist-300">{r.bestFor}</p>
+            <a className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" href={r.url} target="_blank" rel="noreferrer">Open official site ↗</a>
           </div>
         ))}
       </div>
