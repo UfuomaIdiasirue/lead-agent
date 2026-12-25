@@ -13,8 +13,8 @@ export function DirectoriesPanel() {
   const rows = useMemo(() => directoryMatches(topic, cat), [topic, cat]);
   return (
     <Card>
-      <h2 className="font-semibold">Search company directories</h2>
-      <p className="mt-1 text-sm text-mist-300">Pick a public directory and search it.</p>
+      <h2 className="font-semibold">Search everywhere</h2>
+      <p className="mt-1 text-sm text-mist-300">Every normal search already checks all of these: Wellfound, YC, Fortune 500, Reddit, X, Facebook and all social media, universities, all countries and embassies, directories, job/company pages and the whole web (Google/Brave index). Public pages only. Or pick one place below and search only there.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Who or what are you looking for?"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. HR software companies Nigeria" /></Field>
         <Field label="Directory type">

@@ -16,20 +16,16 @@ export function duplicateGroupSizes(list: Workspace[]): Map<string, number> {
   return sizes;
 }
 
-/** Safe delete choice: owner/admin only, never the only workspace,
- *  and the user must type the exact name + tick understanding.
- *  Nothing is deleted automatically anywhere. */
+/** Easy delete: tap Delete, then tap Yes. Owner/admin only and never
+ *  the only workspace. Soft delete with Undo in the UI, so a mistaken
+ *  tap is recoverable. Nothing is deleted automatically anywhere. */
 export function canDeleteWorkspace(args: {
-  role: Role | null; totalWorkspaces: number; typedName: string;
-  workspaceName: string; understood: boolean;
+  role: Role | null; totalWorkspaces: number;
+  typedName?: string; workspaceName?: string; understood?: boolean;
 }): { ok: boolean; reason: string } {
   if (args.role !== 'owner' && args.role !== 'admin')
     return { ok: false, reason: 'Only the workspace owner or an admin can delete a workspace.' };
   if (args.totalWorkspaces <= 1)
     return { ok: false, reason: 'This is your only workspace, so it cannot be deleted. Create another one first if you really want to replace it.' };
-  if (!args.understood)
-    return { ok: false, reason: 'Tick the box to confirm you understand this workspace and its leads/searches will be hidden.' };
-  if (args.typedName.trim() !== args.workspaceName.trim())
-    return { ok: false, reason: `Type the workspace name exactly (“${args.workspaceName}”) to confirm.` };
   return { ok: true, reason: '' };
 }

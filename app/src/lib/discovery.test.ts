@@ -27,7 +27,7 @@ test('extractKeywords drops stopwords, keeps business keywords first', () => {
 
 test('planQueries builds capped intent queries and keeps sources', () => {
   const plan = planQueries({ goal: 'developers asking for MCP agent tools', mode: 'users', geography: 'Nigeria' });
-  assert.ok(plan.queries.length >= 3 && plan.queries.length <= 6);
+  assert.ok(plan.queries.length >= 3 && plan.queries.length <= 16);
   assert.ok(plan.queries.some((q) => q.includes('looking for')));
   assert.ok(plan.queries.some((q) => q.includes('Nigeria')));
   assert.equal(plan.sources.length, 13);
@@ -126,7 +126,7 @@ test('grants/credits plan searches everywhere: companies, directories, X', () =>
   assert.ok(plan.queries.some((q) => q.includes('startupscredits.com')));
   assert.ok(plan.queries.some((q) => /for open source/.test(q)));
   assert.ok(plan.queries.some((q) => /eligibility countries individual company NGO/.test(q)));
-  assert.ok(plan.queries.length <= 6);
+  assert.ok(plan.queries.length <= 16);
   const credits = planQueries({ goal: 'AI search startup', mode: 'credits' });
   assert.ok(credits.queries.some((q) => q.includes('site:x.com')));
 });
@@ -239,7 +239,7 @@ test('near-duplicate titles dedup syndicated copies, keep distinct posts', () =>
 
 test('query order: exact phrase, intent, geography, current year first', () => {
   const plan = planQueries({ goal: 'HR managers staff wellbeing burnout', mode: 'users', geography: 'Nigeria', now: NOW });
-  assert.ok(plan.queries.length <= 6);
+  assert.ok(plan.queries.length <= 16);
   assert.match(plan.queries[0], /^"/); // exact phrase first
   assert.ok(plan.queries[1].includes('looking for')); // intent second
   assert.ok(plan.queries[2].includes('Nigeria')); // geography third
@@ -271,4 +271,15 @@ test('buyer quality rejects articles/vendors/review pages, keeps people asking',
   assert.ok(plan.queries.some((q) => /linkedin\.com/.test(q)));
   const kept = filterCandidates([article, review, buyer], plan, NOW);
   assert.deepEqual(kept.map((k) => k.candidate.url), [buyer.url]);
+});
+
+test('every search searches everywhere: Wellfound YC Fortune Reddit X Facebook universities embassies directories', () => {
+  for (const mode of ['customers', 'grants', 'jobs', 'ngos']) {
+    const plan = planQueries({ goal: 'employee burnout wellbeing', mode, geography: 'Nigeria', now: NOW });
+    const all = plan.queries.join(' | ');
+    for (const needle of ['wellfound.com', 'ycombinator.com', 'fortune.com', 'reddit.com', 'x.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'youtube.com', '.edu', 'embassy', '.gov', 'clutch.co', 'greenhouse.io']) {
+      assert.ok(all.includes(needle), `${mode} missing ${needle}: ${all}`);
+    }
+    assert.ok(plan.queries.length <= 16);
+  }
 });

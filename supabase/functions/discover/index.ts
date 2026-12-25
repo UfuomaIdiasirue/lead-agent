@@ -102,9 +102,10 @@ async function executeRun(db: any, req: DiscoverRequest, triggeredBy: 'manual' |
           throw new Error(`${source} secret not set in Supabase Edge Function secrets`);
         }
         // Cap server queries per source; paced sequentially (rate-limit polite).
-        // planQueries orders best-first (exact phrase, intent, geography,
-        // current year), so the first 3 are the strongest queries.
-        const queries = req.queries.slice(0, ['customers','conversations','competitor_reviews'].includes(mode) ? 6 : 3);
+        // planQueries orders best-first, then everywhere queries, so the
+        // first 12 cover intent + Wellfound/YC/Fortune, social, universities,
+        // embassies/countries and directories.
+        const queries = req.queries.slice(0, 12); // search everywhere: companies, social, universities, embassies, directories
         const batches = await pacedQueries(queries, 700, async (q) => {
           if (source === 'brave') return fetchBrave(q, env('BRAVE_API_KEY'), fetchFn);
           if (source === 'exa') return fetchExa(q, env('EXA_API_KEY'), fetchFn);

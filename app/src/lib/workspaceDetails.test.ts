@@ -12,11 +12,10 @@ test('duplicate workspaces are grouped and shown, never auto-deleted', () => {
   assert.equal(sizes.get('1'), 2); assert.equal(sizes.get('2'), 2); assert.equal(sizes.get('3'), 1);
 });
 
-test('safe delete needs owner/admin, another workspace, exact name, tick', () => {
-  const base = { role: 'owner' as const, totalWorkspaces: 3, typedName: 'Staycai', workspaceName: 'Staycai', understood: true };
-  assert.equal(canDeleteWorkspace(base).ok, true);
-  assert.equal(canDeleteWorkspace({ ...base, role: 'member' }).ok, false);
-  assert.equal(canDeleteWorkspace({ ...base, totalWorkspaces: 1 }).ok, false);
-  assert.equal(canDeleteWorkspace({ ...base, typedName: 'staycai' }).ok, false);
-  assert.equal(canDeleteWorkspace({ ...base, understood: false }).ok, false);
+test('easy delete: owner/admin + another workspace, no typing or tick', () => {
+  assert.equal(canDeleteWorkspace({ role: 'owner', totalWorkspaces: 3 }).ok, true);
+  assert.equal(canDeleteWorkspace({ role: 'admin', totalWorkspaces: 2 }).ok, true);
+  assert.equal(canDeleteWorkspace({ role: 'member', totalWorkspaces: 3 }).ok, false);
+  assert.equal(canDeleteWorkspace({ role: null, totalWorkspaces: 3 }).ok, false);
+  assert.equal(canDeleteWorkspace({ role: 'owner', totalWorkspaces: 1 }).ok, false);
 });

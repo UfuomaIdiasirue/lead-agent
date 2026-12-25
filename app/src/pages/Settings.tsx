@@ -111,11 +111,12 @@ export default function SettingsPage() {
         </p>
         {hiddenDuplicates > 0 ? (
           <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
-            {hiddenDuplicates} duplicate workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name {hiddenDuplicates === 1 ? 'is' : 'are'} hidden from the menu — see All your workspaces below for details. Nothing was deleted automatically.
+            You have {hiddenDuplicates} extra workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name as another. Every one is listed below with its leads/searches — tap Delete on any you do not want. Nothing was deleted automatically.
           </p>
         ) : null}
       </header>
       <ErrorNote message={error} />
+      <WorkspaceDetails />
 
       <Card>
         <h2 className="mb-3 font-semibold">About you</h2>
@@ -170,7 +171,6 @@ export default function SettingsPage() {
         </dl>
       </Card>
 
-      <WorkspaceDetails />
 
       <Card>
         <h2 className="mb-3 font-semibold">People who can see this workspace</h2>

@@ -225,6 +225,29 @@ const INTENT_BY_MODE: Record<string, string[]> = {
   signals: ['company hiring new team', 'startup raised funding announced', 'launches new website', 'unhappy switching alternative bad review'],
 };
 
+/** Search everywhere: one public-indexed query per place people actually
+ *  are — companies/startups, social, universities, countries/embassies,
+ *  directories, job/company pages. Public pages only; never logged-in
+ *  scraping. These run through the wider web search (Exa/Brave/Google
+ *  index), so Facebook/Reddit/X results are public indexed posts. */
+export function everywhereQueries(core: string, mode: string, geo = '', year = new Date().getFullYear()): string[] {
+  const where = geo ? ` ${geo}` : '';
+  const grantish = ['grants', 'grant_givers', 'credits', 'ngo_grants', 'embassy_grants', 'scholarships', 'bids_tenders'].includes(mode);
+  const ask = grantish ? 'grant OR funding OR scholarship OR tender OR credits apply deadline'
+    : '"looking for" OR recommend OR "need help" OR hiring OR partner';
+  return [
+    `(site:wellfound.com OR site:ycombinator.com/companies OR site:fortune.com OR site:crunchbase.com OR site:f6s.com OR site:openvc.app OR site:vc4a.com) ${core}${where}`,
+    `(site:reddit.com OR site:x.com OR site:facebook.com OR site:linkedin.com/posts OR site:quora.com) ${core} ${ask}${where}`,
+    `(site:instagram.com OR site:tiktok.com OR site:youtube.com OR site:threads.net OR site:bsky.app OR site:mastodon.social) ${core} ${ask}`,
+    `(site:.edu OR site:.ac.uk OR site:.edu.ng OR site:.ac.za OR site:.edu.au) university ${core} research OR programme OR students${where}`,
+    `embassy OR consulate ${core} ${grantish ? 'small grants call for proposals' : 'programme partnership'}${where} ${year}`,
+    `(site:.gov OR site:.gov.ng OR site:europa.eu OR site:un.org OR site:worldbank.org OR site:afdb.org) ${core} ${grantish ? 'grant funding call deadline' : 'programme tender partnership'}${where}`,
+    `(site:clutch.co OR site:g2.com OR site:capterra.com OR site:producthunt.com OR site:indiehackers.com OR site:opencorporates.com OR site:linkedin.com/company) ${core}${where}`,
+    `(site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:apply.workable.com OR site:indeed.com OR site:linkedin.com/jobs) ${core} hiring${where}`,
+    `${core} ${ask}${where} ${year} -blog -guide -"top 10"`,
+  ];
+}
+
 /** Template query planner (plan §3.2). Visible + editable in the UI.
  *  Queries are ordered best-first — exact phrase, intent, geography,
  *  current year, then broader recall — because every source only runs
@@ -274,7 +297,8 @@ export function planQueries(input: {
     `(site:fundsforngos.org OR site:devex.com OR site:reliefweb.int OR site:grantwatch.com OR site:f6s.com) ${core} grant deadline eligible countries`,
     `${core} grant eligibility countries individual company NGO organisations apply official page`,
     `university research grant fellowship ${core} call for proposals deadline`,
-    `site:x.com ${core} grant OR credits OR funding apply`,
+    `(site:x.com OR site:facebook.com OR site:reddit.com OR site:linkedin.com/posts) ${core} grant OR credits OR funding apply`,
+    `embassy small grants ${core} call for proposals eligible countries ${year}`,
     `(site:startupscredits.com OR site:creditforstartups.com) "for startups" OR "for open source" ${core} credits grant apply eligibility`,
   ];
   // Exact phrase first: quote the first two topic words (a multi-word
@@ -290,27 +314,36 @@ export function planQueries(input: {
     `${core} "request for proposals" OR procurement OR "vendor" OR hiring${geo ? ` ${geo}` : ''}`,
     `"we need" OR "our team" ${core} struggling OR frustrated OR help`,
     `${phraseQuery} contact OR careers OR about company${geo ? ` ${geo}` : ''}`,
+    `(site:reddit.com OR site:x.com OR site:facebook.com OR site:quora.com) ${core} "looking for" OR recommend OR "any advice"`,
+    `(site:wellfound.com OR site:ycombinator.com/companies OR site:fortune.com) ${core}${geo ? ` ${geo}` : ''}`,
   ] : input.mode === 'competitor_reviews' ? [
     `${core} "switching from" OR "alternative to" "looking for" -site:g2.com -site:capterra.com -site:trustpilot.com`,
     `(site:reddit.com OR site:news.ycombinator.com OR site:linkedin.com/posts) ${core} unhappy OR frustrated OR alternative`,
     `"unhappy with" OR "frustrated with" ${core} recommendations`,
     `${core} bad reviews complaint cancel switching`,
   ] : null;
+  const baseQueries = grantFamily ? everywhere : salesQueries ?? [
+    phraseQuery,
+    `${intents[0]} ${core}`,
+    ...(geo ? [`${core} ${geo}`] : [`${intents[1] ?? intents[0]} ${core}`]),
+    `${core} ${year}`,
+    ...intents.slice(1).map((i) => `${i} ${core}`),
+    core,
+    ...(keywords.length > 3 ? [keywords.slice(0, 4).join(' ')] : []),
+  ];
+  // Every search also searches everywhere: Wellfound/YC/Fortune 500,
+  // Reddit/X/Facebook/all social, universities, countries/embassies,
+  // directories and company/job pages (public indexed pages only).
+  const everywhereAll = everywhereQueries(core, input.mode, geo, year);
   const queries = tooVague ? [] : [
     ...(exactGoal ? [exactGoal] : []),
-    ...(grantFamily ? everywhere : salesQueries ?? [
-      phraseQuery,
-      `${intents[0]} ${core}`,
-      ...(geo ? [`${core} ${geo}`] : [`${intents[1] ?? intents[0]} ${core}`]),
-      `${core} ${year}`,
-      ...intents.slice(1).map((i) => `${i} ${core}`),
-      core,
-      ...(keywords.length > 3 ? [keywords.slice(0, 4).join(' ')] : []),
-    ]),
+    ...baseQueries.slice(0, grantFamily ? 7 : 4),
+    ...everywhereAll,
+    ...baseQueries.slice(grantFamily ? 7 : 4),
   ]
     .map((q) => q.trim())
     .filter((q, i, arr) => q.length > 0 && arr.indexOf(q) === i)
-    .slice(0, 6);
+    .slice(0, 16);
   return {
     keywords,
     queries,
