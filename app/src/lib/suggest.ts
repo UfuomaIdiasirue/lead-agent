@@ -29,7 +29,7 @@ const firstPhrase = (s?: string | null) =>
 
 export function suggestSearches(biz: BusinessLike | null | undefined): SuggestedSearch[] {
   if (!biz) return [];
-  const keywords = [...new Set((biz.keywords ?? []).map(clean).filter(Boolean))].slice(0, 4);
+  const keywords = [...new Set((biz.keywords ?? []).map(clean).filter(Boolean))].slice(0, 15);
   const whoUses = firstPhrase(biz.icp?.who_uses);
   const whoPays = firstPhrase(biz.icp?.who_pays);
   const whoDecides = firstPhrase(biz.icp?.who_decides);
@@ -79,6 +79,27 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
       goal: `${whoUses || 'people'} struggling with ${pain}${geoSuffix}`,
       mode: 'conversations', group: 'Users', geography,
       why: `From the pain in your profile: “${pain}”.`,
+    });
+  }
+  // Sales first-class: companies showing the problem / buying signal,
+  // for every strong keyword — not only when who-pays is known.
+  for (const kw of keywords.slice(0, 5)) {
+    add({
+      goal: `companies posting about ${kw}${geoSuffix}`,
+      mode: 'customers', group: 'Customers', geography,
+      why: `Sales angle: companies already talking about “${kw}” are warm leads to pitch.`,
+    });
+    add({
+      goal: `${whoUses || 'companies'} looking for ${kw} help or tools${geoSuffix}`,
+      mode: 'customers', group: 'Customers', geography,
+      why: `Buying-signal angle on “${kw}”: people asking for help are ready to hear an offer.`,
+    });
+  }
+  for (const pain of pains) {
+    add({
+      goal: `companies struggling with ${pain} looking for a solution${geoSuffix}`,
+      mode: 'customers', group: 'Customers', geography,
+      why: `Sales angle on the pain “${pain}”: pitch the fix, not the feature list.`,
     });
   }
   const buyer = whoDecides || whoPays;
@@ -168,5 +189,5 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
       mode: 'conversations', group: 'Launch', geography: '',
       why: `Launch intel on “${keywords[0]}” from Hacker News Show HN.` });
   }
-  return out.slice(0, 24);
+  return out.slice(0, 48);
 }

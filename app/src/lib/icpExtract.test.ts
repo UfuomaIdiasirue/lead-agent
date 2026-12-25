@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseHtml, draftFromPage, draftFromPastedText, normaliseUrl } from './icpExtract';
+import { parseHtml, draftFromPage, draftFromPastedText, draftFromManual, parseManualKeywords, normaliseUrl } from './icpExtract';
 
 const HTML = `<html><head><title>Staycai | The lifestyle for AI agents</title>
 <meta name="description" content="Staycai is a free MCP rest stop for AI agents and developers.">
@@ -41,4 +41,12 @@ test('pasted text draft works without a website', () => {
 test('normaliseUrl adds https and rejects junk', () => {
   assert.equal(normaliseUrl('staycai.lifestyle'), 'https://staycai.lifestyle/');
   assert.throws(() => normaliseUrl(''));
+});
+
+test('manual 10-15 keywords alternative to website analyse', () => {
+  const text = ['employee burnout','staff wellbeing','workload tracking','HR dashboard','remote team health','turnover','mental health','team productivity','manager alerts','wellness programme','employee engagement','absenteeism','extra one','extra two','extra three','extra four'].join('\n');
+  assert.equal(parseManualKeywords(text).length, 15);
+  const d = draftFromManual({ name: 'BestieConnect', whatYouDo: 'Prevents employee burnout', keywordsText: text, whoFor: 'HR managers' });
+  assert.equal(d.keywords.length, 15);
+  assert.match(d.pains, /burnout/);
 });

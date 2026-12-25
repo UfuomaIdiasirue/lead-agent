@@ -28,7 +28,7 @@ const STOP = new Set(
     'been being were was is it its in on of to a an at by or as be do does ' +
     'if so up down here there now today tomorrow get started learn read view ' +
     'click sign login log join try see check find take give keep let set open ' +
-    'home page site website www com https http')
+    'home page site website www com https http menu contact privacy terms cookies copyright reserved rights policy about blog news careers faq support help centre center product products services service solution solutions platform features feature pricing plans plan book demo request submit email phone address follow share subscribe newsletter')
     .split(' '),
 );
 
@@ -106,13 +106,15 @@ export function extractKeywords(text: string, headings: string[] = []): string[]
       counts.set(bi, (counts.get(bi) ?? 0) + 2);
     }
   }
-  const ranked = [...counts.entries()].filter(([, c]) => c >= 3)
+  const SALES_BOOST = ['burnout','wellbeing','wellness','hiring','recruitment','sales','marketing','leads','customers','revenue','support','automation','analytics','security','compliance','training','booking','payments','delivery','inventory','crm','hr','employee','staff','team','remote','productivity','engagement','retention','turnover','workload','mental','health','agent','mcp','api','dashboard','reporting','scheduling','onboarding'];
+  const ranked = [...counts.entries()].filter(([, c]) => c >= 2)
+    .map(([w, c]) => [w, c + (SALES_BOOST.some((b) => w.split(' ').includes(b)) ? 4 : 0) + (w.includes(' ') ? 2 : 0)] as [string, number])
     .sort((a, b) => b[1] - a[1]).map(([w]) => w);
   const out: string[] = [];
   for (const w of ranked) {
     if (out.some((o) => o.includes(w) || w.includes(o))) continue;
     out.push(w);
-    if (out.length >= 8) break;
+    if (out.length >= 15) break;
   }
   return out;
 }
@@ -169,7 +171,10 @@ export function draftFromPage(page: ParsedPage, website: string, sourceNote: str
   return {
     name, website, description, keywords,
     competitors: [...competitors].slice(0, 6),
-    whoUses, whoPays, whoDecides: '', pains, geographies,
+    whoUses, whoPays,
+    whoDecides: ['hr manager','hr managers','human resources manager','operations manager','founder','ceo','owner','procurement','head of people','people lead','team lead','manager']
+      .find((r) => lower.includes(r)) ?? '',
+    pains, geographies,
     evidence, sourceNote,
   };
 }
@@ -240,4 +245,31 @@ export async function fetchWebsiteDraft(input: string): Promise<IcpDraft> {
     }
   }
   return draftFromPage(page, url, note);
+}
+
+/** Alternative to website analyse: user types 10-15 keywords/features
+ *  their company does (one per line or comma separated). */
+export function parseManualKeywords(text: string): string[] {
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const raw of text.split(/[\n,;•·]+/)) {
+    const k = raw.replace(/^[-*\d.\s]+/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (k.length < 2 || k.length > 60 || seen.has(k)) continue;
+    seen.add(k); out.push(k);
+    if (out.length >= 15) break;
+  }
+  return out;
+}
+export function draftFromManual(input: {
+  name: string; whatYouDo: string; keywordsText: string; whoFor: string; website?: string;
+}): IcpDraft {
+  const keywords = parseManualKeywords(input.keywordsText);
+  return {
+    name: input.name.trim(), website: input.website?.trim() ?? '',
+    description: input.whatYouDo.trim(), keywords, competitors: [],
+    whoUses: input.whoFor.trim(), whoPays: '', whoDecides: '',
+    pains: keywords.filter((k) => PAIN_WORDS.some((p) => k.includes(p))).join(', '),
+    geographies: '',
+    evidence: [{ field: 'Keywords', quote: `Typed by you: ${keywords.join(', ')}` }],
+    sourceNote: 'Typed by you (10-15 keywords/features). Check, save setup, then run a recommended search.',
+  };
 }

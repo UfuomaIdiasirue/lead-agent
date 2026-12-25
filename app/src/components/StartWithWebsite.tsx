@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { fetchWebsiteDraft, draftFromPastedText, type IcpDraft } from '../lib/icpExtract';
+import { fetchWebsiteDraft, draftFromPastedText, draftFromManual, parseManualKeywords, type IcpDraft } from '../lib/icpExtract';
 import { requireSupabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
 import { cleanInline } from '../lib/markdown';
@@ -17,6 +17,9 @@ export default function StartWithWebsite() {
   const [note, setNote] = useState('');
   const [paste, setPaste] = useState('');
   const [showPaste, setShowPaste] = useState(false);
+  const [showManual, setShowManual] = useState(false);
+  const [manual, setManual] = useState({ name: '', what: '', keywords: '', who: '' });
+  const manualCount = parseManualKeywords(manual.keywords).length;
   useEffect(()=>{ if(biz?.website_url && !url) setUrl(biz.website_url); },[biz?.website_url]); // eslint-disable-line
   async function analyse(){
     if(!url.trim()){setNote('Type your company website first, for example bestieconnect.com');return;}
@@ -45,14 +48,32 @@ export default function StartWithWebsite() {
     </form>
     {note?<p className="mt-3 text-sm" role="status" aria-live="polite">{cleanInline(note)}</p>:null}
     {showPaste?<div className="mt-3 space-y-2"><textarea rows={5} value={paste} onChange={e=>setPaste(e.target.value)} placeholder="Paste main text from your website…" aria-label="Paste website text"/><Button variant="ghost" disabled={paste.trim().length<80} onClick={()=>{setDraft(draftFromPastedText(paste,url));setNote('Done from pasted text. Check it, save setup, then run a recommended search.');}}>Analyse pasted text</Button></div>:null}
+    <div className="mt-4 rounded-2xl border border-navy-700 p-4">
+      <h3 className="font-bold">No website, or analyse was poor? Type it yourself</h3>
+      <p className="mt-1 text-sm text-mist-300">Type 10–15 keywords or features your company does — one per line. Example: employee burnout, staff wellbeing, workload tracking, HR dashboard… Lead Agent turns them into sales, company, people, grant and competitor searches.</p>
+      {!showManual?<Button variant="ghost" className="mt-3" onClick={()=>setShowManual(true)}>Type my 10–15 keywords / features</Button>:
+      <div className="mt-3 space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Company name"><input value={manual.name} onChange={e=>setManual({...manual,name:e.target.value})} placeholder="e.g. BestieConnect" /></Field>
+          <Field label="Who is it for?"><input value={manual.who} onChange={e=>setManual({...manual,who:e.target.value})} placeholder="e.g. HR managers, remote teams" /></Field>
+        </div>
+        <Field label="What your company does (one plain sentence)"><input value={manual.what} onChange={e=>setManual({...manual,what:e.target.value})} placeholder="e.g. Helps companies prevent employee burnout" /></Field>
+        <Field label={`Keywords / features — ${manualCount} of 10–15 typed`}>
+          <textarea rows={8} value={manual.keywords} onChange={e=>setManual({...manual,keywords:e.target.value})}
+            placeholder={'employee burnout\nstaff wellbeing\nworkload tracking\nHR dashboard\nremote team health\n...one per line, 10 to 15'} />
+        </Field>
+        <p className="text-sm" role="status">{manualCount<10?`Add ${10-manualCount} more keyword${10-manualCount===1?'':'s'} — 10 to 15 gives strong sales searches.`:manualCount<=15?'Good — that is enough. Press Use these keywords.':'Only the first 15 are used.'}</p>
+        <Button disabled={manualCount<10} onClick={()=>{setDraft(draftFromManual({name:manual.name||biz?.name||current?.name||'',whatYouDo:manual.what,keywordsText:manual.keywords,whoFor:manual.who,website:url}));setNote('Done from your keywords. Check them below, save setup, then run a recommended sales search.');}}>Use these keywords</Button>
+      </div>}
+    </div>
     {shown?<div className="mt-4 rounded-2xl border border-navy-700 p-4">
       <h3 className="font-bold">What Lead Agent found</h3>
       <p className="mt-2 text-sm"><strong>Company:</strong> {cleanInline(shown.name||'Not found')}</p>
       <p className="mt-1 text-sm"><strong>What you do:</strong> {cleanInline(shown.description||'Not clear from website — add one plain sentence in Settings.')}</p>
       {shown.whoUses?<p className="mt-1 text-sm"><strong>Who it is for:</strong> {cleanInline(shown.whoUses)}</p>:null}
       {shown.pains?<p className="mt-1 text-sm"><strong>Problems you solve:</strong> {cleanInline(shown.pains)}</p>:null}
-      <p className="mt-3 text-sm font-semibold">Keywords</p>
-      <div className="mt-1 flex flex-wrap gap-2">{shown.keywords.length?shown.keywords.map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm text-teal-glow">{cleanInline(k)}</span>):<span className="text-sm text-mist-400">No clear keywords found yet.</span>}</div>
+      <p className="mt-3 text-sm font-semibold">Keywords ({shown.keywords.length}){draft?' — tap × to remove a wrong one':''}</p>
+      <div className="mt-1 flex flex-wrap gap-2">{shown.keywords.length?shown.keywords.map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm text-teal-glow">{cleanInline(k)}{draft?<button type="button" aria-label={`Remove keyword ${k}`} className="ml-1 font-bold" onClick={()=>setDraft({...draft,keywords:draft.keywords.filter(x=>x!==k)})}>×</button>:null}</span>):<span className="text-sm text-mist-400">No clear keywords found yet.</span>}</div>
       {draft?<Button className="mt-4" disabled={saving} onClick={save}>{saving?'Saving setup…':'Save this setup'}</Button>:null}
     </div>:null}
     {shown?<div className="mt-5"><SuggestedSearches business={{name:shown.name,description:shown.description,keywords:shown.keywords,competitors:shown.competitors,icp:{who_uses:shown.whoUses,who_pays:shown.whoPays,who_decides:shown.whoDecides,pains:shown.pains,geographies:shown.geographies}}} /></div>:null}
