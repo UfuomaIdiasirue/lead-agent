@@ -240,10 +240,10 @@ test('near-duplicate titles dedup syndicated copies, keep distinct posts', () =>
 test('query order: exact phrase, intent, geography, current year first', () => {
   const plan = planQueries({ goal: 'HR managers staff wellbeing burnout', mode: 'users', geography: 'Nigeria', now: NOW });
   assert.ok(plan.queries.length <= 16);
-  assert.match(plan.queries[0], /^"/); // exact phrase first
-  assert.ok(plan.queries[1].includes('looking for')); // intent second
-  assert.ok(plan.queries[2].includes('Nigeria')); // geography third
-  assert.ok(plan.queries[3].includes('2026')); // current year fourth
+  assert.ok(plan.queries[0].includes('looking for')); // want-intent first
+  assert.ok(plan.queries[0].includes('Nigeria')); // geography in first query
+  assert.ok(plan.queries.some((q) => q.includes('no system'))); // no-system angle
+  assert.ok(plan.queries.some((q) => q.includes('unhappy'))); // unhappy-seeking-better angle
   // Server runs only the first 3, browser sources the first 2: best first.
   const grants = planQueries({ goal: 'open source AI search', mode: 'grants', now: NOW });
   assert.ok(grants.queries[0].includes('2026') && grants.queries[0].includes('applications open'));
@@ -282,4 +282,32 @@ test('every search searches everywhere: Wellfound YC Fortune Reddit X Facebook u
     }
     assert.ok(plan.queries.length <= 16);
   }
+});
+
+test('buyer gate: want / no-system / unhappy-better keep; already-has, vendor, hiring-only reject', () => {
+  const has = cand({ title: 'We created a burnout system', quote: 'We built our wellbeing programme for staff. Our system helps teams.', url: 'https://example.com/post' });
+  assert.equal(buyerQuality(has, 'customers').reject, true);
+  assert.equal(buyerQuality(has, 'customers').signal, 'already_has');
+  const unhappy = cand({ title: 'Food vendor is bad', quote: 'I bought food from them, their food is bad. Can I get a better food vendor? Recommendations please.', url: 'https://reddit.com/r/x/1' });
+  assert.equal(buyerQuality(unhappy, 'customers').reject, false);
+  assert.equal(buyerQuality(unhappy, 'customers').label, 'Unhappy — wants better');
+  const noSys = cand({ title: 'HR team manual work', quote: 'We don\'t have a system for staff wellbeing. Doing it manually with spreadsheets.', url: 'https://example.com/a' });
+  assert.equal(buyerQuality(noSys, 'customers').signal, 'no_system');
+  const hiringOnly = cand({ title: 'Acme hiring, raised funding', quote: 'Acme is hiring and expanding after a funding round. Founder, contact page.', url: 'https://example.com/news-acme' });
+  assert.equal(buyerQuality(hiringOnly, 'customers').reject, true);
+  const painTrigger = cand({ title: 'Burnout rising as team grows', quote: 'Staff burnout and turnover are rising while we are hiring 50 people and returning to office.', url: 'https://example.com/b' });
+  assert.equal(buyerQuality(painTrigger, 'customers').signal, 'pain_trigger');
+});
+
+test('opportunity gate: grants/credits/jobs need apply route, closed and scams rejected', async () => {
+  const { opportunityQuality } = await import('./discovery');
+  assert.equal(opportunityQuality({ title: 'Grant call', quote: 'Applications open. Eligibility: NGOs. Deadline 2027-01-01. Apply now.', url: 'https://example.org/grant' }, 'grants').reject, false);
+  assert.equal(opportunityQuality({ title: 'Grant news', quote: 'A foundation announced a grant last year.', url: 'https://example.org/news/grant' }, 'grants').reject, true);
+  assert.equal(opportunityQuality({ title: 'Credits', quote: 'Applications closed. Paused.', url: 'https://example.org/credits' }, 'credits').reject, true);
+  assert.equal(opportunityQuality({ title: 'Remote role', quote: 'Hiring remote copywriter. Apply now. Salary stated.', url: 'https://example.org/jobs/1' }, 'jobs').reject, false);
+  assert.equal(opportunityQuality({ title: 'Job', quote: 'Pay a fee to apply. Guaranteed income.', url: 'https://example.org/jobs/2' }, 'jobs').reject, true);
+  const jobPlan = planQueries({ goal: 'copywriter social media', mode: 'jobs', now: NOW });
+  assert.match(jobPlan.queries.join(' '), /apply/);
+  const grantPlan = planQueries({ goal: 'AI safety', mode: 'grants', now: NOW });
+  assert.match(grantPlan.queries.join(' '), /eligibility/);
 });

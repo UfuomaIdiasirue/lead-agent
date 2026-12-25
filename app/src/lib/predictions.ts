@@ -1,22 +1,23 @@
 import { cleanInline } from './markdown';
 export type PredictionArea='Markets'|'Inflation'|'Takeovers'|'Sales'|'World news'|'Online signals'|'Hiring'|'Funding'|'Product'|'Competitor'|'Geography'|'Seasonal'|'Company stock';
 export interface Signal { title:string; source:string; date:string; url:string; area:PredictionArea }
-export function predictionQueries(topic:string){
+export function predictionQueries(topic:string, now=new Date()){
  const t=cleanInline(topic)||'your market';
+ const when=now.toLocaleString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
  return [
-  {area:'Markets' as PredictionArea,query:`${t} market growth forecast demand December 2026`},
-  {area:'Inflation' as PredictionArea,query:`inflation prices interest rates ${t} December 2026`},
-  {area:'Takeovers' as PredictionArea,query:`${t} acquisition takeover merger funding December 2026`},
-  {area:'Sales' as PredictionArea,query:`${t} buyers hiring budget looking for provider December 2026`},
-  {area:'World news' as PredictionArea,query:`world news economy policy affecting ${t} December 2026`},
-  {area:'Online signals' as PredictionArea,query:`${t} trending searches complaints reviews switching December 2026`},
-  {area:'Hiring' as PredictionArea,query:`${t} companies hiring layoffs expansion December 2026`},
-  {area:'Funding' as PredictionArea,query:`${t} funding round raised investment December 2026`},
-  {area:'Product' as PredictionArea,query:`${t} product launch new feature release December 2026`},
-  {area:'Competitor' as PredictionArea,query:`${t} competitor complaints switching alternative December 2026`},
-  {area:'Geography' as PredictionArea,query:`${t} demand growth by country city Africa Europe America December 2026`},
-  {area:'Seasonal' as PredictionArea,query:`${t} seasonal demand holiday peak season December 2026`},
-  {area:'Company stock' as PredictionArea,query:`${t} company earnings guidance stock news December 2026`},
+  {area:'Markets' as PredictionArea,query:`${t} market growth forecast demand ${when}`},
+  {area:'Inflation' as PredictionArea,query:`inflation prices interest rates ${t} ${when}`},
+  {area:'Takeovers' as PredictionArea,query:`${t} acquisition takeover merger funding ${when}`},
+  {area:'Sales' as PredictionArea,query:`${t} buyers hiring budget looking for provider ${when}`},
+  {area:'World news' as PredictionArea,query:`world news economy policy affecting ${t} ${when}`},
+  {area:'Online signals' as PredictionArea,query:`${t} trending searches complaints reviews switching ${when}`},
+  {area:'Hiring' as PredictionArea,query:`${t} companies hiring layoffs expansion ${when}`},
+  {area:'Funding' as PredictionArea,query:`${t} funding round raised investment ${when}`},
+  {area:'Product' as PredictionArea,query:`${t} product launch new feature release ${when}`},
+  {area:'Competitor' as PredictionArea,query:`${t} competitor complaints switching alternative ${when}`},
+  {area:'Geography' as PredictionArea,query:`${t} demand growth by country city Africa Europe America ${when}`},
+  {area:'Seasonal' as PredictionArea,query:`${t} seasonal demand holiday peak season ${when}`},
+  {area:'Company stock' as PredictionArea,query:`${t} company earnings guidance stock news ${when}`},
  ];
 }
 export function classifySignal(text:string):PredictionArea{
@@ -140,4 +141,86 @@ export function seasonalNote(date = new Date()): string {
   const m = date.getUTCMonth();
   const notes = ['January budgets reset — pitch new-year plans.', 'February: Valentine and early-year campaigns.', 'March: quarter-end budgets — close deals.', 'April: Easter season in many markets; tax season in some.', 'May: mid-year planning starts.', 'June: half-year reviews — prove ROI.', 'July: summer slowdown in some regions; back-to-school prep.', 'August: back-to-school demand rises.', 'September: budgets for next year open.', 'October: Q4 push — holiday campaigns.', 'November: Black Friday and year-end spending.', 'December: holidays, giving, year-end deadlines — close early.'];
   return notes[m];
+}
+
+/** Wow-but-honest outlook: one headline, money windows, risks, dated moves.
+ *  Every line traces to saved evidence; no invented numbers. */
+export function wowOutlook(topic: string, signals: Signal[], now = new Date()) {
+  const t = cleanInline(topic) || 'your market';
+  const conf = confidence(signals);
+  const fresh = signals.filter((s) => {
+    const d = Date.parse(s.date);
+    return !Number.isNaN(d) && now.getTime() - d < 30 * 86400000 && d <= now.getTime();
+  });
+  const upWords = /growth|rise|rising|surge|record|funding|raised|hiring|demand|launch|acqui|expansion|profit|beat|looking for|budget|contract|win/i;
+  const downWords = /fall|drop|decline|layoff|cut|inflation|recession|loss|slow|fear|crisis|shutdown|complaint|switching|unhappy/i;
+  const up = fresh.filter((s) => upWords.test(s.title));
+  const down = fresh.filter((s) => downWords.test(s.title));
+  const momentum = !fresh.length ? 'No fresh evidence yet'
+    : up.length > down.length + 1 ? 'Heating up'
+    : down.length > up.length + 1 ? 'Cooling / risky'
+    : 'Mixed — pick your spots';
+  const byArea = new Map<string, number>();
+  for (const s of fresh) byArea.set(s.area, (byArea.get(s.area) ?? 0) + 1);
+  const hotAreas = [...byArea.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a]) => a);
+  const headline = !signals.length
+    ? `Add fresh news and Lead Agent will tell you where ${t} money is moving.`
+    : momentum === 'Heating up'
+      ? `${t} is heating up: ${up.length} fresh growth/buying signals vs ${down.length} warning signals in 30 days. Sell now, while budgets move.`
+      : momentum === 'Cooling / risky'
+        ? `${t} is cooling: ${down.length} fresh warning signals vs ${up.length} growth signals in 30 days. Sell savings, proof and small starters.`
+        : `${t} is mixed: ${up.length} growth vs ${down.length} warning signals in 30 days. Chase only buyers who say they want help.`;
+  const moneyWindows: string[] = [];
+  if (hotAreas.includes('Sales')) moneyWindows.push('Buyers are asking now — work Sales leads today, same-day replies win.');
+  if (hotAreas.includes('Funding')) moneyWindows.push('Fresh funding = fresh budgets. Pitch newly funded teams within 14 days.');
+  if (hotAreas.includes('Hiring')) moneyWindows.push('Hiring teams feel pain first. Pitch the new manager / head of department.');
+  if (hotAreas.includes('Takeovers')) moneyWindows.push('Takeovers create new owners and budgets. Pitch both sides after the announcement.');
+  if (hotAreas.includes('Competitor')) moneyWindows.push('Competitor complaints are switch chances. Reply helpfully where they complained.');
+  if (hotAreas.includes('Product')) moneyWindows.push('Launches need users. Offer launch help, content and first-customer finding.');
+  if (!moneyWindows.length) moneyWindows.push('Run the fresh searches below and save signals — money windows appear from real evidence.');
+  const risks: string[] = [];
+  if (hotAreas.includes('Inflation')) risks.push('Prices/rates pressure: lead with money saved and a smaller starter you price.');
+  if (down.length >= 3) risks.push(`${down.length} warning headlines in 30 days — qualify budget before long pitches.`);
+  if (conf.score < 35) risks.push('Low evidence: treat this as a hunch until more fresh, independent sources agree.');
+  if (!risks.length) risks.push('No big risk signal in fresh evidence — still verify budget and need before promising.');
+  return {
+    headline, momentum, confidenceLabel: conf.label, confidenceScore: conf.score,
+    freshCount: fresh.length, upCount: up.length, downCount: down.length, hotAreas,
+    moneyWindows, risks,
+    moves: [
+      { when: 'Next 7 days', do: momentum === 'Heating up' ? 'Contact every Wants-this-now / unhappy lead. Post one helpful answer where buyers ask.' : 'Contact only explicit want/unhappy leads. Ask about budget early.' },
+      { when: 'Next 30 days', do: `Run daily searches in ${hotAreas.join(', ') || 'Sales, Funding, Hiring'}; save new signals; drop angles with no replies.` },
+      { when: 'Next 90 days', do: 'Double down on the area that produced replies/customers. Re-check this outlook monthly — predictions expire.' },
+    ],
+    changeMyMind: 'This outlook changes if fresh independent headlines flip the growth/warning balance, or official filings/guidance contradict the news.',
+    disclaimer: 'Evidence-based outlook, not financial advice. No guarantee — verify before spending money.',
+  };
+}
+
+/** 21-day customer plan: daily use that compounds. No sales guarantee —
+ *  it maximises real conversations with people who stated a want. */
+export function customerPlan21(topic: string) {
+  const t = cleanInline(topic) || 'your offer';
+  return [
+    { days: 'Days 1–3: Aim', steps: [
+      `Save setup: who pays for ${t}, 10–15 keywords, one plain sentence.`,
+      'Run Sales searches: Wants this now, No system yet, Unhappy — wants better. Save as Daily.',
+      'Run Grants + Credits + Jobs once; save grant search as Daily so money deadlines never pass.',
+    ]},
+    { days: 'Days 4–7: Conversations', steps: [
+      'Every morning: Daily brief → hot leads first. Reply/approach same day (approve each message).',
+      'Post one helpful answer where buyers ask (Reddit/X/LinkedIn/community). No spam, disclose who you are.',
+      'Paste one advert on the Adverts Board free boards that fit your buyers.',
+    ]},
+    { days: 'Days 8–14: Follow up + proof', steps: [
+      'Follow up Day 2 / 4 / 9 cadence. Stop on any no.',
+      'Turn every reply into proof: quote, result, screenshot with permission. Add to pitch deck.',
+      'Check Predictions money windows weekly; shift searches to the hottest area.',
+    ]},
+    { days: 'Days 15–21: Close + repeat', steps: [
+      'Offer a small starter with a clear price you set and a simple next step. Ask for the sale plainly.',
+      'Ask happy replies for referrals. Win back old contacts with one useful update.',
+      'Review: which search gave replies? Make it Daily, delete angles with zero replies, repeat 21 days.',
+    ]},
+  ];
 }

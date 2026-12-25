@@ -21,7 +21,7 @@ export const LEAD_CATEGORIES: { value: LeadCategory | 'all'; label: string; hint
   { value: 'news', label: 'News update', hint: 'Launches, funding, hiring and other fresh updates' },
 ];
 
-const BUYING = /\b(looking for|need|needs|want|wants|buy|buying|purchase|price|pricing|cost|quote|budget|hire|hiring|switching|alternative|recommend|tool for|help with|struggling|frustrated|unhappy|sign up|trial|demo|book a call|get started)\b/i;
+const BUYING = /\b(looking for|need|needs|want|wants|buy|buying|purchase|price|pricing|cost|quote|budget|hire|hiring|switching|alternative|recommend|tool for|help with|struggling|frustrated|unhappy|no system|manual)\b/i;
 const NEWSY = /\b(launch|launched|announc|funding|raised|acqui|partnership|partner with|new feature|released|expanding|opening|hiring|appointed|award|wins?|growth|revenue|customers?)\b/i;
 const COMPETITOR = /\b(unhappy|switching from|alternative to|bad review|complaint|frustrated with|cancel|refund|downtime|outage)\b/i;
 
@@ -108,15 +108,27 @@ export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now
   if (/\b(top \d+|best \d+|ultimate guide|complete guide|how to|checklist|tutorial)\b/i.test(text) || /\/(blog|guide|resources|learn)\//.test(urls)) {
     score -= 22; reasons.push('Article/guide about the topic — not a buyer');
   }
-  if (/\b(book a demo|start (your )?free trial|our platform|we help companies)\b/i.test(text)) {
-    score -= 22; reasons.push('Vendor selling a similar offer — not a buyer');
+  if (/\b(book a demo|start (your )?free trial|our platform|our software|our solution|we help companies|we help teams|trusted by|pricing plans)\b/i.test(text)) {
+    score -= 34; reasons.push('Vendor selling a similar offer — not a buyer');
   }
+  const wantsNow = /\b(looking for|recommendations for|can anyone recommend|we need|i need|seeking|request for proposals|vendor selection)\b/i.test(text);
+  const unhappyBetter = /\b(unhappy|frustrated|bad experience|terrible|switching|alternative to)\b/i.test(text)
+    && /\b(better|alternative|recommend|looking for|switching|instead)\b/i.test(text);
+  const noSystem = /\b(no system|don't have|do not have|nothing in place|doing it manually|manual process|spreadsheet|starting from scratch)\b/i.test(text);
+  const alreadyHas = /\b(we (use|built|created|launched|introduced|offer|provide|run|have)|our (platform|software|system|programme|program|solution|tool|service))\b/i.test(text);
+  if (unhappyBetter) { score += 22; reasons.push('Unhappy with current option, seeking better — switch chance'); }
+  else if (wantsNow) { score += 22; reasons.push('Wants this now — they said they are looking'); }
+  else if (noSystem) { score += 18; reasons.push('No system yet / manual work — needs a first solution'); }
+  if (alreadyHas && !unhappyBetter && !wantsNow) { score -= 34; reasons.push('Already has / built a system — skip, not a buyer'); }
   if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(text)) { score += 10; reasons.push('Public email stated in proof'); }
   if (/\b(founder|ceo|head of|hr manager|hr director|people ops|operations manager|director|owner)\b/i.test(text)) {
     score += 8; reasons.push('Decision-maker role in proof');
   }
-  if (/\b(hiring|funding|raised|expanding|request for proposals|procurement)\b/i.test(text)) {
-    score += 8; reasons.push('Why-now trigger: hiring/funding/procurement');
+  if (/\b(request for proposals|procurement|vendor selection)\b/i.test(text)) {
+    score += 12; reasons.push('Why now: they are choosing a vendor now');
+  } else if (/\b(hiring|funding|raised|expanding|new head|return to office)\b/i.test(text)
+      && /\b(burnout|struggling|overload|turnover|churn|complaint|manual|stress|backlog)\b/i.test(text)) {
+    score += 10; reasons.push('Why now: pain plus a change trigger');
   }
   const stack = signalStack(text);
   if (stack.layers.length) { score += Math.round(stack.stackScore * 0.6); reasons.push(stack.whyNow); }

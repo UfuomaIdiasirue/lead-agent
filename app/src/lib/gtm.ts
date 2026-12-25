@@ -18,15 +18,15 @@ export interface SignalStack {
 }
 
 const SIGNALS: [RegExp, string, number][] = [
-  [/\b(looking for|recommendations?|any advice|need help|researching|comparing|evaluating)\b/i, 'Asking / researching now', 10],
-  [/\b(switching|alternative to|unhappy|frustrated|cancel|refund|downtime)\b/i, 'Unhappy / switching', 10],
-  [/\b(hiring|new role|job opening|expanding|opening|new office)\b/i, 'Hiring / expanding', 6],
-  [/\b(raised|funding|seed|series [a-c]|grant awarded|won|award)\b/i, 'Funding / win', 6],
-  [/\b(joined|new job|started (at|as)|promoted|new (ceo|head|director|manager))\b/i, 'Champion / leader changed job', 8],
-  [/\b(pricing|price|budget|quote|procurement|rfp|request for proposals|demo|trial)\b/i, 'Pricing / buying words', 10],
-  [/\b(launched|launching|new product|rebrand|new website|migration|adopting)\b/i, 'Launch / change moment', 5],
+  [/\b(looking for|recommendations?|can anyone recommend|we need|i need|seeking)\b/i, 'Wants this now', 14],
+  [/\b(switching|alternative to|unhappy|frustrated|bad experience|cancel|refund|downtime)\b/i, 'Unhappy — wants better', 14],
+  [/\b(no system|don't have|do not have|nothing in place|doing it manually|manual process|spreadsheet|starting from scratch)\b/i, 'No system yet', 12],
+  [/\b(burnout|overload|struggling|turnover|churn|complaint|backlog|stress|absenteeism)\b/i, 'Pain stated', 8],
+  [/\b(hiring|expanding|new office|return to office|growing team)\b/i, 'Change trigger', 4],
+  [/\b(raised|funding|seed|series [a-c])\b/i, 'Funding trigger', 3],
+  [/\b(joined|new job|started (at|as)|promoted|new (ceo|head|director|manager))\b/i, 'New leader trigger', 5],
+  [/\b(budget|quote|procurement|rfp|request for proposals|vendor selection)\b/i, 'Choosing a vendor / budget', 12],
   [/\b(survey|research help|participants|study|thesis|questionnaire)\b/i, 'Research-help opening', 7],
-  [/\b(community|webinar|event|conference|meetup|podcast)\b/i, 'Community / event signal', 4],
 ];
 
 export function signalStack(text: string): SignalStack {
@@ -39,13 +39,17 @@ export function signalStack(text: string): SignalStack {
   if (layers.length >= 3) stackScore += 8;
   else if (layers.length === 2) stackScore += 4;
   stackScore = Math.min(30, stackScore);
+  const alreadyHas = /\b(we (use|built|created|launched|offer|provide|run|have)|our (platform|software|system|programme|program|solution|tool|service))\b/i.test(text)
+    && !/unhappy|switching|looking for|alternative/i.test(text);
+  if (alreadyHas) { layers.length = 0; stackScore = 0; }
   const buyingStage: SignalStack['buyingStage'] =
-    /pricing|budget|quote|procurement|rfp|demo|trial|switching/i.test(text) ? 'Decision'
-    : /looking for|recommend|researching|comparing|evaluating|any advice/i.test(text) ? 'Consideration'
+    alreadyHas ? 'Unknown'
+    : /budget|quote|procurement|rfp|vendor selection|switching/i.test(text) ? 'Decision'
+    : /looking for|recommend|we need|no system|unhappy/i.test(text) ? 'Consideration'
     : layers.length ? 'Awareness' : 'Unknown';
   const whyNow = layers.length
     ? `Why now: ${layers.join(' + ')}${layers.length >= 2 ? ' — stacked signals, approach today' : ''}. Buying stage: ${buyingStage}.`
-    : 'Why now: no clear trigger in proof yet — enrich/research before pitching.';
+    : 'Why now: no want / no-system / unhappy signal in proof — do not pitch yet; find proof they want this.';
   return { layers, stackScore, buyingStage, whyNow };
 }
 

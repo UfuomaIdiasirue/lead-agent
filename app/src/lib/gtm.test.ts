@@ -11,7 +11,7 @@ describe('GTM signal stack', () => {
     assert.ok(s.stackScore>15);
   });
   it('champion job change is a warm signal', () => {
-    assert.match(signalStack('She joined as new Head of People').layers.join(),/changed job/);
+    assert.match(signalStack('She joined as new Head of People').layers.join(),/New leader/);
   });
   it('waterfall never guesses email', () => {
     assert.match(waterfallChecklist(false,false,false).join(' '),/Never guess/);

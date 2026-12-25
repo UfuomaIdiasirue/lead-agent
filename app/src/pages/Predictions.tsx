@@ -6,7 +6,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { predictionQueries, predictionNewsQueries, classifySignal, confidence, scenarios, salesActions, mergeSignals, dailyRefreshDue, signalFromNews, DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
 import { useSyncedState } from '../lib/useSyncedState';
 import { areaOutlook, predictionBrief } from '../lib/salesBoost';
-import { PREDICTION_SUGGESTIONS, seasonalNote, stockDirection } from '../lib/predictions';
+import { PREDICTION_SUGGESTIONS, seasonalNote, stockDirection, wowOutlook, customerPlan21 } from '../lib/predictions';
 
 
 export default function PredictionsPage(){
@@ -59,6 +59,19 @@ export default function PredictionsPage(){
   <header><h1 className="text-2xl font-bold">Predictions</h1>
   <p className="mt-1 text-sm text-mist-300">Outlook from fresh news, with evidence and confidence. Not financial advice. No guarantees.</p><p className="mt-2 text-sm text-teal-glow">Seasonal note: {seasonalNote()}</p><div className="mt-3 flex flex-wrap gap-2">{PREDICTION_SUGGESTIONS.map(x=><span key={x} className="rounded-full border border-navy-600 px-3 py-1 text-xs">{x}</span>)}</div></header>
 
+  {(() => { const wow = wowOutlook(effective, signals); return (
+  <Card>
+   <p className="text-xs font-bold uppercase tracking-wide text-teal-glow">Your outlook — {wow.momentum}</p>
+   <h2 className="mt-1 text-xl font-bold">{wow.headline}</h2>
+   <p className="mt-2 text-sm text-mist-300">Confidence {wow.confidenceLabel} ({wow.confidenceScore}/100) · {wow.freshCount} fresh signals in 30 days · growth {wow.upCount} · warnings {wow.downCount}{wow.hotAreas.length ? ` · hottest: ${wow.hotAreas.join(', ')}` : ''}</p>
+   <div className="mt-4 grid gap-3 md:grid-cols-2">
+    <div className="rounded-xl bg-navy-800 p-4"><h3 className="font-semibold">Money windows</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{wow.moneyWindows.map((m,i)=><li key={i}>{m}</li>)}</ul></div>
+    <div className="rounded-xl bg-navy-800 p-4"><h3 className="font-semibold">Watch out</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{wow.risks.map((m,i)=><li key={i}>{m}</li>)}</ul></div>
+   </div>
+   <div className="mt-3 grid gap-3 md:grid-cols-3">{wow.moves.map(m=><div key={m.when} className="rounded-xl border border-navy-700 p-4"><p className="font-semibold">{m.when}</p><p className="mt-1 text-sm text-mist-300">{m.do}</p></div>)}</div>
+   <p className="mt-3 text-sm text-mist-400">{wow.changeMyMind} {wow.disclaimer}</p>
+  </Card>); })()}
+
   <Card><h2 className="font-semibold">1. Choose market / topic</h2>
    <div className="mt-4"><Field label="Topic (blank uses your business)"><input value={topic} onChange={e=>setTopic(e.target.value)} onBlur={e=>e.target.value.trim()&&setMeta({...meta,topic:e.target.value.trim()})} placeholder={effective||'e.g. SaaS customer support Nigeria'} /></Field></div>
    <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -71,6 +84,11 @@ export default function PredictionsPage(){
      <p className="font-semibold">{q.area}</p><p className="mt-1 text-sm text-mist-300">{q.query}</p>
      <Link className="mt-2 inline-block font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}&mode=signals&autorun=1`}>Run fresh search</Link>
    </div>)}</div>
+  </Card>
+
+  <Card><h2 className="font-semibold">Get customers fast — do this daily</h2>
+   <p className="mt-1 text-sm text-mist-300">Morning routine that turns searches into replies: hot want/unhappy leads first, same-day approach, follow up, repeat. No guarantee.</p>
+   <div className="mt-4 grid gap-3 md:grid-cols-2">{customerPlan21(effective).map(w=><div key={w.days} className="rounded-xl border border-navy-700 p-4"><p className="font-semibold">{w.days}</p><ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-mist-300">{w.steps.map((s,i)=><li key={i}>{s}</li>)}</ol></div>)}</div>
   </Card>
 
   <Card><h2 className="font-semibold">Company stock direction from news</h2>

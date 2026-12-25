@@ -5,7 +5,7 @@ import { cleanInline } from '../lib/markdown';
 import { formatDate } from '../lib/format';
 import { requireSupabase } from '../lib/supabase';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { BUSINESS_MODELS } from '../lib/types';
+import { BUSINESS_MODELS, type Workspace } from '../lib/types';
 import { canDeleteWorkspace, duplicateGroupSizes, type WorkspaceCounts } from '../lib/workspaceDetails';
 
 /** Every workspace, including same-name duplicates hidden from lists.
@@ -22,6 +22,60 @@ export default function WorkspaceDetails() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [deleted, setDeleted] = useState<Workspace[]>([]);
+  const [deletedRoles, setDeletedRoles] = useState<Record<string, string>>({});
+
+  // Persistent undo: deleted workspaces are loaded from the database on
+  // every visit, so Restore still works after reload / logout / new device.
+  const loadDeleted = useCallback(async () => {
+    try {
+      const db = requireSupabase();
+      const { data: auth } = await db.auth.getUser();
+      if (!auth.user) return;
+      const { data: memberships, error: mErr } = await db
+        .from('workspace_members').select('workspace_id, role').eq('user_id', auth.user.id);
+      if (mErr) throw mErr;
+      const ids = [...new Set((memberships ?? []).map((m) => m.workspace_id as string))];
+      const roleMap: Record<string, string> = {};
+      for (const m of memberships ?? []) roleMap[m.workspace_id as string] = m.role as string;
+      setDeletedRoles(roleMap);
+      if (!ids.length) { setDeleted([]); return; }
+      const { data: ws, error: wErr } = await db.from('workspaces')
+        .select('*').in('id', ids).not('deleted_at', 'is', null)
+        .order('deleted_at', { ascending: false });
+      if (wErr) throw wErr;
+      setDeleted((ws ?? []) as Workspace[]);
+    } catch { /* deleted list is best-effort; main list still works */ }
+  }, []);
+  useEffect(() => { void loadDeleted(); }, [loadDeleted, allWorkspaces.length]);
+
+  async function restoreWorkspace(w: Workspace) {
+    const role = deletedRoles[w.id];
+    if (role !== 'owner' && role !== 'admin') {
+      setError('Only an owner or admin can restore this workspace.'); return;
+    }
+    setBusy(true); setError('');
+    try {
+      const db = requireSupabase();
+      const { data, error: upErr } = await db.from('workspaces')
+        .update({ deleted_at: null }).eq('id', w.id).not('deleted_at', 'is', null)
+        .select('id, deleted_at');
+      if (upErr) throw upErr;
+      if (!data?.length || data[0].deleted_at !== null) {
+        throw new Error('Restore did not go through — you may not have permission. Nothing changed.');
+      }
+      // Read back from the database: only claim restored when it is visible again.
+      const { data: check } = await db.from('workspaces')
+        .select('id, deleted_at').eq('id', w.id).is('deleted_at', null).maybeSingle();
+      if (!check) throw new Error('Restore could not be verified. Reload and check Deleted workspaces below.');
+      setNotice(`“${w.name}” is back.`);
+      setUndo(null);
+      await refresh(w.id);
+      await loadDeleted();
+    } catch (e) {
+      setError(`Could not restore: ${e instanceof Error ? e.message : 'unknown error'}.`);
+    } finally { setBusy(false); }
+  }
 
   const loadCounts = useCallback(async () => {
     if (!allWorkspaces.length) return;
@@ -81,6 +135,7 @@ export default function WorkspaceDetails() {
       setDeleteId('');
       const remaining = allWorkspaces.find((w) => w.id !== id);
       await refresh(current?.id === id ? remaining?.id : current?.id);
+      await loadDeleted();
     } catch (e) {
       setError(`Could not delete: ${e instanceof Error ? e.message : 'unknown error'}. Nothing was deleted.`);
     } finally { setBusy(false); }
@@ -94,10 +149,14 @@ export default function WorkspaceDetails() {
       const { data, error: upErr } = await db.from('workspaces')
         .update({ deleted_at: null }).eq('id', undo.id).select('id, deleted_at');
       if (upErr) throw upErr;
-      if (!data?.length) throw new Error('Undo did not go through. Nothing changed.');
+      if (!data?.length || data[0].deleted_at !== null) throw new Error('Undo did not go through. Nothing changed.');
+      const { data: check } = await db.from('workspaces')
+        .select('id, deleted_at').eq('id', undo.id).is('deleted_at', null).maybeSingle();
+      if (!check) throw new Error('Undo could not be verified. Use Restore under Deleted workspaces below.');
       setNotice(`“${undo.name}” is back.`);
       setUndo(null);
-      await refresh(current?.id);
+      await refresh(undo.id);
+      await loadDeleted();
     } catch (e) {
       setError(`Could not undo: ${e instanceof Error ? e.message : 'unknown error'}.`);
     } finally { setBusy(false); }
@@ -189,6 +248,27 @@ export default function WorkspaceDetails() {
           })}
         </ul>
       )}
+
+      {deleted.length ? (
+        <div className="mt-5 rounded-xl border border-amber-900/70 bg-amber-950/20 p-4">
+          <h3 className="font-semibold">Deleted workspaces ({deleted.length}) — restore any time</h3>
+          <p className="mt-1 text-sm text-mist-400">
+            These stay here after reload, logout and on other devices. Nothing is permanently erased by Delete.
+            Tap Restore to bring one back with its leads and searches.
+          </p>
+          <ul className="mt-3 space-y-2">
+            {deleted.map((w) => (
+              <li key={w.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-navy-700 p-3 text-sm">
+                <span className="font-semibold">{cleanInline(w.name)}</span>
+                <span className="text-mist-400">Deleted {w.deleted_at ? formatDate(w.deleted_at) : ''} · Created {formatDate(w.created_at)}</span>
+                <Button variant="ghost" disabled={busy} onClick={() => void restoreWorkspace(w)}>
+                  {busy ? 'Restoring…' : 'Restore workspace'}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </Card>
   );
 }

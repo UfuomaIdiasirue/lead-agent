@@ -537,9 +537,11 @@ const PURCHASE_WORDS = ['hiring', 'budget', 'procurement', 'paid', 'pricing', 'c
 export interface BuyerQuality {
   adjustment: number; buyerSignal: boolean; reject: boolean;
   label: string; reasons: string[];
+  /** Concrete why: wants_now | unhappy_switch | no_system | pain_trigger | already_has | vendor | content | aggregator | none */
+  signal: string;
 }
 export const BUYER_MODES = ['customers', 'conversations', 'competitor_reviews', 'campus_customers', 'local'];
-const AGGREGATOR_HOSTS = ['g2.com','capterra.com','trustpilot.com','softwareadvice.com','getapp.com','alternativeto.net','saashub.com','producthunt.com','sourceforge.net','slashdot.org','crozdesk.com','financesonline.com'];
+const AGGREGATOR_HOSTS = ['g2.com','capterra.com','trustpilot.com','softwareadvice.com','getapp.com','alternativeto.net','saashub.com','producthunt.com','sourceforge.net','slashdot.org','crozdesk.com','financesonline.com','clutch.co','goodfirms.co'];
 export function buyerQuality(
   c: { title: string; quote: string; url: string; name?: string; kind?: string; author?: string | null },
   mode: string,
@@ -547,36 +549,94 @@ export function buyerQuality(
   const text = `${c.title} ${c.quote}`.toLowerCase();
   let host = ''; let path = '';
   try { const u = new URL(c.url); host = u.hostname.replace(/^www\./, '').toLowerCase(); path = u.pathname.toLowerCase(); } catch { /* ignore */ }
-  const firstPersonNeed = /\b(i|we|our team|our company|my team|my company)\b[^.]{0,80}\b(looking for|need|struggling|frustrated|unhappy|switching|recommend|help|want)\b/.test(text)
-    || /\b(looking for|seeking|in search of|any recommendations|what do you use|recommend a|recommendations for)\b/.test(text);
-  const switching = /\b(switching from|alternative to|unhappy with|frustrated with|cancel(led|ling)? (our|my)|leaving)\b/.test(text);
-  const trigger = /\b(request for proposals|rfp|procurement|vendor selection|we are hiring|now hiring|hiring a|raised \$|funding round|expanding|new office|opening a)\b/.test(text);
-  const decision = /\b(founder|ceo|cto|chief|head of|hr manager|hr director|people ops|operations manager|managing director|director|owner|procurement)\b/.test(text);
-  const publicContact = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(c.quote)
-    || /\/(contact|about|careers|jobs|team)(\/|$)/.test(path)
-    || /linkedin\.com\/(in|company)\//.test(c.url);
-  const content = /\b(top \d+|best \d+|ultimate guide|complete guide|how to|what is|checklist|tutorial|listicle|blog|resources|learn more)\b/.test(`${c.title} ${path}`)
-    || /\/(blog|guide|guides|resources|learn|articles?)(\/|$)/.test(path);
-  const vendor = /\b(book a demo|start (your )?free trial|our platform|our software|we help companies|pricing plans|get started free)\b/.test(text);
+  // 1) Wants this now: a real person/company asking, seeking, buying.
+  const wantsNow = /\b(i|we|our team|our company|my team|my company|our school|our organisation|our organization)\b[^.]{0,90}\b(looking for|need|want|seeking|searching for|recommend|buy|hire|vendor|provider|help with)\b/.test(text)
+    || /\b(looking for|seeking|in search of|any recommendations|recommendations for|recommend a|recommend an|can anyone recommend|what do you use|who can help|request for proposals|rfp|vendor selection|request a quote|looking to buy|looking to hire|need a vendor|need a provider)\b/.test(text);
+  // 2) Unhappy with current/competitor and seeking better.
+  const unhappy = /\b(unhappy|frustrated|disappointed|terrible|awful|bad experience|is bad|was bad|so bad|poor service|not working|keeps failing|downtime|outage|cancel(led|ling)?|refund)\b/.test(text);
+  const seekingBetter = /\b(switching|alternative|better|replace|replacement|instead|recommend|looking for|anyone else|other options|move away|leaving)\b/.test(text);
+  const unhappySwitch = (unhappy && seekingBetter)
+    || /\b(switching from|alternative to|unhappy with|frustrated with)\b/.test(text);
+  // 3) No system yet: manual work, nothing in place, starting from zero.
+  const noSystem = /\b(no|don'?t have|do not have|haven'?t got|without|lack(ing)?|nothing in place|no system|no process|no tool|no programme|no program)\b[^.]{0,60}\b(system|process|tool|programme|program|solution|provider|vendor|support|way)\b/.test(text)
+    || /\b(doing (it |this )?manually|manual process|spreadsheet|excel sheet|whatsapp and email|email chains|starting from scratch|need to set up|want to set up|first time (buying|using)|never used)\b/.test(text);
+  // 4) Behaviour trigger + pain together (hiring/funding alone is NOT a buyer).
+  const pain = /\b(burnout|overwhelmed|overload|struggling|frustrat|churn|retention|turnover|complaint|backlog|short-staffed|manual|expensive|slow|broken|risk|leak|compliance|absenteeism|sick leave|stress|anxiety|waiting list|waitlist)\b/.test(text);
+  const trigger = /\b(hiring|expanding|new office|opening|raised|funding|new (ceo|head|director|manager|leader)|joined as|return to office|hybrid|growing team|headcount|merger|acquisition|new contract|won a|launching)\b/.test(text);
+  const painTrigger = pain && trigger;
+  const procurement = /\b(request for proposals|rfp|procurement|vendor selection|tender|invitation to bid)\b/.test(text);
+  // Already has a system / is the vendor: skip unless explicitly switching.
+  const alreadyHas = /\b(we (use|used|built|created|launched|introduced|offer|provide|run|have)|our (platform|software|system|programme|program|solution|tool|service|eap|wellbeing programme|wellness program)|i (built|created|launched) (a|our|my)|we'?re happy with|happy with our|current provider is great)\b/.test(text);
+  const vendor = /\b(book a demo|start (your )?free trial|free trial|our platform|our software|our solution|we help companies|we help teams|pricing plans|get started free|sign up free|trusted by|customers include|platform for|software for|leading provider|best-in-class|all-in-one)\b/.test(text)
+    || /\/(pricing|features|solutions|product|demo|signup|sign-up)(\/|$)/.test(path);
+  const content = /\b(top \d+|best \d+|ultimate guide|complete guide|how to|what is|checklist|tutorial|listicle|blog|resources|learn more|everything you need to know)\b/.test(`${c.title} ${path}`)
+    || /\/(blog|guide|guides|resources|learn|articles?|news)(\/|$)/.test(path);
   const aggregator = AGGREGATOR_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+  const decision = /\b(founder|ceo|cto|chief|head of|hr manager|hr director|people ops|operations manager|managing director|director|owner|procurement)\b/.test(text);
+  const publicContact = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(c.quote);
   const reasons: string[] = [];
   let adjustment = 0;
-  if (firstPersonNeed) { adjustment += 18; reasons.push('Buyer quality: a real person/company states a need'); }
-  if (switching) { adjustment += 14; reasons.push('Buyer quality: unhappy/switching signal — approach with a switch offer'); }
-  if (trigger) { adjustment += 12; reasons.push('Buyer quality: hiring/funding/procurement trigger — why now'); }
-  if (decision) { adjustment += 8; reasons.push('Buyer quality: decision-maker role in public text'); }
-  if (publicContact) { adjustment += 8; reasons.push('Buyer quality: public contact route stated/linked'); }
-  if (content) { adjustment -= 22; reasons.push('Not a buyer: article/guide/listicle about the topic'); }
-  if (vendor) { adjustment -= 22; reasons.push('Not a buyer: vendor selling a similar offer'); }
-  if (aggregator) { adjustment -= 26; reasons.push('Not a buyer: review/directory page, not the customer'); }
-  const buyerSignal = firstPersonNeed || switching || trigger || (decision && publicContact);
+  let signal = 'none';
+  if (unhappySwitch) { signal = 'unhappy_switch'; adjustment += 26; reasons.push('Potential customer: unhappy with current option and seeking better — offer a simple switch'); }
+  else if (wantsNow || procurement) { signal = 'wants_now'; adjustment += 26; reasons.push('Potential customer: they say they want / are looking for this now'); }
+  else if (noSystem) { signal = 'no_system'; adjustment += 22; reasons.push('Potential customer: no system yet / doing it manually — they need a first solution'); }
+  else if (painTrigger) { signal = 'pain_trigger'; adjustment += 16; reasons.push('Potential customer: pain plus a change trigger (hiring/growth/new leader) — why now'); }
+  if (decision && signal !== 'none') { adjustment += 6; reasons.push('Decision-maker role in public text'); }
+  if (publicContact && signal !== 'none') { adjustment += 6; reasons.push('Public contact email stated in proof'); }
+  if (alreadyHas && !unhappySwitch && !wantsNow) { signal = 'already_has'; adjustment -= 34; reasons.push('Skip: they already have / built a system — not a buyer for this'); }
+  if (vendor && !unhappySwitch && !wantsNow) { if (signal === 'none' || signal === 'already_has') signal = 'vendor'; adjustment -= 34; reasons.push('Skip: vendor selling a similar offer — not a customer'); }
+  if (content && !wantsNow && !unhappySwitch) { if (signal === 'none') signal = 'content'; adjustment -= 30; reasons.push('Skip: article/guide about the topic — not a customer'); }
+  if (aggregator) { signal = 'aggregator'; adjustment -= 36; reasons.push('Skip: review/directory page — find the unhappy person, not this page'); }
+  if (trigger && !pain && signal === 'none') reasons.push('Not enough: hiring/funding news alone does not mean they want to buy');
+  const buyerSignal = ['wants_now', 'unhappy_switch', 'no_system', 'pain_trigger'].includes(signal);
   const gated = BUYER_MODES.includes(mode);
-  const reject = gated && ((aggregator || content || vendor) && !firstPersonNeed && !switching || !buyerSignal);
-  return {
-    adjustment, buyerSignal, reject,
-    label: reject ? 'Not a potential customer' : buyerSignal ? 'Potential customer' : 'Topic match only',
-    reasons,
-  };
+  const reject = gated && !buyerSignal;
+  const label = signal === 'wants_now' ? 'Wants this now'
+    : signal === 'unhappy_switch' ? 'Unhappy — wants better'
+    : signal === 'no_system' ? 'No system yet'
+    : signal === 'pain_trigger' ? 'Pain + change trigger'
+    : signal === 'already_has' ? 'Already has a system — skip'
+    : signal === 'vendor' ? 'Vendor — skip'
+    : signal === 'aggregator' ? 'Review page — skip'
+    : signal === 'content' ? 'Article — skip'
+    : 'No buying signal';
+  return { adjustment, buyerSignal, reject, label, reasons, signal };
+}
+
+/** Grants / credits / jobs quality: a real open opportunity with an
+ *  apply route, not news/articles about the topic or closed rounds. */
+export function opportunityQuality(
+  c: { title: string; quote: string; url: string },
+  mode: string,
+): { reject: boolean; label: string; reasons: string[] } {
+  const text = `${c.title} ${c.quote}`.toLowerCase();
+  let path = '';
+  try { path = new URL(c.url).pathname.toLowerCase(); } catch { /* ignore */ }
+  const article = /\b(blog|guide|how to|top \d+|best \d+|list of|news|announces?|launches?)\b/.test(`${c.title.toLowerCase()} ${path}`)
+    || /\/(blog|guide|guides|resources|learn|articles?|news)(\/|$)/.test(path);
+  if (['grants','grant_givers','ngo_grants','embassy_grants','scholarships','credits'].includes(mode)) {
+    const closed = /\b(applications closed|closed for applications|deadline passed|expired|no longer accepting|paused|waitlist only)\b/.test(text);
+    const applyRoute = /\b(apply|applications? open|call for proposals|eligibility|eligible|deadline|submit|register|sign up|credits|grant programme|funding call)\b/.test(text);
+    if (closed) return { reject: true, label: 'Closed / expired — skip', reasons: ['Skip: closed, paused or deadline passed'] };
+    if (article && !applyRoute) return { reject: true, label: 'Article about grants — skip', reasons: ['Skip: article/news, no apply route stated'] };
+    if (!applyRoute) return { reject: true, label: 'No apply route — skip', reasons: ['Skip: no apply/eligibility/deadline words in proof'] };
+    return { reject: false, label: mode === 'credits' ? 'Credits you can apply for' : 'Grant you can apply for', reasons: ['Open opportunity: apply/eligibility/deadline words in proof'] };
+  }
+  if (mode === 'bids_tenders') {
+    const bid = /\b(tender|request for proposals|rfp|invitation to bid|procurement|bid deadline|submit (a )?bid|vendor)\b/.test(text);
+    return bid
+      ? { reject: false, label: 'Bid / tender open', reasons: ['Tender/RFP words in proof'] }
+      : { reject: true, label: 'Not a tender — skip', reasons: ['Skip: no tender/RFP/bid words in proof'] };
+  }
+  if (['jobs','freelance'].includes(mode)) {
+    const scam = /\b(pay (a )?fee to apply|registration fee|send money|whatsapp only|guaranteed income|earn \$\d+ per day no experience)\b/.test(text);
+    const job = /\b(hiring|job opening|vacancy|apply now|apply for|careers|role|position|remote|salary|contract|freelance|project)\b/.test(text);
+    if (scam) return { reject: true, label: 'Possible scam — skip', reasons: ['Skip: asks for fee / guaranteed income wording'] };
+    if (article && !/\b(apply|hiring|vacancy)\b/.test(text)) return { reject: true, label: 'Article about jobs — skip', reasons: ['Skip: article/course, not a job opening'] };
+    if (!job) return { reject: true, label: 'Not a job opening — skip', reasons: ['Skip: no hiring/apply/role words in proof'] };
+    return { reject: false, label: 'Job you can apply for', reasons: ['Hiring/apply words in proof'] };
+  }
+  return { reject: false, label: '', reasons: [] };
 }
 
 export interface ServerScore {
@@ -678,6 +738,7 @@ export function filterCandidates(
     if (!candidate.url || !candidate.quote.trim() || !candidate.name.trim()) continue;
     if (isJunkCandidate(candidate.title, candidate.quote, candidate.url)) continue;
     if (buyerQuality(candidate, mode).reject) continue;
+    if (opportunityQuality(candidate, mode).reject) continue;
     const score = scoreCandidate(candidate, keywords, geography, now, mode);
     if (score.relevance === 0) continue;
     const text = `${candidate.title} ${candidate.quote}`.toLowerCase();
@@ -697,6 +758,7 @@ export function filterCandidates(
     if (seen.has(key)) continue;
     if (isJunkCandidate(candidate.title, candidate.quote, candidate.url)) continue;
     if (buyerQuality(candidate, mode).reject) continue;
+    if (opportunityQuality(candidate, mode).reject) continue;
     const score = scoreCandidate(candidate, keywords, geography, now, mode);
     if (score.relevance === 0) continue;
     score.weak = true;

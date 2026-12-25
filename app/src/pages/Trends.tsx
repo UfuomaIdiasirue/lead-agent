@@ -208,7 +208,8 @@ export function TrendsPage() {
 export function CreditsPage() {
   const [cat, setCat] = useState('All');
   const [tracked, setTracked] = useSyncedState<string[]>('la-credits', 'credits', []);
-  const list = CREDITS.filter((c) => cat === 'All' || c.category === cat);
+  const list = CREDITS.filter((c) => cat === 'All' || c.category === cat)
+    .slice().sort((a,b)=>Number(/^open/i.test(b.status))-Number(/^open/i.test(a.status)));
   return (
     <div className="space-y-6">
       <header>
