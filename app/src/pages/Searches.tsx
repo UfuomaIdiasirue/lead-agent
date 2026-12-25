@@ -211,7 +211,7 @@ export default function SearchesPage() {
     }
     lastClickRef.current = { key: clickKey, at: now };
     setGoal(rp.goal); setMode(rp.mode as SearchMode); setSearchGroup(rp.group);
-    setEngine(rp.engine); setEditedQueries(rp.goal); setEditingId(null);
+    setEngine(rp.engine); setEditedQueries(null); setEditingId(null);
     setName(''); setSchedule('off'); setEditingPaused(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (busyRef.current) { queueAuto(rp, key); return; }
@@ -232,7 +232,7 @@ export default function SearchesPage() {
     const effMode = (override?.mode ?? mode) as SearchMode;
     const effPlan = override
       ? (() => { const bp = planQueries({ goal: effGoal, mode: effMode, geography: params.get('geo') ?? '', businessKeywords: business?.keywords ?? [], sources: selectedSources, recency });
-          bp.queries = [effGoal.trim()].filter(Boolean); bp.saved = {}; return bp; })()
+          bp.saved = {}; return bp; })()
       : plan;
     if (!current) { setError('No workspace selected yet — pick a workspace, then run again.'); return; }
     if (!effPlan || effPlan.queries.length === 0) {

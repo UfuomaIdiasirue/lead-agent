@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   classify, dateLabel, dedupKeyFor, extractKeywords, filterCandidates,
   filterCandidatesWithStats, isJunkCandidate, isNearDuplicate, normalizeUrl,
-  planQueries, recencyCutoff, recencyPoints, relevancePoints, scoreCandidate,
+  buyerQuality, planQueries, recencyCutoff, recencyPoints, relevancePoints, scoreCandidate,
   stemWord, titleSimilarity, type Candidate,
 } from './discovery';
 
@@ -256,4 +256,19 @@ test('geography aliases: Lagos counts for Nigeria, bulk is not UK', () => {
   const ukPlan = planQueries({ goal: 'staff wellbeing burnout', mode: 'users', geography: 'United Kingdom' });
   const bulk = scoreCandidate(cand({ title: 'Staff wellbeing', quote: 'Bulk buying guide to fight burnout.', location: null }), ukPlan, NOW);
   assert.equal(bulk.geography, 2);
+});
+
+
+test('buyer quality rejects articles/vendors/review pages, keeps people asking', () => {
+  const article = cand({ title: 'Top 10 employee burnout tools guide', quote: 'Our platform helps companies. Book a demo.', url: 'https://vendor.example/blog/burnout' });
+  assert.equal(buyerQuality(article, 'customers').reject, true);
+  const review = cand({ title: 'Acme reviews', quote: 'Users rate Acme 4 stars for wellbeing.', url: 'https://www.g2.com/products/acme/reviews' });
+  assert.equal(buyerQuality(review, 'competitor_reviews').reject, true);
+  const buyer = cand({ title: 'HR manager looking for burnout help', quote: 'We need recommendations. Our team is struggling with employee burnout. Contact hr@acme.example', url: 'https://www.linkedin.com/posts/acme-burnout' });
+  assert.equal(buyerQuality(buyer, 'customers').reject, false);
+  const plan = planQueries({ goal: 'employee burnout wellbeing HR managers', mode: 'customers', geography: 'Nigeria' });
+  assert.match(plan.queries[0], /looking for/);
+  assert.ok(plan.queries.some((q) => /linkedin\.com/.test(q)));
+  const kept = filterCandidates([article, review, buyer], plan, NOW);
+  assert.deepEqual(kept.map((k) => k.candidate.url), [buyer.url]);
 });

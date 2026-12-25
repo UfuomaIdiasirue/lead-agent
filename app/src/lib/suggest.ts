@@ -65,13 +65,34 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
     if (!out.some((o) => o.goal.toLowerCase() === full.goal.toLowerCase())) out.push(full);
   };
 
+  const mentalHealth = /bestieconnect|mental health|wellbeing|wellness|burnout/i
+    .test(`${biz.name ?? ''} ${biz.description ?? ''} ${keywords.join(' ')} ${pains.join(' ')}`);
+  if (mentalHealth) {
+    const campaign: [string, SearchMode, SuggestedSearch['group'], string][] = [
+      ['site:linkedin.com/posts "employee burnout" "looking for" OR recommendations OR "any advice"',
+        'customers', 'Customers', '500-people campaign: LinkedIn public posts asking for burnout help/recommendations. Public indexed pages only — no logged-in scraping.'],
+      ['site:linkedin.com/posts "mental health" workplace "looking for" OR recommend OR research',
+        'customers', 'Customers', '500-people campaign: people publicly asking about workplace mental health help or research.'],
+      ['"looking for recommendations" "employee wellbeing" OR "staff wellbeing" HR manager',
+        'customers', 'Customers', 'Buyers asking peers what to buy — approach with help first, not a hard pitch.'],
+      ['HR managers researching employee burnout wellbeing solutions looking for recommendations',
+        'customers', 'Customers', 'Decision-makers researching the problem BestieConnect solves.'],
+      ['companies hiring HR wellbeing people operations burnout remote teams',
+        'customers', 'Customers', 'Hiring is a why-now trigger: growing teams feel burnout and workload pain.'],
+      ['people asking research help employee mental health burnout survey participants',
+        'conversations', 'Users', 'Research-help angle: offer a useful survey/research conversation, then show BestieConnect. Ethical help only.'],
+      ['site:reddit.com employee burnout manager looking for advice recommendations',
+        'conversations', 'Users', 'Public community posts from people living the problem. Help first, disclose BestieConnect.'],
+      ['remote team managers struggling employee burnout looking for tools recommendations',
+        'customers', 'Customers', 'Remote-team buyers with the exact pain.'],
+    ];
+    for (const [goal, mode, group, why] of campaign) add({ goal, mode, group, geography, why });
+  }
   for (const kw of keywords.slice(0, 3)) {
     add({
-      goal: `${whoUses || 'people'} asking for ${kw} tools${geoSuffix}`,
-      mode: 'users', group: 'Users', geography,
-      why: whoUses
-        ? `From your profile: who uses it = “${whoUses}”, keyword = “${kw}”.`
-        : `From your keyword “${kw}”.`,
+      goal: `${whoUses || 'people'} asking for recommendations for ${kw}${geoSuffix}`,
+      mode: 'customers', group: 'Customers', geography,
+      why: `Potential customers asking peers what to use for “${kw}” — not articles about it.`,
     });
   }
   for (const pain of pains) {
@@ -85,9 +106,14 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
   // for every strong keyword — not only when who-pays is known.
   for (const kw of keywords.slice(0, 5)) {
     add({
-      goal: `companies posting about ${kw}${geoSuffix}`,
+      goal: `companies hiring for ${kw} roles${geoSuffix}`,
       mode: 'customers', group: 'Customers', geography,
-      why: `Sales angle: companies already talking about “${kw}” are warm leads to pitch.`,
+      why: `Why-now sales angle: hiring around “${kw}” means budget and a live problem.`,
+    });
+    add({
+      goal: `${whoDecides || whoPays || 'decision makers'} researching ${kw} solutions recommendations${geoSuffix}`,
+      mode: 'customers', group: 'Customers', geography,
+      why: `Apollo-style angle: named decision roles researching “${kw}”, with public proof.`,
     });
     add({
       goal: `${whoUses || 'companies'} looking for ${kw} help or tools${geoSuffix}`,
@@ -190,4 +216,24 @@ export function suggestSearches(biz: BusinessLike | null | undefined): Suggested
       why: `Launch intel on “${keywords[0]}” from Hacker News Show HN.` });
   }
   return out.slice(0, 48);
+}
+
+
+export interface PeopleCampaign {
+  target: number; perRun: number; runsNeeded: number;
+  angles: string[]; note: string;
+}
+/** 500-people campaign maths: honest — each server run keeps at most 40,
+ *  duplicates merge, so reaching 500 needs repeated daily angles, not one click. */
+export function peopleCampaign(biz: BusinessLike | null | undefined, target = 500): PeopleCampaign | null {
+  const text = `${biz?.name ?? ''} ${biz?.description ?? ''} ${(biz?.keywords ?? []).join(' ')} ${biz?.icp?.pains ?? ''}`;
+  if (!/bestieconnect|mental health|wellbeing|wellness|burnout/i.test(text)) return null;
+  const safeTarget = Math.max(10, Math.min(5000, Math.round(target) || 500));
+  return {
+    target: safeTarget, perRun: 40, runsNeeded: Math.ceil(safeTarget / 40),
+    angles: ['LinkedIn public posts asking for help', 'HR managers researching solutions',
+      'Companies hiring HR/wellbeing roles', 'People asking research/survey help',
+      'Communities struggling with burnout', 'Competitor switchers'],
+    note: 'Public posts/pages only. No logged-in LinkedIn scraping and no guessed emails. Run one angle daily, save as Daily, approach only people with public proof/contact routes.',
+  };
 }

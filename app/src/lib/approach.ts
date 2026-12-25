@@ -54,6 +54,19 @@ function publicContacts(lead: Lead, evidence: Evidence[]) {
     }
   }
   if (lead.website_url) add('Public page where we found them', lead.website_url, lead.website_url);
+  try {
+    const origin = lead.website_url ? new URL(lead.website_url).origin : '';
+    const host = origin ? new URL(origin).hostname : '';
+    if (origin && !/linkedin\.com|reddit\.com|news\.ycombinator\.com|g2\.com|capterra\.com|trustpilot\.com/i.test(host)) {
+      add('Check official contact page', `${origin}/contact`, `${origin}/contact`);
+      add('Check official about/team page', `${origin}/about`, `${origin}/about`);
+    }
+  } catch { /* ignore bad URL */ }
+  if (lead.name && lead.kind === 'organisation') {
+    const q = encodeURIComponent(`${lead.name} LinkedIn company`);
+    add('Find on LinkedIn (public search)', `https://www.google.com/search?q=${q}`,
+      `https://www.google.com/search?q=${q}`);
+  }
   return contacts;
 }
 

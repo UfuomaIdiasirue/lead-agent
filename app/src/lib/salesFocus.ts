@@ -100,6 +100,23 @@ export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now
     else if (days <= 30) { score += 5; reasons.push('Fresh this month'); }
     else if (days > 365) { score -= 10; reasons.push('Old proof — check before approaching'); }
   }
+  const urls = evidence.map((e) => e.url).join(' ').toLowerCase();
+  if (/g2\.com|capterra\.com|trustpilot\.com|softwareadvice\.com|getapp\.com|alternativeto\.net|saashub\.com/.test(urls)) {
+    score -= 30; reasons.push('Review/directory page — not the customer; find the unhappy user instead');
+  }
+  if (/\b(top \d+|best \d+|ultimate guide|complete guide|how to|checklist|tutorial)\b/i.test(text) || /\/(blog|guide|resources|learn)\//.test(urls)) {
+    score -= 22; reasons.push('Article/guide about the topic — not a buyer');
+  }
+  if (/\b(book a demo|start (your )?free trial|our platform|we help companies)\b/i.test(text)) {
+    score -= 22; reasons.push('Vendor selling a similar offer — not a buyer');
+  }
+  if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(text)) { score += 10; reasons.push('Public email stated in proof'); }
+  if (/\b(founder|ceo|head of|hr manager|hr director|people ops|operations manager|director|owner)\b/i.test(text)) {
+    score += 8; reasons.push('Decision-maker role in proof');
+  }
+  if (/\b(hiring|funding|raised|expanding|request for proposals|procurement)\b/i.test(text)) {
+    score += 8; reasons.push('Why-now trigger: hiring/funding/procurement');
+  }
   if (lead.stage === 'replied' || lead.stage === 'interested') { score += 12; reasons.push('Already replied / interested'); }
   if (lead.stage === 'customer') { score = Math.max(score, 90); reasons.push('Already a customer — upsell / referral'); }
   if (lead.stage === 'not_interested') score = Math.min(score, 20);
@@ -123,6 +140,7 @@ export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now
     lead.stage === 'customer' ? 'Ask for a referral or a bigger plan.'
     : lead.stage === 'replied' || lead.stage === 'interested' ? 'Reply today with price and a simple next step.'
     : lead.stage === 'sent' ? 'Follow up once, short and helpful.'
+    : category === 'competitor' ? 'Open proof, find the unhappy person/company (not the review site), then send a switch-help draft.'
     : heat === 'Hot' ? 'Open Approach plan and send the draft today (you approve first).'
     : heat === 'Warm' ? 'Read the proof, then send the approach draft this week.'
     : 'Keep for later, or delete if it does not fit.';

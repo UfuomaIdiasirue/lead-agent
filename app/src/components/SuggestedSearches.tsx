@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { suggestSearches, type BusinessLike, type SuggestedSearch } from '../lib/suggest';
+import { peopleCampaign, suggestSearches, type BusinessLike, type SuggestedSearch } from '../lib/suggest';
 import { Button } from './ui';
 import { cleanInline } from '../lib/markdown';
 
@@ -18,6 +18,8 @@ export default function SuggestedSearches({
   busy?: boolean;
 }) {
   const suggestions = suggestSearches(business);
+  const [target, setTarget] = useState(500);
+  const campaign = peopleCampaign(business, target);
   const [category, setCategory] = useState('Sales');
   if (suggestions.length === 0) return null;
   const CATEGORIES: [string, string[], string][] = [
@@ -77,6 +79,21 @@ export default function SuggestedSearches({
       <p className="mt-1 text-sm text-mist-300">
         Pick a clean category. One tap runs the search. Results include proof, link and date.
       </p>
+      {campaign ? (
+        <div className="mt-3 rounded-2xl border border-teal-500/50 bg-teal-500/5 p-4">
+          <h3 className="font-bold">Find {campaign.target} potential customers — mental health / burnout campaign</h3>
+          <p className="mt-1 text-sm text-mist-300">
+            Angles: {campaign.angles.join(' · ')}. Each run keeps up to {campaign.perRun} best people/companies,
+            duplicates merge, so plan about {campaign.runsNeeded} runs. Run one Sales search below today,
+            then save it as Daily. {campaign.note}
+          </p>
+          <label className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            People target
+            <input type="number" min={10} max={5000} value={target}
+              onChange={(e) => setTarget(Number(e.target.value) || 500)} className="w-28" />
+          </label>
+        </div>
+      ) : null}
       <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Recommended search categories">
         {CATEGORIES.map(([name,,help]) => {
           const count = inCategory(name).length;

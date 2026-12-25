@@ -284,9 +284,21 @@ export function planQueries(input: {
     : keywords.length === 2
       ? `"${keywords.join(' ')}"`
       : core;
+  const salesQueries = ['customers', 'conversations', 'campus_customers', 'local'].includes(input.mode) ? [
+    `"looking for" ${core} recommendations${geo ? ` ${geo}` : ''} -blog -guide -"top 10"`,
+    `(site:linkedin.com/in OR site:linkedin.com/company) ${core} founder OR "head of" OR manager${geo ? ` ${geo}` : ''}`,
+    `${core} "request for proposals" OR procurement OR "vendor" OR hiring${geo ? ` ${geo}` : ''}`,
+    `"we need" OR "our team" ${core} struggling OR frustrated OR help`,
+    `${phraseQuery} contact OR careers OR about company${geo ? ` ${geo}` : ''}`,
+  ] : input.mode === 'competitor_reviews' ? [
+    `${core} "switching from" OR "alternative to" "looking for" -site:g2.com -site:capterra.com -site:trustpilot.com`,
+    `(site:reddit.com OR site:news.ycombinator.com OR site:linkedin.com/posts) ${core} unhappy OR frustrated OR alternative`,
+    `"unhappy with" OR "frustrated with" ${core} recommendations`,
+    `${core} bad reviews complaint cancel switching`,
+  ] : null;
   const queries = tooVague ? [] : [
     ...(exactGoal ? [exactGoal] : []),
-    ...(grantFamily ? everywhere : [
+    ...(grantFamily ? everywhere : salesQueries ?? [
       phraseQuery,
       `${intents[0]} ${core}`,
       ...(geo ? [`${core} ${geo}`] : [`${intents[1] ?? intents[0]} ${core}`]),
@@ -605,6 +617,57 @@ const PAIN_WORDS = ['pain', 'struggle', 'frustrat', 'manual', 'spreadsheet', 'bu
 const AUTHORITY_WORDS = ['founder', 'ceo', 'cto', 'chief', 'head of', 'hr manager', 'hr director', 'people ops', 'operations manager', 'managing director', 'director', 'owner', 'leadership', 'lead'];
 const PURCHASE_WORDS = ['hiring', 'budget', 'procurement', 'paid', 'pricing', 'contract', 'vendor', 'rfp', 'tender', 'sponsor'];
 
+
+/* ---- Buyer quality (Apollo-style, public evidence only) -------------------
+ * A sales lead must look like a potential customer, not content about the
+ * topic. Vendor pages, listicles/guides and review aggregators are rejected
+ * in buyer modes unless a real person/company states a need or switch.
+ * Contacts are never guessed; a public email/contact route only boosts. */
+export interface BuyerQuality {
+  adjustment: number; buyerSignal: boolean; reject: boolean;
+  label: string; reasons: string[];
+}
+export const BUYER_MODES = ['customers', 'conversations', 'competitor_reviews', 'campus_customers', 'local'];
+const AGGREGATOR_HOSTS = ['g2.com','capterra.com','trustpilot.com','softwareadvice.com','getapp.com','alternativeto.net','saashub.com','producthunt.com','sourceforge.net','slashdot.org','crozdesk.com','financesonline.com'];
+export function buyerQuality(
+  c: { title: string; quote: string; url: string; name?: string; kind?: string; author?: string | null },
+  mode: string,
+): BuyerQuality {
+  const text = `${c.title} ${c.quote}`.toLowerCase();
+  let host = ''; let path = '';
+  try { const u = new URL(c.url); host = u.hostname.replace(/^www\./, '').toLowerCase(); path = u.pathname.toLowerCase(); } catch { /* ignore */ }
+  const firstPersonNeed = /\b(i|we|our team|our company|my team|my company)\b[^.]{0,80}\b(looking for|need|struggling|frustrated|unhappy|switching|recommend|help|want)\b/.test(text)
+    || /\b(looking for|seeking|in search of|any recommendations|what do you use|recommend a|recommendations for)\b/.test(text);
+  const switching = /\b(switching from|alternative to|unhappy with|frustrated with|cancel(led|ling)? (our|my)|leaving)\b/.test(text);
+  const trigger = /\b(request for proposals|rfp|procurement|vendor selection|we are hiring|now hiring|hiring a|raised \$|funding round|expanding|new office|opening a)\b/.test(text);
+  const decision = /\b(founder|ceo|cto|chief|head of|hr manager|hr director|people ops|operations manager|managing director|director|owner|procurement)\b/.test(text);
+  const publicContact = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(c.quote)
+    || /\/(contact|about|careers|jobs|team)(\/|$)/.test(path)
+    || /linkedin\.com\/(in|company)\//.test(c.url);
+  const content = /\b(top \d+|best \d+|ultimate guide|complete guide|how to|what is|checklist|tutorial|listicle|blog|resources|learn more)\b/.test(`${c.title} ${path}`)
+    || /\/(blog|guide|guides|resources|learn|articles?)(\/|$)/.test(path);
+  const vendor = /\b(book a demo|start (your )?free trial|our platform|our software|we help companies|pricing plans|get started free)\b/.test(text);
+  const aggregator = AGGREGATOR_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+  const reasons: string[] = [];
+  let adjustment = 0;
+  if (firstPersonNeed) { adjustment += 18; reasons.push('Buyer quality: a real person/company states a need'); }
+  if (switching) { adjustment += 14; reasons.push('Buyer quality: unhappy/switching signal — approach with a switch offer'); }
+  if (trigger) { adjustment += 12; reasons.push('Buyer quality: hiring/funding/procurement trigger — why now'); }
+  if (decision) { adjustment += 8; reasons.push('Buyer quality: decision-maker role in public text'); }
+  if (publicContact) { adjustment += 8; reasons.push('Buyer quality: public contact route stated/linked'); }
+  if (content) { adjustment -= 22; reasons.push('Not a buyer: article/guide/listicle about the topic'); }
+  if (vendor) { adjustment -= 22; reasons.push('Not a buyer: vendor selling a similar offer'); }
+  if (aggregator) { adjustment -= 26; reasons.push('Not a buyer: review/directory page, not the customer'); }
+  const buyerSignal = firstPersonNeed || switching || trigger || (decision && publicContact);
+  const gated = BUYER_MODES.includes(mode);
+  const reject = gated && ((aggregator || content || vendor) && !firstPersonNeed && !switching || !buyerSignal);
+  return {
+    adjustment, buyerSignal, reject,
+    label: reject ? 'Not a potential customer' : buyerSignal ? 'Potential customer' : 'Topic match only',
+    reasons,
+  };
+}
+
 export interface ScoreBreakdown {
   relevance: number; intent: number; problem: number; recency: number;
   geography: number; authority: number; purchasing: number;
@@ -665,7 +728,10 @@ export function scoreCandidate(
   const purchasing = signalHits(text, stems, PURCHASE_WORDS).length ? 5 : 0;
   if (purchasing) reasons.push('Purchasing +5: budget/hiring/vendor signal');
 
-  const total = Math.min(100, rel.points + intent + problem + recency + geography + authority + purchasing);
+  const buyer = buyerQuality(candidate, plan.mode);
+  reasons.push(...buyer.reasons);
+  const total = Math.max(0, Math.min(100,
+    rel.points + intent + problem + recency + geography + authority + purchasing + buyer.adjustment));
   return {
     relevance: rel.points, intent, problem, recency, geography,
     authority, purchasing, total, reasons,
@@ -743,6 +809,7 @@ export function filterCandidatesWithStats(
   for (const candidate of inWindow) {
     if (!candidate.url || !candidate.quote.trim() || !candidate.name.trim()) continue;
     if (isJunkCandidate(candidate.title, candidate.quote, candidate.url)) { droppedJunk += 1; continue; }
+    if (buyerQuality(candidate, plan.mode).reject) continue;
     const score = scoreCandidate(candidate, plan, now);
     if (score.relevance === 0) continue;
     const text = `${candidate.title} ${candidate.quote}`.toLowerCase();
@@ -769,6 +836,7 @@ export function filterCandidatesWithStats(
     const key = dedupKeyFor(candidate);
     if (seen.has(key)) continue;
     if (isJunkCandidate(candidate.title, candidate.quote, candidate.url)) continue; // already counted above if it was strong-eligible; never surface junk as weak
+    if (buyerQuality(candidate, plan.mode).reject) continue; // never pad buyer searches with articles/vendors
     const score = scoreCandidate(candidate, plan, now);
     if (score.relevance === 0) continue;
     score.weak = true;
