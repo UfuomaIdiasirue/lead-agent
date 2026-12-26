@@ -170,7 +170,7 @@ export default function DashboardPage() {
               See every copy with its leads/searches count, then delete the ones you do not want. Nothing was deleted automatically.
             </p>
             <Link to="/settings#delete-workspace"
-              className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl bg-red-600 px-5 py-2 text-base font-bold text-white hover:bg-red-500">
+              className="inline-flex min-h-16 w-full shrink-0 items-center justify-center rounded-xl border-2 border-red-400 bg-red-600 px-6 py-4 text-xl font-black uppercase tracking-wide text-white shadow-[0_10px_28px_rgba(220,38,38,0.5)] hover:bg-red-500 sm:w-auto">
               Delete a workspace
             </Link>
           </div>
@@ -309,7 +309,7 @@ export default function DashboardPage() {
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold">All your workspaces (tap a name to open it)</h2>
-              <Link to="/settings#delete-workspace" className="inline-flex min-h-11 items-center rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-500">Delete a workspace</Link>
+              <Link to="/settings#delete-workspace" className="inline-flex min-h-14 items-center rounded-xl border-2 border-red-400 bg-red-600 px-5 py-3 text-lg font-black uppercase tracking-wide text-white hover:bg-red-500">Delete a workspace</Link>
             </div>
             <p className="mt-1 text-sm text-mist-300">{totals.workspaces} workspaces · {totals.leads} leads · {totals.searches} searches in total.</p>
             <ul className="mt-3 space-y-1 text-sm">

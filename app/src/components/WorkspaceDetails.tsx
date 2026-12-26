@@ -174,18 +174,22 @@ export default function WorkspaceDetails() {
   return (
     <Card className="scroll-mt-24 border-2 border-red-800/80" >
       <div id="delete-workspace" className="scroll-mt-24">
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-red-300">Delete a workspace</p>
-      <h2 className="mt-1 text-2xl font-bold text-mist-100">All your workspaces ({allWorkspaces.length})</h2>
-      <p className="mt-1 text-sm text-mist-300">
+      <div className="rounded-2xl bg-red-600 px-4 py-5 text-center text-white shadow-[0_10px_30px_rgba(220,38,38,0.45)] sm:px-6">
+        <p className="text-3xl font-black uppercase leading-tight tracking-tight sm:text-4xl">Delete a workspace here</p>
+        <p className="mt-2 text-lg font-bold">Look below. Every workspace has a big red button.</p>
+        <p className="mt-1 text-base font-semibold text-red-100">Tap the red button, then tap Yes, delete. That is all.</p>
+      </div>
+      <h2 className="mt-5 text-2xl font-bold text-mist-100">All your workspaces ({allWorkspaces.length})</h2>
+      <p className="mt-1 text-base text-mist-200">
         Duplicates with the same name are first. Check the leads/searches count, then delete the copy you do not want.
         {duplicateCount > 0 ? ` ${duplicateCount} workspaces share a name with another (marked Duplicate).` : ''}
       </p>
-      <ol className="mt-4 grid gap-2 text-sm font-semibold text-mist-100 sm:grid-cols-3">
-        <li className="rounded-xl border border-navy-600 bg-navy-800/70 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white">1</span>Find the workspace</li>
-        <li className="rounded-xl border border-navy-600 bg-navy-800/70 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white">2</span>Tap the red Delete workspace button</li>
-        <li className="rounded-xl border border-navy-600 bg-navy-800/70 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white">3</span>Tap Yes, delete</li>
+      <ol className="mt-4 grid gap-2 text-base font-bold text-mist-100 sm:grid-cols-3">
+        <li className="rounded-xl border-2 border-red-800 bg-red-950/40 px-4 py-3"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-lg text-white">1</span>Find the workspace below</li>
+        <li className="rounded-xl border-2 border-red-800 bg-red-950/40 px-4 py-3"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-lg text-white">2</span>Tap its big red DELETE THIS WORKSPACE button</li>
+        <li className="rounded-xl border-2 border-red-800 bg-red-950/40 px-4 py-3"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-lg text-white">3</span>Tap Yes, delete</li>
       </ol>
-      <p className="mt-3 text-sm text-mist-400">Made a mistake? Tap Undo delete, or Restore below. Nothing is deleted automatically.</p>
+      <p className="mt-3 text-base text-mist-300">Made a mistake? Tap Undo delete, or Restore below. Nothing is deleted automatically.</p>
       </div>
       {notice ? (
         <p role="status" className="mb-3 mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">
@@ -228,13 +232,13 @@ export default function WorkspaceDetails() {
                   {BUSINESS_MODELS.find((m) => m.value === w.business_model)?.label ?? w.business_model}
                   {' · Created '}{formatDate(w.created_at)}{' · Last changed '}{formatDate(w.updated_at)}
                 </p>
-                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="mt-4 flex flex-col gap-3">
                   {deleteId !== w.id ? (
                     <Button variant="danger" disabled={!check.ok || busy} title={check.ok ? '' : check.reason}
                       aria-label={`Delete workspace ${w.name}${dup ? `, duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}`}
-                      className="min-h-12 w-full border-red-500 bg-red-600 px-6 text-base font-bold text-white shadow-[0_6px_18px_rgba(220,38,38,0.35)] hover:bg-red-500 sm:w-auto"
+                      className="min-h-16 w-full border-2 border-red-400 bg-red-600 px-6 py-4 text-xl font-black uppercase tracking-wide text-white shadow-[0_10px_28px_rgba(220,38,38,0.5)] hover:bg-red-500"
                       onClick={() => { setDeleteId(w.id); setError(''); }}>
-                      Delete workspace
+                      Delete this workspace
                     </Button>
                   ) : null}
                   {!isCurrent ? (
@@ -253,13 +257,13 @@ export default function WorkspaceDetails() {
                       Its {c ? `${c.leads} leads and ${c.searches} searches` : 'leads and searches'} will be hidden.
                       Your other workspaces stay. You can Undo right after, or Restore it below any time.
                     </p>
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    <div className="mt-4 flex flex-col gap-3">
                       <Button variant="danger" autoFocus disabled={busy} onClick={() => void doDelete(w.id, w.name)}
-                        className="min-h-12 w-full border-red-500 bg-red-600 px-6 text-base font-bold text-white hover:bg-red-500 sm:w-auto">
+                        className="min-h-16 w-full border-2 border-red-400 bg-red-600 px-6 py-4 text-xl font-black uppercase tracking-wide text-white shadow-[0_10px_28px_rgba(220,38,38,0.5)] hover:bg-red-500">
                         {busy ? 'Deleting…' : 'Yes, delete'}
                       </Button>
                       <Button variant="ghost" disabled={busy} onClick={() => { setDeleteId(''); setError(''); }}
-                        className="min-h-12 w-full px-6 text-base sm:w-auto">
+                        className="min-h-14 w-full px-6 py-3 text-lg font-bold">
                         Keep
                       </Button>
                     </div>

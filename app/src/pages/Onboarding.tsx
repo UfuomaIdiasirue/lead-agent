@@ -60,7 +60,7 @@ export function OnboardingWorkspacePage() {
         {hiddenDuplicates > 0 ? (
           <div className="mb-4 rounded-xl border-2 border-amber-700 bg-amber-950/40 px-4 py-3 text-sm text-amber-100">
             <p><strong>You have {hiddenDuplicates} extra duplicate workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name.</strong> They are not shown in this short list. See every copy with its count and delete the ones you do not want:</p>
-            <Link to="/settings#delete-workspace" className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-red-600 px-5 py-2 text-base font-bold text-white hover:bg-red-500">
+            <Link to="/settings#delete-workspace" className="mt-3 inline-flex min-h-16 w-full items-center justify-center rounded-xl border-2 border-red-400 bg-red-600 px-6 py-4 text-xl font-black uppercase tracking-wide text-white shadow-[0_10px_28px_rgba(220,38,38,0.5)] hover:bg-red-500">
               Delete a workspace
             </Link>
           </div>
