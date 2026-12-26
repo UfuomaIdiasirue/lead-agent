@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { friendlyError } from '../lib/friendlyError';
 import { cleanInline } from '../lib/markdown';
 import { formatDate } from '../lib/format';
 import { CreateBusinessForm } from '../components/forms';
@@ -37,10 +38,10 @@ export default function SettingsPage() {
         .eq('workspace_id', current.id)
         .order('joined_at', { ascending: true }),
     ]);
-    if (p.error) setError(`Could not load your profile: ${p.error.message}`);
+    if (p.error) setError(`Could not load your profile: ${friendlyError(p.error)}`);
     else setProfile(p.data as Profile | null);
     if (m.error) {
-      setError(`Could not load team members: ${m.error.message}`);
+      setError(`Could not load team members: ${friendlyError(m.error)}`);
     } else {
       const rows = (m.data ?? []) as WorkspaceMember[];
       const ids = [...new Set(rows.map((r) => r.user_id))];
@@ -48,7 +49,7 @@ export default function SettingsPage() {
         const { data: profs, error: profErr } = await db.from('profiles')
           .select('id, display_name, email').in('id', ids);
         if (profErr) {
-          setError(`Members loaded, but names could not be loaded: ${profErr.message}`);
+          setError(`Members loaded, but names could not be loaded: ${friendlyError(profErr)}`);
         } else {
           const byId = new Map((profs ?? []).map((x) => [x.id as string, x]));
           for (const r of rows) {
@@ -93,7 +94,7 @@ export default function SettingsPage() {
       })
       .eq('id', user.id);
     setSaving(false);
-    if (upErr) setError(`Could not save your profile: ${upErr.message}`);
+    if (upErr) setError(`Could not save your profile: ${friendlyError(upErr)}`);
     else setSaved(true);
   }
 
@@ -265,8 +266,8 @@ Free in early access. No charging yet.
       <Card>
         <h2 className="font-semibold">Domain and email alerts</h2>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-mist-300">
-          <li>Domain: when bought, point root to the marketing site and app subdomain to Cloudflare Pages, then update Supabase auth redirect URLs. App links are relative, so no code change.</li>
-          <li>Email alerts readiness: in-app alerts work now. To turn email on: (1) buy/connect a domain, (2) verify it with a sender such as Resend (DNS records), (3) add the sender key as a Supabase secret, (4) deploy the scheduled function, (5) send yourself a test alert. Until all five are done, email alerts are not claimed live.</li>
+          <li>Domain: when bought, connect it to the marketing site and the app, then update the sign-in links. No code change needed.</li>
+          <li>Email alerts readiness: in-app alerts work now. To turn email on: (1) buy/connect a domain, (2) verify it with a sender such as Resend (DNS records), (3) save the sender key in the secure setup area, (4) turn on the scheduled sender, (5) send yourself a test alert. Until all five are done, email alerts are not claimed live.</li>
           <li>Daily auto-runs: live — saved searches set to Daily run every morning at 7am Lagos time.</li>
         </ul>
       </Card>
@@ -278,7 +279,7 @@ Free in early access. No charging yet.
         </p>
         <ServerSetupChecklist />
         <p className="mt-3 text-xs text-mist-400">
-          Other setup names (add only in Supabase Edge Functions Secrets, never in chat):
+          Other setup names (add only in the secure setup area, never in chat):
           SMTP_USER, SMTP_PASS (Spacemail mailbox), OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY,
           BESTIECONNECT_API_URL, BESTIECONNECT_API_KEY, BESTIECONNECT_WEBHOOK_SECRET,
           plus each social platform's client ID and secret from its developer page.

@@ -68,7 +68,8 @@ export const grantStatusLabel = (g: Grant, today = new Date()): string => {
   return 'Status unknown — verify';
 };
 export const isOpen = (g: Grant, today = new Date()) => grantStatus(g, today) === 'open';
-export const nigeriaOk = (g: Grant) => /^yes/i.test(g.nigeria_eligible.trim());
+const NEGATED = /\b(not eligible|not open to|excluded|excludes|ineligible|no longer eligible)\b/i;
+export const nigeriaOk = (g: Grant) => /^yes/i.test(g.nigeria_eligible.trim()) && !NEGATED.test(`${g.eligibility} ${g.nigeria_eligible}`) && !/nigeria[^.]{0,40}\b(not|excluded|ineligible)\b/i.test(`${g.eligibility} ${g.nigeria_eligible}`);
 /**
  * Country eligibility is for every country, not Nigeria only.
  * 'all' (default) = no country filter at all. 'worldwide' = the research
@@ -77,8 +78,8 @@ export const nigeriaOk = (g: Grant) => /^yes/i.test(g.nigeria_eligible.trim());
  */
 export type CountryFilter = 'all' | 'nigeria' | 'worldwide' | 'unknown';
 export const isWorldwide = (g: Grant) =>
-  /\b(worldwide|global|any country|all countries|any nationality|anywhere|most countries)\b/i
-    .test(`${g.eligibility} ${g.nigeria_eligible}`) ||
+  (/\b(worldwide|global|any country|all countries|any nationality|anywhere|most countries)\b/i
+    .test(`${g.eligibility} ${g.nigeria_eligible}`) && !/\b(not worldwide|not global|only (us|usa|uk|eu) (residents|citizens|organisations|organizations))\b/i.test(`${g.eligibility} ${g.nigeria_eligible}`)) ||
   /sanctions countries only excluded/i.test(g.nigeria_eligible);
 export const countryUnknown = (g: Grant) => /^unknown/i.test(g.nigeria_eligible.trim());
 export function countryMatches(g: Grant, country: CountryFilter): boolean {

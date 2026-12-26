@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button, Card, EmptyState, Field } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
@@ -34,8 +34,11 @@ export default function SocialPage() {
   const [copied, setCopied] = useState('');
   const [offer,setOffer]=useState(''); const [audience,setAudience]=useState(''); const [pain,setPain]=useState(''); const [proof,setProof]=useState('');
   const pack=buildCopyPack({business:biz?.name??current?.name??'Your business',offer:offer||biz?.description||'',audience:audience||biz?.icp?.who_uses||'',pain:pain||biz?.icp?.pains?.[0]||'',proof,website:biz?.website_url??undefined});
-  const copyText=(s:string)=>{navigator.clipboard?.writeText(s);setCopied(s.slice(0,40));};
+  const copyText=(s:string)=>{ if(!navigator.clipboard?.writeText){setCopied('Copy not available — copy by hand');return;} void navigator.clipboard.writeText(s).then(()=>setCopied(s.slice(0,40))).catch(()=>setCopied('Copy failed — copy by hand')); };
 
+  const storeKey = `lead-agent-social-${current?.id ?? 'default'}`;
+  useEffect(() => { try { const saved = localStorage.getItem(storeKey); setPosts(saved ? JSON.parse(saved) as CalendarPost[] : []); } catch { setPosts([]); } }, [storeKey]);
+  useEffect(() => { try { localStorage.setItem(storeKey, JSON.stringify(posts)); } catch { /* storage full/blocked: calendar still works this visit */ } }, [posts, storeKey]);
   const upcoming = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
     const end = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
@@ -61,7 +64,7 @@ export default function SocialPage() {
       <header>
         <h1>Social media calendar</h1>
         <p className="mt-1 max-w-2xl text-sm text-mist-300">
-          Pick a goal and length. Approve each post, then post it yourself.
+          Pick a goal and length. Approve each post, then post it yourself. Your calendar is saved on this device and will still be here when you return.
         </p>
       </header>
 

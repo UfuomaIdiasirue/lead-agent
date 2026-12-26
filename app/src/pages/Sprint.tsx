@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { friendlyError } from '../lib/friendlyError';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -44,7 +45,7 @@ export default function SprintPage() {
       .then(({ data, error }) => {
         if (cancelled) return;
         setLeadsLoading(false);
-        if (error) setLeadsError(`Your leads could not load: ${error.message}. Reload to try again.`);
+        if (error) setLeadsError(`Your leads could not load: ${friendlyError(error)}. Reload to try again.`);
         else setLeads((data ?? []) as Lead[]);
       });
     return () => { cancelled = true; };

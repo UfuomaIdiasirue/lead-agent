@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { friendlyError } from '../lib/friendlyError';
 import { cleanInline } from '../lib/markdown';
 import { formatNumber, plural } from '../lib/format';
 import { growthShareSummary, shareHtml } from '../lib/shareReport';
@@ -48,7 +49,7 @@ export default function GrowthPage() {
     const { data, error: qErr } = await requireSupabase()
       .from('leads').select('*').eq('workspace_id', ws).is('deleted_at', null).limit(500);
     if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
-    if (qErr) setError(qErr.message); else setLeads((data ?? []) as Lead[]);
+    if (qErr) setError(friendlyError(qErr)); else setLeads((data ?? []) as Lead[]);
     setLoading(false);
   }, [current]);
   useEffect(() => { void load(); }, [load]);

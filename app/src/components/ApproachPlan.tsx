@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { friendlyError } from '../lib/friendlyError';
 import { Link } from 'react-router-dom';
 import { approachPlan } from '../lib/approach';
 import { cleanInline } from '../lib/markdown';
@@ -75,7 +76,7 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
       setSent(true); setApproved(false);
       setEmailResult(`Sent from your mailbox to ${to}. Lead moved to Sent.`);
     } catch (e) {
-      setEmailResult(`Not sent: ${e instanceof Error ? e.message : 'something went wrong'}. Draft saved in Messages to approve.`);
+      setEmailResult(`Not sent: ${friendlyError(e)}. Draft saved in Messages to approve.`);
     } finally { sendingRef.current = false; setSending(false); }
   }
   function choose(choice: EmailChoice) {

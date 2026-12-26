@@ -1,4 +1,5 @@
 import { cleanInline } from '../lib/markdown';
+import { friendlyError } from '../lib/friendlyError';
 import { formatDate } from '../lib/format';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -49,7 +50,7 @@ export default function OpportunitiesPage() {
       .eq('workspace_id', ws).is('deleted_at', null)
       .in('classification', ['investor', 'accelerator', 'grant']);
     if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
-    if (qErr) setError(qErr.message);
+    if (qErr) setError(friendlyError(qErr));
     else {
       const rows = data ?? [];
       setTracked(new Set(rows.filter((r) => r.classification !== 'grant')

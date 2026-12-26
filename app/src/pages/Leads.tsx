@@ -1,4 +1,5 @@
 import RichText from '../components/RichText';
+import { friendlyError } from '../lib/friendlyError';
 import ApproachPlan from '../components/ApproachPlan';
 import { cleanInline } from '../lib/markdown';
 import { enrichFromPage, predictLead } from '../lib/insights';
@@ -69,7 +70,7 @@ export default function LeadsPage() {
       .limit(200);
     if (seq !== loadSeq.current) return;
     if (qErr) {
-      setError(`Could not load leads: ${qErr.message}`);
+      setError(`Could not load leads: ${friendlyError(qErr)}`);
       setLoading(false);
       return;
     }
@@ -134,7 +135,7 @@ export default function LeadsPage() {
     const { error: upErr } = await requireSupabase()
       .from('leads').update({ stage }).eq('id', lead.id);
     if (upErr) {
-      setError(upErr.message);
+      setError(friendlyError(upErr));
       await load();
     }
   }
@@ -147,7 +148,7 @@ export default function LeadsPage() {
     } };
     const { error: upErr } = await requireSupabase().from('leads')
       .update({ metadata, stage: 'customer' }).eq('id', lead.id);
-    if (upErr) { setError(upErr.message); return; }
+    if (upErr) { setError(friendlyError(upErr)); return; }
     setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, metadata, stage: 'customer' } : l)));
     setNotice(`Recorded ${cleanInline(lead.name)} as a ${c.type} worth ${metadata.conversion.value} ${metadata.conversion.currency}.`);
   }
@@ -174,7 +175,7 @@ export default function LeadsPage() {
       setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, metadata } : l)));
       setNotice(`From its public page: ${found.description || found.title || 'no description stated'}${found.emails.length ? ` · public email(s): ${found.emails.join(', ')}` : ' · no public email listed'}.`);
     } catch (e) {
-      setNotice(`Could not read that page: ${e instanceof Error ? e.message : 'could not read page'}.`);
+      setNotice(`Could not read that page: ${friendlyError(e)}.`);
     }
   }
 
@@ -227,7 +228,7 @@ export default function LeadsPage() {
     const { error: fbErr } = await requireSupabase().from('feedback').insert({
       workspace_id: current.id, lead_id: lead.id, user_id: user.id, label,
     });
-    setNotice(fbErr ? `Could not save that: ${fbErr.message}` : `Marked “${cleanInline(lead.name)}” as ${label.replaceAll('_', ' ')}.`);
+    setNotice(fbErr ? `Could not save that: ${friendlyError(fbErr)}` : `Marked “${cleanInline(lead.name)}” as ${label.replaceAll('_', ' ')}.`);
   }
 
   async function doNotContact(lead: Lead) {
@@ -238,7 +239,7 @@ export default function LeadsPage() {
     );
     setNotice(
       dncErr
-        ? `Could not add to do-not-contact: ${dncErr.message}`
+        ? `Could not add to do-not-contact: ${friendlyError(dncErr)}`
         : `“${cleanInline(lead.name)}” added to do-not-contact. Future runs will skip this name.`,
     );
   }

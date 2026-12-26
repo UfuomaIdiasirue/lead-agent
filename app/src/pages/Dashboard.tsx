@@ -1,4 +1,5 @@
 import { cleanInline } from '../lib/markdown';
+import { friendlyError } from '../lib/friendlyError';
 import StartWithWebsite from '../components/StartWithWebsite';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../lib/errors';
@@ -73,7 +74,7 @@ export default function DashboardPage() {
       .then(([leads, searches, members, searchRows, runRows, leadRows]) => {
         const detailError = searchRows.error ?? runRows.error ?? leadRows.error;
         if (!cancelled && detailError) {
-          setCountError(`Some Home details could not load: ${detailError.message}`);
+          setCountError(`Some Home details could not load: ${friendlyError(detailError)}`);
         }
         if (!cancelled && !searchRows.error && !leadRows.error) {
           const searchList = (searchRows.data ?? []) as Search[];
@@ -91,7 +92,7 @@ export default function DashboardPage() {
         if (cancelled) return;
         setCountsLoading(false);
         const firstError = leads.error ?? searches.error ?? members.error;
-        if (firstError) setCountError(firstError.message);
+        if (firstError) setCountError(friendlyError(firstError));
         else {
           setCounts({
             leads: leads.count ?? 0,

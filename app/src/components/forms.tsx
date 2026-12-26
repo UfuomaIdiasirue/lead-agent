@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { friendlyError } from '../lib/friendlyError';
 import { cleanInline } from '../lib/markdown';
 import { errorMessage } from '../lib/errors';
 import { requireSupabase } from '../lib/supabase';
@@ -55,7 +56,7 @@ export function CreateWorkspaceForm({
           .from('workspaces').select('*').eq('id', ws.id).maybeSingle();
         if (checkErr || !check) {
           throw new Error(
-            `Workspace was created but is not visible yet (${checkErr?.message ?? 'no row returned'}). ` +
+            `Workspace was created but is not visible yet (${friendlyError(checkErr)}). ` +
             'Reload the page and try again.',
           );
         }
@@ -215,7 +216,7 @@ export function CreateBusinessForm({
         .from('businesses').select('*').eq('id', (data as Business).id).maybeSingle();
       if (checkErr || !check) {
         throw new Error(
-          `Business was saved but is not visible yet (${checkErr?.message ?? 'no row returned'}). Reload to check.`,
+          `Business was saved but is not visible yet (${friendlyError(checkErr)}). Reload to check.`,
         );
       }
       onCreated(check as Business);

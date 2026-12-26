@@ -1,4 +1,5 @@
 import { cleanInline } from '../lib/markdown';
+import { friendlyError } from '../lib/friendlyError';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, NoWorkspace } from '../components/ui';
@@ -47,7 +48,7 @@ export default function GrantsPage() {
       .eq('workspace_id', ws).eq('classification', 'grant')
       .is('deleted_at', null);
     if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
-    if (qErr) setError(qErr.message);
+    if (qErr) setError(friendlyError(qErr));
     else setTracked(new Set((data ?? []).map((r) => r.dedup_key as string).filter(Boolean)));
   }, [current]);
 
@@ -82,7 +83,7 @@ export default function GrantsPage() {
         .eq('classification', 'grant').is('deleted_at', null),
       db.from('do_not_contact').select('match_type, value').eq('workspace_id', current.id),
     ]);
-    if (qErr) { setError(qErr.message); return; }
+    if (qErr) { setError(friendlyError(qErr)); return; }
     const seenKeys = new Set<string>();
     const trackedLeads = ((rows ?? []) as Lead[]).filter((l) => {
       const k = l.dedup_key || `${l.name}|${l.website_url ?? ''}`;

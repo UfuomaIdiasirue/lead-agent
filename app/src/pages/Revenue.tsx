@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { friendlyError } from '../lib/friendlyError';
 import { Link } from 'react-router-dom';
 import { Button, Card, ErrorNote, Field, Spinner, NoWorkspace } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -65,7 +66,7 @@ export default function RevenuePage() {
         .order('created_at', { ascending: false }).limit(20),
     ]);
     if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
-    if (leadRes.error) setError(leadRes.error.message);
+    if (leadRes.error) setError(friendlyError(leadRes.error));
     else setLeads((leadRes.data ?? []) as Lead[]);
     setDrafts((draftRes.data ?? []) as DraftRow[]);
     setLoading(false);

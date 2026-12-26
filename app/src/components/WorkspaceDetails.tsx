@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { friendlyError } from '../lib/friendlyError';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, EmptyState } from './ui';
 import { cleanInline } from '../lib/markdown';
@@ -97,7 +98,7 @@ export default function WorkspaceDetails() {
       await refresh(w.id);
       await loadDeleted();
     } catch (e) {
-      setError(`Could not restore: ${e instanceof Error ? e.message : 'unknown error'}.`);
+      setError(`Could not restore: ${friendlyError(e)}.`);
     } finally { setBusy(false); }
   }
 
@@ -120,7 +121,7 @@ export default function WorkspaceDetails() {
       }));
       setCounts(next);
     } catch (e) {
-      setCountsError(`Counts could not load: ${e instanceof Error ? e.message : 'unknown error'}. Your workspaces are safe — try again.`);
+      setCountsError(`Counts could not load: ${friendlyError(e)}. Your workspaces are safe — try again.`);
     } finally { setLoadingCounts(false); }
   }, [allWorkspaces]);
 
@@ -161,7 +162,7 @@ export default function WorkspaceDetails() {
       await refresh(current?.id === id ? remaining?.id : current?.id);
       await loadDeleted();
     } catch (e) {
-      setError(`Could not delete: ${e instanceof Error ? e.message : 'unknown error'}. Nothing was deleted.`);
+      setError(`Could not delete: ${friendlyError(e)}. Nothing was deleted.`);
     } finally { setBusy(false); }
   }
 
@@ -182,7 +183,7 @@ export default function WorkspaceDetails() {
       await refresh(undo.id);
       await loadDeleted();
     } catch (e) {
-      setError(`Could not undo: ${e instanceof Error ? e.message : 'unknown error'}.`);
+      setError(`Could not undo: ${friendlyError(e)}.`);
     } finally { setBusy(false); }
   }
 

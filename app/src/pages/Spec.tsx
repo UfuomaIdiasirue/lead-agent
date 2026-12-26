@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { friendlyError } from '../lib/friendlyError';
 import { cleanInline } from '../lib/markdown';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
@@ -162,7 +163,7 @@ export default function SpecPage() {
       localStorage.setItem(storeKey, JSON.stringify({ at, own: ownSite, rivals: rivalSites, competitorText }));
       if (failed.length) setError(`Could not read: ${failed.join(', ')}. The rest are shown below.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Check failed. Please try again.');
+      setError(friendlyError(e));
     } finally { setBusy(false); }
   }
 

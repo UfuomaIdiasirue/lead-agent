@@ -135,6 +135,8 @@ export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now
   if (lead.stage === 'replied' || lead.stage === 'interested') { score += 12; reasons.push('Already replied / interested'); }
   if (lead.stage === 'customer') { score = Math.max(score, 90); reasons.push('Already a customer — upsell / referral'); }
   if (lead.stage === 'not_interested') score = Math.min(score, 20);
+  const vendorLike = /\b(book a demo|start (your )?free trial|our platform|our software|our solution|we help companies|we help teams|trusted by|pricing plans)\b/i.test(text);
+  if ((vendorLike || alreadyHas) && !unhappyBetter && !wantsNow && lead.stage !== 'customer') score = Math.min(score, 25);
   score = Math.max(0, Math.min(100, score));
   const heat: SalesView['heat'] = score >= 70 ? 'Hot' : score >= 45 ? 'Warm' : 'Cold';
   const offerText = offer.trim() ? `your ${offer.trim()}` : 'what you sell';

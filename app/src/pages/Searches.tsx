@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { friendlyError } from '../lib/friendlyError';
 import { DirectoriesPanel, IndustryPacksPanel, WorldPacksPanel } from '../components/GrowthPanels';
 import { formatDateTime } from '../lib/format';
 import { errorMessage } from '../lib/errors';
@@ -100,7 +101,7 @@ export default function SearchesPage() {
       .eq('workspace_id', ws)
       .order('created_at', { ascending: false });
     if (gen !== loadGenRef.current || workspaceRef.current !== ws) return; // stale load
-    if (qErr) setError(qErr.message);
+    if (qErr) setError(friendlyError(qErr));
     else setSearches((data ?? []) as Search[]);
     setLoading(false);
   }, [current]);
@@ -264,7 +265,7 @@ export default function SearchesPage() {
       ? await db.from('searches').update(payload).eq('id', editId).eq('workspace_id', current.id).select('*').single()
       : await db.from('searches').insert({ ...payload, status: 'draft' }).select('*').single();
     if (saveErr || !data) {
-      setError(`Could not save search: ${saveErr?.message ?? 'unknown error'}`);
+      setError(`Could not save search: ${friendlyError(saveErr)}`);
       setProgress([]);
       return;
     }
@@ -274,7 +275,7 @@ export default function SearchesPage() {
       .from('searches').select('id').eq('id', saved.id).maybeSingle();
     if (checkErr || !check) {
       setError(
-        `Search save could not be verified (${checkErr?.message ?? 'row not visible'}). ` +
+        `Search save could not be verified (${friendlyError(checkErr)}). ` +
         'It may not have saved — reload to check before relying on it.',
       );
       setProgress([]);
@@ -348,7 +349,7 @@ export default function SearchesPage() {
     planObj.saved = { ...savedMeta(search), paused: !isPaused(search) };
     const { error: upErr } = await requireSupabase()
       .from('searches').update({ plan: planObj }).eq('id', search.id);
-    if (upErr) setError(upErr.message);
+    if (upErr) setError(friendlyError(upErr));
     else {
       setNotice(isPaused(search) ? `Resumed “${searchName(search)}”.` : `Paused “${searchName(search)}” — it will not flag as due.`);
       await load();
@@ -374,7 +375,7 @@ export default function SearchesPage() {
       if (leadErr) { setError('Could not delete those leads. Nothing was deleted.'); return; }
     }
     const { error: delErr } = await db.from('searches').delete().eq('id', search.id);
-    if (delErr) setError(delErr.message);
+    if (delErr) setError(friendlyError(delErr));
     else {
       if (editingId === search.id) newSearch();
       setSelectedSearches((prev) => { const next = new Set(prev); next.delete(search.id); return next; });
@@ -400,7 +401,7 @@ export default function SearchesPage() {
       }
     }
     const { error: delErr } = await db.from('searches').delete().in('id', chosen.map((x) => x.id));
-    if (delErr) { setError(delErr.message); return; }
+    if (delErr) { setError(friendlyError(delErr)); return; }
     setSelectedSearches(new Set());
     setNotice(`Deleted ${chosen.length} searches${withLeads ? ' and their leads' : ''}.`);
     await load();
@@ -442,7 +443,7 @@ export default function SearchesPage() {
       goal_text: s.goal, mode: DB_MODE[s.mode], is_saved: true, schedule: null,
       status: 'draft', plan: runPlan as unknown as Record<string, unknown>,
     }).select('*').single();
-    if (saveErr || !data) { setError(`Could not save suggested search: ${saveErr?.message ?? 'unknown'}`); return; }
+    if (saveErr || !data) { setError(`Could not save suggested search: ${friendlyError(saveErr)}`); return; }
     setSearches((prev) => [data as Search, ...prev.filter((x) => x.id !== (data as Search).id)]);
     if (run) await execute(data as Search, runPlan);
     else { setNotice(`Saved “${cleanInline(s.goal)}” for later.`); await load(); }
