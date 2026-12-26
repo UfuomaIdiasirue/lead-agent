@@ -4,6 +4,8 @@
  * Honest by design: unknown stays unknown, stale data is labelled.
  */
 
+import { countryStatus, splitCountry, whereLabel } from './grantCountries';
+
 export interface Grant {
   rank: string; tier: string; program: string; funder: string;
   focus: string; amount: string; decision_timeline: string;
@@ -14,9 +16,15 @@ export interface Grant {
   status_open_closed_unknown: string;
   /** Hand-checked topics; older entries are sorted by their text instead. */
   topics?: string[];
+  /** Countries or regions confirmed as eligible. Missing means not confirmed. */
+  where?: string[];
+  /** True when nobody outside "where" can apply. */
+  only?: boolean;
 }
 
-export const GRANTS_CHECKED = '22 to 26 Dec 2026';
+/** Newest check date in the list, so the page can never claim to be fresher than it is. */
+export const lastChecked = (grants: Grant[]): string =>
+  grants.reduce((max, g) => (g.date_checked > max ? g.date_checked : max), '');
 
 const MONTHS: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
@@ -78,26 +86,26 @@ export const nigeriaOk = (g: Grant) => /^yes/i.test(g.nigeria_eligible.trim()) &
  * explicitly says worldwide/global/any-country. 'unknown' = country
  * eligibility was not confirmed in the data, so verify first.
  */
-export type CountryFilter = 'all' | 'nigeria' | 'worldwide' | 'unknown';
+/** A country name, or one of the three views below. */
+export type CountryFilter = string;
 export const isWorldwide = (g: Grant) =>
   (/\b(worldwide|global|any country|all countries|any nationality|anywhere|most countries)\b/i
     .test(`${g.eligibility} ${g.nigeria_eligible}`) && !/\b(not worldwide|not global|only (us|usa|uk|eu) (residents|citizens|organisations|organizations))\b/i.test(`${g.eligibility} ${g.nigeria_eligible}`)) ||
   /sanctions countries only excluded/i.test(g.nigeria_eligible);
 export const countryUnknown = (g: Grant) => /^unknown/i.test(g.nigeria_eligible.trim());
 export function countryMatches(g: Grant, country: CountryFilter): boolean {
-  if (country === 'nigeria') return nigeriaOk(g);
   if (country === 'worldwide') return isWorldwide(g);
   if (country === 'unknown') return countryUnknown(g);
-  return true; // 'all' — every country eligible to view
+  if (country === 'all') return true;
+  return countryStatus(g, country) !== 'no'; // unconfirmed ones stay visible, labelled "check"
 }
 /** Fast decision: tier A/B or timeline mentions days / 1-2 weeks. */
 export const isFast = (g: Grant) =>
   g.tier === 'A' || g.tier === 'B' ||
   /\b(days?|1\s*week|one week|2\s*weeks?)\b/i.test(g.decision_timeline);
-export const fitScore = (g: Grant) => {
-  const n = parseInt(g.fit_for_ufuoma, 10);
-  return Number.isFinite(n) ? n : 0;
-};
+/** Public tip. Notes on older entries were written for one person, so they are not shown. */
+export const grantTip = (g: Grant): string => (g.topics?.length ? g.fit_notes : '');
+export { countryStatus, whereLabel };
 /** Rough max amount in USD for sorting/filtering; null if unstated. */
 export function amountUsd(g: Grant): number | null {
   const m = g.amount.replace(/,/g, '').match(/\$\s?([\d.]+)\s*(k|m)?/i);
@@ -106,8 +114,9 @@ export function amountUsd(g: Grant): number | null {
   return parseFloat(m[1]) * mult;
 }
 
-export type GrantTopic = 'journalism' | 'arts' | 'women' | 'youth' | 'research' | 'ngo' | 'climate' | 'health' | 'education' | 'startup' | 'ai';
+export type GrantTopic = 'credits' | 'journalism' | 'arts' | 'women' | 'youth' | 'research' | 'ngo' | 'climate' | 'health' | 'education' | 'startup' | 'ai';
 export const GRANT_TOPICS: { id: GrantTopic; label: string; match: RegExp }[] = [
+  { id: 'credits', label: 'Free compute and credits', match: /\bcredits?\b|\bcompute\b|\bfree gpu\b/i },
   { id: 'journalism', label: 'Journalists and media', match: /\b(journalis\w*|newsrooms?|reporters?|reporting grants?|press freedom|media grants?)\b/i },
   { id: 'arts', label: 'Film, arts and writing', match: /\b(filmmakers?|documentar\w+|artists?|playwrit\w+|writers?|creators?)\b/i },
   { id: 'women', label: 'Women', match: /\b(women|female|girls)\b/i },
@@ -147,7 +156,7 @@ export function grantMatchesQuery(g: Grant, query: string): boolean {
   const all = wordsOf(query);
   if (!all.length) return true;
   const labels = grantTopics(g).map((id) => GRANT_TOPICS.find((t) => t.id === id)?.label ?? '').join(' ');
-  const text = `${g.program} ${g.funder} ${g.focus} ${g.eligibility} ${g.fit_notes} ${labels}`.toLowerCase();
+  const text = `${g.program} ${g.funder} ${g.focus} ${g.eligibility} ${grantTip(g)} ${labels}`.toLowerCase();
   const words = [...new Set(wordsOf(text))];
   const hit = (w: string) => text.includes(w) || words.some((x) => withinTypos(w, x));
   const meaningful = all.filter((w) => !FILLER.has(w));
@@ -165,7 +174,9 @@ export interface GrantFilters {
 export function filterGrants(
   grants: Grant[], f: GrantFilters, trackedKeys: Set<string>, today = new Date(),
 ): Grant[] {
-  const q = f.query.trim().toLowerCase();
+  // A country typed in the search box works like the country filter.
+  const typed = splitCountry(f.query.trim());
+  const q = (typed.country ? typed.rest : f.query).trim().toLowerCase();
   return grants.filter((g) => {
     if (f.openOnly && !isOpen(g, today)) return false;
     if (!countryMatches(g, f.country)) return false;
@@ -176,15 +187,16 @@ export function filterGrants(
     }
     if (f.trackedOnly && !trackedKeys.has(grantKey(g))) return false;
     if (f.topic && f.topic !== 'all' && !grantTopics(g).includes(f.topic)) return false;
+    if (typed.country && countryStatus(g, typed.country) === 'no') return false;
     if (q && !grantMatchesQuery(g, q)) return false;
     return true;
   });
 }
 
-export type GrantSort = 'deadline' | 'fit' | 'amount';
+export type GrantSort = 'deadline' | 'amount' | 'name';
 export function sortGrants(grants: Grant[], sort: GrantSort, today = new Date()): Grant[] {
   const arr = [...grants];
-  if (sort === 'fit') return arr.sort((a, b) => fitScore(b) - fitScore(a) || a.program.localeCompare(b.program));
+  if (sort === 'name') return arr.sort((a, b) => a.program.localeCompare(b.program));
   if (sort === 'amount') return arr.sort((a, b) => (amountUsd(b) ?? -1) - (amountUsd(a) ?? -1));
   // deadline: soonest known future deadline first, then rolling/open, then rest
   return arr.sort((a, b) => {
@@ -192,7 +204,7 @@ export function sortGrants(grants: Grant[], sort: GrantSort, today = new Date())
     const db = daysLeft(parseDeadline(b.rolling_or_deadline), today);
     const ka = da === null ? 9999 : da < 0 ? 9000 - da : da;
     const kb = db === null ? 9999 : db < 0 ? 9000 - db : db;
-    return ka - kb || fitScore(b) - fitScore(a);
+    return ka - kb || a.program.localeCompare(b.program);
   });
 }
 
@@ -207,4 +219,17 @@ export function nextAction(g: Grant, today = new Date()): string {
   if (d !== null && d <= 14) return `Urgent: about ${d} day${d === 1 ? '' : 's'} left. Verify eligibility today, then draft.`;
   if (/rolling/i.test(g.rolling_or_deadline)) return 'Rolling — apply when your evidence pack is ready; verify still open first.';
   return 'Verify deadline and eligibility on the programme page, then draft.';
+}
+
+const GOAL_WORDS = /\b(applications?|apply|open|opportunit(?:y|ies)|deadlines?|scholarships?|embassy|find|search|programmes?|programs?|calls?|proposals?|with|that|who|give|gives|giving|free|people|everyone|site:\S+)\b|["()]|\bOR\b/gi;
+/** Open grants from the checked list that fit a typed search goal. */
+export function matchCheckedGrants(grants: Grant[], goal: string, geography = '', today = new Date()): { found: Grant[]; terms: string } {
+  const terms = `${goal.replace(GOAL_WORDS, ' ')} ${splitCountry(geography).country ?? ''}`.replace(/\s+/g, ' ').trim();
+  const base = { country: 'all', fastOnly: false, minAmount: 0, trackedOnly: false };
+  const open = filterGrants(grants, { ...base, query: terms, openOnly: true }, new Set(), today);
+  // Few matches usually means a named funder: list its closed or invitation-only programmes too, after the open ones.
+  const rest = open.length < 5
+    ? filterGrants(grants, { ...base, query: terms, openOnly: false }, new Set(), today).filter((g) => !open.includes(g))
+    : [];
+  return { found: [...sortGrants(open, 'deadline', today), ...sortGrants(rest, 'name', today)], terms };
 }

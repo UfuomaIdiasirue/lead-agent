@@ -231,7 +231,7 @@ export function leadExportRows(
 
 export const GRANT_EXPORT_COLUMNS = [
   'name', 'stage', 'score', 'amount', 'deadline', 'decision_timeline',
-  'programme_url', 'nigeria_eligible', 'do_not_contact', 'next_action',
+  'programme_url', 'eligible_countries', 'do_not_contact', 'next_action',
   'first_seen_at', 'evidence_urls',
 ];
 
@@ -248,7 +248,7 @@ export function grantExportRows(
         amount: String(m.amount ?? ''), deadline: String(m.deadline ?? ''),
         decision_timeline: String(m.decision_timeline ?? ''),
         programme_url: l.website_url ?? '',
-        nigeria_eligible: String(m.nigeria_eligible ?? ''),
+        eligible_countries: String(m.country ?? m.nigeria_eligible ?? ''),
         do_not_contact: isDoNotContact(l, dnc) ? 'yes' : 'no',
         next_action: String(m.next_action ?? ''),
         first_seen_at: l.first_seen_at,

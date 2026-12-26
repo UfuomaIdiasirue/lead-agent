@@ -10,6 +10,7 @@ import { PLANNED_SOURCES, RECENCY_OPTIONS, SOURCES, planQueries, type RecencyWin
 import { runDiscovery, type RunSummary } from '../lib/runDiscovery';
 import { requireSupabase } from '../lib/supabase';
 import { DB_MODE, SEARCH_MODES, type Search, type SearchMode } from '../lib/types';
+import CheckedGrants from '../components/CheckedGrants';
 import SuggestedSearches from '../components/SuggestedSearches';
 import type { SuggestedSearch } from '../lib/suggest';
 import { isDue, isPaused, nextDue, savedMeta, scheduleOf, searchName, type Schedule } from '../lib/s4';
@@ -562,6 +563,8 @@ export default function SearchesPage() {
         ) : null}
       </div>
 
+      {searchGroup === 'grants' ? <CheckedGrants query={goal} geography={geography} /> : null}
+
       <section aria-label="Search groups" className="rounded-2xl border border-navy-700 bg-navy-900/60 p-4">
         <h2 className="font-semibold">What are you looking for today?</h2>
         <p className="mt-1 text-sm text-mist-300">Pick a group. Results appear under the same group on Leads.</p>
@@ -815,7 +818,7 @@ export default function SearchesPage() {
               </select>
             </Field>
             <Field label="Place (optional)">
-              <input value={geography} onChange={(e) => setGeography(e.target.value)} placeholder="e.g. Nigeria" />
+              <input value={geography} onChange={(e) => setGeography(e.target.value)} placeholder="Any country" />
             </Field>
             <Field label="Business">
               <select value={businessId} onChange={(e) => setBusinessId(e.target.value)}>

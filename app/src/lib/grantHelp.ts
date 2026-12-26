@@ -1,5 +1,5 @@
 import { cleanInline } from './markdown';
-import { daysLeft, fitScore, isWorldwide, nigeriaOk, parseDeadline, type Grant } from './grants';
+import { daysLeft, grantTip, parseDeadline, whereLabel, type Grant } from './grants';
 
 /** Plain explainer shown before the user clicks through. */
 export function grantExplainer(g: Grant, today = new Date()) {
@@ -11,8 +11,8 @@ export function grantExplainer(g: Grant, today = new Date()) {
     deadline: d === null ? `${cleanInline(g.rolling_or_deadline)} (no fixed date found — verify)`
       : d < 0 ? `${cleanInline(g.rolling_or_deadline)} — passed ${-d} day(s) ago, verify new round`
       : `${cleanInline(g.rolling_or_deadline)} — ${d} day(s) left`,
-    fit: `Fit ${fitScore(g)}/5. ${cleanInline(g.fit_notes)}`,
-    country: isWorldwide(g) ? 'Worldwide / global in the data.' : nigeriaOk(g) ? 'Nigeria eligible in the data; other countries verify.' : 'Country eligibility not confirmed — verify on official page.',
+    tip: cleanInline(grantTip(g)),
+    country: whereLabel(g),
     effort: cleanInline(g.application_effort),
     warning: 'Checked ' + g.date_checked + '. Always confirm amount, deadline and eligibility on the official page before applying. Never pay anyone promising a guaranteed grant.',
   };
@@ -73,6 +73,15 @@ export function deepGrantQueries(topic: string, country = ''): DeepGrantQuery[] 
     q('FundsforNGOs and NGO grants', 'FundsforNGOs — latest grants', `site:fundsforngos.org ${t} grant deadline applications${where}`),
     q('FundsforNGOs and NGO grants', 'FundsforNGOs by country and theme', `site:fundsforngos.org grants ${where || 'Africa'} ${t} NGOs eligible countries deadline`),
     q('FundsforNGOs and NGO grants', 'NGO grants worldwide', `(site:reliefweb.int OR site:devex.com OR site:globalgiving.org OR site:idealist.org) grant call proposals ${t}${where} deadline`),
+    q('Free compute and credits', 'AI company credits', `(site:anthropic.com OR site:claude.com OR site:openai.com OR site:x.ai OR site:mistral.ai OR site:together.ai OR site:elevenlabs.io OR site:deepgram.com) credits programme apply ${t}`),
+    q('Free compute and credits', 'Cloud and GPU credits', `(site:cloud.google.com OR site:aws.amazon.com OR site:microsoft.com OR site:nvidia.com OR site:modal.com OR site:runpod.io OR site:nebius.com OR site:lambda.ai) credits programme startups researchers ${t}`),
+    q('Free compute and credits', 'Free compute for researchers and students', `free GPU compute grant OR cloud credits researchers students ${t}${where} apply`),
+    q('Grants by world region', 'Asia and the Pacific', `${t} grant Asia Pacific eligible countries applications open deadline`),
+    q('Grants by world region', 'Latin America and the Caribbean', `${t} grant OR convocatoria "Latin America" Caribbean applications open deadline`),
+    q('Grants by world region', 'Europe and the UK', `${t} grant Europe OR UK applications open deadline`),
+    q('Grants by world region', 'United States and Canada', `${t} grant "United States" OR Canada applications open deadline`),
+    q('Grants by world region', 'Middle East and North Africa', `${t} grant "Middle East" OR MENA applications open deadline`),
+    q('Grants by world region', 'Australia and New Zealand', `${t} grant Australia OR "New Zealand" applications open deadline`),
     q('Journalists and media', 'Reporting grants for journalists', `journalism reporting grant freelance journalists ${t}${where} applications open deadline`),
     q('Journalists and media', 'Journalism funders', `(site:pulitzercenter.org OR site:iwmf.org OR site:icfj.org OR site:journalismfund.eu OR site:gijn.org OR site:earthjournalism.net) grant fellowship ${t} deadline`),
     q('Journalists and media', 'Newsroom and media nonprofit grants', `newsroom OR "independent media" grant nonprofit ${t}${where} applications open deadline`),
@@ -84,7 +93,7 @@ export function deepGrantQueries(topic: string, country = ''): DeepGrantQuery[] 
     q('Climate, health and education', 'Health and education grants', `health OR education grant ${t}${where} call for proposals open deadline`),
     q('Big foundations', 'MacArthur, Ford, Rockefeller and Open Society', `(site:macfound.org OR site:leverforchange.org OR site:fordfoundation.org OR site:rockefellerfoundation.org OR site:opensocietyfoundations.org) open call grant ${t} apply`),
     q('Big foundations', 'Gates, Mastercard, Hewlett and Packard', `(site:gatesfoundation.org OR site:mastercardfdn.org OR site:hewlett.org OR site:packard.org) grant open call ${t} apply`),
-    q('Grants by country', 'Grants targeted to my country', `${t} grant ${where || 'Nigeria Africa'} eligible countries applications open deadline official`),
+    q('Grants by country', 'Grants targeted to my country', `${t} grant ${where || 'worldwide'} eligible countries applications open deadline official`),
     q('Grants by country', 'Africa and developing-country grants', `${t} grant Africa OR "developing countries" OR "low-income countries" eligible apply deadline`),
     q('Grants by country', 'Country government grant programmes', `government grant programme ${t}${where} applications open eligibility deadline`),
     q('Grants for individuals', 'Individuals can apply', `${t} grant "individuals can apply" OR "individual applicants" OR "personal grant" deadline eligibility`),

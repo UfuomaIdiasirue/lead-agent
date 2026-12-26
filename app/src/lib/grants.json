@@ -16,7 +16,10 @@
   "fit_notes": "Best fit: agent-security tooling (MCP secret scrubbing) as concrete AI-safety project; small ask matches median",
   "url": "https://bluedot.org/grants/rapid",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "1",
@@ -35,7 +38,10 @@
   "fit_notes": "Closest BlueDot-like fast grant; Africa tranche",
   "url": "https://grantpilot.com.ng/grant/emergent-ventures-africa-caribbean-grants/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "2",
@@ -130,7 +136,10 @@
   "fit_notes": "Fast but expects established AI-safety track record and orientation not a specific project; weaker for first-time builder",
   "url": "https://bluedot.org/grants/stof?utm_source=aisafety.com&utm_medium=referral&utm_campaign=funding",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "7",
@@ -149,7 +158,10 @@
   "fit_notes": "FISCAL HOST not funder. Enables receiving grants/donations; 10% fee; check payout route to Nigeria (PayPal/other) before relying",
   "url": "https://opencollective.com/opensource/apply/intro",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "8",
@@ -168,7 +180,10 @@
   "fit_notes": "Fast reply but pay+equity; Ufuoma already technical",
   "url": "https://fastercapital.com/faq.html",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "9",
@@ -225,7 +240,10 @@
   "fit_notes": "Strong if committing full-time to agent safety; larger ask needs credible plan/track record",
   "url": "https://bluedot.org/grants/career-transition",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "12",
@@ -244,7 +262,10 @@
   "fit_notes": "Good for turning MCP tooling into org/project beyond solo; needs growth plan",
   "url": "https://bluedot.org/grants/seed",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "13",
@@ -263,7 +284,10 @@
   "fit_notes": "One app to many funders incl corrigibility; public-ish, round timing",
   "url": "https://www.lesswrong.com/posts/3ASLq8ePNqkbeGqdj?commentId=XCQi8ceZcu8PNAgDw",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "14",
@@ -282,7 +306,10 @@
   "fit_notes": "Strong if willing Lagos+equity",
   "url": "https://africa.antler.co/nigeria",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "15",
@@ -301,7 +328,10 @@
   "fit_notes": "Fast decision after deadline; equity+relocation",
   "url": "https://creditforstartups.com/accelerators/yc-application-deadline",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "16",
@@ -415,7 +445,10 @@
   "fit_notes": "Only if building media audience; not core builder fit",
   "url": "https://bluedot.org/grants/media",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "22",
@@ -434,7 +467,11 @@
   "fit_notes": "GRANT cash, Nigeria-specific. Verify paused vs open on listing before applying; needs Solana angle e.g. secret-scrubbing for Solana agent devs",
   "url": "https://superteam.fun/earn/grants/solana-foundation-nigeria-grants",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Nigeria"
+  ],
+  "only": true
  },
  {
   "rank": "23",
@@ -491,7 +528,10 @@
   "fit_notes": "Core fit for agent control/security tooling at $10k-150k; slower and ~5% expected clear bar per Nov 2026 post",
   "url": "https://funds.effectivealtruism.org/funds/transformative-ai?utm_source=aisafety.com&utm_medium=referral&utm_campaign=funding",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "26",
@@ -510,7 +550,10 @@
   "fit_notes": "GRANT cash + CREDITS. Best single fit: agent/MCP security tooling is on-theme; Nigeria eligible via Sponsors list; needs traction evidence",
   "url": "https://github.com/open-source/github-secure-open-source-fund",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "27",
@@ -567,7 +610,10 @@
   "fit_notes": "GRANT cash. Low effort funding.json; fit rises sharply once Staycai shows real usage; apply at USD10000 tier",
   "url": "https://devgrantsdaily.com/items/2026-09-27-floss-fund-grants/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "30",
@@ -586,7 +632,10 @@
   "fit_notes": "Wellbeing/social angle; low-effort first step now",
   "url": "https://opportunitylab.net/echoing-green-talent-platform-2027/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "31",
@@ -605,7 +654,10 @@
   "fit_notes": "Fast network; money is equity not grant; travel SF/NYC last day",
   "url": "https://qualifyafrica.com/o/z-fellows",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "32",
@@ -624,7 +676,11 @@
   "fit_notes": "Clear standard deal; equity",
   "url": "https://www.noranow.in/blog/microtraction-profile",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "33",
@@ -662,7 +718,10 @@
   "fit_notes": "Fit only if framed as EA/AI-safety infrastructure, not pure product",
   "url": "https://aisafety.com/funding?utm_source=funding-newsletter&utm_medium=email&utm_campaign=funding-2026-28",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "35",
@@ -681,7 +740,10 @@
   "fit_notes": "Systems Security track relevant; relocation/visa and competitiveness",
   "url": "https://www.matsprogram.org/program/summer-2027?2a8c7d58_page=4&9557ad6d_page=5",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "36",
@@ -700,7 +762,10 @@
   "fit_notes": "Credibility/network builder, not income; pick agent-security mentor project",
   "url": "https://aksfellowship.com/spar-fellowship-2027-opens-for-ai-safety-research/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "37",
@@ -719,7 +784,10 @@
   "fit_notes": "GRANT/commission cash. Staycai too new/small vs prevalence bar and EUR50k minimum; revisit if MCP tooling gains wide adoption",
   "url": "https://www.sovereign.tech/programs/fund",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "38",
@@ -738,7 +806,10 @@
   "fit_notes": "NOT a grant; no funder decision. Useful rail + proof of traction for other applications; set up regardless",
   "url": "https://docs.github.com/en/enterprise-cloud@latest/sponsors/getting-started-with-github-sponsors/about-github-sponsors",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "39",
@@ -757,7 +828,10 @@
   "fit_notes": "PRIZE not grant. MCP bonus track is direct fit but deadline is today 2026-12-22; only if Forge app already near-ready",
   "url": "https://opportunitylab.net/atlassian-codegeist-2026-hackathon/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "40",
@@ -776,7 +850,11 @@
   "fit_notes": "Pipeline not guaranteed grant; EdTech angle needed",
   "url": "https://www.undp.org/africa/waca/news/call-applications",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "41",
@@ -795,7 +873,10 @@
   "fit_notes": "Good rolling social-impact; stage bar",
   "url": "https://opportunitylab.net/drk-foundation-social-enterprise-funding-2027/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "42",
@@ -814,7 +895,11 @@
   "fit_notes": "Gateway credential not cash guarantee",
   "url": "https://theradar.ng/tech/nigerias-startup-act-label-lasts-10-years-and-needs-a-one-third-nigerian-founder-stake",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ],
+  "only": true
  },
  {
   "rank": "43",
@@ -833,7 +918,10 @@
   "fit_notes": "Only if open-source non-commercial agent tooling",
   "url": "https://opportunitylab.net/spiral-grants-open-source-ai-bitcoin-100000/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "44",
@@ -852,7 +940,10 @@
   "fit_notes": "Needs incorporation+open source+child/youth angle (BestieConnect wellbeing)",
   "url": "https://grants.watch/funders/unicef",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "45",
@@ -871,7 +962,11 @@
   "fit_notes": "Equity not grant; needs traction/deck",
   "url": "https://grantpilot.com.ng/grant/ventures-platform-pitch-form/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "46",
@@ -1004,7 +1099,10 @@
   "fit_notes": "Only if <=22 no degree - unknown for Ufuoma",
   "url": "https://www.grantsnap.pro/blog/thiel-fellowship-explained",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "53",
@@ -1023,7 +1121,10 @@
   "fit_notes": "Tiny; community wellbeing pilot only",
   "url": "https://opportunitiesforyouth.org/2026/07/24/the-pollination-project-seed-grant-2026-apply-for-up-to-500-in-rolling-funding-for-grassroots-changemakers-worldwide/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "54",
@@ -1042,7 +1143,10 @@
   "fit_notes": "Slow evidence bar; USAID status changed verify div.fund",
   "url": "https://grantpilot.com.ng/grant/div-fund-grants-development-innovation-ventures/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "55",
@@ -1061,7 +1165,10 @@
   "fit_notes": "Only climate pivot; deadline imminent",
   "url": "https://www.accion.org/news/climafii-alliance-welcomes-new-partners-and-opens-applications-for-the-third-cohort-of-climate-enterprises-in-sub-saharan-africa-and-india/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "56",
@@ -1080,7 +1187,11 @@
   "fit_notes": "Climate AI only",
   "url": "https://www.afterschoolafrica.com/122809/research-innovation-for-climate/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "57",
@@ -1289,7 +1400,10 @@
   "fit_notes": "Off-focus for AI-agent tooling unless animal angle",
   "url": "https://openopportunities.org/opportunities/ea-funds-grants-for-high-impact-projects/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open"
+  "status_open_closed_unknown": "open",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "68",
@@ -1327,7 +1441,11 @@
   "fit_notes": "Top Nigeria-specific; join waitlist/monitor next cohort",
   "url": "https://creditforstartups.com/nigeria-startup-funding",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Nigeria"
+  ],
+  "only": true
  },
  {
   "rank": "70",
@@ -1346,7 +1464,17 @@
   "fit_notes": "High fit AI builder Nigeria; build Llama demo now monitor",
   "url": "https://punchng.com/meta-unveils-700000-ai-support-for-nigeria-others/?amp",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Nigeria",
+   "Kenya",
+   "South Africa",
+   "Egypt",
+   "Saudi Arabia",
+   "United Arab Emirates",
+   "Turkey"
+  ],
+  "only": true
  },
  {
   "rank": "71",
@@ -1384,7 +1512,10 @@
   "fit_notes": "CREDITS + PRIZE, no equity. Fit if product built/hosted on Replit and revenue path shown",
   "url": "https://studentandstartupdeals.danubelabs.net/providers/replit.html",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "73",
@@ -1403,7 +1534,10 @@
   "fit_notes": "STIPEND not project grant. Income + credibility; pick security/dev-tool project; Nigeria PPP amount unknown",
   "url": "https://www.linuxfoundation.org/blog/strengthening-lfx-mentoring-a-fairer-stipend-model-and-a-shared-standard-of-excellence",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "74",
@@ -1422,7 +1556,10 @@
   "fit_notes": "Equity terms unpublished - ask before",
   "url": "https://theincubatorpro.com/programs/cchub/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "75",
@@ -1441,7 +1578,10 @@
   "fit_notes": "Needs youth-led nonprofit structure",
   "url": "https://fundsdigest.com/empowering-youth-open-call-for-proposals-under-aueu-youth-action-lab/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "76",
@@ -1460,7 +1600,11 @@
   "fit_notes": "Conflicting open-application status - verify",
   "url": "https://grantpilot.com.ng/grant/future-africa-pre-seed-seed-investment/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "77",
@@ -1536,7 +1680,10 @@
   "fit_notes": "STIPEND not grant. Beginner/student gate may exclude experienced builder; small Nigeria amount",
   "url": "https://developers.google.com/open-source/gsoc/faq",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "81",
@@ -1555,7 +1702,10 @@
   "fit_notes": "Only specific health RFP fit",
   "url": "https://gcgh.grandchallenges.org/grant-opportunities/faq",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "82",
@@ -1574,7 +1724,10 @@
   "fit_notes": "Wellbeing theme but academic trial bar",
   "url": "https://wellcome.org/research-funding/schemes/mental-health-award-transforming-early-intervention",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "83",
@@ -1593,7 +1746,11 @@
   "fit_notes": "Tiny; scam-prone verify smedan.gov.ng only",
   "url": "https://grantpilot.com.ng/guides/is-smedan-50000-conditional-grant-real-2026/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "unknown"
+  "status_open_closed_unknown": "unknown",
+  "where": [
+   "Nigeria"
+  ],
+  "only": true
  },
  {
   "rank": "84",
@@ -1650,7 +1807,11 @@
   "fit_notes": "Best Nigeria fit; prepare Dec for Jan window",
   "url": "https://www.tonyelumelufoundation.org/press-releases/apply-tef-entrepreneurship-programme-2026",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "closed"
+  "status_open_closed_unknown": "closed",
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "87",
@@ -1669,7 +1830,10 @@
   "fit_notes": "Perfect size/fit but paused - monitor",
   "url": "https://grantexec.com/grants/2f322e09-bc04-4a28-b9a8-053709eb04c0",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "closed"
+  "status_open_closed_unknown": "closed",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "88",
@@ -1707,7 +1871,10 @@
   "fit_notes": "Remote/global good; next cohort watch",
   "url": "https://www.aialignmentfoundation.org/fellowship",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "closed"
+  "status_open_closed_unknown": "closed",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "90",
@@ -1726,7 +1893,10 @@
   "fit_notes": "FELLOWSHIP contract not grant. Freelance track Nigeria-eligible in principle; needs 3-project track record",
   "url": "https://www.sovereign.tech/programs/fellowship",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "closed"
+  "status_open_closed_unknown": "closed",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "91",
@@ -1745,7 +1915,11 @@
   "fit_notes": "Not cash; traction bar high",
   "url": "https://startupmaphub.com/blog/google-for-startups-accelerator-africa",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "closed"
+  "status_open_closed_unknown": "closed",
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "92",
@@ -1764,7 +1938,11 @@
   "fit_notes": "Equity; later stage",
   "url": "https://dealroom.co/news/174323-nigeria-backs-eight-startups-with-100k-each-in-idice-equity-push/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "closed"
+  "status_open_closed_unknown": "closed",
+  "where": [
+   "Nigeria"
+  ],
+  "only": true
  },
  {
   "rank": "93",
@@ -1783,7 +1961,11 @@
   "fit_notes": "Only if BestieConnect reframed learning/wellbeing for underserved youth",
   "url": "https://cchub.africa/the-mastercard-foundation-edtech-fellowship-backs-12-early-stage-nigerian-startups-advancing-inclusive-education-through-innovation-and-evidence/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "closed"
+  "status_open_closed_unknown": "closed",
+  "where": [
+   "Nigeria"
+  ],
+  "only": true
  },
  {
   "rank": "94",
@@ -1897,7 +2079,10 @@
   "fit_notes": "In-person maths fellowship, not project grant",
   "url": "https://www.iliad.ac/faq",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "closed"
+  "status_open_closed_unknown": "closed",
+  "where": [
+   "Worldwide"
+  ]
  },
  {
   "rank": "100",
@@ -1916,7 +2101,10 @@
   "fit_notes": "Just closed 2026-12-17; match+scale bar",
   "url": "https://www.gsma.com/newsroom/press-release/gsma-launches-innovation-fund-offering-grants-of-up-to-250000-for-ai-enabled-solutions-to-improve-financial-health/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "closed"
+  "status_open_closed_unknown": "closed",
+  "where": [
+   "Nigeria"
+  ]
  },
  {
   "rank": "101",
@@ -1977,6 +2165,9 @@
   "topics": [
    "journalism",
    "ngo"
+  ],
+  "where": [
+   "Nigeria"
   ]
  },
  {
@@ -2001,7 +2192,11 @@
    "journalism",
    "arts",
    "research"
-  ]
+  ],
+  "where": [
+   "United States"
+  ],
+  "only": true
  },
  {
   "rank": "202",
@@ -2023,7 +2218,11 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "ngo"
-  ]
+  ],
+  "where": [
+   "United States"
+  ],
+  "only": true
  },
  {
   "rank": "203",
@@ -2045,6 +2244,9 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "journalism"
+  ],
+  "where": [
+   "Worldwide"
   ]
  },
  {
@@ -2068,6 +2270,9 @@
   "topics": [
    "journalism",
    "climate"
+  ],
+  "where": [
+   "Worldwide"
   ]
  },
  {
@@ -2090,7 +2295,11 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "journalism"
-  ]
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "206",
@@ -2136,7 +2345,12 @@
    "journalism",
    "health",
    "climate"
-  ]
+  ],
+  "where": [
+   "Africa",
+   "Middle East"
+  ],
+  "only": true
  },
  {
   "rank": "208",
@@ -2158,7 +2372,11 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "journalism"
-  ]
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "209",
@@ -2181,6 +2399,9 @@
   "topics": [
    "journalism",
    "women"
+  ],
+  "where": [
+   "Worldwide"
   ]
  },
  {
@@ -2271,7 +2492,17 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "journalism"
-  ]
+  ],
+  "where": [
+   "South Africa",
+   "Eswatini",
+   "Lesotho",
+   "Botswana",
+   "Namibia",
+   "Zimbabwe",
+   "Mozambique"
+  ],
+  "only": true
  },
  {
   "rank": "214",
@@ -2293,6 +2524,9 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "journalism"
+  ],
+  "where": [
+   "Worldwide"
   ]
  },
  {
@@ -2315,6 +2549,9 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "journalism"
+  ],
+  "where": [
+   "Worldwide"
   ]
  },
  {
@@ -2337,6 +2574,17 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "arts"
+  ],
+  "where": [
+   "Africa",
+   "Asia",
+   "Latin America and the Caribbean",
+   "Oceania",
+   "Albania",
+   "Bosnia and Herzegovina",
+   "Montenegro",
+   "North Macedonia",
+   "Serbia"
   ]
  },
  {
@@ -2360,6 +2608,9 @@
   "topics": [
    "arts",
    "youth"
+  ],
+  "where": [
+   "Worldwide"
   ]
  },
  {
@@ -2405,6 +2656,9 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "arts"
+  ],
+  "where": [
+   "Worldwide"
   ]
  },
  {
@@ -2429,7 +2683,14 @@
    "women",
    "health",
    "startup"
-  ]
+  ],
+  "where": [
+   "Africa",
+   "Asia",
+   "Latin America and the Caribbean",
+   "Middle East"
+  ],
+  "only": true
  },
  {
   "rank": "221",
@@ -2453,7 +2714,11 @@
    "youth",
    "climate",
    "ngo"
-  ]
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "222",
@@ -2476,7 +2741,11 @@
   "topics": [
    "youth",
    "ngo"
-  ]
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "223",
@@ -2545,7 +2814,11 @@
   "topics": [
    "women",
    "ngo"
-  ]
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "226",
@@ -2568,7 +2841,11 @@
   "topics": [
    "women",
    "ngo"
-  ]
+  ],
+  "where": [
+   "Nigeria"
+  ],
+  "only": true
  },
  {
   "rank": "227",
@@ -2591,7 +2868,11 @@
   "topics": [
    "health",
    "ngo"
-  ]
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "228",
@@ -2614,6 +2895,9 @@
   "topics": [
    "health",
    "ngo"
+  ],
+  "where": [
+   "Nigeria"
   ]
  },
  {
@@ -2637,7 +2921,12 @@
   "topics": [
    "health",
    "ngo"
-  ]
+  ],
+  "where": [
+   "Africa",
+   "Asia"
+  ],
+  "only": true
  },
  {
   "rank": "230",
@@ -2726,6 +3015,9 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "climate"
+  ],
+  "where": [
+   "Worldwide"
   ]
  },
  {
@@ -2749,7 +3041,11 @@
   "topics": [
    "research",
    "education"
-  ]
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "235",
@@ -2771,7 +3067,11 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "research"
-  ]
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "236",
@@ -2793,6 +3093,9 @@
   "status_open_closed_unknown": "open",
   "topics": [
    "research"
+  ],
+  "where": [
+   "Nigeria"
   ]
  },
  {
@@ -2817,7 +3120,11 @@
    "research",
    "women",
    "youth"
-  ]
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "238",
@@ -2840,6 +3147,9 @@
   "topics": [
    "research",
    "women"
+  ],
+  "where": [
+   "Nigeria"
   ]
  },
  {
@@ -2863,7 +3173,11 @@
   "topics": [
    "research",
    "education"
-  ]
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "240",
@@ -2886,7 +3200,11 @@
   "topics": [
    "research",
    "education"
-  ]
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
  },
  {
   "rank": "241",
@@ -2909,6 +3227,1577 @@
   "topics": [
    "research",
    "health"
+  ],
+  "where": [
+   "United Kingdom",
+   "Nigeria"
+  ]
+ },
+ {
+  "rank": "300",
+  "tier": "C",
+  "program": "Claude for Startups",
+  "funder": "Anthropic",
+  "focus": "Claude API credits and partner perks",
+  "amount": "Up to $45,000 in perks; up to $100,000 API credits through a partner investor",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Cohort full, no date for the next one",
+  "eligibility": "Early-stage founders building on Claude",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Reported full in December 2026. Join the newsletter on the page to hear about the next cohort.",
+  "url": "https://claude.com/programs/startups",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "closed",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "301",
+  "tier": "C",
+  "program": "Anthropic AI for Science",
+  "funder": "Anthropic",
+  "focus": "Claude API credits for scientific research",
+  "amount": "Up to $20,000 over six months; an August 2026 announcement says up to $50,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Researchers at academic and nonprofit institutions",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes, through an institution",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Reviewed monthly. Sources disagree on the maximum, so check the form.",
+  "url": "https://support.claude.com/en/articles/11199177",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ]
+ },
+ {
+  "rank": "302",
+  "tier": "C",
+  "program": "Anthropic External Researcher Access",
+  "funder": "Anthropic",
+  "focus": "Claude API credits for AI safety and alignment research",
+  "amount": "$1,000 in API credits",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Independent AI safety and alignment researchers and groups",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://support.claude.com/en/articles/9125743-what-is-the-external-researcher-access-program",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ]
+ },
+ {
+  "rank": "303",
+  "tier": "C",
+  "program": "Google TPU Research Cloud",
+  "funder": "Google",
+  "focus": "Free time on Google AI chips (TPUs)",
+  "amount": "free TPU time for a limited period",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Researchers who agree to share their results openly",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://sites.research.google/trc/about/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ]
+ },
+ {
+  "rank": "304",
+  "tier": "C",
+  "program": "Google Cloud research credits",
+  "funder": "Google Cloud",
+  "focus": "Cloud credits for academic research",
+  "amount": "$5,000 in credits",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Faculty, PhD students and postdocs in approved countries",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes, through a university",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://edu.google.com/programs/credits/research/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ]
+ },
+ {
+  "rank": "305",
+  "tier": "C",
+  "program": "Google Cloud free trial",
+  "funder": "Google Cloud",
+  "focus": "Free cloud credit for new customers",
+  "amount": "$300 in credits",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "New Google Cloud customers; a card is needed",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://cloud.google.com/free",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "ai"
+  ]
+ },
+ {
+  "rank": "306",
+  "tier": "C",
+  "program": "AWS Cloud Credit for Research",
+  "funder": "Amazon Web Services",
+  "focus": "Cloud credits for research",
+  "amount": "Up to $5,000 for students",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Faculty and graduate students at accredited institutions",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes, through a university",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://aws.amazon.com/government-education/research-and-technical-computing/cloud-credit-for-research/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ]
+ },
+ {
+  "rank": "307",
+  "tier": "C",
+  "program": "AWS Free Tier credits",
+  "funder": "Amazon Web Services",
+  "focus": "Free cloud credit for new customers",
+  "amount": "$100 plus up to $100 more",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "New AWS customers",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://aws.amazon.com/free/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "ai"
+  ]
+ },
+ {
+  "rank": "308",
+  "tier": "C",
+  "program": "Azure for Students",
+  "funder": "Microsoft",
+  "focus": "Cloud credit for students",
+  "amount": "$100 for 12 months",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Full-time university students with a school email",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes: students",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://azure.microsoft.com/en-us/free/students",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "youth",
+   "education"
+  ]
+ },
+ {
+  "rank": "309",
+  "tier": "C",
+  "program": "GitHub Student Developer Pack",
+  "funder": "GitHub",
+  "focus": "Free developer tools and cloud offers",
+  "amount": "many offers, including $100 Azure credit",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Students aged 13+ on a degree or diploma course",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes: students",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://education.github.com/pack",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "youth",
+   "education"
+  ]
+ },
+ {
+  "rank": "310",
+  "tier": "C",
+  "program": "NVIDIA Inception",
+  "funder": "NVIDIA",
+  "focus": "Free startup membership with partner cloud credits",
+  "amount": "no fixed amount",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Incorporated startups under 10 years old with a working website",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.nvidia.com/en-us/startups/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "311",
+  "tier": "C",
+  "program": "Lambda credit for NVIDIA Inception members",
+  "funder": "Lambda",
+  "focus": "GPU cloud credit",
+  "amount": "$1,000 for 12 months",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "NVIDIA Inception members in listed countries",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://lambda.ai/nvidia-inception",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "312",
+  "tier": "C",
+  "program": "Lambda Research Grant",
+  "funder": "Lambda",
+  "focus": "GPU cloud credit for research",
+  "amount": "Up to $5,000 in credits",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Researchers who qualify",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://form.typeform.com/to/Wn8YWMIj",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ]
+ },
+ {
+  "rank": "313",
+  "tier": "C",
+  "program": "Modal for Builders",
+  "funder": "Modal",
+  "focus": "GPU cloud credits for people building in the open",
+  "amount": "Mostly $1,000 to $5,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Individual builders",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://modal.com/builders",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "ai"
+  ]
+ },
+ {
+  "rank": "314",
+  "tier": "C",
+  "program": "Modal academic credits",
+  "funder": "Modal",
+  "focus": "GPU cloud credits",
+  "amount": "Up to $10,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Graduate students, labs and researchers",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://modal.com/academics",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ]
+ },
+ {
+  "rank": "315",
+  "tier": "C",
+  "program": "Modal free plan",
+  "funder": "Modal",
+  "focus": "Free GPU compute every month",
+  "amount": "$30 of compute each month",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Anyone can sign up",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://modal.com/pricing",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "ai"
+  ]
+ },
+ {
+  "rank": "316",
+  "tier": "C",
+  "program": "Together AI Startup Accelerator",
+  "funder": "Together AI",
+  "focus": "AI model and GPU credits",
+  "amount": "$15,000, $30,000 or $50,000 by funding raised",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "AI startups, by selection",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.together.ai/startup-accelerator",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "317",
+  "tier": "C",
+  "program": "Baseten AI Startup Program",
+  "funder": "Baseten",
+  "focus": "Credits to run AI models",
+  "amount": "Up to $25,000, plus $2,500 for model APIs",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Seed to Series A startups under five years old",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.baseten.co/startup-program/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "318",
+  "tier": "C",
+  "program": "Runpod Startup Program",
+  "funder": "Runpod",
+  "focus": "GPU cloud credits",
+  "amount": "$1,000 to start; larger growth tier",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Startups with a real GPU workload and company email",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.runpod.io/startup-program",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "319",
+  "tier": "C",
+  "program": "Nebius Research Grants",
+  "funder": "Nebius",
+  "focus": "GPU cloud credits for research",
+  "amount": "set by proposal",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Academic researchers",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes, through an institution",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://nebius.com/nebius-research-grants",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ]
+ },
+ {
+  "rank": "320",
+  "tier": "C",
+  "program": "fal Research Grants",
+  "funder": "fal",
+  "focus": "Free compute for open-source AI projects",
+  "amount": "not stated",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Open-source AI researchers and builders",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://fal.ai/grants",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ]
+ },
+ {
+  "rank": "321",
+  "tier": "C",
+  "program": "CloudRift AI Grant",
+  "funder": "CloudRift",
+  "focus": "GPU credits",
+  "amount": "$100 to $1,000 in credits",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Individual AI builders and researchers",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.cloudrift.ai/ai-grant",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "ai"
+  ]
+ },
+ {
+  "rank": "322",
+  "tier": "C",
+  "program": "Open Benchmarks Grants",
+  "funder": "Snorkel AI",
+  "focus": "Compute, data and engineering help to build an AI benchmark",
+  "amount": "support in kind",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "People and teams building open benchmarks",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://benchmarks.snorkel.ai/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ]
+ },
+ {
+  "rank": "323",
+  "tier": "C",
+  "program": "ElevenLabs Startup Grants",
+  "funder": "ElevenLabs",
+  "focus": "Free AI voice for 12 months",
+  "amount": "33 million characters, about $5,500 in value",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Companies with fewer than 25 people and a plan to earn; no investor needed",
+  "nigeria_eligible": "yes",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://elevenlabs.io/startup-grants",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ],
+  "where": [
+   "Worldwide"
+  ]
+ },
+ {
+  "rank": "324",
+  "tier": "C",
+  "program": "Deepgram Startup Program",
+  "funder": "Deepgram",
+  "focus": "Speech AI credits",
+  "amount": "$1,000 to start, up to $100,000 over 12 months",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Early-stage startups live or launching within six months",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Confirmed on the company page.",
+  "url": "https://deepgram.com/startup-program",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "325",
+  "tier": "C",
+  "program": "xAI Grok for Startups",
+  "funder": "xAI",
+  "focus": "Grok API credits",
+  "amount": "not published",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Startups with a work email on their own domain",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://x.ai/startups",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "326",
+  "tier": "C",
+  "program": "E2B for Startups",
+  "funder": "E2B",
+  "focus": "Cloud sandboxes for AI agents",
+  "amount": "$20,000 in credits plus Pro tier",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Startups under three years old with less than $5M raised",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://e2b.dev/startups",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "327",
+  "tier": "C",
+  "program": "DigitalOcean Hatch",
+  "funder": "DigitalOcean",
+  "focus": "Cloud credits for 12 months",
+  "amount": "varies",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Startups that raised $10M or less",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.digitalocean.com/hatch",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "328",
+  "tier": "C",
+  "program": "OVHcloud Startup Program",
+  "funder": "OVHcloud",
+  "focus": "Cloud credits",
+  "amount": "EUR 10,000 to 100,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Startups and scaleups",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://startup.ovhcloud.com/en/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "329",
+  "tier": "C",
+  "program": "Akamai Rise",
+  "funder": "Akamai",
+  "focus": "Cloud credits",
+  "amount": "Up to $120,000 in year one",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Early-stage startups under seven years old",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.akamai.com/cloud/start-ups/rise",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ]
+ },
+ {
+  "rank": "330",
+  "tier": "C",
+  "program": "Oracle Cloud Free Tier",
+  "funder": "Oracle",
+  "focus": "Free cloud credit and always-free servers",
+  "amount": "$300 for 30 days plus always-free services",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "New customers in supported countries",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.oracle.com/cloud/free/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "ai"
+  ]
+ },
+ {
+  "rank": "331",
+  "tier": "C",
+  "program": "Kaggle free GPUs",
+  "funder": "Kaggle (Google)",
+  "focus": "Free GPU and TPU notebooks",
+  "amount": "about 30 GPU hours a week",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Anyone with an account",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.kaggle.com/docs/notebooks",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "ai"
+  ]
+ },
+ {
+  "rank": "332",
+  "tier": "C",
+  "program": "EuroHPC AI Factories: Playground and Fast Lane",
+  "funder": "EuroHPC Joint Undertaking",
+  "focus": "Free supercomputer time for AI companies",
+  "amount": "Up to 50,000 GPU hours",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "AI startups and small companies in eligible European countries",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.eurohpc-ju.europa.eu/ai-factories/ai-factories-access-modes_en",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "startup",
+   "ai"
+  ],
+  "where": [
+   "EU"
+  ]
+ },
+ {
+  "rank": "333",
+  "tier": "C",
+  "program": "NAIRR Pilot research resources",
+  "funder": "US National Science Foundation",
+  "focus": "Free AI compute for research and teaching",
+  "amount": "compute allocation",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Researchers and educators at US institutions",
+  "nigeria_eligible": "no",
+  "individual_eligible": "yes, through an institution",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://nairrpilot.org/opportunities/allocations",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ],
+  "where": [
+   "United States"
+  ],
+  "only": true
+ },
+ {
+  "rank": "334",
+  "tier": "C",
+  "program": "NSF ACCESS allocations",
+  "funder": "US National Science Foundation",
+  "focus": "Free supercomputer time",
+  "amount": "400,000 to 3,000,000 compute credits",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "US-based graduate students and researchers",
+  "nigeria_eligible": "no",
+  "individual_eligible": "yes, through an institution",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://allocations.access-ci.org",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "credits",
+   "research",
+   "ai"
+  ],
+  "where": [
+   "United States"
+  ],
+  "only": true
+ },
+ {
+  "rank": "335",
+  "tier": "C",
+  "program": "EIC Accelerator",
+  "funder": "European Innovation Council",
+  "focus": "Breakthrough technology companies",
+  "amount": "Grant up to EUR 2.5 million, investment up to EUR 10 million",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "20 January 2027",
+  "eligibility": "Startups and small companies in the EU and linked countries",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes, if you will form a company",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://eic.ec.europa.eu/eic-funding-opportunities/eic-accelerator_en",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "startup"
+  ],
+  "where": [
+   "EU"
+  ]
+ },
+ {
+  "rank": "336",
+  "tier": "C",
+  "program": "Women TechEU",
+  "funder": "European Union",
+  "focus": "Deep-tech startups led by women",
+  "amount": "EUR 75,000 plus coaching",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "14 January 2027, then 1 April and 8 July 2027",
+  "eligibility": "Startups 6 months to 5 years old with a woman leader, in the EU and linked countries",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://womentecheurope.eu/active-calls/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "women",
+   "startup"
+  ],
+  "where": [
+   "EU",
+   "United Kingdom"
+  ]
+ },
+ {
+  "rank": "337",
+  "tier": "C",
+  "program": "Marie Curie Postdoctoral Fellowships 2027",
+  "funder": "European Commission",
+  "focus": "Research abroad for 12 to 24 months",
+  "amount": "paid fellowship",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "8 September 2027",
+  "eligibility": "Researchers with a PhD, with a host institution",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes, with a host",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://marie-sklodowska-curie-actions.ec.europa.eu/funding/msca-postdoctoral-fellowships-2027",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "research"
+  ]
+ },
+ {
+  "rank": "338",
+  "tier": "C",
+  "program": "Amber Grant",
+  "funder": "WomensNet",
+  "focus": "Women-owned businesses",
+  "amount": "$15,000 monthly, with $75,000 year-end grants",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "31 December 2026, then monthly",
+  "eligibility": "Women aged 18+ who own at least half the business; $15 fee",
+  "nigeria_eligible": "no",
+  "individual_eligible": "yes: business owners",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "There is a $15 entry fee. Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://ambergrantsforwomen.com/get-an-amber-grant/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "women",
+   "startup"
+  ],
+  "where": [
+   "United States",
+   "Canada"
+  ],
+  "only": true
+ },
+ {
+  "rank": "339",
+  "tier": "C",
+  "program": "Galaxy Grant",
+  "funder": "Hidden Star",
+  "focus": "Women and minority business owners, idea stage included",
+  "amount": "$3,500",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "31 January 2027",
+  "eligibility": "Women and minority business owners in the US; free to apply",
+  "nigeria_eligible": "no",
+  "individual_eligible": "yes: business owners",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://galaxyofstars.org/galaxy-grants/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "women",
+   "startup"
+  ],
+  "where": [
+   "United States"
+  ],
+  "only": true
+ },
+ {
+  "rank": "340",
+  "tier": "C",
+  "program": "DICT Startup Grant Fund 2027",
+  "funder": "Philippines Department of ICT",
+  "focus": "Filipino startups",
+  "amount": "PHP 500,000 to 1.5 million",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "4 January 2027",
+  "eligibility": "Filipino founders",
+  "nigeria_eligible": "no",
+  "individual_eligible": "yes: founders",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://startup.gov.ph/news/view/?id=6b03eb057a3ed3fa3a92ae45",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "startup"
+  ],
+  "where": [
+   "Philippines"
+  ],
+  "only": true
+ },
+ {
+  "rank": "341",
+  "tier": "C",
+  "program": "SEAMEO SEPS Research Grants, Cycle 2",
+  "funder": "SEAMEO SEPS",
+  "focus": "Sustainability research in Southeast Asia",
+  "amount": "Up to $4,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "28 February 2027",
+  "eligibility": "Nationals aged 18 to 55, alone or in teams",
+  "nigeria_eligible": "no",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://seameoseps.org/activities/cycle2",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "research",
+   "climate"
+  ],
+  "where": [
+   "Brunei",
+   "Cambodia",
+   "Indonesia",
+   "Laos",
+   "Malaysia",
+   "Myanmar",
+   "Philippines",
+   "Singapore",
+   "Thailand",
+   "Timor-Leste",
+   "Vietnam"
+  ],
+  "only": true
+ },
+ {
+  "rank": "342",
+  "tier": "C",
+  "program": "Latin American and Caribbean Conservation Research Grant",
+  "funder": "American Ornithological Society",
+  "focus": "Bird conservation research",
+  "amount": "not stated here",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "19 February 2027",
+  "eligibility": "Early-career scientists from Latin America or the Caribbean, within 10 years of graduating; not current students",
+  "nigeria_eligible": "no",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Confirmed on the funder page.",
+  "url": "https://americanornithology.org/awards-grants/research-grants/latin-american-caribbean-conservation-research-grant/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "research",
+   "climate"
+  ],
+  "where": [
+   "Latin America and the Caribbean"
+  ],
+  "only": true
+ },
+ {
+  "rank": "343",
+  "tier": "C",
+  "program": "Delfina Foundation residency for Latin American and Caribbean artists",
+  "funder": "Delfina Foundation",
+  "focus": "Eight-week funded art residency",
+  "amount": "fully funded residency",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "12 February 2027",
+  "eligibility": "Artists from Latin America, the Caribbean and their US diaspora",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.delfinafoundation.com",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "arts"
+  ],
+  "where": [
+   "Latin America and the Caribbean"
+  ]
+ },
+ {
+  "rank": "344",
+  "tier": "C",
+  "program": "Erasmus+ university capacity building: Latin America",
+  "funder": "European Commission",
+  "focus": "University partnerships",
+  "amount": "lump-sum grants",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "9 February 2027",
+  "eligibility": "Universities working in partnership with Europe",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: institutions only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://gss.cost-action.eu/eu_call_proposal/capacity-building-in-higher-education-latin-america/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "education"
+  ],
+  "where": [
+   "Latin America and the Caribbean",
+   "EU"
+  ]
+ },
+ {
+  "rank": "345",
+  "tier": "C",
+  "program": "Emerging Artist Grants",
+  "funder": "Ian Potter Cultural Trust",
+  "focus": "Early-career artists",
+  "amount": "not stated here",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "19 January 2027",
+  "eligibility": "Emerging Australian artists",
+  "nigeria_eligible": "no",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.ianpotterculturaltrust.org.au/opportunities/emerging-artist-grants/funding-rounds/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "arts",
+   "youth"
+  ],
+  "where": [
+   "Australia"
+  ],
+  "only": true
+ },
+ {
+  "rank": "346",
+  "tier": "C",
+  "program": "Female Founders Co-Investment Fund",
+  "funder": "Queensland Government",
+  "focus": "Women-led businesses in Queensland",
+  "amount": "AUD 50,000 to 200,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "30 June 2027",
+  "eligibility": "Female founders in Queensland",
+  "nigeria_eligible": "no",
+  "individual_eligible": "no: companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "The link opens the Australian Government grants finder. Search for the fund by name there.",
+  "url": "https://business.gov.au",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "women",
+   "startup"
+  ],
+  "where": [
+   "Australia"
+  ],
+  "only": true
+ },
+ {
+  "rank": "347",
+  "tier": "C",
+  "program": "Community Initiatives Program project grant",
+  "funder": "Government of Alberta",
+  "focus": "Community projects in Alberta",
+  "amount": "Up to CAD 75,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "15 February 2027",
+  "eligibility": "Registered Alberta nonprofits",
+  "nigeria_eligible": "no",
+  "individual_eligible": "no: organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.alberta.ca/cip-project-grant",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo"
+  ],
+  "where": [
+   "Canada"
+  ],
+  "only": true
+ },
+ {
+  "rank": "348",
+  "tier": "C",
+  "program": "Ontario Trillium Foundation Capital Grant",
+  "funder": "Ontario Trillium Foundation",
+  "focus": "Buildings and equipment for communities",
+  "amount": "CAD 10,000 to 200,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Opens 3 February, closes 3 March 2027",
+  "eligibility": "Ontario charities and not-for-profits set up for two years or more",
+  "nigeria_eligible": "no",
+  "individual_eligible": "no: organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://otf.ca/our-grants/community-investments-grants/capital-grant",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo"
+  ],
+  "where": [
+   "Canada"
+  ],
+  "only": true
+ },
+ {
+  "rank": "349",
+  "tier": "C",
+  "program": "National Lottery Awards for All England",
+  "funder": "National Lottery Community Fund",
+  "focus": "Community projects in England",
+  "amount": "GBP 300 to 20,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Community organisations in England",
+  "nigeria_eligible": "no",
+  "individual_eligible": "no: organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.tnlcommunityfund.org.uk/funding/funding-programmes/national-lottery-awards-for-all-england",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo"
+  ],
+  "where": [
+   "United Kingdom"
+  ],
+  "only": true
+ },
+ {
+  "rank": "350",
+  "tier": "C",
+  "program": "UnLtd Starting Up and Scaling Up Awards",
+  "funder": "UnLtd",
+  "focus": "Social entrepreneurs",
+  "amount": "not stated here",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Round opens 6 January 2027",
+  "eligibility": "UK social entrepreneurs aged 16+",
+  "nigeria_eligible": "no",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://unltd.org.uk/awards/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "unknown",
+  "topics": [
+   "startup",
+   "ngo"
+  ],
+  "where": [
+   "United Kingdom"
+  ],
+  "only": true
+ },
+ {
+  "rank": "351",
+  "tier": "C",
+  "program": "Garfield Weston Foundation Regular Grants",
+  "funder": "Garfield Weston Foundation",
+  "focus": "UK charities",
+  "amount": "Up to GBP 100,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "UK registered charities with a year of accounts",
+  "nigeria_eligible": "no",
+  "individual_eligible": "no: organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://garfieldweston.org/for-grant-applicants/how-to-apply/application-faqs/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo"
+  ],
+  "where": [
+   "United Kingdom"
+  ],
+  "only": true
+ },
+ {
+  "rank": "352",
+  "tier": "C",
+  "program": "Clif Family Foundation Open Call",
+  "funder": "Clif Family Foundation",
+  "focus": "Food, environment and community groups",
+  "amount": "$5,000 to $50,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "1 March 2027",
+  "eligibility": "US nonprofits with budgets under $8 million",
+  "nigeria_eligible": "no",
+  "individual_eligible": "no: organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://cliffamilyfoundation.org/grants-program",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo",
+   "climate"
+  ],
+  "where": [
+   "United States"
+  ],
+  "only": true
+ },
+ {
+  "rank": "353",
+  "tier": "C",
+  "program": "NEA Foundation Student Success Grants",
+  "funder": "NEA Foundation",
+  "focus": "Public school teachers",
+  "amount": "Up to $5,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "18 February 2027",
+  "eligibility": "NEA member educators in US public schools; register by 16 February",
+  "nigeria_eligible": "no",
+  "individual_eligible": "yes: teachers",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.neafoundation.org/educator-grants-and-fellowships/student-success-grants/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "education"
+  ],
+  "where": [
+   "United States"
+  ],
+  "only": true
+ },
+ {
+  "rank": "354",
+  "tier": "C",
+  "program": "Keeling Curve Prize",
+  "funder": "Global Warming Mitigation Project",
+  "focus": "Climate solutions",
+  "amount": "not stated here",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "15 January 2027",
+  "eligibility": "Climate projects worldwide",
+  "nigeria_eligible": "yes",
+  "individual_eligible": "unknown: check the page",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.climatecurve.org/kcp",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "climate"
+  ],
+  "where": [
+   "Worldwide"
+  ]
+ },
+ {
+  "rank": "355",
+  "tier": "C",
+  "program": "Women's Peace and Humanitarian Fund: Rapid Response",
+  "funder": "United Nations",
+  "focus": "Women peacebuilders",
+  "amount": "Up to $100,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Women's rights groups and women peacebuilders in developing countries with a peace process",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes: women peacebuilders",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://wphfund.org/rrw/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "women",
+   "ngo"
+  ]
+ },
+ {
+  "rank": "356",
+  "tier": "C",
+  "program": "STDF Project Grants",
+  "funder": "Standards and Trade Development Facility",
+  "focus": "Safe food and agricultural trade",
+  "amount": "Up to $1 million; preparation grants up to $50,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "1 March 2027",
+  "eligibility": "Projects in developing countries on the OECD aid list",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no: organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://standardsfacility.org/project/apply",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo"
+  ]
+ },
+ {
+  "rank": "357",
+  "tier": "C",
+  "program": "Sophie Danforth Conservation Biology Fund",
+  "funder": "Roger Williams Park Zoo",
+  "focus": "Wildlife conservation",
+  "amount": "Up to $1,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "1 January 2027",
+  "eligibility": "Conservationists of any nationality linked to an NGO, university or nonprofit",
+  "nigeria_eligible": "yes",
+  "individual_eligible": "yes, linked to an organisation",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.rwpzoo.org/danforth-conservation-grants/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "climate",
+   "research"
+  ],
+  "where": [
+   "Worldwide"
+  ]
+ },
+ {
+  "rank": "358",
+  "tier": "C",
+  "program": "Branco Weiss Fellowship 2027",
+  "funder": "Branco Weiss Fellowship, Society in Science",
+  "focus": "Unusual research ideas after a PhD",
+  "amount": "Up to CHF 600,000 over five years",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "15 January 2027",
+  "eligibility": "Postdoctoral researchers; no nationality rule reported",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://brancoweissfellowship.org",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "research"
+  ]
+ },
+ {
+  "rank": "359",
+  "tier": "C",
+  "program": "Reagan-Fascell Democracy Fellowship 2027-28",
+  "funder": "National Endowment for Democracy",
+  "focus": "Democracy activists, scholars and journalists",
+  "amount": "living stipend, travel and health insurance",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "5 January 2027",
+  "eligibility": "Practitioners, scholars and journalists; no nationality rule reported",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.ned.org",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "journalism",
+   "research",
+   "ngo"
+  ]
+ },
+ {
+  "rank": "360",
+  "tier": "C",
+  "program": "UN Minorities Fellowship 2027",
+  "funder": "United Nations Human Rights Office",
+  "focus": "Minority rights defenders",
+  "amount": "airfare, stipend and health insurance",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "31 January 2027",
+  "eligibility": "People from national, ethnic, religious or linguistic minorities",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.ohchr.org",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo"
+  ]
+ },
+ {
+  "rank": "361",
+  "tier": "C",
+  "program": "Magnificent Grants",
+  "funder": "Magnificent Grants",
+  "focus": "Ambitious individual projects",
+  "amount": "$10,000 or more, about ten a year",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Individuals",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.magnificentgrants.com/",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "arts",
+   "research",
+   "startup"
+  ]
+ },
+ {
+  "rank": "362",
+  "tier": "C",
+  "program": "AI Village Data Exploration Grant",
+  "funder": "AI Digest",
+  "focus": "Short reports on how AI agents behave",
+  "amount": "$1,000 for a report, up to $5,000 for an essay",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Individual writers and researchers",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://theaidigest.org/village/data-exploration-grant",
+  "date_checked": "2026-12-26",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "research",
+   "ai",
+   "arts"
   ]
  }
 ]
