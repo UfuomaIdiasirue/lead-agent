@@ -50,12 +50,14 @@ test('grant explainer, deep queries, truthful answer help', () => {
   assert.ok(monitor.length >= 6);
   for (const d of ['exa.ai', 'openai.com', 'github.com', 'stripe.com', 'flutterwave.com', 'google.org'])
     assert.ok(monitor.some((q) => q.query.includes(`site:${d}`)), d);
-  for (const g of ['FundsforNGOs and NGO grants','Grants by country','Grants for individuals','Grants for organisations','Hidden grants people do not know','University and research grants','All directories and search engines','Bidding and tenders'])
+  for (const g of ['FundsforNGOs and NGO grants','Grants by country','Grants for individuals','Grants for organisations','Hidden grants people do not know','University and research grants','Research grants','All directories and search engines','Bidding and tenders'])
     assert.ok(qs.some((q) => q.group === g), g);
   assert.ok(qs.length >= 45, `plenty grants ${qs.length}`);
   assert.ok(qs.filter((q) => q.group === 'Bidding and tenders').every((q) => q.mode === 'bids_tenders'));
   assert.ok(GRANT_SOURCES.some((r) => r.name === 'FundsforNGOs'));
-  assert.ok(GRANT_SOURCES.length >= 15);
+  assert.ok(GRANT_SOURCES.length >= 20);
+  assert.ok(qs.filter((q) => q.group === 'Research grants').length >= 10);
+  for (const d of ['wellcome.org','erc.europa.eu','nsf.gov','nih.gov','twas.org']) assert.ok(qs.some((q) => q.query.includes(d)), d);
   const partial = grantAnswerHelp('Impact?', { project: 'Tool', who: '', evidence: '', budget: '', timeline: '' });
   assert.equal(partial.ready, false); assert.ok(partial.draft.includes('Never invent'));
   const full = grantAnswerHelp('Impact?', { project: 'Tool', who: 'Builders', evidence: 'Live site', budget: 'API costs', timeline: '6 weeks' });
