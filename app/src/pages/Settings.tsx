@@ -102,7 +102,7 @@ export default function SettingsPage() {
       <header>
         <h1 className="text-2xl font-bold">Settings</h1>
         <p className="mt-1 text-sm text-mist-300">
-          <strong className="text-lg text-red-300">Delete a workspace is first, right below — look for the big red banner.</strong>{' '}
+          <strong className="text-red-300">Delete a workspace is first, right below.</strong>{' '}
           {hiddenDuplicates > 0
             ? `You have ${hiddenDuplicates} extra workspace${hiddenDuplicates === 1 ? '' : 's'} with the same name as another — duplicates are listed first with their counts.`
             : 'Every workspace is listed with its counts.'}

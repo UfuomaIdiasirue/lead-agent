@@ -172,22 +172,22 @@ export default function WorkspaceDetails() {
   }
 
   return (
-    <Card className="scroll-mt-24 border-2 border-red-800/80" >
+    <Card className="scroll-mt-24 border border-red-900/70" >
       <div id="delete-workspace" className="scroll-mt-24">
-      <div className="rounded-2xl bg-red-600 px-4 py-5 text-center text-white shadow-[0_10px_30px_rgba(220,38,38,0.45)] sm:px-6">
-        <p className="text-3xl font-black uppercase leading-tight tracking-tight sm:text-4xl">Delete a workspace here</p>
-        <p className="mt-2 text-lg font-bold">Look below. Every workspace has a big red button.</p>
-        <p className="mt-1 text-base font-semibold text-red-100">Tap the red button, then tap Yes, delete. That is all.</p>
+      <div className="rounded-xl bg-red-700 px-4 py-3 text-white sm:px-5">
+        <p className="text-xl font-bold leading-tight">Delete a workspace here</p>
+        <p className="mt-1 text-sm font-semibold">Duplicates are listed first with their counts.</p>
+        <p className="mt-0.5 text-sm text-red-100">Tap Delete on a workspace below, then tap Yes, delete.</p>
       </div>
-      <h2 className="mt-5 text-2xl font-bold text-mist-100">All your workspaces ({allWorkspaces.length})</h2>
+      <h2 className="mt-4 text-xl font-bold text-mist-100">All your workspaces ({allWorkspaces.length})</h2>
       <p className="mt-1 text-base text-mist-200">
         Duplicates with the same name are first. Check the leads/searches count, then delete the copy you do not want.
         {duplicateCount > 0 ? ` ${duplicateCount} workspaces share a name with another (marked Duplicate).` : ''}
       </p>
-      <ol className="mt-4 grid gap-2 text-base font-bold text-mist-100 sm:grid-cols-3">
-        <li className="rounded-xl border-2 border-red-800 bg-red-950/40 px-4 py-3"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-lg text-white">1</span>Find the workspace below</li>
-        <li className="rounded-xl border-2 border-red-800 bg-red-950/40 px-4 py-3"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-lg text-white">2</span>Tap its big red DELETE THIS WORKSPACE button</li>
-        <li className="rounded-xl border-2 border-red-800 bg-red-950/40 px-4 py-3"><span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-lg text-white">3</span>Tap Yes, delete</li>
+      <ol className="mt-3 grid gap-2 text-sm font-semibold text-mist-100 sm:grid-cols-3">
+        <li className="rounded-lg border border-red-900/70 bg-red-950/30 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-sm text-white">1</span>Find the workspace below</li>
+        <li className="rounded-lg border border-red-900/70 bg-red-950/30 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-sm text-white">2</span>Tap its red Delete this workspace button</li>
+        <li className="rounded-lg border border-red-900/70 bg-red-950/30 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-sm text-white">3</span>Tap Yes, delete</li>
       </ol>
       <p className="mt-3 text-base text-mist-300">Made a mistake? Tap Undo delete, or Restore below. Nothing is deleted automatically.</p>
       </div>
@@ -236,7 +236,7 @@ export default function WorkspaceDetails() {
                   {deleteId !== w.id ? (
                     <Button variant="danger" disabled={!check.ok || busy} title={check.ok ? '' : check.reason}
                       aria-label={`Delete workspace ${w.name}${dup ? `, duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}`}
-                      className="min-h-16 w-full border-2 border-red-400 bg-red-600 px-6 py-4 text-xl font-black uppercase tracking-wide text-white shadow-[0_10px_28px_rgba(220,38,38,0.5)] hover:bg-red-500"
+                      className="min-h-11 w-full bg-red-600 px-4 py-2.5 text-base font-bold text-white hover:bg-red-500 sm:w-auto sm:min-w-56 sm:self-start"
                       onClick={() => { setDeleteId(w.id); setError(''); }}>
                       Delete this workspace
                     </Button>
@@ -259,11 +259,11 @@ export default function WorkspaceDetails() {
                     </p>
                     <div className="mt-4 flex flex-col gap-3">
                       <Button variant="danger" autoFocus disabled={busy} onClick={() => void doDelete(w.id, w.name)}
-                        className="min-h-16 w-full border-2 border-red-400 bg-red-600 px-6 py-4 text-xl font-black uppercase tracking-wide text-white shadow-[0_10px_28px_rgba(220,38,38,0.5)] hover:bg-red-500">
+                        className="min-h-11 w-full bg-red-600 px-4 py-2.5 text-base font-bold text-white hover:bg-red-500 sm:w-auto sm:min-w-56 sm:self-start">
                         {busy ? 'Deleting…' : 'Yes, delete'}
                       </Button>
                       <Button variant="ghost" disabled={busy} onClick={() => { setDeleteId(''); setError(''); }}
-                        className="min-h-14 w-full px-6 py-3 text-lg font-bold">
+                        className="min-h-11 w-full px-4 py-2.5 text-base font-semibold sm:w-auto sm:min-w-40 sm:self-start">
                         Keep
                       </Button>
                     </div>

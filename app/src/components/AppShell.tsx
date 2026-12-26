@@ -89,7 +89,7 @@ export default function AppShell() {
             {allWorkspaces.length > 1 ? ` · ${allWorkspaces.length} workspaces` : ''}
           </p>
           <Link to="/settings#delete-workspace" onClick={() => setMenuOpen(false)}
-            className="mt-3 flex min-h-14 w-full items-center justify-center rounded-xl border-2 border-red-400 bg-red-600 px-3 py-3 text-center text-lg font-black uppercase tracking-wide text-white shadow-[0_8px_22px_rgba(220,38,38,0.45)] hover:bg-red-500">
+            className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl bg-red-600 px-3 py-2 text-center text-sm font-bold text-white hover:bg-red-500">
             Delete a workspace
           </Link>
           <button
@@ -167,7 +167,7 @@ export default function AppShell() {
               Public homepage ↗
             </a>
             <Link to="/settings#delete-workspace"
-              className="inline-flex min-h-14 w-full items-center justify-center rounded-xl border-2 border-red-400 bg-red-600 px-4 py-3 text-lg font-black uppercase tracking-wide text-white shadow-[0_8px_22px_rgba(220,38,38,0.45)] hover:bg-red-500">
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-500">
               Delete a workspace
             </Link>
           </nav>
