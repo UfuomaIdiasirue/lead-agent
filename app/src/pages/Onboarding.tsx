@@ -58,9 +58,12 @@ export function OnboardingWorkspacePage() {
         intro="A workspace is one business or project, with its own leads. Continue the one you want, or create a new one for a different business."
       >
         {hiddenDuplicates > 0 ? (
-          <p className="mb-4 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
-            {hiddenDuplicates} duplicate workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name {hiddenDuplicates === 1 ? 'is' : 'are'} hidden from this list so you do not pick the wrong one. Nothing was deleted.
-          </p>
+          <div className="mb-4 rounded-xl border-2 border-amber-700 bg-amber-950/40 px-4 py-3 text-sm text-amber-100">
+            <p><strong>You have {hiddenDuplicates} extra duplicate workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name.</strong> They are not shown in this short list. See every copy with its count and delete the ones you do not want:</p>
+            <Link to="/settings#delete-workspace" className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-red-600 px-5 py-2 text-base font-bold text-white hover:bg-red-500">
+              Delete a workspace
+            </Link>
+          </div>
         ) : null}
         <ul className="space-y-3">
           {ordered.map((w) => (

@@ -84,13 +84,18 @@ export default function AppShell() {
           >
             {allWorkspaces.map((w) => { const dup=allWorkspaces.filter(x=>x.name===w.name).length>1; return <option key={w.id} value={w.id}>{cleanInline(w.name)}{dup?` (${allWorkspaces.filter(x=>x.name===w.name).indexOf(w)+1} of ${allWorkspaces.filter(x=>x.name===w.name).length})`:''}</option>; })}
           </select>
-          <div className="mt-2 flex items-center justify-between">
-            <span className="text-xs capitalize text-mist-400">
-              {currentRole ? `Your role: ${currentRole}` : ''}
-            </span>
+          <p className="mt-1 text-xs capitalize text-mist-400">
+            {currentRole ? `Your role: ${currentRole}` : ''}
+            {allWorkspaces.length > 1 ? ` · ${allWorkspaces.length} workspaces` : ''}
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Link to="/settings#delete-workspace" onClick={() => setMenuOpen(false)}
+              className="flex min-h-11 items-center justify-center rounded-xl bg-red-600 px-2 py-2 text-center text-sm font-bold text-white hover:bg-red-500">
+              Delete a workspace
+            </Link>
             <button
               type="button"
-              className="min-h-8 rounded px-1 text-xs font-semibold text-teal-glow hover:underline" aria-expanded={showNewWorkspace}
+              className="min-h-11 rounded-xl border border-navy-600 px-2 py-2 text-sm font-semibold text-teal-glow hover:bg-navy-800" aria-expanded={showNewWorkspace}
               onClick={() => setShowNewWorkspace((v) => !v)}
             >
               + New workspace
@@ -163,6 +168,10 @@ export default function AppShell() {
               className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold text-mist-200">
               Public homepage ↗
             </a>
+            <Link to="/settings#delete-workspace"
+              className="inline-flex min-h-11 items-center rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-500">
+              Delete a workspace
+            </Link>
           </nav>
         </header>
         <main id="main-content" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">

@@ -71,7 +71,7 @@ test('audit: every internal link resolves to a route; no dead buttons', async ()
     for (const m of text.matchAll(/(?:to|href)=(?:\{`([^`]+)`|"([^"]+)")/g)) {
       const u = m[1] ?? m[2];
       if (!u.startsWith('/') || u.startsWith('//')) continue;
-      const base = u.split('?')[0].split('${')[0].replace(/\/$/, '') || '/';
+      const base = u.split('?')[0].split('#')[0].split('${')[0].replace(/\/$/, '') || '/'; // hash = in-page anchor, route is before it
       if (!routes.has(base)) bad.push(`${f}: dead route ${u}`);
     }
     // Button with neither handler nor submit = silent dead control.

@@ -164,9 +164,16 @@ export default function DashboardPage() {
         <h1>{cleanInline(current.name)}</h1>
         <p className="mt-1 text-sm text-mist-300">This is your home page for this workspace. What would you like to do today?</p>
         {hiddenDuplicates > 0 ? (
-          <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
-            {hiddenDuplicates} duplicate workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name {hiddenDuplicates === 1 ? 'is' : 'are'} hidden from lists so you do not get confused. Nothing was deleted.
-          </p>
+          <div className="mt-3 flex flex-col gap-3 rounded-xl border-2 border-amber-700 bg-amber-950/40 px-4 py-3 text-sm text-amber-100 sm:flex-row sm:items-center">
+            <p className="flex-1">
+              <strong>You have {hiddenDuplicates} extra duplicate workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name.</strong>{' '}
+              See every copy with its leads/searches count, then delete the ones you do not want. Nothing was deleted automatically.
+            </p>
+            <Link to="/settings#delete-workspace"
+              className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl bg-red-600 px-5 py-2 text-base font-bold text-white hover:bg-red-500">
+              Delete a workspace
+            </Link>
+          </div>
         ) : null}
         {notice ? <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100" role="alert">{notice}</p> : null}
         {countsLoading || businessesLoading ? (
@@ -300,7 +307,10 @@ export default function DashboardPage() {
         const totals = masterTotals(master);
         return (
           <Card>
-            <h2 className="font-semibold">All your workspaces (tap a name to open it)</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">All your workspaces (tap a name to open it)</h2>
+              <Link to="/settings#delete-workspace" className="inline-flex min-h-11 items-center rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-500">Delete a workspace</Link>
+            </div>
             <p className="mt-1 text-sm text-mist-300">{totals.workspaces} workspaces · {totals.leads} leads · {totals.searches} searches in total.</p>
             <ul className="mt-3 space-y-1 text-sm">
               {totals.rows.map((r) => (

@@ -111,7 +111,7 @@ export default function GuidePage() {
         <li>Emails are only used when they were published publicly or given by you.</li>
         <li>Grants and jobs always link to the official page. Check eligibility there.</li>
         <li>No feature guarantees sales, funding, jobs or rankings.</li>
-        <li>Duplicate workspaces are shown once in lists. Nothing is deleted.</li>
+        <li>Delete a workspace: tap the red Delete a workspace button under the workspace menu, or open Settings — it is the first section. Duplicates are first with their counts. Tap Delete workspace, then Yes, delete. Undo or Restore brings it back.</li>
       </ul>
     </Card>
   </div>;

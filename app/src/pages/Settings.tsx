@@ -76,12 +76,8 @@ export default function SettingsPage() {
     <div role="status" aria-live="polite"><h1>Settings</h1>
       <p className="mt-1 text-sm text-mist-300">Loading your workspace...</p></div>
   );
-  if (loading) return (
-    <div className="space-y-3" role="status" aria-live="polite">
-      <Spinner label="Loading settings..." />
-      <div className="h-40 animate-pulse rounded-2xl bg-navy-800" aria-hidden="true" />
-    </div>
-  );
+  // Delete-a-workspace must show at once: never hide the whole page
+  // behind profile/team loading. Those cards load below it.
 
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
@@ -106,17 +102,19 @@ export default function SettingsPage() {
       <header>
         <h1 className="text-2xl font-bold">Settings</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Start with <strong>What you sell</strong> below — searches and messages use it.
-          Then check your profile and who is on your team. Advanced setup is at the bottom; most people never need it.
+          <strong className="text-red-300">Delete a workspace is first, right below.</strong>{' '}
+          {hiddenDuplicates > 0
+            ? `You have ${hiddenDuplicates} extra workspace${hiddenDuplicates === 1 ? '' : 's'} with the same name as another — duplicates are listed first with their counts.`
+            : 'Every workspace is listed with its counts.'}
         </p>
-        {hiddenDuplicates > 0 ? (
-          <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
-            You have {hiddenDuplicates} extra workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name as another. Every one is listed below with its leads/searches — tap Delete on any you do not want. Nothing was deleted automatically.
-          </p>
-        ) : null}
       </header>
-      <ErrorNote message={error} />
       <WorkspaceDetails />
+      <ErrorNote message={error} />
+      {loading ? (
+        <div className="space-y-3" role="status" aria-live="polite">
+          <Spinner label="Loading your profile and team…" />
+        </div>
+      ) : null}
 
       <Card>
         <h2 className="mb-3 font-semibold">About you</h2>

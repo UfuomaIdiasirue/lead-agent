@@ -3,12 +3,12 @@ import type { Role, Workspace } from './types';
 
 export interface WorkspaceCounts { businesses: number; leads: number; searches: number; members: number }
 
-/** Group same-name + same-model workspaces so duplicates are visible,
+/** Group same-name workspaces so duplicates are visible,
  *  never auto-deleted. Returns id -> group size (>1 means duplicate). */
 export function duplicateGroupSizes(list: Workspace[]): Map<string, number> {
   const groups = new Map<string, Workspace[]>();
   for (const w of list) {
-    const key = `${normalizeWorkspaceName(w.name)}|${w.business_model}`;
+    const key = normalizeWorkspaceName(w.name);
     groups.set(key, [...(groups.get(key) ?? []), w]);
   }
   const sizes = new Map<string, number>();

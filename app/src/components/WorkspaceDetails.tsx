@@ -48,6 +48,15 @@ export default function WorkspaceDetails() {
     } catch { /* deleted list is best-effort; main list still works */ }
   }, []);
   useEffect(() => { void loadDeleted(); }, [loadDeleted, allWorkspaces.length]);
+  // Links from the workspace switcher / Home land here: jump straight to
+  // the delete list instead of leaving the user to hunt for it.
+  useEffect(() => {
+    if (window.location.hash !== '#delete-workspace') return;
+    const t = window.setTimeout(() => {
+      document.getElementById('delete-workspace')?.scrollIntoView({ block: 'start' });
+    }, 50);
+    return () => window.clearTimeout(t);
+  }, []);
 
   async function restoreWorkspace(w: Workspace) {
     const role = deletedRoles[w.id];
@@ -111,7 +120,7 @@ export default function WorkspaceDetails() {
   const seenNames = new Map<string, number>();
   for (const w of ordered) {
     if ((dupSizes.get(w.id) ?? 1) > 1) {
-      const key = w.name.trim().toLowerCase();
+      const key = w.name.trim().toLowerCase().replace(/\s+/g, ' ');
       const n = (seenNames.get(key) ?? 0) + 1;
       seenNames.set(key, n); dupNumber.set(w.id, n);
     }
@@ -163,17 +172,25 @@ export default function WorkspaceDetails() {
   }
 
   return (
-    <Card>
-      <h2 className="mb-1 font-semibold">All your workspaces ({allWorkspaces.length})</h2>
-      <p className="mb-3 text-sm text-mist-400">
-        Every workspace you belong to — duplicates with the same name are listed first, each with its own leads/searches count so you know which to delete.
-        To delete one: tap Delete, then tap Yes. You can Undo right after. Nothing is deleted automatically.
-        {duplicateCount > 0 ? ` ${duplicateCount} of these share a name with another workspace (marked Duplicate).` : ''}
+    <Card className="scroll-mt-24 border-2 border-red-800/80" >
+      <div id="delete-workspace" className="scroll-mt-24">
+      <p className="text-xs font-bold uppercase tracking-[0.16em] text-red-300">Delete a workspace</p>
+      <h2 className="mt-1 text-2xl font-bold text-mist-100">All your workspaces ({allWorkspaces.length})</h2>
+      <p className="mt-1 text-sm text-mist-300">
+        Duplicates with the same name are first. Check the leads/searches count, then delete the copy you do not want.
+        {duplicateCount > 0 ? ` ${duplicateCount} workspaces share a name with another (marked Duplicate).` : ''}
       </p>
+      <ol className="mt-4 grid gap-2 text-sm font-semibold text-mist-100 sm:grid-cols-3">
+        <li className="rounded-xl border border-navy-600 bg-navy-800/70 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white">1</span>Find the workspace</li>
+        <li className="rounded-xl border border-navy-600 bg-navy-800/70 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white">2</span>Tap the red Delete workspace button</li>
+        <li className="rounded-xl border border-navy-600 bg-navy-800/70 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white">3</span>Tap Yes, delete</li>
+      </ol>
+      <p className="mt-3 text-sm text-mist-400">Made a mistake? Tap Undo delete, or Restore below. Nothing is deleted automatically.</p>
+      </div>
       {notice ? (
-        <p role="status" className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">
+        <p role="status" className="mb-3 mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">
           <span>{cleanInline(notice)}</span>
-          {undo ? <button type="button" disabled={busy} className="font-semibold underline" onClick={() => void undoDelete()}>Undo delete</button> : null}
+          {undo ? <button type="button" disabled={busy} className="min-h-11 rounded-xl bg-teal-500 px-5 py-2 font-bold text-navy-950 hover:bg-teal-glow disabled:opacity-50" onClick={() => void undoDelete()}>Undo delete</button> : null}
         </p>
       ) : null}
       {error ? <p role="alert" className="mb-3 rounded-lg border border-red-800/70 bg-red-950/50 px-3 py-2 text-sm text-red-200">{cleanInline(error)}</p> : null}
@@ -194,51 +211,56 @@ export default function WorkspaceDetails() {
             const role = roles[w.id] ?? null;
             const check = canDeleteWorkspace({ role, totalWorkspaces: allWorkspaces.length });
             return (
-              <li key={w.id} className="rounded-xl border border-navy-700 p-4 text-sm">
+              <li key={w.id} className={`rounded-xl border-2 p-4 text-sm ${dup ? 'border-amber-700/80 bg-amber-950/10' : 'border-navy-700'}`}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-mist-100">{cleanInline(w.name)}</span>
+                  <span className="break-words text-lg font-bold text-mist-100">{cleanInline(w.name)}</span>
                   {isCurrent ? <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">Open now</span> : null}
                   {isLastUsed ? <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs">Last used</span> : null}
                   {dup ? <span className="rounded-full bg-amber-950 px-2 py-0.5 text-xs font-semibold text-amber-200">Duplicate {dupNumber.get(w.id)} of {dupSizes.get(w.id)} with this name</span> : null}
                   <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">Your role: {role ?? 'member'}</span>
                 </div>
-                <dl className="mt-2 grid gap-1 text-mist-300 sm:grid-cols-2">
-                  <div>How it makes money: {BUSINESS_MODELS.find((m) => m.value === w.business_model)?.label ?? w.business_model}</div>
-                  <div>Created: {formatDate(w.created_at)}</div>
-                  <div>Last changed: {formatDate(w.updated_at)}</div>
-                  <div>
-                    {loadingCounts && !c ? 'Counting businesses, leads, searches…'
-                      : c ? `${c.businesses} business${c.businesses === 1 ? '' : 'es'} · ${c.leads} leads · ${c.searches} searches · ${c.members} people`
-                      : 'Counts not loaded yet'}
-                  </div>
-                </dl>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <p className="mt-2 text-base font-semibold text-mist-100" aria-live="polite">
+                  {loadingCounts && !c ? 'Counting businesses, leads and searches…'
+                    : c ? `${c.businesses} business${c.businesses === 1 ? '' : 'es'} · ${c.leads} leads · ${c.searches} searches · ${c.members} people`
+                    : 'Counts not loaded yet'}
+                </p>
+                <p className="mt-1 text-xs text-mist-400">
+                  {BUSINESS_MODELS.find((m) => m.value === w.business_model)?.label ?? w.business_model}
+                  {' · Created '}{formatDate(w.created_at)}{' · Last changed '}{formatDate(w.updated_at)}
+                </p>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                  {deleteId !== w.id ? (
+                    <Button variant="danger" disabled={!check.ok || busy} title={check.ok ? '' : check.reason}
+                      aria-label={`Delete workspace ${w.name}${dup ? `, duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}`}
+                      className="min-h-12 w-full border-red-500 bg-red-600 px-6 text-base font-bold text-white shadow-[0_6px_18px_rgba(220,38,38,0.35)] hover:bg-red-500 sm:w-auto"
+                      onClick={() => { setDeleteId(w.id); setError(''); }}>
+                      Delete workspace
+                    </Button>
+                  ) : null}
                   {!isCurrent ? (
                     <Button variant="ghost" onClick={() => { selectWorkspace(w.id); navigate('/'); }}>
                       Open this workspace
                     </Button>
-                  ) : null}
-                  {deleteId !== w.id ? (
-                    <Button variant="danger" disabled={!check.ok} title={check.ok ? '' : check.reason}
-                      onClick={() => { setDeleteId(w.id); setError(''); }}>
-                      Delete
-                    </Button>
-                  ) : null}
+                  ) : (
+                    <span className="text-sm font-semibold text-teal-glow">This is the workspace open now.</span>
+                  )}
                 </div>
                 {!check.ok ? <p className="mt-2 text-xs text-mist-400">{cleanInline(check.reason)}</p> : null}
                 {deleteId === w.id ? (
                   <div className="mt-3 rounded-xl border border-red-900/70 bg-red-950/30 p-4">
-                    <p className="font-semibold text-red-100">Delete “{cleanInline(w.name)}”?</p>
-                    <p className="mt-1 text-mist-300">
+                    <p className="text-lg font-bold text-red-100">Delete “{cleanInline(w.name)}”{dup ? ` — Duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}?</p>
+                    <p className="mt-1 text-mist-200">
                       Its {c ? `${c.leads} leads and ${c.searches} searches` : 'leads and searches'} will be hidden.
-                      Your other workspaces stay. You can Undo right after.
+                      Your other workspaces stay. You can Undo right after, or Restore it below any time.
                     </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Button variant="danger" disabled={busy} onClick={() => void doDelete(w.id, w.name)}>
-                        {busy ? 'Deleting…' : 'Yes, delete it'}
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                      <Button variant="danger" autoFocus disabled={busy} onClick={() => void doDelete(w.id, w.name)}
+                        className="min-h-12 w-full border-red-500 bg-red-600 px-6 text-base font-bold text-white hover:bg-red-500 sm:w-auto">
+                        {busy ? 'Deleting…' : 'Yes, delete'}
                       </Button>
-                      <Button variant="ghost" disabled={busy} onClick={() => { setDeleteId(''); setError(''); }}>
-                        Keep it
+                      <Button variant="ghost" disabled={busy} onClick={() => { setDeleteId(''); setError(''); }}
+                        className="min-h-12 w-full px-6 text-base sm:w-auto">
+                        Keep
                       </Button>
                     </div>
                   </div>
@@ -261,7 +283,7 @@ export default function WorkspaceDetails() {
               <li key={w.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-navy-700 p-3 text-sm">
                 <span className="font-semibold">{cleanInline(w.name)}</span>
                 <span className="text-mist-400">Deleted {w.deleted_at ? formatDate(w.deleted_at) : ''} · Created {formatDate(w.created_at)}</span>
-                <Button variant="ghost" disabled={busy} onClick={() => void restoreWorkspace(w)}>
+                <Button disabled={busy} onClick={() => void restoreWorkspace(w)} className="min-h-11">
                   {busy ? 'Restoring…' : 'Restore workspace'}
                 </Button>
               </li>

@@ -54,6 +54,6 @@ export const GUIDE_FEATURES: GuideFeature[] = [
   ['/bestieconnect','BestieConnect','Link Lead Agent leads to BestieConnect tasks when live sync is ready.','Only after BestieConnect setup is approved.','Read what is ready and what is waiting.'],
   ['/pricing','Pricing','Current early-access pricing information.','Before paying for anything.','Read what is free and what is not set yet.'],
   ['/settings','Settings','What you sell, about you, your team and advanced setup.','When your business facts change.','Update what you sell first.'],
-  ['/onboarding','Your workspaces','Pick the business or project you want to work on. Each workspace keeps its own leads. Duplicate names are shown once; nothing is deleted.','When you log in or switch business.','Tap Continue on the workspace you want.'],
+  ['/onboarding','Your workspaces','Pick the business or project you want to work on. Each workspace keeps its own leads. To delete a duplicate: tap the red Delete a workspace button under the workspace menu (or Settings, first section), check its leads/searches count, tap Delete workspace, then Yes, delete. Undo/Restore brings it back.','When you log in or switch business.','Tap Continue on the workspace you want.'],
   ['/onboarding/business','Add what you sell','Your business name, website, offer and ideal customer for this workspace.','Right after creating a workspace.','Fill in true facts only; edit later in Settings.'],
 ].map(([to,name,plain,useWhen,firstStep])=>({to,name,plain,useWhen,firstStep,what:plain,first:firstStep}));
