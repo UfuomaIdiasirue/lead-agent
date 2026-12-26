@@ -12,9 +12,11 @@ export interface Grant {
   application_effort: string; fit_for_ufuoma: string;
   fit_notes: string; url: string; date_checked: string;
   status_open_closed_unknown: string;
+  /** Hand-checked topics; older entries are sorted by their text instead. */
+  topics?: string[];
 }
 
-export const GRANTS_CHECKED = '22–24 Dec 2026';
+export const GRANTS_CHECKED = '22 to 26 Dec 2026';
 
 const MONTHS: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
@@ -104,7 +106,58 @@ export function amountUsd(g: Grant): number | null {
   return parseFloat(m[1]) * mult;
 }
 
+export type GrantTopic = 'journalism' | 'arts' | 'women' | 'youth' | 'research' | 'ngo' | 'climate' | 'health' | 'education' | 'startup' | 'ai';
+export const GRANT_TOPICS: { id: GrantTopic; label: string; match: RegExp }[] = [
+  { id: 'journalism', label: 'Journalists and media', match: /\b(journalis\w*|newsrooms?|reporters?|reporting grants?|press freedom|media grants?)\b/i },
+  { id: 'arts', label: 'Film, arts and writing', match: /\b(filmmakers?|documentar\w+|artists?|playwrit\w+|writers?|creators?)\b/i },
+  { id: 'women', label: 'Women', match: /\b(women|female|girls)\b/i },
+  { id: 'youth', label: 'Young people and students', match: /\b(youth|young|students?)\b/i },
+  { id: 'research', label: 'Researchers', match: /\b(research\w*|phd|postdoc\w*|academics?)\b/i },
+  { id: 'ngo', label: 'NGOs and communities', match: /\b(ngos?|non-?profits?|charit\w+|civil society|grassroots|social entrepreneurs?)\b/i },
+  { id: 'climate', label: 'Climate and nature', match: /\b(climate|conservation|environment\w*|wildlife|animal welfare)\b/i },
+  { id: 'health', label: 'Health', match: /\b(health\w*|medical|biosecurity)\b/i },
+  { id: 'education', label: 'Education', match: /\b(education\w*|edtech|teachers?|literacy|schools?)\b/i },
+  { id: 'startup', label: 'Startups and businesses', match: /\b(startups?|founders?|business\w*|companies|entrepreneur\w*|enterprises?)\b/i },
+  { id: 'ai', label: 'AI and technology', match: /\b(ai|agi|open[- ]source|software|developers?|blockchain|ethereum|solana|cloud)\b/i },
+];
+export function grantTopics(g: Grant): GrantTopic[] {
+  if (g.topics?.length) return g.topics as GrantTopic[];
+  const text = `${g.program} ${g.focus} ${g.eligibility}`;
+  return GRANT_TOPICS.filter((t) => t.match.test(text)).map((t) => t.id);
+}
+
+/** Typing slips allowed: none in short words, 1 from 5 letters, 2 from 8. */
+function withinTypos(a: string, b: string): boolean {
+  const max = a.length >= 8 ? 2 : a.length >= 5 ? 1 : 0;
+  if (Math.abs(a.length - b.length) > max) return false;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = row;
+  }
+  return prev[b.length] <= max;
+}
+const FILLER = new Set(['grant', 'grants', 'for', 'the', 'and', 'a', 'of', 'in', 'to', 'funding', 'foundation']);
+const wordsOf = (s: string) => s.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+/** Every meaningful word must appear, with small spelling slips forgiven ("MacAuthor" finds MacArthur). */
+export function grantMatchesQuery(g: Grant, query: string): boolean {
+  const all = wordsOf(query);
+  if (!all.length) return true;
+  const labels = grantTopics(g).map((id) => GRANT_TOPICS.find((t) => t.id === id)?.label ?? '').join(' ');
+  const text = `${g.program} ${g.funder} ${g.focus} ${g.eligibility} ${g.fit_notes} ${labels}`.toLowerCase();
+  const words = [...new Set(wordsOf(text))];
+  const hit = (w: string) => text.includes(w) || words.some((x) => withinTypos(w, x));
+  const meaningful = all.filter((w) => !FILLER.has(w));
+  if ((meaningful.length ? meaningful : all).every(hit)) return true;
+  // "Mac Arthur" typed as two words.
+  return meaningful.length > 1 && hit(meaningful.join(''));
+}
+
 export interface GrantFilters {
+  topic?: GrantTopic | 'all';
   query: string; openOnly: boolean; country: CountryFilter;
   fastOnly: boolean; minAmount: number; trackedOnly: boolean;
 }
@@ -122,7 +175,8 @@ export function filterGrants(
       if (a === null || a < f.minAmount) return false;
     }
     if (f.trackedOnly && !trackedKeys.has(grantKey(g))) return false;
-    if (q && !`${g.program} ${g.funder} ${g.focus} ${g.fit_notes}`.toLowerCase().includes(q)) return false;
+    if (f.topic && f.topic !== 'all' && !grantTopics(g).includes(f.topic)) return false;
+    if (q && !grantMatchesQuery(g, q)) return false;
     return true;
   });
 }

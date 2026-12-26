@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
    parseDeadline, daysLeft, filterGrants, sortGrants,
-  amountUsd, grantKey, nextAction, countryMatches, grantStatus, grantStatusLabel, isOpen, type Grant,
+  grantTopics, grantMatchesQuery, isWorldwide, nigeriaOk, GRANT_TOPICS, amountUsd, grantKey, nextAction, countryMatches, grantStatus, grantStatusLabel, isOpen, type Grant,
 } from './grants';
 import { GRANTS } from './grantsData';
 
@@ -11,7 +11,7 @@ const mk = (p: Partial<Grant>): Grant => ({ ...base, ...p });
 const today = new Date(Date.UTC(2026, 11, 22));
 
 test('seed loaded', () => {
-  assert.equal(GRANTS.length, 103);
+  assert.equal(GRANTS.length, 145);
   assert.ok(GRANTS.some((g) => /Exa for Open Source/.test(g.program) && g.url === 'https://exa.ai/oss'));
   assert.ok(filterGrants(GRANTS, { query: 'exa', openOnly: true, country: 'all', fastOnly: false, minAmount: 0, trackedOnly: false }, new Set()).length >= 2);
   assert.ok(GRANTS.some((g) => /BlueDot Rapid/.test(g.program)));
@@ -86,4 +86,25 @@ test('expired deadline is never labelled open', () => {
   // Same grant before its deadline is open; rolling stays open.
   assert.equal(grantStatus(g, today), 'open');
   assert.equal(grantStatus(mk({ status_open_closed_unknown: 'open', rolling_or_deadline: 'Rolling' }), after), 'open');
+});
+
+test('journalists and MacArthur are findable, spelling slips included', () => {
+  const all = { openOnly: false, country: 'all' as const, fastOnly: false, minAmount: 0, trackedOnly: false };
+  for (const query of ['MacArthur', 'macauthor', 'Mac Arthur', 'MacAuthor grants', 'macarthur foundation'])
+    assert.ok(filterGrants(GRANTS, { ...all, query }, new Set()).some((g) => /MacArthur Foundation: Journalism/.test(g.program)), query);
+  const open = filterGrants(GRANTS, { ...all, openOnly: true, topic: 'journalism', query: '' }, new Set(), new Date(Date.UTC(2026, 11, 26)));
+  assert.ok(open.length >= 12, String(open.length));
+  assert.ok(filterGrants(GRANTS, { ...all, query: 'grants for journalists' }, new Set()).length >= 12);
+  assert.equal(filterGrants(GRANTS, { ...all, query: 'zzzzqqqq' }, new Set()).length, 0);
+  assert.equal(grantMatchesQuery(GRANTS[0], ''), true);
+});
+
+test('every topic has grants, and MacArthur is never shown as open to apply', () => {
+  for (const t of GRANT_TOPICS) assert.ok(GRANTS.filter((g) => grantTopics(g).includes(t.id)).length >= 5, t.id);
+  for (const g of GRANTS.filter((x) => /^MacArthur/.test(x.program))) assert.equal(isOpen(g, today), false);
+  assert.equal(new Set(GRANTS.map(grantKey)).size, GRANTS.length);
+  const saf = GRANTS.find((g) => /Southern Africa Accountability/.test(g.program))!;
+  assert.equal(nigeriaOk(saf), false);
+  assert.equal(isWorldwide(saf), false);
+  assert.ok(nigeriaOk(GRANTS.find((g) => /AIJN/.test(g.program))!));
 });

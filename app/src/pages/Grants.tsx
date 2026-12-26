@@ -8,6 +8,7 @@ import { errorMessage } from '../lib/errors';
 import {
   GRANTS_CHECKED, parseDeadline, daysLeft, isOpen, nigeriaOk,
   isWorldwide, countryUnknown, fitScore, filterGrants, sortGrants,
+  GRANT_TOPICS, grantTopics, type GrantTopic,
   grantKey, nextAction, grantStatus, grantStatusLabel, type Grant, type GrantSort, type CountryFilter,
 } from '../lib/grants';
 import { GRANTS } from '../lib/grantsData';
@@ -23,6 +24,7 @@ import { applicantTypes } from '../lib/cardFormats';
 export default function GrantsPage() {
   const { current } = useWorkspace();
   const [query, setQuery] = useState('');
+  const [topic, setTopic] = useState<GrantTopic | 'all'>('all');
   const [openOnly, setOpenOnly] = useState(true);
   const [country, setCountry] = useState<CountryFilter>('all');
   const [fastOnly, setFastOnly] = useState(false);
@@ -56,20 +58,27 @@ export default function GrantsPage() {
 
   const visible = useMemo(
     () => sortGrants(
-      filterGrants(GRANTS, { query, openOnly, country, fastOnly, minAmount, trackedOnly }, tracked),
+      filterGrants(GRANTS, { query, topic, openOnly, country, fastOnly, minAmount, trackedOnly }, tracked),
       sort,
     ),
-    [query, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, sort],
+    [query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, sort],
+  );
+  // Matches the "Open now" box is hiding, so a known funder never looks missing.
+  const hiddenNotOpen = useMemo(
+    () => (openOnly && (query.trim() || topic !== 'all')
+      ? filterGrants(GRANTS, { query, topic, openOnly: false, country, fastOnly, minAmount, trackedOnly }, tracked).length - visible.length
+      : 0),
+    [query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, visible],
   );
 
   const urgent = useMemo(
     () => GRANTS.filter((g) => {
       const d = daysLeft(parseDeadline(g.rolling_or_deadline));
-      return isOpen(g) && d !== null && d >= 0 && d <= 21;
+      return isOpen(g) && (topic === 'all' || grantTopics(g).includes(topic)) && d !== null && d >= 0 && d <= 21;
     }).sort((a, b) =>
       (daysLeft(parseDeadline(a.rolling_or_deadline)) ?? 999) -
       (daysLeft(parseDeadline(b.rolling_or_deadline)) ?? 999)),
-    [],
+    [topic],
   );
 
   if (!current) return <NoWorkspace />;
@@ -175,17 +184,16 @@ export default function GrantsPage() {
         <Card className="border-amber-800">
           <h2 className="font-semibold text-amber-300">Closing soon (next 21 days)</h2>
           <ul className="mt-2 space-y-1 text-sm">
-            {urgent.map((g) => (
+            {urgent.slice(0, 8).map((g) => (
               <li key={grantKey(g)}>
                 <strong>{cleanInline(String(g.program ?? ''))}</strong> — {cleanInline(String(g.rolling_or_deadline ?? ''))}
                 {' '}({daysLeft(parseDeadline(g.rolling_or_deadline))} days left) · {cleanInline(String(g.amount ?? ''))}
               </li>
             ))}
           </ul>
+          {urgent.length > 8 ? <p className="mt-2 text-sm text-mist-300">{urgent.length - 8} more closing soon in the list below.</p> : null}
         </Card>
       ) : null}
-
-      <DeepGrantsPanel />
 
       <ErrorNote message={error} />
       {notice ? (
@@ -197,7 +205,15 @@ export default function GrantsPage() {
       <Card>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Search">
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="AI safety, Africa, fellowship…" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="MacArthur, journalism, women…" />
+          </Field>
+          <Field label="Who or what it is for">
+            <select value={topic} onChange={(e) => setTopic(e.target.value as GrantTopic | 'all')}>
+              <option value="all">Everyone ({GRANTS.length})</option>
+              {GRANT_TOPICS.map((t) => (
+                <option key={t.id} value={t.id}>{t.label} ({GRANTS.filter((g) => grantTopics(g).includes(t.id)).length})</option>
+              ))}
+            </select>
           </Field>
           <Field label="Country eligibility">
             <select value={country} onChange={(e) => setCountry(e.target.value as CountryFilter)}>
@@ -241,6 +257,13 @@ export default function GrantsPage() {
           <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('json')}>Export tracked JSON</Button>
         </div>
       </Card>
+
+      {hiddenNotOpen > 0 ? (
+        <Card>
+          <p className="text-sm">{hiddenNotOpen} more {hiddenNotOpen === 1 ? 'match is' : 'matches are'} hidden because {hiddenNotOpen === 1 ? 'it is' : 'they are'} closed, by invitation, or not confirmed open.</p>
+          <Button className="mt-3" variant="ghost" onClick={() => setOpenOnly(false)}>Show them too</Button>
+        </Card>
+      ) : null}
 
       {visible.length === 0 ? (
         <EmptyState title="No grants match those filters"
@@ -318,6 +341,8 @@ export default function GrantsPage() {
           })}
         </ul>
       )}
+
+      <DeepGrantsPanel />
     </div>
   );
 }
