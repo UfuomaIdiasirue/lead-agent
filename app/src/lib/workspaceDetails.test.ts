@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canDeleteWorkspace, duplicateGroupSizes } from './workspaceDetails.ts';
+import { canDeleteWorkspace, duplicateGroupSizes, isWorkspaceRestorable, workspaceRestoreDaysLeft } from './workspaceDetails.ts';
 
 const ws = (id: string, name: string) => ({
   id, name, owner_id: 'u', slug: id, business_model: 'saas' as const,
@@ -35,6 +35,9 @@ test('delete workspace is obvious: red button first in Settings, linked from swi
   assert.match(details, />\s*Keep\s*</);
   assert.match(details, /Undo delete/);
   assert.match(details, /Restore workspace/);
+  assert.match(details, /restore within 7 days/);
+  assert.match(details, /days left to restore|left to restore/);
+  assert.doesNotMatch(details, /restore any time/);
   const settings = readFileSync('src/pages/Settings.tsx', 'utf8');
   assert.ok(settings.indexOf('<WorkspaceDetails />') < settings.indexOf('About you'),
     'delete section must come before About you');
@@ -42,4 +45,14 @@ test('delete workspace is obvious: red button first in Settings, linked from swi
   for (const f of ['src/components/AppShell.tsx', 'src/pages/Dashboard.tsx', 'src/pages/Onboarding.tsx']) {
     assert.match(readFileSync(f, 'utf8'), /\/settings#delete-workspace/, f);
   }
+});
+
+test('deleted workspace restores for 7 days only, with days left', () => {
+  const deleted = '2026-12-25T10:00:00.000Z';
+  assert.equal(workspaceRestoreDaysLeft(deleted, new Date('2026-12-25T10:00:00Z')), 7);
+  assert.equal(workspaceRestoreDaysLeft(deleted, new Date('2026-12-31T10:00:00Z')), 1);
+  assert.equal(isWorkspaceRestorable(deleted, new Date('2027-01-01T09:59:00Z')), true);
+  assert.equal(workspaceRestoreDaysLeft(deleted, new Date('2027-01-01T10:00:00Z')), 0);
+  assert.equal(isWorkspaceRestorable(deleted, new Date('2027-01-02T10:00:00Z')), false);
+  assert.equal(isWorkspaceRestorable(null), false);
 });
