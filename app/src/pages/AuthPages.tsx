@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 
 function AuthLayout({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10">
+    <div role="main" className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex justify-center"><Logo /></div>
         <Card>
@@ -21,7 +21,7 @@ function AuthLayout({ title, children }: { title: string; children: React.ReactN
           <a className="inline-flex min-h-11 items-center text-mist-300 underline" href={`${SITE}terms.html`}>Terms</a>
         </p>
       </div>
-    </main>
+    </div>
   );
 }
 
