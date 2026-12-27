@@ -161,7 +161,6 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-bold uppercase tracking-wide text-teal-glow">Home</p>
         <h1>{cleanInline(current.name)}</h1>
         <p className="mt-1 text-sm text-mist-300">This is your home page for this workspace. What would you like to do today?</p>
         {hiddenDuplicates > 0 ? (

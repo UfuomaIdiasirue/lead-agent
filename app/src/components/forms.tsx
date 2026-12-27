@@ -295,18 +295,18 @@ export function CreateBusinessForm({
           <input required value={form.name} onChange={set('name')} placeholder="Your company" maxLength={120} />
         </Field>
         <Field label="Website (optional)">
-          <input type="url" value={form.website} onChange={set('website')} placeholder="https://example.com" />
+          <input type="url" value={form.website} onChange={set('website')} maxLength={300} placeholder="https://example.com" />
         </Field>
       </div>
       <Field label="What does it do? (optional)" hint="One or two plain sentences.">
-        <textarea rows={2} value={form.description} onChange={set('description')} placeholder="Team wellbeing and productivity platform for companies…" />
+        <textarea rows={2} value={form.description} onChange={set('description')} maxLength={1000} placeholder="Team wellbeing and productivity platform for companies…" />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Keywords">
-          <input value={form.keywords} onChange={set('keywords')} placeholder="staff wellbeing, burnout, HR tools" />
+          <input value={form.keywords} onChange={set('keywords')} maxLength={500} placeholder="staff wellbeing, burnout, HR tools" />
         </Field>
         <Field label="Competitors">
-          <input value={form.competitors} onChange={set('competitors')} placeholder="e.g. Competitor A, Competitor B" />
+          <input value={form.competitors} onChange={set('competitors')} maxLength={500} placeholder="e.g. Competitor A, Competitor B" />
         </Field>
       </div>
       <fieldset className="space-y-4 rounded-xl border border-navy-700 p-4">
@@ -315,20 +315,20 @@ export function CreateBusinessForm({
         </legend>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Who uses it?">
-            <input value={form.whoUses} onChange={set('whoUses')} placeholder="Employees, team leads" />
+            <input value={form.whoUses} onChange={set('whoUses')} maxLength={300} placeholder="Employees, team leads" />
           </Field>
           <Field label="Who pays?">
-            <input value={form.whoPays} onChange={set('whoPays')} placeholder="The company" />
+            <input value={form.whoPays} onChange={set('whoPays')} maxLength={300} placeholder="The company" />
           </Field>
           <Field label="Who decides?">
-            <input value={form.whoDecides} onChange={set('whoDecides')} placeholder="HR manager, founder" />
+            <input value={form.whoDecides} onChange={set('whoDecides')} maxLength={300} placeholder="HR manager, founder" />
           </Field>
         </div>
         <Field label="Pains they complain about">
-          <textarea rows={2} value={form.pains} onChange={set('pains')} placeholder="Burnout, low morale, people quitting…" />
+          <textarea rows={2} value={form.pains} onChange={set('pains')} maxLength={1000} placeholder="Burnout, low morale, people quitting…" />
         </Field>
         <Field label="Geographies">
-          <input value={form.geographies} onChange={set('geographies')} placeholder="Nigeria, remote-first companies" />
+          <input value={form.geographies} onChange={set('geographies')} maxLength={300} placeholder="Nigeria, remote-first companies" />
         </Field>
       </fieldset>
       <Button type="submit" disabled={busy || !form.name.trim()}>

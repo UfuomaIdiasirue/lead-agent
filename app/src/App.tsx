@@ -5,7 +5,7 @@ import { Spinner } from './components/ui';
 import { useAuth } from './context/AuthContext';
 import { useWorkspace } from './context/WorkspaceContext';
 import { isSupabaseConfigured } from './lib/supabase';
-import { LoginPage, SetupNeededPage, SignupPage } from './pages/AuthPages';
+import { LoginPage, NotFoundPage, SetupNeededPage, SignupPage } from './pages/AuthPages';
 /** Lazy page load with one retry: after a new deploy an old tab can ask
  *  for a chunk that no longer exists — retry, then the error boundary
  *  shows a plain Reload message instead of a blank page. */
@@ -218,7 +218,7 @@ export default function App() {
         <Route path="/adverts" element={<Suspense fallback={<PageSkeleton />}><AdvertsPage /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}><SettingsPage /></Suspense>} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
     </div>
   );

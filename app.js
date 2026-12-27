@@ -33,7 +33,7 @@ var MODES = {
       { name: "Sample Organisation E", cls: "Potential buyer", score: 63,
         evidence: "Hiring for a role connected to {q}; no public request for a provider yet.",
         source: "Job board listing (sample)", date: "2 weeks ago (sample)",
-        why: "Activity signal only — labelled potential, not confirmed demand." }
+        why: "Activity signal only, labelled potential, not confirmed demand." }
     ]
   },
   grants: {
@@ -54,10 +54,10 @@ var MODES = {
         evidence: "Call documents list {q} as a funded theme with selection criteria attached.",
         source: "Official portal (sample)", date: "1 week ago (sample)",
         why: "Strong theme fit; paperwork heavier." },
-      { name: "Sample Recurring Fund", cls: "Recurring — inferred window", score: 72,
+      { name: "Sample Recurring Fund", cls: "Recurring, inferred window", score: 72,
         evidence: "Funded {q} projects in the last three cycles; next window inferred from history, not yet announced.",
         source: "Past awards list (sample)", date: "Historical pattern (sample)",
-        why: "Labelled inferred — never presented as a confirmed call." },
+        why: "Labelled inferred, never presented as a confirmed call." },
       { name: "Sample Accelerator Grant", cls: "Upcoming call", score: 68,
         evidence: "Programme page announces a future cohort relevant to {q}; dates not yet published.",
         source: "Programme page (sample)", date: "Announced (sample)",
@@ -81,7 +81,7 @@ var MODES = {
       { name: "Sample Angel Investor", cls: "Investor match", score: 80,
         evidence: "Publicly states interest in {q} and lists relevant early-stage investments.",
         source: "Public profile (sample)", date: "Updated recently (sample)",
-        why: "Stated interest; ticket size not published — not guessed." },
+        why: "Stated interest; ticket size not published, not guessed." },
       { name: "Sample Corporate VC", cls: "Potential match", score: 69,
         evidence: "Parent company runs programmes connected to {q}; investment arm activity inferred.",
         source: "Company pages (sample)", date: "1 month ago (sample)",
@@ -134,7 +134,8 @@ function fill(template, q) {
 
 function runDemo(event) {
   event.preventDefault();
-  var query = document.getElementById("demo-query").value.trim() || "your target";
+  var query = document.getElementById("demo-query").value.trim().replace(/\s+/g, " ").slice(0, 140);
+  if (query.length < 3) return;
   var modeKey = document.getElementById("demo-mode").value;
   var mode = MODES[modeKey] || MODES.customers;
   var out = document.getElementById("demo-output");
@@ -152,13 +153,13 @@ function runDemo(event) {
       '<strong class="score">' + r.score + '</strong></p>' +
       "<h3>" + esc(r.name) + "</h3>" +
       "<blockquote>“" + esc(fill(r.evidence, query)) + "”</blockquote>" +
-      '<p class="muted small">' + esc(r.source) + " · " + esc(r.date) + "</p>" +
+      '<p class="muted small">' + esc(r.source) + ", " + esc(r.date) + "</p>" +
       '<p class="small"><strong>Why this score:</strong> ' + esc(r.why) + "</p>" +
       "</article>";
   }).join("");
 
   out.innerHTML =
-    '<div class="plan"><p><span class="sample-tag">Sample data — illustrative</span></p>' +
+    '<div class="plan"><p><span class="sample-tag">Sample data, not real results</span></p>' +
     "<h3>Search plan for " + esc(mode.label) + ": “" + esc(query) + "”</h3>" +
     "<p><strong>Queries Lead Agent would run</strong></p><ul>" + queries + "</ul>" +
     "<p><strong>Sources it would check</strong></p><ul>" + sources + "</ul>" +

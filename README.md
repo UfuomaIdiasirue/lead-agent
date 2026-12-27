@@ -2,7 +2,8 @@
 
 AI-powered opportunity discovery and business intelligence — in development, built in the open by Ufuoma Idiasirue (Nigeria).
 
-**Live site (for now):** https://ufuomaidiasirue.github.io/lead-agent/
+**App:** https://lead-agent.pages.dev/
+**Website:** https://ufuomaidiasirue.github.io/lead-agent/
 **Early access:** open an issue in this repository saying what you would search for first.
 
 ## What it is
@@ -22,13 +23,12 @@ BestieConnect integration for team/task/project execution.
 
 First proof cases: BestieConnect and Staycai.
 
-## Status — honest version
+## Status
 
-- This repository currently contains the **public website** (static, no
-  build step) with an interactive demo that runs in the browser on clearly
-  labelled **sample data**.
-- Live discovery, accounts, database and sending are **version 1 platform
-  work**, not yet shipped. Nothing on the site claims otherwise.
+- The app is live in early access at https://lead-agent.pages.dev/ with accounts, saved workspaces and live public-source search.
+- The website in this folder is static. Its demo uses labelled sample data.
+- The grants list is refreshed daily. See `docs/DAILY_GRANTS.md`.
+- Email sending, social connections and billing need setup and are labelled in the app.
 - No invented users, testimonials, metrics or pricing.
 
 ## Safeguards

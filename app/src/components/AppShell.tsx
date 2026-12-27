@@ -145,6 +145,10 @@ export default function AppShell() {
           <Button variant="ghost" className="mt-2 w-full" onClick={handleSignOut}>
             Log out
           </Button>
+          <p className="mt-2 flex gap-4 text-xs">
+            <a className="inline-flex min-h-11 items-center text-mist-400 underline" href={`${PUBLIC_HOMEPAGE_URL}privacy.html`} target="_blank" rel="noreferrer">Privacy</a>
+            <a className="inline-flex min-h-11 items-center text-mist-400 underline" href={`${PUBLIC_HOMEPAGE_URL}terms.html`} target="_blank" rel="noreferrer">Terms</a>
+          </p>
         </div>
       </aside>
 
