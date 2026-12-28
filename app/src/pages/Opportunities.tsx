@@ -15,8 +15,16 @@ import {
 } from '../lib/opportunities';
 import { OPPORTUNITIES } from '../lib/opportunitiesData';
 import { GRANTS } from '../lib/grantsData';
+import { DailyFinds } from '../components/DailyFinds';
+import type { FindKind } from '../lib/dailyFinds';
 
 type Tab = 'all' | OppKind | 'calendar';
+const CHECKED_URLS = OPPORTUNITIES.map((o) => o.url);
+const DAILY_KINDS: Partial<Record<Tab, FindKind[]>> = {
+  all: ['investor', 'accelerator', 'scholarship', 'embassy_grant', 'tender'],
+  investor: ['investor'], accelerator: ['accelerator'], scholarship: ['scholarship'],
+  embassy_grant: ['embassy_grant'], tender_portal: ['tender'],
+};
 const STAGES = ['', 'pre-seed', 'seed', 'early', 'angel', 'masters', 'doctoral', 'small grant'];
 const FOCUS = ['', 'AI', 'developer', 'wellbeing', 'productivity', 'Africa', 'SaaS', 'scholarship', 'embassy', 'masters', 'civil society'];
 
@@ -213,6 +221,7 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
             </div>
           </Card>
 
+          {DAILY_KINDS[tab] ? <DailyFinds key={tab} kinds={DAILY_KINDS[tab]} checkedUrls={CHECKED_URLS} query={query} /> : null}
           {visible.length === 0 ? <EmptyState title="No opportunities match those filters"
             body="Try All countries or clear a filter." /> : (
             <ul className="space-y-3">{visible.map((o) => {

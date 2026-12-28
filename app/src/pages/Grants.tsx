@@ -19,9 +19,13 @@ import {
 } from '../lib/s4';
 import type { Evidence, Lead } from '../lib/types';
 import { DeepGrantsPanel } from '../components/GrowthPanels';
+import { DailyFinds } from '../components/DailyFinds';
+import type { FindKind } from '../lib/dailyFinds';
 import { grantExplainer } from '../lib/grantHelp';
 import { applicantTypes } from '../lib/cardFormats';
 
+const DAILY_KINDS: FindKind[] = ['grant', 'credits'];
+const CHECKED_URLS = GRANTS.map((g) => g.url);
 const COUNTRY_KEY = 'lead-agent:grant-country';
 const savedCountry = (): string => {
   try { const c = localStorage.getItem(COUNTRY_KEY); return c && COUNTRIES.includes(c) ? c : 'all'; } catch { return 'all'; }
@@ -272,6 +276,8 @@ export default function GrantsPage() {
       </Card>
 
       {picked ? <p className="text-sm text-mist-300">{visible.filter((g) => countryStatus(g, picked) === 'yes').length} confirmed for {picked}. The rest do not state their country rules, so check before applying.</p> : null}
+
+      <DailyFinds kinds={topic === 'credits' ? ['credits'] : DAILY_KINDS} checkedUrls={CHECKED_URLS} query={query} country={picked} />
 
       {hiddenNotOpen > 0 ? (
         <Card>

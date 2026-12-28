@@ -106,6 +106,30 @@ Notes: free-tier projects pause after inactivity, which also pauses
 cron. Scheduled runs spend Brave/Exa quota — the function caps each
 source at 3 queries per search and paces requests.
 
+## 5. The site's own daily search (grants, credits, investors and more)
+
+This runs on the server with no AI model and no Claude credits. Every 4
+hours it does 8 web searches and carries on where it stopped, so all topics
+and regions are covered about once a day. Everyone signed in sees the
+results as "Newly found, not checked yet" on **Grants** and **Investors
+and more**.
+
+1. Redeploy `discover` with the current `index.ts` and `lib.ts` (step 1).
+2. SQL Editor: run all of `supabase/migrations/0010_daily_finds.sql`.
+   The result says **ON** or **NOT ON YET**. It reuses the timer from step 4,
+   so do step 4 first if it says not on yet.
+3. After about 2 minutes, check:
+   `select * from daily_find_runs order by started_at desc limit 5;`
+   `ok` should be true. `error` says what went wrong in plain text.
+
+Take a bad result off the site: Table Editor, `daily_finds`, tick `hidden`.
+Stop it: `select cron.unschedule('lead-agent-daily-finds');`
+
+It uses Exa's free search. If `error` shows 429 (free limit reached), the
+next run retries the same search. An `EXA_API_KEY` or `BRAVE_API_KEY`
+secret gives it more room. Free Supabase projects pause when nobody uses
+them, and that pauses this search too.
+
 ## Exa MCP (key optional)
 
 Verified 23 Dec 2026 at https://exa.ai/docs/get-started/exa-mcp :

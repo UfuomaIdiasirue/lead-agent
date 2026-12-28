@@ -159,13 +159,13 @@ function isoOrNull(value: unknown): string | null {
 /* ---------------- Connector response parsers (fixture-tested) ---------------- */
 
 /** Brave Web Search API: { web: { results: [{title,url,description,age,profile}] } } */
-export function parseBrave(json: unknown): ServerCandidate[] {
+export function parseBrave(json: unknown, max = 300): ServerCandidate[] {
   const results = (json as { web?: { results?: unknown[] } })?.web?.results ?? [];
   const out: ServerCandidate[] = [];
   for (const r of results as Record<string, unknown>[]) {
     const url = typeof r.url === 'string' ? r.url : '';
     const title = typeof r.title === 'string' ? truncateQuote(r.title, 200) : '';
-    const quote = truncateQuote(typeof r.description === 'string' ? r.description : '');
+    const quote = truncateQuote(typeof r.description === 'string' ? r.description : '', max);
     if (!url || !title || !quote) continue;
     out.push({
       sourceKey: 'brave', ...leadIdentity(url, title),
@@ -179,7 +179,7 @@ export function parseBrave(json: unknown): ServerCandidate[] {
 }
 
 /** Exa search API: { results: [{title,url,text/highlights,publishedDate,author}] } */
-export function parseExa(json: unknown): ServerCandidate[] {
+export function parseExa(json: unknown, max = 300): ServerCandidate[] {
   const results = (json as { results?: unknown[] })?.results ?? [];
   const out: ServerCandidate[] = [];
   for (const r of results as Record<string, unknown>[]) {
@@ -189,6 +189,7 @@ export function parseExa(json: unknown): ServerCandidate[] {
     const quote = truncateQuote(
       highlights || (typeof r.text === 'string' ? r.text : '') ||
       (typeof r.summary === 'string' ? r.summary : ''),
+      max,
     );
     if (!url || !title || !quote) continue;
     out.push({
@@ -206,7 +207,7 @@ export function parseExa(json: unknown): ServerCandidate[] {
  * Verified 23 Dec 2026 at exa.ai/docs/get-started/exa-mcp: hosted
  * https://mcp.exa.ai/mcp, web_search_exa/web_fetch_exa default, keyless
  * free rate limit, x-api-key header uses your plan, advanced is opt-in. */
-export function parseExaMcp(payload: unknown): ServerCandidate[] {
+export function parseExaMcp(payload: unknown, max = 300): ServerCandidate[] {
   let root = payload as Record<string, unknown> | null;
   if (typeof payload === 'string') {
     const dataLines = payload.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim());
@@ -226,7 +227,7 @@ export function parseExaMcp(payload: unknown): ServerCandidate[] {
     const url = block.match(/URL:\s*(https?:\/\/\S+)/i)?.[1]?.replace(/[),.]+$/, '') ?? '';
     const body = block.replace(/Title:\s*.+/i, '').replace(/URL:\s*\S+/i, '')
       .replace(/^(?:Text|Highlights?|Summary):\s*/im, '');
-    const quote = truncateQuote(body);
+    const quote = truncateQuote(body, max);
     if (!url || !title || !quote || seen.has(url)) continue;
     seen.add(url);
     const date = block.match(/(?:Published(?: Date)?|Date):\s*([^\n]+)/i)?.[1] ?? null;
@@ -819,17 +820,17 @@ async function fetchJson(
 }
 
 export async function fetchBrave(
-  query: string, apiKey: string, fetchFn: FetchFn,
+  query: string, apiKey: string, fetchFn: FetchFn, max = 300,
 ): Promise<ServerCandidate[]> {
   const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=20`;
   const json = await fetchJson(fetchFn, url, {
     headers: { Accept: 'application/json', 'X-Subscription-Token': apiKey },
   }, 'Brave');
-  return parseBrave(json);
+  return parseBrave(json, max);
 }
 
 export async function fetchExa(
-  query: string, apiKey: string, fetchFn: FetchFn,
+  query: string, apiKey: string, fetchFn: FetchFn, max = 300,
 ): Promise<ServerCandidate[]> {
   const json = await fetchJson(fetchFn, 'https://api.exa.ai/search', {
     method: 'POST',
@@ -839,7 +840,7 @@ export async function fetchExa(
       contents: { highlights: true },
     }),
   }, 'Exa');
-  return parseExa(json);
+  return parseExa(json, max);
 }
 
 /** Exa MCP JSON-RPC tools/call. Key optional: keyless uses Exa's free
@@ -847,7 +848,7 @@ export async function fetchExa(
  * With EXA_API_KEY set, x-api-key lifts it to your plan. Advanced tool is
  * opt-in only and deliberately not enabled here. */
 export async function fetchExaMcp(
-  query: string, apiKey: string, fetchFn: FetchFn,
+  query: string, apiKey: string, fetchFn: FetchFn, max = 300,
 ): Promise<ServerCandidate[]> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -869,7 +870,7 @@ export async function fetchExaMcp(
       : `Exa MCP HTTP ${res.status}${apiKey ? '' : ' (keyless access can be blocked on some networks — add EXA_API_KEY)'}`);
   }
   const payload = res.text ? await res.text() : await res.json();
-  const parsed = parseExaMcp(payload);
+  const parsed = parseExaMcp(payload, max);
   if (!parsed.length) throw new Error('Exa MCP returned no readable results');
   return parsed;
 }
@@ -922,4 +923,187 @@ export function isSearchDue(
   if (!lastRunAt) return true;
   const ms = now.getTime() - new Date(lastRunAt).getTime();
   return schedule === 'daily' ? ms >= 24 * 3600_000 : ms >= 7 * 24 * 3600_000;
+}
+
+/* ---------------- Daily finds: the site's own search, shared with everyone ----------------
+ * Runs from a timer with no AI and no person. Results are "newly found, not
+ * checked": amounts and deadlines are copied from the page text or left empty. */
+
+export type FindKind = 'grant' | 'credits' | 'investor' | 'accelerator' | 'scholarship' | 'embassy_grant' | 'tender';
+export interface FindQuery { kind: FindKind; q: string }
+
+/** Every kind and region. One run does a slice, the next run carries on, so a full lap takes about a day. */
+export function dailyFindQueries(now: Date = new Date()): FindQuery[] {
+  // From November, look for next year's rounds.
+  const year = now.getUTCMonth() >= 10 ? now.getUTCFullYear() + 1 : now.getUTCFullYear();
+  const grants = [
+    'grants for African organisations and entrepreneurs', 'grants for Nigeria, Ghana and Kenya',
+    'grants for Middle East and North Africa', 'grants for India, Pakistan and Bangladesh',
+    'grants for Southeast Asia and the Pacific', 'grants for Latin America and the Caribbean',
+    'grants for Europe and the United Kingdom', 'small business grants United States and Canada',
+    'grants Australia and New Zealand', 'grants open to applicants worldwide, any country',
+    'reporting grants for journalists', 'grants for artists, filmmakers and writers',
+    'grants for women founders and women-led organisations', 'grants for young people and youth-led projects',
+    'research grants for early career researchers', 'NGO and community small grants',
+    'climate and conservation grants', 'health and education grants call for proposals',
+    'open source software and AI grants', 'equity-free startup grants',
+  ].map((t): FindQuery => ({ kind: 'grant', q: `${t} applications open ${year} deadline apply` }));
+  const rest: [FindKind, string][] = [
+    ['credits', 'free cloud credits for startups apply'],
+    ['credits', 'free AI API credits programme for developers and startups apply'],
+    ['credits', 'free GPU compute grant for researchers apply'],
+    ['credits', 'free software credits for nonprofits and students apply'],
+    ['investor', 'pre-seed and seed venture fund we invest in Africa submit your pitch'],
+    ['investor', 'pre-seed venture fund we invest worldwide submit your pitch deck'],
+    ['investor', 'angel investor network pitch to us application early-stage startups'],
+    ['investor', 'venture fund Asia, Latin America or Middle East early-stage submit your startup'],
+    ['investor', 'impact investor or family office invests in early-stage companies contact us with your pitch'],
+    ['accelerator', `startup accelerator applications open ${year} funding worldwide`],
+    ['accelerator', `accelerator programme Africa applications open ${year}`],
+    ['accelerator', `accelerator programme Asia, Middle East or Latin America applications open ${year}`],
+    ['scholarship', `fully funded masters scholarship international students ${year} applications open deadline`],
+    ['scholarship', `fully funded PhD scholarship or fellowship ${year} applications open deadline`],
+    ['scholarship', `scholarship for African students ${year} applications open deadline`],
+    ['embassy_grant', `embassy small grants programme call for proposals ${year} deadline`],
+    ['embassy_grant', `embassy grassroots or cultural projects grant ${year} apply deadline`],
+    ['tender', `request for proposals services open tender ${year} submission deadline`],
+    ['tender', `UN and NGO tender invitation to bid ${year} deadline`],
+  ];
+  // Mix the kinds so every run brings a bit of everything.
+  const others = rest.map(([kind, q]): FindQuery => ({ kind, q }));
+  const step = [4, 9, 12, 15, 17];
+  const mixed: FindQuery[] = [];
+  const lanes = [others.slice(0, step[0]), others.slice(step[0], step[1]), others.slice(step[1], step[2]),
+    others.slice(step[2], step[3]), others.slice(step[3], step[4]), others.slice(step[4])];
+  for (let i = 0; i < 5; i += 1) for (const lane of lanes) if (lane[i]) mixed.push(lane[i]);
+  const out: FindQuery[] = [];
+  for (let i = 0; i < Math.max(grants.length, mixed.length); i += 1) {
+    if (grants[i]) out.push(grants[i]);
+    if (mixed[i]) out.push(mixed[i]);
+  }
+  return out;
+}
+
+const FIND_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTH_RE = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?';
+const DATE_RE = new RegExp(
+  `(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_RE},?\\s+(20\\d{2})|${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(20\\d{2})|(20\\d{2})-(\\d{2})-(\\d{2})`, 'i');
+
+/** Dates written right after a deadline word, as YYYY-MM-DD. A date without a year is not guessed. */
+export function deadlinesIn(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/\b(deadlines?|clos(?:es?|ing)|apply by|applications? (?:are )?due|due (?:by|on|date)|submit(?:ted)? by|open until|no later than)\b/gi)) {
+    const near = text.slice(m.index ?? 0, (m.index ?? 0) + m[0].length + 60);
+    const d = near.match(DATE_RE);
+    if (!d) continue;
+    const [y, mo, day] = d[7] ? [+d[7], +d[8], +d[9]]
+      : d[3] ? [+d[3], FIND_MONTHS.indexOf(d[2].toLowerCase()) + 1, +d[1]]
+        : [+d[6], FIND_MONTHS.indexOf(d[4].toLowerCase()) + 1, +d[5]];
+    const date = new Date(Date.UTC(y, mo - 1, day));
+    if (date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== day) continue;
+    out.push(date.toISOString().slice(0, 10));
+  }
+  return [...new Set(out)].sort();
+}
+
+/** First sum of money on the page, word for word, or null. */
+export function amountIn(text: string): string | null {
+  const m = text.match(/(?:up to\s+)?(?:(?:US|C|A|NZ|S)?\$|€|£|₦|₹|\b(?:USD|EUR|GBP|NGN|KES|ZAR|INR|AED|CAD|AUD)\b)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|bn|million|billion|thousand)\b)?/i);
+  return m ? m[0].replace(/\s+/g, ' ').trim() : null;
+}
+
+export interface DailyFind {
+  kind: FindKind; title: string; url: string; url_key: string; site: string;
+  summary: string; amount: string | null; deadline: string | null; rolling: boolean;
+}
+
+const NOT_A_SOURCE = /(^|\.)(reddit|facebook|instagram|tiktok|youtube|x|twitter|quora|pinterest|wikipedia|medium|linkedin|scribd|slideshare)\.(com|org)$/;
+const ROUNDUP = /\b(top|best)\s+\d+\b|^\s*\d{1,3}\+?\s|\blist of\b|\bhow to\b|\bguide to\b|\bwhat (is|are)\b|\btips\b|\breviews?\b/i;
+
+/** Keep only a page that looks like one real, open opportunity. Null means leave it out. */
+export function toDailyFind(c: ServerCandidate, kind: FindKind, now: Date = new Date()): DailyFind | null {
+  let site = '';
+  try {
+    const u = new URL(c.url);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    site = u.hostname.toLowerCase().replace(/^www\./, '');
+  } catch { return null; }
+  const text = `${c.title}. ${c.quote}`;
+  if (NOT_A_SOURCE.test(site) || ROUNDUP.test(c.title) || isJunkCandidate(c.title, c.quote, c.url)) return null;
+  if (/\b(by invitation only|invitation[- ]only|not accept(ing)? unsolicited|do not accept unsolicited|nomination only)\b/i.test(text)) return null;
+  if (/\b(applications?|submissions?|call|programme|program|round) (is|are|has|have)?\s*(now |currently |been )?closed\b/i.test(text)) return null;
+  const years = [...c.title.matchAll(/\b(20\d{2})\b/g)].map((m) => +m[1]);
+  if (years.length && Math.max(...years) < now.getUTCFullYear()) return null;
+
+  const today = now.toISOString().slice(0, 10);
+  const dates = deadlinesIn(text);
+  const deadline = dates.find((d) => d >= today) ?? null;
+  if (dates.length && !deadline) return null; // every stated deadline has passed
+
+  if (kind === 'investor') {
+    if (!/\b(we (invest|back|fund)|invests? in|venture (capital|fund)|angel (investors?|network)|family office|cheque size|check size)\b/i.test(text)) return null;
+    if (!/\b(pitch|apply|submit|contact|get in touch|send us)\b/i.test(text)) return null;
+    if (/\/(news|blog|articles?|press|stories)\//i.test(c.url)) return null;
+  } else if (kind === 'accelerator') {
+    if (!/\b(accelerator|incubator)\b/i.test(text) || !/\b(apply|applications?|deadline)\b/i.test(text)) return null;
+  } else {
+    const mode = { grant: 'grants', credits: 'credits', scholarship: 'scholarships', embassy_grant: 'embassy_grants', tender: 'bids_tenders' }[kind];
+    if (opportunityQuality(c, mode).reject) return null;
+    const about = {
+      grant: /\b(grants?|funding|fund|fellowships?|awards?|prizes?)\b/i, credits: /\b(credits?|free (gpu|compute|tier|plan)|compute)\b/i,
+      scholarship: /\b(scholarships?|fellowships?|fully funded)\b/i, embassy_grant: /\b(embassy|embassies|consulate|high commission)\b/i,
+      tender: /\b(tender|proposals?|bids?|rfp)\b/i,
+    }[kind];
+    if (!about.test(text)) return null;
+  }
+  // An old page with no future deadline is most likely a past round.
+  const age = c.publishedAt ? (now.getTime() - new Date(c.publishedAt).getTime()) / 86_400_000 : 0;
+  if (!deadline && age > 365 && !['investor', 'credits'].includes(kind)) return null;
+
+  return {
+    kind, title: truncateQuote(c.title, 180), url: c.url, url_key: normalizeUrl(c.url).replace(/^https?:\/\//, ''), site,
+    summary: truncateQuote(c.quote, 500), amount: amountIn(text), deadline,
+    rolling: !deadline && /\b(rolling basis|rolling applications?|year[- ]round|no deadline|apply (at )?any ?time)\b/i.test(text),
+  };
+}
+
+export interface FindRun { finds: DailyFind[]; searched: number; seen: number; nextIndex: number; errors: string[] }
+
+/** One slice of the lap. A rate limit stops the run and the next run retries that same search. */
+export async function collectDailyFinds(opts: {
+  startIndex: number; maxQueries: number; maxMs: number;
+  search: (q: string) => Promise<ServerCandidate[]>;
+  now?: Date; clock?: () => number; sleepFn?: (ms: number) => Promise<void>;
+}): Promise<FindRun> {
+  const { maxQueries, maxMs, search, now = new Date(), clock = Date.now, sleepFn = sleep as (ms: number) => Promise<void> } = opts;
+  const queries = dailyFindQueries(now);
+  const started = clock();
+  let index = ((Math.trunc(opts.startIndex) || 0) % queries.length + queries.length) % queries.length;
+  const kept: { candidate: ServerCandidate; find: DailyFind }[] = [];
+  const run: FindRun = { finds: [], searched: 0, seen: 0, nextIndex: index, errors: [] };
+  let failedInARow = 0;
+  for (let i = 0; i < Math.min(maxQueries, queries.length); i += 1) {
+    if (clock() - started > maxMs) break;
+    if (i > 0) await sleepFn(1200);
+    const { kind, q } = queries[index];
+    try {
+      const found = await search(q);
+      run.searched += 1; run.seen += found.length; failedInARow = 0;
+      for (const candidate of found) {
+        const find = toDailyFind(candidate, kind, now);
+        if (!find || kept.some((k) => k.find.url_key === find.url_key || isNearDuplicate(k.candidate, candidate))) continue;
+        kept.push({ candidate, find });
+      }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'search failed';
+      run.errors.push(message.slice(0, 200));
+      failedInARow += 1;
+      if (/429/.test(message)) break;
+    }
+    index = (index + 1) % queries.length;
+    if (failedInARow >= 3) break;
+  }
+  run.nextIndex = index;
+  run.finds = kept.map((k) => k.find);
+  return run;
 }

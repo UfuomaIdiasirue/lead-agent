@@ -10,6 +10,9 @@
  *  - { action: "scheduled_due" } + header x-cron-secret == CRON_SECRET
  *                          -> runs due daily/weekly saved searches (max 5).
  *                          Called by pg_cron + pg_net once set up (README).
+ *  - { action: "daily_finds" } + the same x-cron-secret
+ *                          -> the site's own search for grants, credits,
+ *                          investors and more, shared with every user.
  *
  * Security: user JWT verified with the anon client; workspace membership
  * checked BEFORE any service-role write; service role is used only for
@@ -19,7 +22,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import {
-  classify, dedupKeyFor, fetchBrave, fetchExa, fetchExaMcp, fetchReddit, filterCandidates,
+  classify, collectDailyFinds, dedupKeyFor, fetchBrave, fetchExa, fetchExaMcp, fetchReddit, filterCandidates,
   isSearchDue, pacedQueries, redditAccessToken, signalType,
   validateDiscoverRequest,
   type DiscoverRequest, type FetchFn, type ServerCandidate, type ServerSourceKey,
@@ -238,6 +241,64 @@ async function executeRun(db: any, req: DiscoverRequest, triggeredBy: 'manual' |
   }
 }
 
+/** Free web search first in line that works. No AI model is used anywhere here. */
+async function searchForFinds(q: string): Promise<ServerCandidate[]> {
+  const key = env('EXA_API_KEY');
+  const brave = env('BRAVE_API_KEY');
+  const tries: (() => Promise<ServerCandidate[]>)[] = [];
+  if (key) tries.push(() => fetchExa(q, key, fetchFn, 1500));
+  // Without the key on purpose: a used-up plan must not stop the free search too.
+  tries.push(() => fetchExaMcp(q, '', fetchFn, 1500));
+  if (brave) tries.push(() => fetchBrave(q, brave, fetchFn, 1500));
+  const errors: string[] = [];
+  for (const t of tries) {
+    try {
+      const found = await t();
+      if (found.length) return found;
+    } catch (e) { errors.push(e instanceof Error ? e.message : 'search failed'); }
+  }
+  if (errors.length) throw new Error(errors.join(' | '));
+  return [];
+}
+
+// deno-lint-ignore no-explicit-any
+async function runDailyFinds(db: any): Promise<void> {
+  const { data: last } = await db.from('daily_find_runs')
+    .select('next_index').order('started_at', { ascending: false }).limit(1).maybeSingle();
+  const startIndex = Number(last?.next_index ?? 0);
+  const { data: run, error: runErr } = await db.from('daily_find_runs')
+    .insert({ next_index: startIndex }).select('id').single();
+  if (runErr || !run) throw new Error(`Could not start daily finds: ${runErr?.message ?? 'unknown'}`);
+  try {
+    const out = await collectDailyFinds({ startIndex, maxQueries: 8, maxMs: 90_000, search: searchForFinds });
+    const seenAt = new Date().toISOString();
+    let saveError: string | null = null;
+    if (out.finds.length) {
+      // first_seen_at and hidden are left out, so repeats keep their first date and stay hidden.
+      const { error } = await db.from('daily_finds')
+        .upsert(out.finds.map((f) => ({ ...f, last_seen_at: seenAt })), { onConflict: 'url_key' });
+      saveError = error?.message ?? null;
+    }
+    const today = seenAt.slice(0, 10);
+    const old = new Date(Date.now() - 60 * 86_400_000).toISOString();
+    await db.from('daily_finds').delete().eq('hidden', false).lt('deadline', today);
+    await db.from('daily_finds').delete().eq('hidden', false).lt('last_seen_at', old);
+    await db.from('daily_find_runs').delete().lt('started_at', old);
+    const errors = [...out.errors, ...(saveError ? [`Save: ${saveError}`] : [])];
+    await db.from('daily_find_runs').update({
+      // Not saved means not done: the next run repeats this slice.
+      next_index: saveError ? startIndex : out.nextIndex,
+      searched: out.searched, seen: out.seen, kept: saveError ? 0 : out.finds.length,
+      ok: out.searched > 0 && !saveError, error: errors.join(' | ').slice(0, 1000) || null,
+      finished_at: new Date().toISOString(),
+    }).eq('id', run.id);
+  } catch (e) {
+    await db.from('daily_find_runs').update({
+      ok: false, error: e instanceof Error ? e.message.slice(0, 1000) : 'failed', finished_at: new Date().toISOString(),
+    }).eq('id', run.id);
+  }
+}
+
 function timingSafeEqual(a: string, b: string): boolean {
   if (!a || !b || a.length !== b.length) return false;
   let diff = 0;
@@ -255,6 +316,19 @@ Deno.serve(async (req: Request) => {
   try { body = await req.json(); } catch { return json({ error: 'Invalid JSON body' }, 400); }
 
   const service = createClient(SUPABASE_URL, SERVICE_KEY);
+
+  // The site's own daily search. Answers at once and works on in the background,
+  // because the database timer stops waiting after a few seconds.
+  if (body.action === 'daily_finds') {
+    if (!timingSafeEqual(req.headers.get('x-cron-secret') ?? '', env('CRON_SECRET'))) {
+      return json({ error: 'Invalid cron secret' }, 401);
+    }
+    const work = runDailyFinds(service).catch((e) => console.error('daily_finds', e));
+    // deno-lint-ignore no-explicit-any
+    const runtime = (globalThis as any).EdgeRuntime;
+    if (runtime?.waitUntil) runtime.waitUntil(work); else await work;
+    return json({ ok: true, action: 'daily_finds', started: true }, 202);
+  }
 
   // Scheduled path: cron secret, no user. Runs due saved searches only.
   if (body.action === 'scheduled_due' || body.action === 'daily_refresh') {
