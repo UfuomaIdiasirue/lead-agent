@@ -125,17 +125,17 @@
   "program": "BlueDot Short Timelines Orientation Fund (STOF)",
   "funder": "BlueDot Impact",
   "focus": "Short-timelines AI safety plan, up to 3 months orientation/execution",
-  "amount": "Typically $20k-$50k",
+  "amount": "Most grants $20k-$50k, no fixed cap",
   "decision_timeline": "Within 7 working days; avg 3 days on grants page",
-  "rolling_or_deadline": "Deadline end of 2026 (31 Dec 2026)",
-  "eligibility": "Individuals; expect 100s-10000s hrs thinking/working on AI safety; 40h/week",
+  "rolling_or_deadline": "31 December 2026 (page says end of 2026)",
+  "eligibility": "Individuals; expect 100s-10000s hrs thinking/working on AI safety; 40h/week. Cannot fund people in Afghanistan, Belarus, Burundi, Central African Republic, Chad, China, Congo, Cuba, DR Congo, Eritrea, India, Iran, Iraq, Libya, Myanmar, North Korea, Russia, Somalia, South Sudan, Sudan, Syria, Venezuela or Yemen",
   "nigeria_eligible": "yes - Nigeria not on restricted list",
   "individual_eligible": "yes",
   "application_effort": "Under 20 min",
   "fit_for_ufuoma": "3",
   "fit_notes": "Fast but expects established AI-safety track record and orientation not a specific project; weaker for first-time builder",
   "url": "https://bluedot.org/grants/stof?utm_source=aisafety.com&utm_medium=referral&utm_campaign=funding",
-  "date_checked": "2026-12-22",
+  "date_checked": "2026-12-28",
   "status_open_closed_unknown": "open",
   "where": [
    "Nigeria"
@@ -582,7 +582,7 @@
   "focus": "Grant: open internet stack; software supply-chain security",
   "amount": "EUR 5000-50000 first grant",
   "decision_timeline": "unknown",
-  "rolling_or_deadline": "deadline 2027-01-03 then recurring odd months",
+  "rolling_or_deadline": "3 January 2027, 12:00 noon CET, for Restack and CodeSupply",
   "eligibility": "Anyone in principle; open licence; EU-supported funds require strong European dimension / usually Horizon Europe-eligible",
   "nigeria_eligible": "unknown",
   "individual_eligible": "yes",
@@ -590,7 +590,7 @@
   "fit_for_ufuoma": "4",
   "fit_notes": "GRANT cash. Excellent thematic fit for MCP secret-scrubbing / supply-chain security (CodeSupply) but European-dimension gate is main risk for Nigeria-based applicant; verify fund eligibility before writing",
   "url": "https://nlnet.nl/propose/",
-  "date_checked": "2026-12-22",
+  "date_checked": "2026-12-28",
   "status_open_closed_unknown": "open"
  },
  {
@@ -828,7 +828,7 @@
   "fit_notes": "PRIZE not grant. MCP bonus track is direct fit but deadline is today 2026-12-22; only if Forge app already near-ready",
   "url": "https://opportunitylab.net/atlassian-codegeist-2026-hackathon/",
   "date_checked": "2026-12-22",
-  "status_open_closed_unknown": "open",
+  "status_open_closed_unknown": "closed",
   "where": [
    "Nigeria"
   ]
@@ -4664,17 +4664,17 @@
   "program": "Sophie Danforth Conservation Biology Fund",
   "funder": "Roger Williams Park Zoo",
   "focus": "Wildlife conservation",
-  "amount": "Up to $1,000",
-  "decision_timeline": "not stated",
+  "amount": "About $1,000 (2025 awards; no 2027 amount stated)",
+  "decision_timeline": "results by 15 April 2027",
   "rolling_or_deadline": "1 January 2027",
-  "eligibility": "Conservationists of any nationality linked to an NGO, university or nonprofit",
+  "eligibility": "NGOs, universities and other organisations of any nationality. Paid to organisations, not individuals",
   "nigeria_eligible": "yes",
-  "individual_eligible": "yes, linked to an organisation",
+  "individual_eligible": "no, must apply through an organisation",
   "application_effort": "not stated",
   "fit_for_ufuoma": "1",
-  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "fit_notes": "Checked on the funder's own page. Applications containing AI-generated text are rejected, so write it yourself, in English.",
   "url": "https://www.rwpzoo.org/danforth-conservation-grants/",
-  "date_checked": "2026-12-26",
+  "date_checked": "2026-12-28",
   "status_open_closed_unknown": "open",
   "topics": [
    "climate",
@@ -4799,5 +4799,441 @@
    "ai",
    "arts"
   ]
+ },
+ {
+  "rank": "363",
+  "tier": "C",
+  "program": "DELTAS Africa Platform",
+  "funder": "Science for Africa Foundation, with Wellcome and Novo Nordisk Foundation",
+  "focus": "African-led health research: climate, mental health, infectious disease, AI and cardiometabolic disease",
+  "amount": "Up to $6 million (Tracks A to D); up to $4.35 million (Track E)",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "19 February 2027, 14:00 EAT (expression of interest)",
+  "eligibility": "African universities and research organisations, as a group with partners in other African countries. Track E leads must be in Kenya, Uganda, Tanzania or Ethiopia",
+  "nigeria_eligible": "yes: African research organisations, Tracks A to D",
+  "individual_eligible": "no, organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Checked on the funder's own page. This is the first of two stages, so start by agreeing two to four partner institutions.",
+  "url": "https://scienceforafrica.foundation/funding/deltas-africa-platform-expanding-african-led-research-and-accelerating-translation-impact",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "research",
+   "health",
+   "climate",
+   "ai"
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
+ },
+ {
+  "rank": "364",
+  "tier": "C",
+  "program": "Africa AiPreneur Prize 2027",
+  "funder": "Cassava Technologies and AI Skills and Compute Africa Foundation",
+  "focus": "AI products from African companies",
+  "amount": "$200,000 cash plus $100,000 compute for the winner; runner-up $50,000 cash; eight finalists $10,000 cash each, plus compute tokens",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "15 January 2027 (one listing says 22 January)",
+  "eligibility": "Companies registered in an African country, before Series A, with AI central to a live product or pilot",
+  "nigeria_eligible": "yes: companies registered in Africa",
+  "individual_eligible": "no, registered companies only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from two listings that disagree on the deadline (15 or 22 January). Work to 15 January, and check the company age limit on the official page.",
+  "url": "https://www.aiscafrica.org/aipreneur-prize",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "startup",
+   "ai",
+   "credits"
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
+ },
+ {
+  "rank": "365",
+  "tier": "C",
+  "program": "EMHRF Standard Grants",
+  "funder": "Euro-Mediterranean Foundation of Support to Human Rights Defenders",
+  "focus": "Human rights work lasting 12 to 18 months",
+  "amount": "Up to EUR 40,000, usually EUR 10,000 to 30,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "11 January 2027",
+  "eligibility": "Human rights NGOs, institutes and individual defenders in the South Mediterranean region (North Africa and the Middle East)",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes, human rights defenders",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://emhrf.org/standard-grants/",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo"
+  ]
+ },
+ {
+  "rank": "366",
+  "tier": "C",
+  "program": "HCLTech Global Grant: Climate Action",
+  "funder": "HCLTech and HCLFoundation",
+  "focus": "Climate action projects",
+  "amount": "$500,000 for the winner; $250,000 to each of three runners-up",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "24 January 2027, 23:59 New York time",
+  "eligibility": "Non-profits and charities registered for at least three years in the project country. 24 countries, including South Africa and Morocco",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "no, organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. The full list of 24 countries is on the official FAQ page.",
+  "url": "https://globalgrant.hcltech.com/faq",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "climate",
+   "ngo"
+  ],
+  "where": [
+   "South Africa",
+   "Morocco"
+  ]
+ },
+ {
+  "rank": "367",
+  "tier": "C",
+  "program": "Royal Society Africa Prize",
+  "funder": "The Royal Society",
+  "focus": "Biological or physical sciences that build research capacity in Africa",
+  "amount": "GBP 15,000 research grant plus GBP 2,000 personal gift",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "19 February 2027",
+  "eligibility": "Research scientists based in Africa",
+  "nigeria_eligible": "yes: Africa-based scientists",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://royalsociety.org/medals-and-prizes/africa-prize/",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "research"
+  ],
+  "where": [
+   "Africa"
+  ],
+  "only": true
+ },
+ {
+  "rank": "368",
+  "tier": "C",
+  "program": "TransformRAK Research Grants",
+  "funder": "Sheikh Saud bin Saqr Al Qasimi Foundation for Policy Research",
+  "focus": "Applied research carried out in the UAE",
+  "amount": "Up to AED 125,000 (about $34,000)",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "15 March 2027",
+  "eligibility": "UAE and overseas researchers with a doctoral-level faculty lead. The research must take place in the UAE",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes, with a faculty lead",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.alqasimifoundation.com/transform-rak-grants",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "research"
+  ],
+  "where": [
+   "United Arab Emirates"
+  ]
+ },
+ {
+  "rank": "369",
+  "tier": "C",
+  "program": "Thriving Girls Fellowship 2027",
+  "funder": "AMPLIFY Girls",
+  "focus": "Research on girls' education",
+  "amount": "$5,000 research grant",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "11 January 2027",
+  "eligibility": "African women aged 18 to 35 in Kenya, Malawi, Rwanda, Tanzania or Uganda",
+  "nigeria_eligible": "no: only Kenya, Malawi, Rwanda, Tanzania, Uganda",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.amplifygirls.org/stories/call-for-applications-thriving-girls-fellowship-program",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "women",
+   "research",
+   "education",
+   "youth"
+  ],
+  "where": [
+   "Kenya",
+   "Malawi",
+   "Rwanda",
+   "Tanzania",
+   "Uganda"
+  ],
+  "only": true
+ },
+ {
+  "rank": "370",
+  "tier": "C",
+  "program": "Japan Grassroots Human Security Grants: Kenya",
+  "funder": "Embassy of Japan in Kenya",
+  "focus": "Health, education and environment projects",
+  "amount": "About KSh 15 million per project",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "31 January 2027",
+  "eligibility": "NGOs, local authorities, schools and medical institutions registered in Kenya for at least two years",
+  "nigeria_eligible": "no: only Kenya",
+  "individual_eligible": "no, organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. You need a title deed or proof of land use, so gather that first.",
+  "url": "https://www.ke.emb-japan.go.jp/itpr_en/ggp1.html",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo",
+   "health",
+   "education"
+  ],
+  "where": [
+   "Kenya"
+  ],
+  "only": true
+ },
+ {
+  "rank": "371",
+  "tier": "C",
+  "program": "Girls in STEM education: Senegal",
+  "funder": "Enabel (Belgium)",
+  "focus": "Getting girls into STEM education and keeping them there",
+  "amount": "EUR 75,000 to 100,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "26 January 2027, 17:00",
+  "eligibility": "Public bodies and private non-profits in Senegal, applying alone",
+  "nigeria_eligible": "no: only Senegal",
+  "individual_eligible": "no, organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.enabel.be/grants/",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "education",
+   "women",
+   "ngo"
+  ],
+  "where": [
+   "Senegal"
+  ],
+  "only": true
+ },
+ {
+  "rank": "372",
+  "tier": "C",
+  "program": "Disability-Inclusive Humanitarian Service Systems",
+  "funder": "Global Disability Fund",
+  "focus": "Humanitarian services that include people with disabilities",
+  "amount": "Up to $450,000 for up to 12 months",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "26 January 2027",
+  "eligibility": "NGOs, UN agencies and humanitarian bodies working with an organisation of persons with disabilities",
+  "nigeria_eligible": "no: only Afghanistan, Cameroon, Chad, Mali, Niger, Palestine, South Sudan, Sudan, Yemen",
+  "individual_eligible": "no, organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://globaldisabilityfund.org/call-proposals-disability-inclusive-humanitarian/",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo",
+   "health"
+  ],
+  "where": [
+   "Afghanistan",
+   "Cameroon",
+   "Chad",
+   "Mali",
+   "Niger",
+   "Palestine",
+   "South Sudan",
+   "Sudan",
+   "Yemen"
+  ],
+  "only": true
+ },
+ {
+  "rank": "373",
+  "tier": "C",
+  "program": "US Embassy Tunis Annual Program Statement 2027",
+  "funder": "US Embassy Tunis",
+  "focus": "Education, arts and digital innovation projects in Tunisia",
+  "amount": "$10,000 to $200,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "8 January 2027",
+  "eligibility": "Non-profits, think tanks, educational institutions and individuals. Projects in Tunisia",
+  "nigeria_eligible": "unknown",
+  "individual_eligible": "yes",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://simpler.grants.gov/opportunity/b2791a88-54fb-4434-97da-52df4bff4514",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "education",
+   "arts",
+   "ngo"
+  ],
+  "where": [
+   "Tunisia"
+  ]
+ },
+ {
+  "rank": "374",
+  "tier": "C",
+  "program": "Civil Society Funding 2027 to 2029",
+  "funder": "Sonke Gender Justice, funded by the Austrian Development Agency",
+  "focus": "Gender and community development",
+  "amount": "About EUR 25,000 a year",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "15 January 2027, 23:59 CAT",
+  "eligibility": "Local civil society organisations registered for five years with a yearly budget of at least $50,000",
+  "nigeria_eligible": "no: only Malawi, Namibia, Zimbabwe",
+  "individual_eligible": "no, organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://genderjustice.org.za/jobs/call-for-applications-ada-cso-funding-2027-2029/",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo",
+   "women"
+  ],
+  "where": [
+   "Malawi",
+   "Namibia",
+   "Zimbabwe"
+  ],
+  "only": true
+ },
+ {
+  "rank": "375",
+  "tier": "C",
+  "program": "Aidsfonds Bridging Fund",
+  "funder": "Aidsfonds",
+  "focus": "HIV advocacy and keeping community organisations running",
+  "amount": "Up to EUR 15,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "1 February 2027",
+  "eligibility": "Established community-led networks or organisations led by young women or groups most affected by HIV",
+  "nigeria_eligible": "no: only Angola, Eswatini, Mozambique, South Africa, Zambia, Zimbabwe",
+  "individual_eligible": "no, organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://aidsfonds.org/news-stories/call-for-proposals-bridging-fund/",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo",
+   "health",
+   "women"
+  ],
+  "where": [
+   "Angola",
+   "Eswatini",
+   "Mozambique",
+   "South Africa",
+   "Zambia",
+   "Zimbabwe"
+  ],
+  "only": true
+ },
+ {
+  "rank": "376",
+  "tier": "C",
+  "program": "Egmont Trust expression of interest",
+  "funder": "The Egmont Trust",
+  "focus": "Children and families affected by HIV and AIDS",
+  "amount": "Up to $20,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "NGOs and civil society organisations",
+  "nigeria_eligible": "no: only Kenya, Malawi, Mozambique, Tanzania, Zambia, Zimbabwe",
+  "individual_eligible": "no, organisations only",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. Confirm on the official page first.",
+  "url": "https://www.egmonttrust.org/become-a-partner/",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "ngo",
+   "health"
+  ],
+  "where": [
+   "Kenya",
+   "Malawi",
+   "Mozambique",
+   "Tanzania",
+   "Zambia",
+   "Zimbabwe"
+  ],
+  "only": true
+ },
+ {
+  "rank": "377",
+  "tier": "C",
+  "program": "WIDU Grant",
+  "funder": "WIDU.africa",
+  "focus": "Small businesses, with business coaching",
+  "amount": "Up to EUR 5,000",
+  "decision_timeline": "not stated",
+  "rolling_or_deadline": "Rolling",
+  "eligibility": "Micro and small businesses with up to 20 employees and a supporter living abroad",
+  "nigeria_eligible": "no: only Cameroon, Ethiopia, Gambia, Ghana, Ivory Coast, Kenya, Mali, Togo, Tunisia",
+  "individual_eligible": "yes, business owners",
+  "application_effort": "not stated",
+  "fit_for_ufuoma": "1",
+  "fit_notes": "Details come from a grants listing, not the funder page. You need a donor partner in the diaspora, so find that person first.",
+  "url": "https://widu.africa/original-widu-grant",
+  "date_checked": "2026-12-28",
+  "status_open_closed_unknown": "open",
+  "topics": [
+   "startup"
+  ],
+  "where": [
+   "Cameroon",
+   "Ethiopia",
+   "Gambia",
+   "Ghana",
+   "Ivory Coast",
+   "Kenya",
+   "Mali",
+   "Togo",
+   "Tunisia"
+  ],
+  "only": true
  }
 ]
