@@ -159,7 +159,7 @@ test('signed-in regressions stay fixed (source guards)', async () => {
 
   const opps = read('src/pages/Opportunities.tsx');
   assert.match(opps, /trackedAll/); // grant-kind tracked state unified
-  assert.match(opps, /buildCalendar\(OPPORTUNITIES, trackedAll, GRANTS, trackedGrants\)/);
+  assert.match(opps, /buildCalendar\(OPPORTUNITIES, trackedAll, checkedGrants, trackedGrants\)/);
   assert.match(opps, /already on your leads board — no duplicate/);
 
   const grants = read('src/pages/Grants.tsx');

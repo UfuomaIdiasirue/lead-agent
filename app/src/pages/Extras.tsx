@@ -61,11 +61,11 @@ export default function ExtrasPage() {
   useEffect(() => {
     localStorage.setItem('lead-agent:reminder-days', JSON.stringify(reminderDays));
     let live = true;
-    void Promise.all([import('../lib/grantsData'), import('../lib/opportunitiesData')]).then(([g, o]) => {
+    void Promise.all([import('../lib/loadCheckedGrants').then((m) => m.loadCheckedGrants()), import('../lib/opportunitiesData')]).then(([g, o]) => {
       if (!live) return;
       const iso = (d: Date | null) => d ? d.toISOString().slice(0, 10) : null;
       const items = [
-        ...g.GRANTS.map((x) => ({ name: x.program, deadline: iso(parseDeadline(x.rolling_or_deadline)), url: x.url })),
+        ...g.map((x) => ({ name: x.program, deadline: iso(parseDeadline(x.rolling_or_deadline)), url: x.url })),
         ...o.OPPORTUNITIES.map((x) => ({ name: x.name, deadline: iso(parseDeadline(x.deadline)), url: x.url })),
       ];
       setReminders(deadlineReminders(items, reminderDays, new Date().toISOString()).slice(0, 12));

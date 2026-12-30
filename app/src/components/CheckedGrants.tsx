@@ -9,7 +9,7 @@ export default function CheckedGrants({ query, geography }: { query: string; geo
   const [grants, setGrants] = useState<Grant[]>([]);
   useEffect(() => {
     let live = true;
-    void import('../lib/grantsData').then((m) => { if (live) setGrants(m.GRANTS); });
+    void import('../lib/loadCheckedGrants').then((m) => m.loadCheckedGrants()).then((g) => { if (live) setGrants(g); });
     return () => { live = false; };
   }, []);
   const { found, terms } = useMemo(() => matchCheckedGrants(grants, query, geography), [grants, query, geography]);

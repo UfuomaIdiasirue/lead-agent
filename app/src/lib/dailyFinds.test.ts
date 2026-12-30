@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  amountIn, collectDailyFinds, dailyFindQueries, deadlinesIn, toDailyFind, type ServerCandidate,
+  amountIn, collectDailyFinds, dailyFindQueries, deadlinesIn, parseGrantsRadar, toDailyFind, type ServerCandidate,
 } from '../../../supabase/functions/discover/lib';
 import { visibleFinds, type DailyFind } from './dailyFinds';
+import { mergeCheckedGrants, type CheckedGrantRow } from './checkedGrants';
+import { GRANTS } from './grantsData';
 
 const now = new Date('2026-12-28T10:00:00Z');
 const page = (title: string, quote: string, url = 'https://fund.example.org/apply', publishedAt: string | null = null): ServerCandidate =>
@@ -101,4 +103,36 @@ test('Spanish and Portuguese calls are read like English ones', () => {
   assert.equal(toDailyFind(page('Convocatoria de fondos', 'Postulaciones. Fecha límite: 1 de diciembre de 2026.'), 'grant', now), null);
   assert.equal(amountIn('Total de R$ 7 milhões'), 'R$ 7 milhões');
   assert.equal(amountIn('BZ$100,000 for one project'), 'BZ$100,000');
+});
+
+test('Grants Radar issues are split into one find per grant', () => {
+  const entry = (h: string, fields: string) => `<h3>${h}</h3><p><em>Para: equipos con una idea</em></p><ul><li><p><strong>Organiza:</strong> Fondo &amp; Red</p></li><li><p><strong>Dónde:</strong> Chile</p></li>${fields}</ul>`;
+  const li = (l: string, v: string) => `<li><p><strong>${l}:</strong> ${v}</p></li>`;
+  const issue = (title: string, date: string, html: string) => `<item><title><![CDATA[${title}]]></title><pubDate>${date}</pubDate><content:encoded><![CDATA[${html}]]></content:encoded></item>`;
+  const link = (u: string) => li('Link para aplicar', `<a href="${u}">sitio</a>. Preguntas: <a href="https://docs.example.org/x">docs</a>`);
+  const xml = `<rss><channel>${issue('Grants Radar LATAM - 28 de diciembre de 2026', 'Mon, 28 Dec 2026 14:02:31 GMT', [
+    '<h2>Convocatorias</h2>',
+    entry('Fondo Uno 2027 (cierra el 14 de enero de 2027)', li('Monto', 'hasta US$10,000. Sin equity') + li('Cierre', '14 de enero de 2027. Resultados el 1 de marzo de 2027.') + link('https://uno.example.org/apply?a=1&amp;b=2')),
+    entry('Fondo Dos (cierra el martes, 5 de enero)', li('Monto', 'no publicado') + li('Cierre', 'martes, 5 de enero') + link('https://dos.example.org/')),
+    entry('Fondo Pasado (cierra el 29 de diciembre)', li('Cierre', '29 de diciembre de 2026') + link('https://tres.example.org/')),
+    entry('Sin enlace (cierra el 9 de enero)', li('Cierre', '9 de enero')),
+    '<h2>Suscríbete</h2><p>Link para aplicar: <a href="https://raisemethod.substack.com/subscribe">x</a></p>',
+  ].join(''))}${issue('Your runway is short', 'Wed, 23 Dec 2026 14:00:00 GMT', entry('X (cierra el 9 de enero)', li('Cierre', '9 de enero') + link('https://x.example.org/')))}</channel></rss>`;
+  const finds = parseGrantsRadar(xml, new Date('2026-12-30T10:00:00Z'));
+  assert.deepEqual(finds.map((f) => [f.title, f.deadline, f.amount]), [['Fondo Uno 2027', '2027-01-14', 'US$10,000'], ['Fondo Dos', '2027-01-05', null]]);
+  assert.equal(finds[0].url, 'https://uno.example.org/apply?a=1&b=2');
+  assert.match(finds[0].summary, /By Fondo & Red · Where: Chile · Found through Grants Radar LATAM$/);
+  assert.deepEqual(parseGrantsRadar('<html>not a feed</html>'), []);
+});
+
+test('the checked list in Supabase leads, and the built-in list fills gaps', () => {
+  const g = (rank: string, date_checked = '2026-12-30') => ({ ...GRANTS[0], rank, program: `Built ${rank}`, date_checked });
+  const r = (id: string, o: Partial<CheckedGrantRow> = {}): CheckedGrantRow => ({
+    id, program: `Row ${id}`, funder: 'F', focus: '', amount: '', deadline: 'Rolling', status: 'open', who_can_apply: '', countries: ['Kenya'],
+    only_these_countries: true, individuals: '', nigeria: '', decision_time: '', effort: '', topics: null, tip: '', url: 'https://a.org',
+    tier: 'C', date_checked: '2026-12-30', hidden: false, ...o });
+  const out = mergeCheckedGrants([g('1'), g('2'), g('3'), g('4', '2027-02-01')], [r('1'), r('2', { hidden: true }), r('4'), r('new'), r('bad', { url: 'javascript:1' })]);
+  assert.deepEqual(out.map((x) => x.program), ['Row 1', 'Built 3', 'Built 4', 'Row new']);
+  assert.deepEqual([out[0].where, out[0].only], [['Kenya'], true]);
+  assert.deepEqual(mergeCheckedGrants(GRANTS, []), GRANTS);
 });

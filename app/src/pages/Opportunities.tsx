@@ -14,7 +14,7 @@ import {
   OPP_EXPORT_COLUMNS, type Opportunity, type OppCountry, type OppKind, type OppSort,
 } from '../lib/opportunities';
 import { OPPORTUNITIES } from '../lib/opportunitiesData';
-import { GRANTS } from '../lib/grantsData';
+import { useCheckedGrants } from '../lib/loadCheckedGrants';
 import { DailyFinds } from '../components/DailyFinds';
 import type { FindKind } from '../lib/dailyFinds';
 
@@ -30,6 +30,7 @@ const FOCUS = ['', 'AI', 'developer', 'wellbeing', 'productivity', 'Africa', 'Sa
 
 export default function OpportunitiesPage() {
   const { current } = useWorkspace();
+  const checkedGrants = useCheckedGrants();
   const [tab, setTab] = useState<Tab>('all');
   const [query, setQuery] = useState('');
   const [country, setCountry] = useState<OppCountry>('all');
@@ -76,7 +77,7 @@ export default function OpportunitiesPage() {
     tab: tab === 'calendar' ? 'all' : tab, query, country, stage, focus, openOnly, trackedOnly,
   }, trackedAll), sort), [tab, query, country, stage, focus, openOnly, trackedOnly, trackedAll, sort]);
   const urgent = useMemo(() => closingSoonOpps(OPPORTUNITIES, 30), []);
-  const calendar = useMemo(() => buildCalendar(OPPORTUNITIES, trackedAll, GRANTS, trackedGrants),
+  const calendar = useMemo(() => buildCalendar(OPPORTUNITIES, trackedAll, checkedGrants, trackedGrants),
     [trackedAll, trackedGrants]);
   const counts = {
     investor: OPPORTUNITIES.filter((o) => o.kind === 'investor').length,

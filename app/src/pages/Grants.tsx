@@ -11,7 +11,7 @@ import {
   GRANT_TOPICS, grantTopics, type GrantTopic,
   grantKey, nextAction, grantStatus, grantStatusLabel, type Grant, type GrantSort, type CountryFilter,
 } from '../lib/grants';
-import { GRANTS } from '../lib/grantsData';
+import { useCheckedGrants } from '../lib/loadCheckedGrants';
 import { COUNTRIES } from '../lib/grantCountries';
 import { requireSupabase } from '../lib/supabase';
 import {
@@ -25,7 +25,6 @@ import { grantExplainer } from '../lib/grantHelp';
 import { applicantTypes } from '../lib/cardFormats';
 
 const DAILY_KINDS: FindKind[] = ['grant', 'credits'];
-const CHECKED_URLS = GRANTS.map((g) => g.url);
 const COUNTRY_KEY = 'lead-agent:grant-country';
 const savedCountry = (): string => {
   try { const c = localStorage.getItem(COUNTRY_KEY); return c && COUNTRIES.includes(c) ? c : 'all'; } catch { return 'all'; }
@@ -34,6 +33,8 @@ const STATUS_TEXT = { yes: 'Can apply', check: 'Check first', no: 'Cannot apply'
 
 export default function GrantsPage() {
   const { current } = useWorkspace();
+  const grants = useCheckedGrants();
+  const checkedUrls = useMemo(() => grants.map((g) => g.url), [grants]);
   const [params] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') ?? '');
   const [topic, setTopic] = useState<GrantTopic | 'all'>(
@@ -76,27 +77,27 @@ export default function GrantsPage() {
 
   const visible = useMemo(
     () => sortGrants(
-      filterGrants(GRANTS, { query, topic, openOnly, country, fastOnly, minAmount, trackedOnly }, tracked),
+      filterGrants(grants, { query, topic, openOnly, country, fastOnly, minAmount, trackedOnly }, tracked),
       sort,
     ),
-    [query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, sort],
+    [grants, query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, sort],
   );
   // Matches the "Open now" box is hiding, so a known funder never looks missing.
   const hiddenNotOpen = useMemo(
     () => (openOnly && (query.trim() || topic !== 'all')
-      ? filterGrants(GRANTS, { query, topic, openOnly: false, country, fastOnly, minAmount, trackedOnly }, tracked).length - visible.length
+      ? filterGrants(grants, { query, topic, openOnly: false, country, fastOnly, minAmount, trackedOnly }, tracked).length - visible.length
       : 0),
-    [query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, visible],
+    [grants, query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, visible],
   );
 
   const urgent = useMemo(
-    () => GRANTS.filter((g) => {
+    () => grants.filter((g) => {
       const d = daysLeft(parseDeadline(g.rolling_or_deadline));
       return isOpen(g) && (topic === 'all' || grantTopics(g).includes(topic)) && countryMatches(g, country) && d !== null && d >= 0 && d <= 21;
     }).sort((a, b) =>
       (daysLeft(parseDeadline(a.rolling_or_deadline)) ?? 999) -
       (daysLeft(parseDeadline(b.rolling_or_deadline)) ?? 999)),
-    [topic, country],
+    [grants, topic, country],
   );
 
   if (!current) return <NoWorkspace />;
@@ -194,7 +195,7 @@ export default function GrantsPage() {
       <header>
         <h1>Grants</h1>
         <p className="mt-1 text-sm text-mist-300">
-{GRANTS.filter((g)=>isOpen(g)).length} open now of {GRANTS.length} grants and free credits, for people in every country. List last updated {lastChecked(GRANTS)}. Confirm details on the official page before applying.
+{grants.filter((g)=>isOpen(g)).length} open now of {grants.length} grants and free credits, for people in every country. List last updated {lastChecked(grants)}. Confirm details on the official page before applying.
         </p>
       </header>
 
@@ -227,16 +228,16 @@ export default function GrantsPage() {
           </Field>
           <Field label="Who or what it is for">
             <select value={topic} onChange={(e) => setTopic(e.target.value as GrantTopic | 'all')}>
-              <option value="all">Everyone ({GRANTS.length})</option>
+              <option value="all">Everyone ({grants.length})</option>
               {GRANT_TOPICS.map((t) => (
-                <option key={t.id} value={t.id}>{t.label} ({GRANTS.filter((g) => grantTopics(g).includes(t.id)).length})</option>
+                <option key={t.id} value={t.id}>{t.label} ({grants.filter((g) => grantTopics(g).includes(t.id)).length})</option>
               ))}
             </select>
           </Field>
           <Field label="Your country">
             <select value={country} onChange={(e) => chooseCountry(e.target.value)}>
               <option value="all">All countries</option>
-              <option value="worldwide">Open worldwide ({GRANTS.filter(isWorldwide).length})</option>
+              <option value="worldwide">Open worldwide ({grants.filter(isWorldwide).length})</option>
               {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </Field>
@@ -269,7 +270,7 @@ export default function GrantsPage() {
           ))}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="text-xs text-mist-400">Showing {visible.length} matching programmes ({GRANTS.filter((g)=>isOpen(g)).length} open now of {GRANTS.length} tracked) · {tracked.size} tracked by you.</p>
+          <p className="text-xs text-mist-400">Showing {visible.length} matching programmes ({grants.filter((g)=>isOpen(g)).length} open now of {grants.length} tracked) · {tracked.size} tracked by you.</p>
           <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('csv')}>Export tracked CSV</Button>
           <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('json')}>Export tracked JSON</Button>
         </div>
@@ -277,7 +278,7 @@ export default function GrantsPage() {
 
       {picked ? <p className="text-sm text-mist-300">{visible.filter((g) => countryStatus(g, picked) === 'yes').length} confirmed for {picked}. The rest do not state their country rules, so check before applying.</p> : null}
 
-      <DailyFinds kinds={topic === 'credits' ? ['credits'] : DAILY_KINDS} checkedUrls={CHECKED_URLS} query={query} country={picked} />
+      <DailyFinds kinds={topic === 'credits' ? ['credits'] : DAILY_KINDS} checkedUrls={checkedUrls} query={query} country={picked} />
 
       {hiddenNotOpen > 0 ? (
         <Card>

@@ -127,6 +127,11 @@ and more**.
    `daily_find_sources`. No new deploy is needed. Up to 9 active places keep
    one full lap to a day; more places make the lap longer.
 
+5. Run all of `supabase/migrations/0012_checked_grants.sql`. It puts the
+   checked grants list in the `checked_grants` table and adds Grants Radar
+   LATAM, which is read from its public feed (`feed_url`) instead of searched.
+   The site shows the table, and uses its built-in list if the table is missing.
+
 Take a bad result off the site: Table Editor, `daily_finds`, tick `hidden`.
 Stop it: `select cron.unschedule('lead-agent-daily-finds');`
 

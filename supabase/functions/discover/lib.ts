@@ -1093,6 +1093,68 @@ export function toDailyFind(c: ServerCandidate, kind: FindKind, now: Date = new 
   };
 }
 
+const plain = (html: string): string => html
+  .replace(/<[^>]*>/g, ' ')
+  .replace(/&#(\d{1,6});/g, (_, n) => String.fromCodePoint(Math.min(+n, 0x10ffff))).replace(/&#x([0-9a-f]{1,5});/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ').trim();
+const noAccents = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const ES_MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** First "4 de enero de 2027" in the text. Without a year, the first such day on or after the issue date. */
+function spanishDate(text: string, issued: string): string | null {
+  const m = noAccents(text).match(new RegExp(`(\\d{1,2}) de (${ES_MONTHS.join('|')}|setiembre)(?:,? del? (20\\d{2}))?`));
+  if (!m) return null;
+  const month = m[2] === 'setiembre' ? 9 : ES_MONTHS.indexOf(m[2]) + 1;
+  const on = (y: number) => `${y}-${String(month).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  const y = m[3] ? +m[3] : +issued.slice(0, 4) + (on(+issued.slice(0, 4)) < issued ? 1 : 0);
+  const d = new Date(`${on(y)}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== on(y) ? null : on(y);
+}
+
+/**
+ * Grants Radar newsletter (RSS). Every issue lists many grants, each under its
+ * own heading with fixed labels, so each one becomes its own find that links to
+ * the official page. Entries without an official link or a future date are left out.
+ */
+export function parseGrantsRadar(xml: string, now: Date = new Date()): DailyFind[] {
+  const today = now.toISOString().slice(0, 10);
+  const out: DailyFind[] = [];
+  for (const [, item] of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const title = plain((item.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '').replace(/<!\[CDATA\[|\]\]>/g, ''));
+    const at = new Date(item.match(/<pubDate>([^<]+)<\/pubDate>/)?.[1] ?? '');
+    if (!/^grants radar/i.test(title) || Number.isNaN(at.getTime()) || now.getTime() - at.getTime() > 35 * 86_400_000) continue;
+    const issued = at.toISOString().slice(0, 10);
+    const html = item.match(/<content:encoded>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/content:encoded>/)?.[1] ?? '';
+    for (const part of html.split(/<h3[^>]*>/i).slice(1)) {
+      const [head, rest = ''] = part.split(/<\/h3>/i);
+      const body = rest.split(/<h[1-3][\s>]/i)[0];
+      const fields = new Map<string, string>();
+      for (const [, block] of body.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)) {
+        const label = plain(block).match(/^([^:]{3,30}):/);
+        if (label && !fields.has(noAccents(label[1]))) fields.set(noAccents(label[1]), block);
+      }
+      const value = (k: string) => plain(fields.get(k) ?? '').replace(/^[^:]{3,30}:\s*/, '');
+      const url = plain(fields.get('link para aplicar')?.match(/<a[^>]*\shref="(https?:\/\/[^"]+)"/i)?.[1] ?? '');
+      const name = plain(head).replace(/\s*\([^()]*\)\s*$/, '');
+      const deadline = spanishDate(value('cierre'), issued) ?? spanishDate(plain(head), issued);
+      let site = '';
+      try { site = new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { continue; }
+      if (!name || !deadline || deadline < today || /substack\.com$/.test(site)) continue;
+      const url_key = normalizeUrl(url).replace(/^https?:\/\//, '');
+      if (out.some((f) => f.url_key === url_key)) continue; // newest issue comes first
+      const about = [['', value('para')], ['By', value('organiza')], ['Where:', value('donde')]]
+        .filter(([, v]) => v).map(([l, v]) => `${l} ${truncateQuote(v, 160)}`.trim()).join(' · ');
+      out.push({
+        kind: 'grant', title: truncateQuote(name, 180), url, url_key, site,
+        summary: truncateQuote(`${about} · Found through Grants Radar LATAM`, 600),
+        amount: amountIn(value('monto')), deadline, rolling: false,
+      });
+    }
+  }
+  return out;
+}
+
 export interface FindRun { finds: DailyFind[]; searched: number; seen: number; nextIndex: number; errors: string[] }
 
 /** One slice of the lap. A rate limit stops the run and the next run retries that same search. */

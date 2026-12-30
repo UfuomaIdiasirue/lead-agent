@@ -45,8 +45,8 @@ export default function DashboardPage() {
   // Seed JSON (grants/opportunities) loads lazily, off the first paint.
   useEffect(() => {
     let live = true;
-    void Promise.all([import('../lib/grantsData'), import('../lib/opportunitiesData')])
-      .then(([g, o]) => { if (live) { setGrants(g.GRANTS); setOpps(o.OPPORTUNITIES); } })
+    void Promise.all([import('../lib/loadCheckedGrants').then((m) => m.loadCheckedGrants()), import('../lib/opportunitiesData')])
+      .then(([g, o]) => { if (live) { setGrants(g); setOpps(o.OPPORTUNITIES); } })
       .catch(() => { if (live) setNotice('Grants and investor deadlines could not load. The rest of Home still works. Reload to try again.'); });
     return () => { live = false; };
   }, []);

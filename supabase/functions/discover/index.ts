@@ -23,7 +23,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import {
   classify, collectDailyFinds, dedupKeyFor, fetchBrave, fetchExa, fetchExaMcp, fetchReddit, filterCandidates,
-  isSearchDue, pacedQueries, redditAccessToken, signalType,
+  isSearchDue, pacedQueries, parseGrantsRadar, redditAccessToken, signalType,
   validateDiscoverRequest,
   type DiscoverRequest, type FetchFn, type FindKind, type ServerCandidate, type ServerSourceKey,
 } from './lib.ts';
@@ -272,9 +272,20 @@ async function runDailyFinds(db: any): Promise<void> {
   try {
     // Extra places to look, kept in the database so they can change without a new deploy.
     const { data: rows, error: srcErr } = await db.from('daily_find_sources')
-      .select('kind, query').eq('active', true).order('site').limit(60);
-    const sources = (rows ?? []).map((r: { kind: FindKind; query: string }) => ({ kind: r.kind, q: r.query }));
+      .select('*').eq('active', true).order('site').limit(60);
+    // Sources with a feed are read directly. The rest are searched for.
+    const feeds = (rows ?? []).filter((r: { feed_url?: string }) => r.feed_url?.startsWith('https://'));
+    const sources = (rows ?? []).filter((r: { feed_url?: string }) => !r.feed_url).map((r: { kind: FindKind; query: string }) => ({ kind: r.kind, q: r.query }));
     const out = await collectDailyFinds({ startIndex, maxQueries: 8, maxMs: 90_000, search: searchForFinds, sources });
+    for (const feed of feeds) {
+      try {
+        const res = await fetch(feed.feed_url, { signal: AbortSignal.timeout(20_000) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const found = parseGrantsRadar(await res.text());
+        out.seen += found.length;
+        out.finds.push(...found.filter((f) => !out.finds.some((k) => k.url_key === f.url_key)));
+      } catch (e) { out.errors.push(`${feed.name}: ${e instanceof Error ? e.message : 'could not be read'}`); }
+    }
     if (srcErr) out.errors.push(`Sources: ${srcErr.message}`);
     const seenAt = new Date().toISOString();
     let saveError: string | null = null;
