@@ -25,7 +25,7 @@ import {
   classify, collectDailyFinds, dedupKeyFor, fetchBrave, fetchExa, fetchExaMcp, fetchReddit, filterCandidates,
   isSearchDue, pacedQueries, redditAccessToken, signalType,
   validateDiscoverRequest,
-  type DiscoverRequest, type FetchFn, type ServerCandidate, type ServerSourceKey,
+  type DiscoverRequest, type FetchFn, type FindKind, type ServerCandidate, type ServerSourceKey,
 } from './lib.ts';
 
 const CORS = {
@@ -270,7 +270,12 @@ async function runDailyFinds(db: any): Promise<void> {
     .insert({ next_index: startIndex }).select('id').single();
   if (runErr || !run) throw new Error(`Could not start daily finds: ${runErr?.message ?? 'unknown'}`);
   try {
-    const out = await collectDailyFinds({ startIndex, maxQueries: 8, maxMs: 90_000, search: searchForFinds });
+    // Extra places to look, kept in the database so they can change without a new deploy.
+    const { data: rows, error: srcErr } = await db.from('daily_find_sources')
+      .select('kind, query').eq('active', true).order('site').limit(60);
+    const sources = (rows ?? []).map((r: { kind: FindKind; query: string }) => ({ kind: r.kind, q: r.query }));
+    const out = await collectDailyFinds({ startIndex, maxQueries: 8, maxMs: 90_000, search: searchForFinds, sources });
+    if (srcErr) out.errors.push(`Sources: ${srcErr.message}`);
     const seenAt = new Date().toISOString();
     let saveError: string | null = null;
     if (out.finds.length) {

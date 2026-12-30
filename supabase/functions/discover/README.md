@@ -122,6 +122,11 @@ and more**.
    `select * from daily_find_runs order by started_at desc limit 5;`
    `ok` should be true. `error` says what went wrong in plain text.
 
+4. Run all of `supabase/migrations/0011_daily_find_sources.sql`. It adds the
+   extra places to look. Add or switch off places later in Table Editor,
+   `daily_find_sources`. No new deploy is needed. Up to 9 active places keep
+   one full lap to a day; more places make the lap longer.
+
 Take a bad result off the site: Table Editor, `daily_finds`, tick `hidden`.
 Stop it: `select cron.unschedule('lead-agent-daily-finds');`
 

@@ -933,7 +933,7 @@ export type FindKind = 'grant' | 'credits' | 'investor' | 'accelerator' | 'schol
 export interface FindQuery { kind: FindKind; q: string }
 
 /** Every kind and region. One run does a slice, the next run carries on, so a full lap takes about a day. */
-export function dailyFindQueries(now: Date = new Date()): FindQuery[] {
+export function dailyFindQueries(now: Date = new Date(), sources: FindQuery[] = []): FindQuery[] {
   // From November, look for next year's rounds.
   const year = now.getUTCMonth() >= 10 ? now.getUTCFullYear() + 1 : now.getUTCFullYear();
   const grants = [
@@ -981,6 +981,9 @@ export function dailyFindQueries(now: Date = new Date()): FindQuery[] {
     if (grants[i]) out.push(grants[i]);
     if (mixed[i]) out.push(mixed[i]);
   }
+  // Saved sources (table daily_find_sources) are spread through the lap, not left to the end.
+  const gap = sources.length ? Math.max(1, Math.floor(out.length / sources.length)) : 0;
+  sources.forEach((s, i) => out.splice(Math.min(i * (gap + 1), out.length), 0, { kind: s.kind, q: s.q.replaceAll('{year}', String(year)) }));
   return out;
 }
 
@@ -988,6 +991,28 @@ const FIND_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'se
 const MONTH_RE = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?';
 const DATE_RE = new RegExp(
   `(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_RE},?\\s+(20\\d{2})|${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(20\\d{2})|(20\\d{2})-(\\d{2})-(\\d{2})`, 'i');
+
+/** Spanish and Portuguese pages put into the English words the checks below look for. Only used for checking, never shown. */
+export function checkWords(raw: string): string {
+  const t = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (!/\b(edital|editais|inscricoes|prazo|convocatorias?|postulacion(es)?|postular|plazo|subvencion(es)?|bases del concurso|concurso|chamada publica|chamamento)\b/i.test(t)) return raw;
+  const month: Record<string, string> = {
+    janeiro: 'jan', enero: 'jan', fevereiro: 'feb', febrero: 'feb', marco: 'mar', marzo: 'mar', abril: 'apr', maio: 'may', mayo: 'may',
+    junho: 'jun', junio: 'jun', julho: 'jul', julio: 'jul', agosto: 'aug', setembro: 'sep', septiembre: 'sep', setiembre: 'sep',
+    outubro: 'oct', octubre: 'oct', novembro: 'nov', noviembre: 'nov', dezembro: 'dec', diciembre: 'dec',
+  };
+  const two = (n: string) => n.padStart(2, '0');
+  return t
+    .replace(new RegExp(`(\\d{1,2})(?:\u00ba|o)?\\s+(?:de\\s+)?(${Object.keys(month).join('|')}),?\\s+(?:de[l]?\\s+)?(20\\d{2})`, 'gi'),
+      (_, d, m, y) => `${d} ${month[m.toLowerCase()]} ${y}`)
+    // These languages always write day/month/year.
+    .replace(/\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})\b/g, (_, d, m, y) => `${y}-${two(m)}-${two(d)}`)
+    .replace(/\b(inscricoes|inscripciones|postulaciones|candidaturas|propostas|propuestas)( \w+)? (ate|hasta)\b/gi, 'applications deadline')
+    .replace(/\b(prazo( final)?|data limite|fecha limite|(fecha de )?cierre|encerramento|plazo)\b/gi, 'deadline')
+    .replace(/\b(inscricoes|inscripciones|postulaciones|edital|convocatoria|concurso|chamada|chamamento)( \w+)? (encerrad[oa]s?|cerrad[oa]s?|finalizad[oa]s?)\b/gi, 'applications closed')
+    .replace(/\b(inscricoes|inscripciones|postulaciones|postular|inscreva-se|candidaturas)\b/gi, 'apply')
+    .replace(/\b(edital|editais|convocatorias?|subvencion(es)?|concurso|fundo|fondos?|premios?|chamada publica|chamamento)\b/gi, 'grant');
+}
 
 /** Dates written right after a deadline word, as YYYY-MM-DD. A date without a year is not guessed. */
 export function deadlinesIn(text: string): string[] {
@@ -1008,7 +1033,7 @@ export function deadlinesIn(text: string): string[] {
 
 /** First sum of money on the page, word for word, or null. */
 export function amountIn(text: string): string | null {
-  const m = text.match(/(?:up to\s+)?(?:(?:US|C|A|NZ|S)?\$|€|£|₦|₹|\b(?:USD|EUR|GBP|NGN|KES|ZAR|INR|AED|CAD|AUD)\b)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|bn|million|billion|thousand)\b)?/i);
+  const m = text.match(/(?:up to\s+)?(?:\b[A-Z]{1,3}\$|\$|€|£|₦|₹|\b(?:USD|EUR|GBP|NGN|KES|ZAR|INR|AED|CAD|AUD|CLP|BRL|MXN|COP)\b)\s?(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d[\d,]*(?:\.\d+)?)(?:\s?(?:k|m|bn|million|billion|thousand|mil|milh(?:ão|ões)|mill(?:ón|ones))(?![\p{L}]))?/iu);
   return m ? m[0].replace(/\s+/g, ' ').trim() : null;
 }
 
@@ -1028,7 +1053,8 @@ export function toDailyFind(c: ServerCandidate, kind: FindKind, now: Date = new 
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
     site = u.hostname.toLowerCase().replace(/^www\./, '');
   } catch { return null; }
-  const text = `${c.title}. ${c.quote}`;
+  const original = `${c.title}. ${c.quote}`;
+  const text = checkWords(original);
   if (NOT_A_SOURCE.test(site) || ROUNDUP.test(c.title) || isJunkCandidate(c.title, c.quote, c.url)) return null;
   if (/\b(by invitation only|invitation[- ]only|not accept(ing)? unsolicited|do not accept unsolicited|nomination only)\b/i.test(text)) return null;
   if (/\b(applications?|submissions?|call|programme|program|round) (is|are|has|have)?\s*(now |currently |been )?closed\b/i.test(text)) return null;
@@ -1048,7 +1074,7 @@ export function toDailyFind(c: ServerCandidate, kind: FindKind, now: Date = new 
     if (!/\b(accelerator|incubator)\b/i.test(text) || !/\b(apply|applications?|deadline)\b/i.test(text)) return null;
   } else {
     const mode = { grant: 'grants', credits: 'credits', scholarship: 'scholarships', embassy_grant: 'embassy_grants', tender: 'bids_tenders' }[kind];
-    if (opportunityQuality(c, mode).reject) return null;
+    if (opportunityQuality({ title: c.title, quote: text, url: c.url }, mode).reject) return null;
     const about = {
       grant: /\b(grants?|funding|fund|fellowships?|awards?|prizes?)\b/i, credits: /\b(credits?|free (gpu|compute|tier|plan)|compute)\b/i,
       scholarship: /\b(scholarships?|fellowships?|fully funded)\b/i, embassy_grant: /\b(embassy|embassies|consulate|high commission)\b/i,
@@ -1062,7 +1088,7 @@ export function toDailyFind(c: ServerCandidate, kind: FindKind, now: Date = new 
 
   return {
     kind, title: truncateQuote(c.title, 180), url: c.url, url_key: normalizeUrl(c.url).replace(/^https?:\/\//, ''), site,
-    summary: truncateQuote(c.quote, 500), amount: amountIn(text), deadline,
+    summary: truncateQuote(c.quote, 500), amount: amountIn(original), deadline,
     rolling: !deadline && /\b(rolling basis|rolling applications?|year[- ]round|no deadline|apply (at )?any ?time)\b/i.test(text),
   };
 }
@@ -1073,10 +1099,10 @@ export interface FindRun { finds: DailyFind[]; searched: number; seen: number; n
 export async function collectDailyFinds(opts: {
   startIndex: number; maxQueries: number; maxMs: number;
   search: (q: string) => Promise<ServerCandidate[]>;
-  now?: Date; clock?: () => number; sleepFn?: (ms: number) => Promise<void>;
+  now?: Date; clock?: () => number; sleepFn?: (ms: number) => Promise<void>; sources?: FindQuery[];
 }): Promise<FindRun> {
   const { maxQueries, maxMs, search, now = new Date(), clock = Date.now, sleepFn = sleep as (ms: number) => Promise<void> } = opts;
-  const queries = dailyFindQueries(now);
+  const queries = dailyFindQueries(now, opts.sources);
   const started = clock();
   let index = ((Math.trunc(opts.startIndex) || 0) % queries.length + queries.length) % queries.length;
   const kept: { candidate: ServerCandidate; find: DailyFind }[] = [];

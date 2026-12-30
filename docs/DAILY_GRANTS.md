@@ -1,6 +1,6 @@
 # Daily grants update
 
-The Grants page reads `app/src/lib/grants.json`. A daily run searches the web and edits **only that file**.
+The Grants page reads `app/src/lib/grants.json`. The daily Claude run was switched off on 30 December 2026. New finds now come from the site's own search (section 5 of `supabase/functions/discover/README.md`) and show as "Newly found, not checked yet". The rules below apply when someone updates the checked list by hand.
 
 ## Rules
 - Add only programmes seen on the funder's own page or a dated listing. Never invent an amount, deadline or country.

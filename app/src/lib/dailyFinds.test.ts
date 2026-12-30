@@ -79,3 +79,26 @@ test('page shows open finds only, without repeating the checked list', () => {
   assert.deepEqual(ids({ country: 'Kenya' }), ['kenya', 'new']);
   assert.deepEqual(ids({ query: 'grants kenya' }), ['kenya']);
 });
+
+test('saved sources join the lap without pushing anything out', () => {
+  const src = Array.from({ length: 9 }, (_, i) => ({ kind: 'grant' as const, q: `source ${i} {year}` }));
+  const q = dailyFindQueries(now, src);
+  assert.equal(q.length, 48, 'six runs of 8, one lap a day');
+  assert.equal(new Set(q.map((x) => x.q)).size, 48);
+  assert.ok(q.some((x) => x.q === 'source 8 2027'));
+  assert.equal(dailyFindQueries(now, Array.from({ length: 60 }, (_, i) => ({ kind: 'grant' as const, q: `s${i}` }))).length, 99);
+});
+
+test('Spanish and Portuguese calls are read like English ones', () => {
+  const br = toDailyFind(page('Edital Geral 2027', 'Inscrições abertas para organizações. Apoio de até R$ 50.000,00. Prazo: 3 de março de 2027.'), 'grant', now)!;
+  assert.equal(br.deadline, '2027-03-03');
+  assert.equal(br.amount, 'R$ 50.000,00');
+  assert.ok(br.summary.includes('Inscrições'), 'shown in the original words');
+  const cl = toDailyFind(page('Concurso Startup 2027', 'Postulaciones hasta 14/01/2027. Subsidio de $134.550.000 por proyecto.'), 'grant', now)!;
+  assert.equal(cl.deadline, '2027-01-14');
+  assert.equal(cl.amount, '$134.550.000');
+  assert.equal(toDailyFind(page('Edital de apoio', 'Inscrições encerradas. Fundo para projetos.'), 'grant', now), null);
+  assert.equal(toDailyFind(page('Convocatoria de fondos', 'Postulaciones. Fecha límite: 1 de diciembre de 2026.'), 'grant', now), null);
+  assert.equal(amountIn('Total de R$ 7 milhões'), 'R$ 7 milhões');
+  assert.equal(amountIn('BZ$100,000 for one project'), 'BZ$100,000');
+});
