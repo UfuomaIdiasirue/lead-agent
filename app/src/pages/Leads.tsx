@@ -19,11 +19,14 @@ import {
   LEAD_EXPORT_COLUMNS, downloadText, exportFilename, leadExportRows, toCsv, type DncRow,
 } from '../lib/s4';
 
+import { ApplyButtons } from '../components/Applied';
+import { useApplications } from '../lib/useApplications';
 interface Breakdown { reasons?: string[] }
 
 export default function LeadsPage() {
   const { current, businesses } = useWorkspace();
   const { user } = useAuth();
+  const apps = useApplications(current?.id ?? null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [evidence, setEvidence] = useState<Record<string, Evidence[]>>({});
   const [loading, setLoading] = useState(true);
@@ -491,10 +494,12 @@ export default function LeadsPage() {
                                     ))}
                                   </dl>
                                   {actionUrl ? (
-                                    <a href={actionUrl} target="_blank" rel="noreferrer"
-                                      className="mt-2 inline-flex min-h-9 items-center rounded-lg bg-teal-800 px-3 py-1.5 font-semibold text-white hover:bg-teal-700">
-                                      {actionLabel}
-                                    </a>
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                      <ApplyButtons apps={apps} label={actionLabel}
+                                        item={{ kind: v.category === 'jobs' ? 'job' : v.category === 'investors' ? 'investor' : 'grant',
+                                          itemKey: lead.dedup_key ?? `lead:${lead.id}`, title: lead.name, funder: '', url: actionUrl }}
+                                        onApplied={() => setLeads((prev) => prev.map((l) => (l.id === lead.id && l.stage === 'new' ? { ...l, stage: 'sent' } : l)))} />
+                                    </div>
                                   ) : <p className="mt-2 text-amber-200">No official link yet. See Details.</p>}
                                 </>
                               ) : (
@@ -554,7 +559,7 @@ export default function LeadsPage() {
                                   senderName={user?.email?.split('@')[0]} />
                               ) : (
                                 <p className="rounded-lg bg-navy-950/60 p-2 text-mist-300">
-                                  Use the apply or pitch link on the card.
+                                  Use the apply or pitch button on the card.
                                 </p>
                               )}
                               {reasons.length ? (

@@ -1,7 +1,7 @@
 import { cleanInline } from '../lib/markdown';
 import { friendlyError } from '../lib/friendlyError';
 import StartWithWebsite from '../components/StartWithWebsite';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { errorMessage } from '../lib/errors';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote } from '../components/ui';
@@ -11,6 +11,7 @@ import { useSyncedState } from '../lib/useSyncedState';
 import { DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { requireSupabase } from '../lib/supabase';
+import { useApplications } from '../lib/useApplications';
 import { grantKey, parseDeadline, daysLeft, isOpen, type Grant } from '../lib/grants';
 import { closingSoonOpps, oppKey, type Opportunity } from '../lib/opportunities';
 import { buildAlerts, isDue, searchName, type AlertItem, type SearchRunRow } from '../lib/s4';
@@ -33,7 +34,10 @@ export default function DashboardPage() {
   const [alertInputs, setAlertInputs] = useState<{searches: Search[]; runs: SearchRunRow[]; leads: Lead[]; tracked: Set<string>} | null>(null);
   const [dueSearches, setDueSearches] = useState<Search[]>([]);
   const [newLeads, setNewLeads] = useState<Lead[]>([]);
-  const [grants, setGrants] = useState<Grant[]>([]);
+  const [allGrants, setGrants] = useState<Grant[]>([]);
+  const { find: findApplied } = useApplications(current?.id ?? null);
+  // No reminders for grants already applied for.
+  const grants = useMemo(() => allGrants.filter((g) => findApplied({ itemKey: grantKey(g), url: g.url })?.status !== 'applied'), [allGrants, findApplied]);
   const [opps, setOpps] = useState<Opportunity[]>([]);
   const [rawPredSignals] = useSyncedState<Signal[]>('la-prediction-signals', 'predictionSignals', []);
   const predSignals = Array.isArray(rawPredSignals) ? rawPredSignals : [];

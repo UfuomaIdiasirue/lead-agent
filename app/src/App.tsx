@@ -57,6 +57,7 @@ const TrendsPage = lazyWithRetry(() => import('./pages/Trends').then(m=>({defaul
 const CreditsPage = lazyWithRetry(() => import('./pages/Trends').then(m=>({default:m.CreditsPage})));
 const loadSprint=()=>import('./pages/Sprint'); const SprintPage=lazyWithRetry(loadSprint);
 const loadJobs=()=>import('./pages/Jobs'); const JobsPage=lazyWithRetry(loadJobs);
+const loadApplied=()=>import('./pages/Applied'); const AppliedPage=lazyWithRetry(loadApplied);
 const loadPredictions=()=>import('./pages/Predictions'); const PredictionsPage=lazyWithRetry(loadPredictions);
 const GuidePage = lazyWithRetry(loadGuide);
 const loadAdverts = () => import('./pages/Adverts');
@@ -70,7 +71,7 @@ const PRELOAD: Record<string, () => Promise<unknown>> = {
   '/pricing': loadPricing, '/integrations': loadIntegrations, '/revenue': loadRevenue,
   '/spec': loadSpec, '/copilot': loadCopilot, '/bestieconnect': loadBestie,
   '/tools': loadTools, '/social': loadSocial, '/news': loadNews, '/extras': loadExtras,
-  '/sell': loadSell, '/sprint': loadSprint, '/jobs': loadJobs, '/predictions': loadPredictions,
+  '/sell': loadSell, '/sprint': loadSprint, '/jobs': loadJobs, '/applied': loadApplied, '/predictions': loadPredictions,
 };
 function preloadPath(path: string) {
   const load = PRELOAD[path];
@@ -123,7 +124,7 @@ function RequireWorkspace({ children }: { children: ReactNode }) {
 }
 
 const TITLES: Record<string, string> = {
-  '/': 'Home — find customers and follow up', '/leads': 'Leads — people and chances to follow up', '/searches': 'Searches', '/grants': 'Grant Radar',
+  '/': 'Home — find customers and follow up', '/leads': 'Leads — people and chances to follow up', '/searches': 'Searches', '/grants': 'Grant Radar', '/applied': 'Applied',
   '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
   '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/sprint': '7-Day Customer Sprint', '/jobs': 'Job Finder', '/predictions': 'Predictions', '/spec': 'Feature ideas from competitors', '/settings': 'Settings', '/guide': 'How Lead Agent works', '/adverts': 'Adverts Board — post your advert free', '/login': 'Log in', '/signup': 'Create your account',
   '/onboarding': 'Your workspaces', '/onboarding/business': 'Add your business',
@@ -210,6 +211,7 @@ export default function App() {
         <Route path="/trending" element={<Suspense fallback={<PageSkeleton />}><TrendsPage /></Suspense>} />
         <Route path="/credits" element={<Suspense fallback={<PageSkeleton />}><CreditsPage /></Suspense>} />
         <Route path="/sprint" element={<Suspense fallback={<PageSkeleton />}><SprintPage /></Suspense>} />
+        <Route path="/applied" element={<Suspense fallback={<PageSkeleton />}><AppliedPage /></Suspense>} />
         <Route path="/jobs" element={<Suspense fallback={<PageSkeleton />}><JobsPage /></Suspense>} />
         <Route path="/predictions" element={<Suspense fallback={<PageSkeleton />}><PredictionsPage /></Suspense>} />
         <Route path="/tools" element={<Suspense fallback={<PageSkeleton />}><ToolsPage /></Suspense>} />

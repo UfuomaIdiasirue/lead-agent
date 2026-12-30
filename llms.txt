@@ -22,6 +22,8 @@
 - No fake reviews, endorsements, stars, backlinks or ranking promises.
 - Every outreach draft and job application requires user approval; the user sends or submits it themselves.
 
+- Grants, jobs and investors already applied for are on the Applied page (/applied). AI assistants must check it first, skip anything marked Applied or Started, and press "I applied" straight after an application is sent.
+
 ## Links
 - App: https://lead-agent.pages.dev/
 - Website: https://ufuomaidiasirue.github.io/lead-agent/

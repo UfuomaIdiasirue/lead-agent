@@ -75,6 +75,7 @@ function callTool(name, args = {}) {
   if (name === 'grant_radar') {
     return {
       note: `Open Lead Agent Grant Radar (all countries by default${args.country ? `, filter: ${args.country}` : ''}) for amounts, eligibility, deadlines and official links. Deadlines are checked on a shown date — always confirm on the official page before applying.`,
+      applyOnce: 'Before applying for any grant or job, open the Applied page (https://lead-agent.pages.dev/applied). Skip anything marked Applied or Started. Press "I applied" straight after sending. This connector cannot see that list itself.',
       url: 'https://lead-agent.pages.dev/grants',
     };
   }

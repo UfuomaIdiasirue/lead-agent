@@ -16,9 +16,14 @@ import {
 import { OPPORTUNITIES } from '../lib/opportunitiesData';
 import { useCheckedGrants } from '../lib/loadCheckedGrants';
 import { DailyFinds } from '../components/DailyFinds';
+import { AppliedList, ApplyButtons } from '../components/Applied';
+import { useApplications } from '../lib/useApplications';
+import type { Applyable } from '../lib/applications';
 import type { FindKind } from '../lib/dailyFinds';
 
 type Tab = 'all' | OppKind | 'calendar';
+const isInvestor = (o: Opportunity) => o.kind === 'investor' || o.kind === 'accelerator';
+const asItem = (o: Opportunity): Applyable => ({ kind: isInvestor(o) ? 'investor' : 'grant', itemKey: oppKey(o), title: o.name, funder: o.org, url: o.url });
 const CHECKED_URLS = OPPORTUNITIES.map((o) => o.url);
 const DAILY_KINDS: Partial<Record<Tab, FindKind[]>> = {
   all: ['investor', 'accelerator', 'scholarship', 'embassy_grant', 'tender'],
@@ -31,6 +36,9 @@ const FOCUS = ['', 'AI', 'developer', 'wellbeing', 'productivity', 'Africa', 'Sa
 export default function OpportunitiesPage() {
   const { current } = useWorkspace();
   const checkedGrants = useCheckedGrants();
+  const apps = useApplications(current?.id ?? null);
+  const { find: findApplied } = apps;
+  const pool = useMemo(() => OPPORTUNITIES.filter((o) => findApplied(asItem(o))?.status !== 'applied'), [findApplied]);
   const [tab, setTab] = useState<Tab>('all');
   const [query, setQuery] = useState('');
   const [country, setCountry] = useState<OppCountry>('all');
@@ -73,12 +81,12 @@ export default function OpportunitiesPage() {
   const trackedAll = useMemo(() => new Set([...tracked, ...trackedGrants]), [tracked, trackedGrants]);
   const trackedCount = useMemo(
     () => OPPORTUNITIES.filter((o) => trackedAll.has(oppKey(o))).length, [trackedAll]);
-  const visible = useMemo(() => sortOpps(filterOpps(OPPORTUNITIES, {
+  const visible = useMemo(() => sortOpps(filterOpps(pool, {
     tab: tab === 'calendar' ? 'all' : tab, query, country, stage, focus, openOnly, trackedOnly,
-  }, trackedAll), sort), [tab, query, country, stage, focus, openOnly, trackedOnly, trackedAll, sort]);
-  const urgent = useMemo(() => closingSoonOpps(OPPORTUNITIES, 30), []);
+  }, trackedAll), sort), [pool, tab, query, country, stage, focus, openOnly, trackedOnly, trackedAll, sort]);
+  const urgent = useMemo(() => closingSoonOpps(pool, 30), [pool]);
   const calendar = useMemo(() => buildCalendar(OPPORTUNITIES, trackedAll, checkedGrants, trackedGrants),
-    [trackedAll, trackedGrants]);
+    [trackedAll, checkedGrants, trackedGrants]);
   const counts = {
     investor: OPPORTUNITIES.filter((o) => o.kind === 'investor').length,
     accelerator: OPPORTUNITIES.filter((o) => o.kind === 'accelerator').length,
@@ -222,7 +230,8 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
             </div>
           </Card>
 
-          {DAILY_KINDS[tab] ? <DailyFinds key={tab} kinds={DAILY_KINDS[tab]} checkedUrls={CHECKED_URLS} query={query} /> : null}
+          <AppliedList apps={apps} kinds={['grant', 'investor']} />
+          {DAILY_KINDS[tab] ? <DailyFinds key={tab} kinds={DAILY_KINDS[tab]} checkedUrls={CHECKED_URLS} query={query} apps={apps} /> : null}
           {visible.length === 0 ? <EmptyState title="No opportunities match those filters"
             body="Try All countries or clear a filter." /> : (
             <ul className="space-y-3">{visible.map((o) => {
@@ -258,8 +267,7 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button variant="ghost" onClick={() => setExpanded(expanded === key ? null : key)}>
                       {expanded === key ? 'Hide details' : 'Details'}</Button>
-                    <a className="inline-flex items-center rounded-lg border border-navy-600 px-3 py-1.5 text-sm hover:bg-navy-700"
-                      href={o.url} target="_blank" rel="noreferrer">{o.kind === 'investor' || o.kind === 'accelerator' ? 'Pitch on official page ↗' : 'Apply on official page ↗'}</a>
+                    <ApplyButtons item={asItem(o)} apps={apps} label={isInvestor(o) ? 'Pitch on official page' : 'Apply on official page'} />
                     <Button disabled={isTracked || busyKey === key} onClick={() => void track(o)}>
                       {isTracked ? 'On leads board' : busyKey === key ? 'Tracking…' : 'Track'}</Button>
                   </div>

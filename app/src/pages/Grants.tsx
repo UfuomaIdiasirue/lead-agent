@@ -20,10 +20,14 @@ import {
 import type { Evidence, Lead } from '../lib/types';
 import { DeepGrantsPanel } from '../components/GrowthPanels';
 import { DailyFinds } from '../components/DailyFinds';
+import { AppliedList, ApplyButtons } from '../components/Applied';
+import { useApplications } from '../lib/useApplications';
+import type { Applyable } from '../lib/applications';
 import type { FindKind } from '../lib/dailyFinds';
 import { grantExplainer } from '../lib/grantHelp';
 import { applicantTypes } from '../lib/cardFormats';
 
+const asItem = (g: Grant): Applyable => ({ kind: 'grant', itemKey: grantKey(g), title: g.program, funder: g.funder, url: g.url });
 const DAILY_KINDS: FindKind[] = ['grant', 'credits'];
 const COUNTRY_KEY = 'lead-agent:grant-country';
 const savedCountry = (): string => {
@@ -34,6 +38,10 @@ const STATUS_TEXT = { yes: 'Can apply', check: 'Check first', no: 'Cannot apply'
 export default function GrantsPage() {
   const { current } = useWorkspace();
   const grants = useCheckedGrants();
+  const apps = useApplications(current?.id ?? null);
+  const { find: findApplied } = apps;
+  // Applied ones leave the lists below, so nobody applies twice.
+  const pool = useMemo(() => grants.filter((g) => findApplied(asItem(g))?.status !== 'applied'), [grants, findApplied]);
   const checkedUrls = useMemo(() => grants.map((g) => g.url), [grants]);
   const [params] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') ?? '');
@@ -77,27 +85,27 @@ export default function GrantsPage() {
 
   const visible = useMemo(
     () => sortGrants(
-      filterGrants(grants, { query, topic, openOnly, country, fastOnly, minAmount, trackedOnly }, tracked),
+      filterGrants(pool, { query, topic, openOnly, country, fastOnly, minAmount, trackedOnly }, tracked),
       sort,
     ),
-    [grants, query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, sort],
+    [pool, query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, sort],
   );
   // Matches the "Open now" box is hiding, so a known funder never looks missing.
   const hiddenNotOpen = useMemo(
     () => (openOnly && (query.trim() || topic !== 'all')
-      ? filterGrants(grants, { query, topic, openOnly: false, country, fastOnly, minAmount, trackedOnly }, tracked).length - visible.length
+      ? filterGrants(pool, { query, topic, openOnly: false, country, fastOnly, minAmount, trackedOnly }, tracked).length - visible.length
       : 0),
-    [grants, query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, visible],
+    [pool, query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, visible],
   );
 
   const urgent = useMemo(
-    () => grants.filter((g) => {
+    () => pool.filter((g) => {
       const d = daysLeft(parseDeadline(g.rolling_or_deadline));
       return isOpen(g) && (topic === 'all' || grantTopics(g).includes(topic)) && countryMatches(g, country) && d !== null && d >= 0 && d <= 21;
     }).sort((a, b) =>
       (daysLeft(parseDeadline(a.rolling_or_deadline)) ?? 999) -
       (daysLeft(parseDeadline(b.rolling_or_deadline)) ?? 999)),
-    [grants, topic, country],
+    [pool, topic, country],
   );
 
   if (!current) return <NoWorkspace />;
@@ -199,6 +207,8 @@ export default function GrantsPage() {
         </p>
       </header>
 
+      <AppliedList apps={apps} kinds={['grant']} />
+
       {urgent.length ? (
         <Card className="border-amber-800">
           <h2 className="font-semibold text-amber-300">Closing soon (next 21 days)</h2>
@@ -278,7 +288,7 @@ export default function GrantsPage() {
 
       {picked ? <p className="text-sm text-mist-300">{visible.filter((g) => countryStatus(g, picked) === 'yes').length} confirmed for {picked}. The rest do not state their country rules, so check before applying.</p> : null}
 
-      <DailyFinds kinds={topic === 'credits' ? ['credits'] : DAILY_KINDS} checkedUrls={checkedUrls} query={query} country={picked} />
+      <DailyFinds kinds={topic === 'credits' ? ['credits'] : DAILY_KINDS} checkedUrls={checkedUrls} query={query} country={picked} apps={apps} />
 
       {hiddenNotOpen > 0 ? (
         <Card>
@@ -341,8 +351,8 @@ export default function GrantsPage() {
                     <Button variant="ghost" onClick={() => setExpanded(expanded === key ? null : key)}>
                       {expanded === key ? 'Hide details' : 'Details'}
                     </Button>
-                    <a className="inline-flex items-center rounded-lg border border-navy-600 px-3 py-1.5 text-sm hover:bg-navy-700"
-                      href={g.url} target="_blank" rel="noreferrer">{grantStatus(g) === 'expired' ? 'Check official page for a new round ↗' : 'Apply on official page ↗'}</a>
+                    <ApplyButtons item={asItem(g)} apps={apps}
+                      label={grantStatus(g) === 'expired' ? 'Check official page for a new round' : 'Apply on official page'} />
                     <Button disabled={isTracked || busyKey === key} onClick={() => void track(g)}>
                       {isTracked ? 'On leads board' : busyKey === key ? 'Tracking…' : 'Track'}
                     </Button>

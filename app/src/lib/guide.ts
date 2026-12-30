@@ -35,6 +35,7 @@ export const GUIDE_FEATURES: GuideFeature[] = [
   ['/grants','Grants','Grants and credits with amount, deadline, eligible countries and who can apply.','When you need funding.','Check eligibility, then open the official apply page.'],
   ['/opportunities','Investors and more','Investors, accelerators, tenders, scholarships and embassy chances.','When you need funding or partners.','Track one that fits you.'],
   ['/jobs','Job Finder','Resume help, job boards, data-annotation companies and application drafts.','When you want work.','Add your resume and job type.'],
+  ['/applied','Applied','Every grant, job and investor you applied for, so nothing is applied for twice.','Before you or an AI assistant applies for anything.','Press I applied straight after you send an application.'],
   ['/sell','Sell + pitch deck','Pitch deck, short pitches, sales messages, quotes and payment links.','When you must explain your offer.','Fill in your true offer and proof.'],
   ['/revenue','Revenue','Your money target, sales log and what it takes to reach your goal.','When you want to track money.','Set your own daily target.'],
   ['/growth','Growth targets','Your user, company and money targets, campaigns and launch places.','When planning growth.','Set targets yourself; nothing is preset.'],

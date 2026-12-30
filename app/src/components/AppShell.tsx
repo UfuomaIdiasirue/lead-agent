@@ -15,6 +15,7 @@ const MAIN_NAV = [
   { to: '/leads', label: 'Leads', end: false },
   { to: '/pipeline', label: 'Sales pipeline', end: false },
   { to: '/jobs', label: 'Job Finder', end: false },
+  { to: '/applied', label: 'Applied', end: false },
   { to: '/sell', label: 'Sell + pitch deck', end: false },
 ];
 const MORE_GROUPS: { heading: string; items: { to: string; label: string; end: boolean }[] }[] = [

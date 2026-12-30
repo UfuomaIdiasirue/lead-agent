@@ -4,9 +4,15 @@ import { formatDate } from '../lib/format';
 import { friendlyError } from '../lib/friendlyError';
 import { cleanInline } from '../lib/markdown';
 import { requireSupabase } from '../lib/supabase';
+import { ApplyButtons } from './Applied';
+import type { Applyable } from '../lib/applications';
+import type { Applications } from '../lib/useApplications';
 import { Button, Card, ErrorNote } from './ui';
 
 const FIRST = 6;
+const asItem = (f: DailyFind): Applyable => ({
+  kind: f.kind === 'investor' || f.kind === 'accelerator' ? 'investor' : 'grant', itemKey: `find:${f.url}`, title: f.title, funder: f.site, url: f.url,
+});
 
 /** Null means the daily search is not switched on in the database yet. */
 async function loadDailyFinds(kinds: FindKind[]): Promise<DailyFind[] | null> {
@@ -21,8 +27,8 @@ async function loadDailyFinds(kinds: FindKind[]): Promise<DailyFind[] | null> {
 }
 
 /** What the site found by itself. Shows nothing until the daily search is switched on. */
-export function DailyFinds({ kinds, checkedUrls, query = '', country = null }: {
-  kinds: FindKind[]; checkedUrls: string[]; query?: string; country?: string | null;
+export function DailyFinds({ kinds, checkedUrls, query = '', country = null, apps }: {
+  kinds: FindKind[]; checkedUrls: string[]; query?: string; country?: string | null; apps: Applications;
 }) {
   const [finds, setFinds] = useState<DailyFind[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +42,10 @@ export function DailyFinds({ kinds, checkedUrls, query = '', country = null }: {
       .catch((e) => { if (live) setError(friendlyError(e)); });
     return () => { live = false; };
   }, [wanted]);
+  const { find } = apps;
   const list = useMemo(
-    () => visibleFinds(finds ?? [], { query, country, checkedUrls }), [finds, query, country, checkedUrls]);
+    () => visibleFinds(finds ?? [], { query, country, checkedUrls }).filter((f) => find(asItem(f))?.status !== 'applied'),
+    [finds, query, country, checkedUrls, find]);
 
   if (error) return <ErrorNote message={`Could not load newly found opportunities. ${error}`} />;
   if (!list.length) return null;
@@ -54,6 +62,7 @@ export function DailyFinds({ kinds, checkedUrls, query = '', country = null }: {
               Deadline: {f.deadline ? formatDate(`${f.deadline}T12:00:00`) : f.rolling ? 'Rolling' : 'not found'} · Amount: {f.amount ?? 'not found'}
             </p>
             {f.summary ? <p className="mt-1 line-clamp-3 break-words text-sm text-mist-300">{cleanInline(f.summary)}</p> : null}
+            <div className="mt-2 flex flex-wrap gap-2"><ApplyButtons item={asItem(f)} apps={apps} label={asItem(f).kind === 'investor' ? 'Pitch on their page' : 'Apply on their page'} /></div>
           </li>
         ))}
       </ul>

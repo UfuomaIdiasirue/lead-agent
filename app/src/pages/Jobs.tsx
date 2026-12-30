@@ -2,6 +2,10 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
+import { AppliedList, ApplyButtons } from '../components/Applied';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { jobKey, jobName, type Applyable } from '../lib/applications';
+import { useApplications } from '../lib/useApplications';
 import { parseResume, buildResume, boardMatches, annotationMatches, applicationPack } from '../lib/jobFinder';
 import {
   JOB_PORTALS, ANNOTATION_SITES, freshJobQueries, jobScamCheck,
@@ -12,10 +16,15 @@ import {
 import { useSyncedState } from '../lib/useSyncedState';
 import { jobMatch } from '../lib/salesBoost';
 import { extractResumeText, makeResumeVersion, upsertResumeVersion, type ResumeVersion } from '../lib/resumeParse';
+const asJob = (name: string, url: string): Applyable => ({ kind: 'job', itemKey: jobKey(name), title: name, funder: '', url: /^https?:\/\//.test(url) ? url : '' });
 const linkBtn = 'inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950';
 const ghostBtn = 'inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold';
 
 export default function JobsPage() {
+  const { current } = useWorkspace();
+  const applied = useApplications(current?.id ?? null);
+  const [jobUrl, setJobUrl] = useState('');
+  const [trackNote, setTrackNote] = useState('');
   const [role, setRole, roleStatus] = useSyncedState('la-resume-role', 'resumeRole', '');
   const [small, setSmall] = useState(true);
   const [filter, setFilter] = useState<AnnotationStatus | 'all'>('all');
@@ -57,6 +66,20 @@ export default function JobsPage() {
     if (apps.some(a => a.name === name)) return;
     setApps([{ id: `${Date.now()}`, name, url, kind, stage: 'saved', date: today, note: '' }, ...apps]);
   }
+  const thisJob = jobName(role, company);
+  /** Keeps the follow-up tracker below in step with the Applied list. */
+  function trackApplied(name: string, url: string, kind: 'job' | 'annotation') {
+    setApps((prev) => (prev.some((a) => a.name === name)
+      ? prev.map((a) => (a.name === name && a.stage === 'saved' ? { ...a, stage: 'applied' as const, date: today } : a))
+      : [{ id: `${Date.now()}`, name, url: url || '#', kind, stage: 'applied' as const, date: today, note: '' }, ...prev]));
+  }
+  function moveJob(a: ApplicationItem, stage: ApplicationItem['stage']) {
+    setApps(apps.map((x) => (x.id === a.id ? { ...x, stage, date: today } : x)));
+    if (stage === 'saved' || a.stage !== 'saved' || applied.state !== 'ready') return;
+    applied.record(asJob(a.name, a.url), 'applied')
+      .then((isNew) => setTrackNote(isNew ? `${a.name} is now in Applied.` : `${a.name} was already in Applied.`))
+      .catch(() => setTrackNote(`${a.name} could not be added to Applied. Try again.`));
+  }
   return (
     <div className="space-y-6">
       <header>
@@ -66,6 +89,7 @@ export default function JobsPage() {
         </p>
       </header>
 
+      <AppliedList apps={applied} kinds={['job']} />
 
       <Card>
         <h2 className="font-semibold">1. Your resume — upload or paste</h2>
@@ -121,7 +145,7 @@ export default function JobsPage() {
           {annMatches.map(a => <div key={a.name} className="rounded-xl bg-navy-800 p-4 text-sm">
             <p className="font-semibold">{a.name} <span className="text-xs text-teal-glow">match {a.score} · {a.status.replace('-',' ')}</span></p>
             <p className="mt-1 text-mist-300">{a.bestFor}. Pay advertised: {a.pay}</p>
-            <div className="mt-2 flex flex-wrap gap-2"><a className={linkBtn} href={a.url} target="_blank" rel="noreferrer">Register / apply</a><button type="button" className={ghostBtn} onClick={() => track(a.name, a.url, 'annotation')}>Track</button></div>
+            <div className="mt-2 flex flex-wrap gap-2"><ApplyButtons item={asJob(a.name, a.url)} apps={applied} label="Register or apply" onApplied={() => trackApplied(a.name, a.url, 'annotation')} /><button type="button" className={ghostBtn} onClick={() => track(a.name, a.url, 'annotation')}>Track</button></div>
           </div>)}
         </div>
       </Card>
@@ -133,6 +157,7 @@ export default function JobsPage() {
           <Field label="Company"><input value={company} onChange={e => setCompany(e.target.value)} placeholder="Company name" /></Field>
           <Field label="Role"><input value={role} onChange={e => setRole(e.target.value)} /></Field>
         </div>
+        <div className="mt-4"><Field label="Link to the job post"><input type="url" value={jobUrl} onChange={e => setJobUrl(e.target.value)} placeholder="https://…" /></Field></div>
         <div className="mt-4"><Field label="Paste job post"><textarea rows={5} value={jobText} onChange={e => setJobText(e.target.value)} placeholder="Paste the job description…" /></Field></div>
         {jobText.trim() ? <div className="mt-4 rounded-xl border border-teal-500/40 bg-teal-500/10 p-4 text-sm"><p><strong>Match: {match.score}%</strong> — {match.verdict}</p>{match.have.length ? <p className="mt-1">You have: {match.have.join(', ')}</p> : null}{match.missing.length ? <p className="mt-1 text-amber-200">Job asks, resume does not show: {match.missing.join(', ')} — add only if true.</p> : null}</div> : null}
         <pre className="mt-4 whitespace-pre-wrap rounded-xl bg-navy-800 p-4 text-sm">{pack.cover}</pre>
@@ -141,7 +166,10 @@ export default function JobsPage() {
         <label className="check-row mt-4"><input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)} /> I checked this is true and I approve this application</label>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button disabled={!approved} onClick={() => navigator.clipboard?.writeText(pack.cover)}>Copy approved cover letter</Button>
-          <Button variant="ghost" disabled={!approved || !company} onClick={() => { track(company, '#', 'job'); setApps(prev => prev.map(a => a.name===company ? {...a, stage:'applied', date:today} : a)); }}>Mark applied after I submit</Button>
+          {applied.state === 'off'
+            ? <Button variant="ghost" disabled={!approved || !company} onClick={() => trackApplied(thisJob, jobUrl, 'job')}>Mark applied after I submit</Button>
+            : approved && company.trim() ? <ApplyButtons key={thisJob} item={asJob(thisJob, jobUrl.trim())} apps={applied} label="Open the job post" onApplied={() => trackApplied(thisJob, jobUrl.trim(), 'job')} />
+            : <p className="self-center text-sm text-mist-400">Add the company and tick approve to mark it as applied.</p>}
         </div>
         {!approved ? <p className="mt-2 text-sm text-mist-400">Tick approve to copy, then submit on the official page.</p> : null}
       </Card>
@@ -205,7 +233,7 @@ export default function JobsPage() {
               <p className="text-sm"><strong>Best for:</strong> {a.bestFor}</p>
               {a.warning ? <p className="mt-1 text-sm text-amber-200">{a.warning}</p> : null}
               <div className="mt-3 flex flex-wrap gap-2">
-                <a className={linkBtn} href={a.url} target="_blank" rel="noreferrer">Official site</a>
+                <ApplyButtons item={asJob(a.name, a.url)} apps={applied} label="Register or apply" onApplied={() => trackApplied(a.name, a.url, 'annotation')} />
                 <button type="button" className={ghostBtn} onClick={() => track(a.name, a.url, 'annotation')}>Track</button>
               </div>
             </div>
@@ -228,12 +256,13 @@ export default function JobsPage() {
       <Card>
         <h2 className="font-semibold">Your applications tracker</h2>
         <p className="mt-1 text-sm text-mist-300">{summary.note} {appsStatus}.</p>
+        {trackNote ? <p className="mt-2 text-sm text-mist-300" role="status">{trackNote}</p> : null}
         <ul className="mt-3 space-y-3">
           {apps.map(a => (
             <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
               <a className="font-semibold text-teal-glow hover:underline" href={a.url} target="_blank" rel="noreferrer">{cleanInline(a.name)}</a>
               <span className="text-mist-400">{a.kind} · {a.date}{followUpDue(a, today) ? ' · follow up now' : ''}</span>
-              <select aria-label={`Stage for ${a.name}`} value={a.stage} onChange={e => setApps(apps.map(x => x.id === a.id ? { ...x, stage: e.target.value as ApplicationItem['stage'], date: today } : x))}>
+              <select aria-label={`Stage for ${a.name}`} value={a.stage} onChange={e => moveJob(a, e.target.value as ApplicationItem['stage'])}>
                 {['saved','applied','assessment','interview','offer','rejected'].map(s => <option key={s} value={s}>{s}</option>)}
               </select>
               <Button variant="ghost" onClick={() => confirm('Delete this tracked application?') && setApps(apps.filter(x => x.id !== a.id))}>Delete</Button>
