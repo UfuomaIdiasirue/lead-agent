@@ -33,7 +33,7 @@ export default function SocialPage() {
   const [filter, setFilter] = useState('all');
   const [copied, setCopied] = useState('');
   const [offer,setOffer]=useState(''); const [audience,setAudience]=useState(''); const [pain,setPain]=useState(''); const [proof,setProof]=useState('');
-  const pack=buildCopyPack({business:biz?.name??current?.name??'Your business',offer:offer||biz?.description||'',audience:audience||biz?.icp?.who_uses||'',pain:pain||biz?.icp?.pains?.[0]||'',proof,website:biz?.website_url??undefined});
+  const pack=buildCopyPack({business:biz?.name??current?.name??'Your business',offer:offer||biz?.description||'',audience:audience||biz?.icp?.who_uses||'',pain:pain||biz?.icp?.pains||'',proof,website:biz?.website_url??undefined});
   const copyText=(s:string)=>{ if(!navigator.clipboard?.writeText){setCopied('Copy not available — copy by hand');return;} void navigator.clipboard.writeText(s).then(()=>setCopied(s.slice(0,40))).catch(()=>setCopied('Copy failed — copy by hand')); };
 
   const storeKey = `lead-agent-social-${current?.id ?? 'default'}`;
@@ -73,8 +73,8 @@ export default function SocialPage() {
         <p className="mt-1 text-sm text-mist-300">Enter your true offer. Edit the copy before posting.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="What do you offer?"><input value={offer} onChange={e=>setOffer(e.target.value)} placeholder={biz?.description??'e.g. social media copywriting'} /></Field>
-          <Field label="Who is it for?"><input value={audience} onChange={e=>setAudience(e.target.value)} placeholder="e.g. small business owners" /></Field>
-          <Field label="Their pain"><input value={pain} onChange={e=>setPain(e.target.value)} placeholder="e.g. no time to post" /></Field>
+          <Field label="Who is it for?"><input value={audience} onChange={e=>setAudience(e.target.value)} placeholder={biz?.icp?.who_uses || 'e.g. small business owners'} /></Field>
+          <Field label="Their pain"><input value={pain} onChange={e=>setPain(e.target.value)} placeholder={biz?.icp?.pains || 'e.g. no time to post'} /></Field>
           <Field label="True proof (optional)"><input value={proof} onChange={e=>setProof(e.target.value)} placeholder="Only if true" /></Field>
         </div>
         {([['Hooks',pack.hooks],['Captions',pack.captions],['Headlines',pack.headlines],['Call to action',pack.ctas]] as const).map(([label,items])=>(

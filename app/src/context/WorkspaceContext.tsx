@@ -38,13 +38,12 @@ const STORAGE_KEY = 'lead-agent:workspace-id';
 const storageKeyFor = (userId: string) => `${STORAGE_KEY}:${userId}`;
 function rememberedId(userId: string): string | null {
   try {
-    return localStorage.getItem(storageKeyFor(userId)) ?? localStorage.getItem(STORAGE_KEY);
+    return localStorage.getItem(storageKeyFor(userId));
   } catch { return null; }
 }
 function rememberId(userId: string, id: string) {
   try {
     localStorage.setItem(storageKeyFor(userId), id);
-    localStorage.setItem(STORAGE_KEY, id);
   } catch { /* private mode: choice simply is not remembered */ }
 }
 
@@ -109,6 +108,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [businessNonce, setBusinessNonce] = useState(0);
   const canonicalRef = useRef<Map<string, string>>(new Map());
   const ownerRef = useRef<string | null>(null);
+  const currentIdRef = useRef<string | null>(null);
+  const setCurrent = (id: string | null) => { currentIdRef.current = id; setCurrentId(id); };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -128,7 +129,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setBusinessesLoading(false);
       setHiddenDuplicates(0);
       canonicalRef.current = new Map();
-      setCurrentId(null);
+      setCurrent(null);
       setLastUsedId(null);
       setError(null);
       setLoading(false);
@@ -140,11 +141,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setWorkspaces([]); setAllWorkspaces([]);
       setRoles({});
       setBusinesses([]);
-      setCurrentId(null);
+      setCurrent(null);
       setLastUsedId(null);
       setHiddenDuplicates(0);
     }
-    if (allWorkspaces.length === 0) setLoading(true);
+    setLoading(true);
     setError(null);
     try {
       const db = requireSupabase();
@@ -172,7 +173,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setBusinesses([]);
         setHiddenDuplicates(0);
         canonicalRef.current = new Map();
-        setCurrentId(null);
+        setCurrent(null);
         setLastUsedId(null);
         return;
       }
@@ -202,9 +203,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const rememberedShown = remembered && list.some((w) => w.id === remembered) ? remembered : null;
       setLastUsedId(rememberedShown);
       const preferShown = preferId && list.some((w) => w.id === preferId) ? preferId : undefined;
-      const next = pickWorkspaceId(list, preferShown, rememberedShown);
+      const next = pickWorkspaceId(list, preferShown ?? currentIdRef.current, rememberedShown);
       if (preferShown && next === preferShown) setLastUsedId(next);
-      setCurrentId((prev) => (prev === next ? prev : next));
+      setCurrent(next);
       if (next) rememberId(user.id, next);
       setBusinessNonce((n) => n + 1);
     } catch (e) {
@@ -214,7 +215,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
-  }, [user, authLoading, allWorkspaces.length]);
+  }, [user, authLoading]);
 
   useEffect(() => {
     void refresh();
@@ -263,7 +264,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     lastUsedId,
     current,
     currentRole: current ? roles[current.id] ?? null : null,
-    businesses,
+    businesses: businesses.filter((b) => b.workspace_id === currentId),
     businessesLoading,
     hiddenDuplicates,
     loading,
@@ -272,7 +273,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const shownId = id;
       if (allWorkspaces.length && !allWorkspaces.some((w) => w.id === shownId)) return;
       setError(null);
-      setCurrentId(shownId);
+      setCurrent(shownId);
       setLastUsedId(shownId);
       if (user) rememberId(user.id, shownId);
     },
@@ -280,11 +281,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setAllWorkspaces((prev) => (prev.some((w) => w.id === ws.id) ? prev : [...prev, ws]));
       setWorkspaces((prev) => (prev.some((w) => w.id === ws.id) ? prev : [...prev, ws]));
       setRoles((prev) => ({ ...prev, [ws.id]: prev[ws.id] ?? 'owner' }));
-      setCurrentId(ws.id);
+      setCurrent(ws.id);
       setLastUsedId(ws.id);
       if (user) rememberId(user.id, ws.id);
     },
     addBusiness(b) {
+      if (b.workspace_id !== currentIdRef.current) return;
       setBusinesses((prev) => dedupeBusinesses([b, ...prev.filter((x) => x.id !== b.id)]));
     },
     refresh,

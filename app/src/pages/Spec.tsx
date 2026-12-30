@@ -123,7 +123,7 @@ export default function SpecPage() {
 
   async function checkNow() {
     const ownClean = normaliseUrl(ownUrl);
-    if (!ownClean) { setError('Add your company website first, for example bestieconnect.com'); return; }
+    if (!ownClean) { setError('Add your company website first, for example your-company.com'); return; }
     const typed = competitorText.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
     const fromBusiness = (business?.competitors ?? []).map((x) => x.trim()).filter(Boolean);
     const all = [...new Set([...typed, ...fromBusiness])];
@@ -190,7 +190,7 @@ export default function SpecPage() {
       <Card>
         <div className="grid gap-4 lg:grid-cols-2">
           <Field label="Your company website" hint={business ? `From your business profile: ${business.name}` : 'Paste your website address.'}>
-            <input value={ownUrl} onChange={(e) => setOwnUrl(e.target.value)} placeholder="e.g. bestieconnect.com" />
+            <input value={ownUrl} onChange={(e) => setOwnUrl(e.target.value)} placeholder="e.g. your-company.com" />
           </Field>
           <Field label="Competitor websites (one per line)" hint="One website per line.">
             <textarea rows={3} value={competitorText} onChange={(e) => setCompetitorText(e.target.value)}

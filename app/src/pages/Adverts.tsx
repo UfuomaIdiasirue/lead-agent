@@ -122,7 +122,7 @@ export default function AdvertsPage() {
   }
   async function analyseWebsite() {
     const input = website.trim() || biz?.website_url || '';
-    if (!input) { setError('Type your company website first, for example bestieconnect.com'); return; }
+    if (!input) { setError('Type your company website first, for example your-company.com'); return; }
     setAnalysing(true); setError(''); setNotice('Analysing your website… finding what you do, who it is for, and keywords.');
     try {
       const d = await fetchWebsiteDraft(input); setDraft(d);
@@ -211,7 +211,7 @@ export default function AdvertsPage() {
           <form className="mt-4 flex flex-wrap gap-3" onSubmit={(e) => { e.preventDefault(); void analyseWebsite(); }}>
             <div className="min-w-64 flex-1">
               <Field label="Or type your company website">
-                <input className="w-full" value={website} placeholder="bestieconnect.com" inputMode="url"
+                <input className="w-full" value={website} placeholder="your-company.com" inputMode="url"
                   onChange={(e) => setWebsite(e.target.value)} />
               </Field>
             </div>

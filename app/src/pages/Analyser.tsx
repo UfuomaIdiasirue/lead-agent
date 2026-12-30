@@ -187,7 +187,7 @@ export default function AnalyserPage() {
     if (seq !== loadSeq.n) return;
     if (biz.error || analyses.error) setError(errorMessage(biz.error ?? analyses.error, 'Could not load your businesses and saved reports.'));
     const list = (biz.data ?? []) as Business[];
-    setBusinesses(list);
+    setBusinesses(list); setBusinessId((prev) => prev || list[0]?.id || '');
     setUrl((prev) => prev || list[0]?.website_url || '');
     setSaved(((analyses.data ?? []) as Saved[]).filter((a) => a.report?.checks));
     setLoading(false);

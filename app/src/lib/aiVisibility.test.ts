@@ -10,3 +10,5 @@ test('ai visibility plan: generators are honest placeholders, no guarantees', ()
   assert.match(plan.comparisonOutline[0], /Acme vs Rival/);
   assert.doesNotMatch(JSON.stringify(plan), /guarantee|#1|best in the world/i);
 });
+
+test('no invented links', () => { const plan = buildAiVisibilityPlan({ url:'https://example.com/', title:'Acme', metaDescription:'x', keywords:['agent'], checks:[] } as never); assert.doesNotMatch(plan.llmsTxt+plan.jsonLd+plan.robotsTxt, /\/features|\/pricing|\/about|\/contact|sitemap\.xml/); });

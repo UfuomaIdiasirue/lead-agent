@@ -16,7 +16,7 @@ const linkBtn = 'inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 p
 const ghostBtn = 'inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold';
 
 export default function JobsPage() {
-  const [role, setRole, roleStatus] = useSyncedState('la-resume-role', 'resumeRole', 'customer support');
+  const [role, setRole, roleStatus] = useSyncedState('la-resume-role', 'resumeRole', '');
   const [small, setSmall] = useState(true);
   const [filter, setFilter] = useState<AnnotationStatus | 'all'>('all');
   const [portalFilter, setPortalFilter] = useState('all');

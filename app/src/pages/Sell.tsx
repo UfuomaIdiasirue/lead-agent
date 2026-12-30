@@ -4,9 +4,9 @@ import {useWorkspace} from '../context/WorkspaceContext';import {pitchSlides,pit
 import {useSyncedState} from '../lib/useSyncedState';import {pitchVariants} from '../lib/salesBoost';import {salesTemplates,TEMPLATE_CATEGORIES} from '../lib/salesTemplates';
 function download(n:string,c:string){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/html'}));a.download=n;a.click()}
 export default function SellPage(){
- const {businesses}=useWorkspace(); const biz=businesses[0];
+ const {businesses,current}=useWorkspace(); const biz=businesses[0];
  const [deck,setDeck]=useState({client:'',problem:'',solution:'',price:'',proof:'',nextStep:''});
- const pitch={business:biz?.name??'',website:biz?.website_url??'',audience:biz?.icp?.who_uses??'',problem:deck.problem||(biz?.icp?.pains??''),solution:deck.solution||biz?.description||'',proof:deck.proof,price:deck.price,nextStep:deck.nextStep,client:deck.client};
+ const pitch={business:biz?.name??current?.name??'',website:biz?.website_url??'',audience:biz?.icp?.who_uses??'',problem:deck.problem||(biz?.icp?.pains??''),solution:deck.solution||biz?.description||biz?.keywords?.slice(0,5).join(', ')||'',proof:deck.proof,price:deck.price,nextStep:deck.nextStep,client:deck.client};
  const [quotes,setQuotes]=useSyncedState<Quote[]>('la-quotes','quotes',[]);const [q,setQ]=useState({client:'',amount:'',currency:'USD',link:'',due:''});
  const [ref,setRef]=useState({base:'',code:'',rate:'10',sales:''});
  const [web,setWeb]=useState({topic:'',audience:''});

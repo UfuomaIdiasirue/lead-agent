@@ -191,12 +191,13 @@ export default function IntegrationsPage() {
             <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} />
             I approve sending one test email to myself
           </label>
-          <Button className="mt-3" disabled={busy !== ''} onClick={() => void sendTest()}>
+          <Button className="mt-3" disabled={busy !== '' || !status?.connected} onClick={() => void sendTest()}>
             {busy === 'test' ? 'Sending test…' : 'Send test email to myself'}
           </Button>
-          <Button className="mt-3 ml-2" disabled={busy !== ''} onClick={() => void checkReplies()}>
+          <Button className="mt-3 ml-2" disabled={busy !== '' || !status?.connected} onClick={() => void checkReplies()}>
             {busy === 'replies' ? 'Checking inbox…' : 'Check replies'}
           </Button>
+          {!status?.connected && !statusLoading ? <p className="mt-2 text-sm text-mist-400">Connect your email above first. Test email and Check replies stay off until then.</p> : null}
           {replies.length ? <>
             <p className="mt-3 text-sm text-mist-400">Showing {replies.length} repl{replies.length === 1 ? 'y' : 'ies'} found in your inbox.</p>
             <ul className="mt-2 space-y-2">{replies.map((r,i)=><li key={i} className="rounded-lg border border-navy-700 px-3 py-2 text-sm break-words"><b>{REPLY_LABEL[r.kind]}</b> — {r.from}<br/><span className="text-mist-300">{r.subject}</span></li>)}</ul>
@@ -208,7 +209,7 @@ export default function IntegrationsPage() {
         <p className="mt-1 text-sm text-mist-300">Write once, open the platform with your words ready. Nothing posts by itself.</p>
         <Field label="Your post"><textarea rows={3} value={post} onChange={(e)=>setPost(e.target.value)} placeholder="Write your approved post…" /></Field>
         <div className="mt-3 flex flex-wrap gap-2">
-          {socialComposeLinks(post || 'Hello from Lead Agent').map((l)=><a key={l.id} className="rounded-lg border border-navy-600 px-3 py-2 text-sm" href={l.href} target="_blank" rel="noreferrer">Open {l.name}</a>)}
+          {(post.trim() ? socialComposeLinks(post) : []).map((l)=><a key={l.id} className="rounded-lg border border-navy-600 px-3 py-2 text-sm" href={l.href} target="_blank" rel="noreferrer">Open {l.name}</a>)}
           <Button variant="ghost" disabled={!post.trim()} onClick={() => {
             if (!navigator.clipboard?.writeText) { setCopyNote('Copy is not available in this browser. Select your post text and copy by hand.'); return; }
             void navigator.clipboard.writeText(post)

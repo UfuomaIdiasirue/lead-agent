@@ -25,7 +25,7 @@ export function buildAiVisibilityPlan(r: SiteReport, competitors: string[] = [])
     trim(`${name} helps with ${topic}. See what it does, who it is for, pricing and how to start.`, 170),
     trim(r.metaDescription || `${name} — ${topic}. Clear features, honest limits and a simple way to get started.`, 170),
   ])];
-  const llmsTxt = `# ${name}\n\n> ${r.metaDescription || `[One plain sentence: what ${name} does and who it is for.]`}\n\n## Key pages\n- [Home](${base}/): what it is and who it helps\n- [Features](${base}/features): [list the main features]\n- [Pricing](${base}/pricing): [plans or how pricing works]\n- [About](${base}/about): who built it and why\n- [Contact](${base}/contact): how to reach a human\n\n## Facts to keep accurate\n- Category: ${topic}\n- Audience: [who exactly]\n- Limits: [what it does not do]\n`;
+  const llmsTxt = `# ${name}\n\n> ${r.metaDescription || `[One plain sentence: what ${name} does and who it is for.]`}\n\n## Key pages\n- [Home](${base}/): what it is and who it helps\n- [Analysed page](${r.url}): the page Lead Agent actually read\n\n## Facts to keep accurate\n- Category: ${topic}\n- Audience: [who exactly]\n- Limits: [what it does not do]\n`;
   const faqs = [
     [`What is ${name}?`, `[Answer in 2-3 plain sentences using the same words as your homepage.]`],
     [`Who is ${name} for?`, `[Name the exact audience and the problem they have.]`],
@@ -35,10 +35,10 @@ export function buildAiVisibilityPlan(r: SiteReport, competitors: string[] = [])
   ];
   const faqSchema = `<script type="application/ld+json">\n${JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }, null, 2)}\n</script>\n<!-- Only publish this when the same questions and answers are visible on the page. -->`;
   const jsonLd = `<script type="application/ld+json">\n${JSON.stringify({ '@context': 'https://schema.org', '@graph': [
-    { '@type': 'Organization', name, url: base, description: r.metaDescription || `[What ${name} does]`, contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', url: `${base}/contact` } },
+    { '@type': 'Organization', name, url: base, description: r.metaDescription || `[What ${name} does]` },
     { '@type': 'WebSite', name, url: base },
   ] }, null, 2)}\n</script>`;
-  const robotsTxt = `User-agent: *\nAllow: /\n\n# AI answer crawlers — allow only if you want to appear in AI answers\nUser-agent: GPTBot\nAllow: /\nUser-agent: ClaudeBot\nAllow: /\nUser-agent: PerplexityBot\nAllow: /\nUser-agent: Google-Extended\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`;
+  const robotsTxt = `User-agent: *\nAllow: /\n\n# AI answer crawlers — allow only if you want to appear in AI answers\nUser-agent: GPTBot\nAllow: /\nUser-agent: ClaudeBot\nAllow: /\nUser-agent: PerplexityBot\nAllow: /\nUser-agent: Google-Extended\nAllow: /\n\n${(r.checks ?? []).some((c) => c.id === 'sitemap' && c.status === 'pass') ? `Sitemap: ${base}/sitemap.xml\n` : ''}`;
   return {
     titleSuggestions, metaSuggestions, llmsTxt, faqSchema, jsonLd, robotsTxt,
     entityChecklist: [

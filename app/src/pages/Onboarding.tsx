@@ -166,6 +166,7 @@ export function OnboardingBusinessPage() {
       intro="Tell Lead Agent your business name, website, what you offer and who it is for. Searches and draft messages use only these true facts. You can edit this any time in Settings."
     >
       <CreateBusinessForm
+        initialName={current.name}
         workspaceId={current.id}
         onCreated={async (b) => {
           addBusiness(b);

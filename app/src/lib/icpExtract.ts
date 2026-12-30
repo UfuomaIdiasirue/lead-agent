@@ -28,7 +28,7 @@ const STOP = new Set(
     'been being were was is it its in on of to a an at by or as be do does ' +
     'if so up down here there now today tomorrow get started learn read view ' +
     'click sign login log join try see check find take give keep let set open ' +
-    'home page site website www com https http menu contact privacy terms cookies copyright reserved rights policy about blog news careers faq support help centre center product products services service solution solutions platform features feature pricing plans plan book demo request submit email phone address follow share subscribe newsletter')
+    'home page site website www com https http menu contact privacy terms cookies copyright reserved rights policy about blog news careers faq support help centre center product products services service solution solutions platform features feature pricing plans plan book demo request submit email phone address follow share subscribe newsletter supports supported remote fresh rates rate vibe postcard flyers frequent every anything something everything someone anyone view views check checks start starts started getting making using used user users customer customers people person thing things stuff lot lots bit way ways kind sort type types part parts area areas level levels point points case cases fact facts result results')
     .split(' '),
 );
 
@@ -96,7 +96,8 @@ function sentences(text: string): string[] {
 
 export function extractKeywords(text: string, headings: string[] = []): string[] {
   const counts = new Map<string, number>();
-  const words = (headings.join(' ') + ' ' + headings.join(' ') + ' ' + text)
+  const clean = text.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, ' ');
+  const words = (headings.join(' ') + ' ' + headings.join(' ') + ' ' + clean)
     .toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/)
     .filter((w) => w.length >= 3 && !STOP.has(w) && !/^\d+$/.test(w));
   for (let i = 0; i < words.length; i++) {
@@ -107,7 +108,7 @@ export function extractKeywords(text: string, headings: string[] = []): string[]
     }
   }
   const SALES_BOOST = ['burnout','wellbeing','wellness','hiring','recruitment','sales','marketing','leads','customers','revenue','support','automation','analytics','security','compliance','training','booking','payments','delivery','inventory','crm','hr','employee','staff','team','remote','productivity','engagement','retention','turnover','workload','mental','health','agent','mcp','api','dashboard','reporting','scheduling','onboarding'];
-  const ranked = [...counts.entries()].filter(([, c]) => c >= 2)
+  const ranked = [...counts.entries()].filter(([w, c]) => c >= 2 && (SALES_BOOST.some((b) => w.split(' ').includes(b)) || c >= 4))
     .map(([w, c]) => [w, c + (SALES_BOOST.some((b) => w.split(' ').includes(b)) ? 4 : 0) + (w.includes(' ') ? 2 : 0)] as [string, number])
     .sort((a, b) => b[1] - a[1]).map(([w]) => w);
   const out: string[] = [];

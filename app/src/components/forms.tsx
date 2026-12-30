@@ -140,12 +140,14 @@ function splitList(value: string): string[] {
 export function CreateBusinessForm({
   workspaceId,
   onCreated,
+  initialName = '',
 }: {
   workspaceId: string;
   onCreated: (b: Business) => void;
+  initialName?: string;
 }) {
   const [form, setForm] = useState({
-    name: '', website: '', description: '', keywords: '', competitors: '',
+    name: initialName, website: '', description: '', keywords: '', competitors: '',
     whoUses: '', whoPays: '', whoDecides: '', pains: '', geographies: '',
   });
   const [busy, setBusy] = useState(false);

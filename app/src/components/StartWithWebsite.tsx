@@ -22,7 +22,7 @@ export default function StartWithWebsite() {
   const manualCount = parseManualKeywords(manual.keywords).length;
   useEffect(()=>{ if(biz?.website_url && !url) setUrl(biz.website_url); },[biz?.website_url]); // eslint-disable-line
   async function analyse(){
-    if(!url.trim()){setNote('Type your company website first, for example bestieconnect.com');return;}
+    if(!url.trim()){setNote('Type your company website first, for example your-company.com');return;}
     setBusy(true);setNote('Reading your website now… finding what you do, who it is for, and keywords.');
     try{const d=await fetchWebsiteDraft(url);setDraft(d);setNote('Done. Check this is true, edit in Settings if needed, then save setup and run a recommended search.');}
     catch(e){setNote(`${errorMessage(e,'Could not read that website.')} Paste the main website text below instead.`);setShowPaste(true);}
@@ -43,7 +43,7 @@ export default function StartWithWebsite() {
     <h2 className="mt-1 text-2xl font-bold">Type your company website. Lead Agent will learn what you do.</h2>
     <p className="mt-1 text-sm text-mist-300">1. Type website. 2. Press Analyse. 3. Check what it found and keywords. 4. Save setup. 5. Run a recommended search.</p>
     <form className="mt-4 flex flex-wrap gap-3" onSubmit={e=>{e.preventDefault();void analyse();}}>
-      <div className="min-w-64 flex-1"><Field label="Your company website"><input value={url} onChange={e=>setUrl(e.target.value)} placeholder="bestieconnect.com" /></Field></div>
+      <div className="min-w-64 flex-1"><Field label="Your company website"><input value={url} onChange={e=>setUrl(e.target.value)} placeholder="your-company.com" /></Field></div>
       <div className="self-end"><Button type="submit" disabled={busy}>{busy?'Analysing website…':'Analyse my website'}</Button></div>
     </form>
     {note?<p className="mt-3 text-sm" role="status" aria-live="polite">{cleanInline(note)}</p>:null}

@@ -243,7 +243,7 @@ export default function OutreachPage() {
       <header>
         <h1>Messages to approve</h1>
         <p className="mt-1 text-sm text-mist-300">
-Drafts only. <strong>You approve, then you send.</strong>
+Lead drafts: <strong>you approve each one, then you send it yourself.</strong> The own-list sender below is separate: it only sends to your permission contacts after you approve the exact preview once.
         </p>
       </header>
       <ErrorNote message={error} />
