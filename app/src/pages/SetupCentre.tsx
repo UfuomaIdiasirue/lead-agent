@@ -19,7 +19,7 @@ import {
 } from '../lib/continueBuild';
 
 interface State {
-  alerts: { email: boolean; browser: boolean; competitor: boolean };
+  alerts: { email: boolean; telegram: boolean; browser: boolean; competitor: boolean };
   deadlines: { name: string; date: string }[];
   github: GithubSnapshot[]; aiRows: AiVisibilityRecord[];
   learning: { optIn: boolean; cohort: number };
@@ -31,7 +31,7 @@ interface State {
   email: { mailboxConnected: boolean; approved: boolean; sent: boolean; replySeen: boolean; optOutSeen: boolean };
   bestie: { privacyApproved: boolean; addressConfirmed: boolean; apiReady: boolean; testTaskDone: boolean };
 }
-const DEFAULT: State = { alerts: { email: false, browser: false, competitor: false }, deadlines: [], github: [], aiRows: [],
+const DEFAULT: State = { alerts: { email: false, telegram: false, browser: false, competitor: false }, deadlines: [], github: [], aiRows: [],
   learning: { optIn: false, cohort: 0 }, mcp: null, seoRows: [], reviews: [], opportunities: [], community: [], social: [],
   billing: { proPrice: '', agencyPrice: '', provider: '', keysSaved: false },
   email: { mailboxConnected: false, approved: false, sent: false, replySeen: false, optOutSeen: false },
@@ -47,6 +47,48 @@ export default function SetupCentrePage() {
   const [socialPlatform, setSocialPlatform] = useState('LinkedIn');
   const [alertInbox, setAlertInbox] = useState<{ id: string; title: string; channel: string; status: string; created_at: string }[]>([]);
   const [alertInboxNote, setAlertInboxNote] = useState('');
+  const [tgToken, setTgToken] = useState(''); const [tgChatId, setTgChatId] = useState('');
+  const [tgStatus, setTgStatus] = useState<{ connected: boolean; botUsername?: string; chatIdMasked?: string; setupPending?: boolean } | null>(null);
+  const [tgBusy, setTgBusy] = useState(''); const [tgApproveTest, setTgApproveTest] = useState(false);
+  async function invokeTelegram(body: Record<string, unknown>) {
+    const { data, error } = await requireDb().functions.invoke('telegram-alerts', { body });
+    if (error) {
+      const ctx = (error as { context?: Response }).context;
+      const detail = ctx ? await ctx.clone().json().catch(() => null) : null;
+      throw new Error(detail?.error ?? 'Telegram setup could not be reached. One owner setup step may still be needed.');
+    }
+    if (data?.error) throw new Error(String(data.error));
+    return data;
+  }
+  async function refreshTelegram() {
+    try { setTgStatus(await invokeTelegram({ action: 'status' })); }
+    catch { setTgStatus({ connected: false, setupPending: true }); }
+  }
+  useEffect(() => { void refreshTelegram(); }, []);
+  async function connectTelegram() {
+    setTgBusy('connect');
+    try {
+      const data = await invokeTelegram({ action: 'connect', token: tgToken.trim(), chatId: tgChatId.trim() });
+      setTgToken(''); setTgChatId('');
+      setMsg(`Telegram connected${data?.botUsername ? ` (@${data.botUsername})` : ''}. The token is saved encrypted and will not be shown again. Tick Telegram reminders above to receive alerts.`);
+      await refreshTelegram();
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not connect Telegram. Check the token and try again.'); }
+    finally { setTgBusy(''); }
+  }
+  async function testTelegram() {
+    setTgBusy('test');
+    try {
+      const data = await invokeTelegram({ action: 'test', approved: tgApproveTest });
+      setMsg(data?.note ?? 'Test message sent. Check Telegram.');
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'Test message failed.'); }
+    finally { setTgBusy(''); }
+  }
+  async function disconnectTelegram() {
+    setTgBusy('disconnect');
+    try { await invokeTelegram({ action: 'disconnect' }); setMsg('Telegram disconnected. No more Telegram alerts will be sent.'); await refreshTelegram(); }
+    catch (e) { setMsg(e instanceof Error ? e.message : 'Could not disconnect Telegram.'); }
+    finally { setTgBusy(''); }
+  }
   useEffect(() => {
     if (!current?.id) return;
     let cancelled = false;
@@ -87,7 +129,7 @@ export default function SetupCentrePage() {
   const learn = learningPreview({ ...s.learning, categories: ['sales leads', 'grants', 'jobs'] });
   const bill = billingReadiness(s.billing); const bestie = bestieHealth(s.bestie);
   const alertPreview = dedupeAlerts(generateDeadlineReminders(s.deadlines, new Date(),
-    { email: s.alerts.email, browser: s.alerts.browser, mailboxConnected: s.email.mailboxConnected }));
+    { email: s.alerts.email, telegram: Boolean(s.alerts.telegram), browser: s.alerts.browser, mailboxConnected: s.email.mailboxConnected, telegramConnected: Boolean(tgStatus?.connected) }));
   const checkout = checkoutEnabled({ ...s.billing, ownerTurnedOn: false });
   const mailbox = mailboxHealth({ connected: s.email.mailboxConnected, lastTestOk: s.email.sent,
     replySeen: s.email.replySeen, optOutSeen: s.email.optOutSeen });
@@ -124,10 +166,10 @@ export default function SetupCentrePage() {
     </header>
 
     <Card><h2>Alerts and deadline reminders</h2>
-      <p className="mt-1 text-sm text-mist-300">Choose reminders 30, 14, 7 and 1 day before a deadline. They run once a day after owner setup. Email goes only to your own connected mailbox when Email reminders is ticked. Without a connected mailbox, alerts wait here in the inbox, or as a browser reminder when ticked and allowed. There is no phone push.</p>
+      <p className="mt-1 text-sm text-mist-300">Choose reminders 30, 14, 7 and 1 day before a deadline. They run once a day after owner setup. Email goes only to your own connected mailbox when Email reminders is ticked. Telegram goes only to your connected bot chat when Telegram reminders is ticked. Without a connected channel, alerts wait here in the inbox, or as a browser reminder when ticked and allowed. There is no phone push.</p>
       <div className="mt-3 flex flex-wrap gap-4">
-        {([['email','Email reminders'],['browser','Browser reminders'],['competitor','High-priority competitor changes']] as const).map(([k,label]) =>
-          <label key={k} className="check-row"><input type="checkbox" checked={s.alerts[k]} onChange={(e) => patch({ alerts: { ...s.alerts, [k]: e.target.checked } })} />{label}</label>)}
+        {([['email','Email reminders'],['telegram','Telegram reminders'],['browser','Browser reminders'],['competitor','High-priority competitor changes']] as const).map(([k,label]) =>
+          <label key={k} className="check-row"><input type="checkbox" checked={Boolean(s.alerts[k])} onChange={(e) => patch({ alerts: { ...s.alerts, [k]: e.target.checked } })} />{label}</label>)}
         <Button variant="ghost" onClick={async () => { if (!('Notification' in window)) setMsg('This browser does not support notifications.'); else setMsg(`Browser notification permission: ${await Notification.requestPermission()}.`); }}>Allow browser reminders</Button>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-3"><Field label="Deadline name"><input value={deadlineName} onChange={(e)=>setDeadlineName(e.target.value)} /></Field>
@@ -137,8 +179,24 @@ export default function SetupCentrePage() {
       <h3 className="mt-4 font-semibold">Alerts inbox</h3>
       {alertInboxNote ? <p className="mt-1 text-sm text-mist-400">{alertInboxNote}</p> : null}
       <ul className="mt-2 space-y-2 text-sm">{alertInbox.map((a)=><li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-navy-700 p-3">
-        <span className="min-w-0 flex-1">{a.title}<br /><span className="text-mist-400">{a.channel === 'email' ? 'Email' : a.channel === 'browser' ? 'Browser reminder' : 'Inbox'} · {a.status === 'sent' ? 'sent to your mailbox' : a.status === 'failed' ? 'email failed, kept here' : 'waiting'} · {a.created_at.slice(0,10)}</span></span>
+        <span className="min-w-0 flex-1">{a.title}<br /><span className="text-mist-400">{a.channel === 'email' ? 'Email' : a.channel === 'telegram' ? 'Telegram' : a.channel === 'browser' ? 'Browser reminder' : 'Inbox'} · {a.status === 'sent' ? (a.channel === 'telegram' ? 'sent to your Telegram' : 'sent to your mailbox') : a.status === 'failed' ? 'sending failed, kept here' : 'waiting'} · {a.created_at.slice(0,10)}</span></span>
         <Button variant="ghost" onClick={() => void markAlertSeen(a.id)}>Mark seen</Button></li>)}</ul>
+    </Card>
+
+    <Card><h2>Telegram alerts</h2>
+      <p className="mt-1 text-sm text-mist-300">Connect your own Telegram bot so deadline and competitor reminders can arrive in Telegram. First open your bot in Telegram and press <strong>Start</strong>. Then paste the BotFather token here. The token is saved encrypted, is never shown again, and never goes in chat. Chat ID can stay blank: Lead Agent finds it from your Start message.</p>
+      {tgStatus?.connected ? <p className="mt-2 text-sm">Connected{tgStatus.botUsername ? <> to <strong>@{tgStatus.botUsername}</strong></> : null}{tgStatus.chatIdMasked ? <> · chat {tgStatus.chatIdMasked}</> : null}. Tick <strong>Telegram reminders</strong> above to receive alerts.</p>
+      : <p className="mt-2 text-sm text-mist-400">{tgStatus?.setupPending ? 'Setup needed: one owner setup step is still needed before Telegram can connect.' : 'Not connected yet.'}</p>}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <Field label="Bot token from BotFather"><input type="password" autoComplete="off" value={tgToken} onChange={(e)=>setTgToken(e.target.value)} placeholder="Paste token here, never in chat" /></Field>
+        <Field label="Chat ID (optional)"><input inputMode="numeric" value={tgChatId} onChange={(e)=>setTgChatId(e.target.value)} placeholder="Leave blank to find it for you" /></Field>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button onClick={() => void connectTelegram()} disabled={tgBusy !== '' || !tgToken.trim()}>{tgBusy === 'connect' ? 'Connecting…' : tgStatus?.connected ? 'Reconnect Telegram' : 'Connect Telegram'}</Button>
+        {tgStatus?.connected ? <Button variant="danger" onClick={() => void disconnectTelegram()} disabled={tgBusy !== ''}>Disconnect</Button> : null}
+      </div>
+      <label className="check-row mt-3"><input type="checkbox" checked={tgApproveTest} onChange={(e)=>setTgApproveTest(e.target.checked)} />I approve one test message to my Telegram chat</label>
+      <Button variant="ghost" className="mt-2" onClick={() => void testTelegram()} disabled={tgBusy !== '' || !tgStatus?.connected || !tgApproveTest}>{tgBusy === 'test' ? 'Sending test…' : 'Send test message'}</Button>
     </Card>
 
     <Card><h2>GitHub project monitoring</h2><p className="mt-1 text-sm text-mist-300">Save a snapshot, check again weekly or any time, and see stars, issues and release changes in your alerts.</p>
@@ -195,7 +253,7 @@ export default function SetupCentrePage() {
     </Card>
 
     <Card><h2>Telegram, Reddit and classifieds</h2>
-      <p className="mt-1 text-sm text-mist-300">Setup-needed: create your own Telegram bot and add its secret only in secure setup, list public channels, and get Reddit app approval. Craigslist and classifieds stay paste-import only where automation is restricted.</p>
+      <p className="mt-1 text-sm text-mist-300">Telegram alerts connect in the Telegram alerts card above. For finding leads in public Telegram channels, list only public channels you may read. Reddit needs app approval. Craigslist and classifieds stay paste-import only where automation is restricted.</p>
       <Field label="Paste a public post or advert"><textarea rows={3} value={communityText} onChange={(e)=>setCommunityText(e.target.value)} /></Field>
       <Button className="mt-2" onClick={() => communityText && patch({ community: [...s.community, { source: 'Paste import', text: communityText, label: classifyCommunityPaste(communityText) }] })}>Classify post</Button>
       <ul className="mt-3 space-y-1 text-sm">{s.community.slice(-5).map((c,i)=><li key={i}><strong>{c.label}:</strong> {c.text.slice(0,140)}</li>)}</ul>

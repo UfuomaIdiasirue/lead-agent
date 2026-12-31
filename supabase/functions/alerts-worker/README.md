@@ -5,6 +5,9 @@ competitor alerts. Choices come from **Finish setup** in the app.
 
 - Email only when **Email reminders** is ticked **and** a verified mailbox
   is connected. The email goes only to that mailbox's own address.
+- Telegram only when **Telegram reminders** is ticked **and** a verified
+  bot chat is connected in Finish setup (migration 0017 +
+  `telegram-alerts` function). The bot token stays in Vault, server-side.
 - Otherwise the alert waits as a browser reminder (when ticked and the
   browser allows notifications) or in the Finish setup alerts inbox.
 - There is **no phone push**. Nothing is sent to leads.
@@ -101,7 +104,7 @@ group by status, channel order by status, channel;
 ```
 
 Then open Lead Agent → **Finish setup**. Queued browser and inbox alerts
-show in the alerts inbox; email alerts show as sent after the run.
+show in the alerts inbox; email and Telegram alerts show as sent after the run.
 A second run the same day queues nothing new: duplicates are skipped.
 
 To stop it: `select cron.unschedule('lead-agent-alerts-daily');`

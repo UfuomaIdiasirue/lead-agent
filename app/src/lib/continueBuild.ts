@@ -28,23 +28,32 @@ export const HOSTED_DEPLOY_CHECKLIST = [
 
 /* 2. Deadline and monitoring alerts worker */
 export interface AlertItem { id: string; kind: 'deadline' | 'competitor'; title: string; dueDay: number | null;
-  channel: 'email' | 'browser' | 'inbox'; status: 'queued' | 'setup-needed'; note: string }
+  channel: 'email' | 'telegram' | 'browser' | 'inbox'; status: 'queued' | 'setup-needed'; note: string }
 export function generateDeadlineReminders(deadlines: { name: string; date: string }[], today = new Date(),
-  prefs: { email: boolean; browser: boolean; mailboxConnected: boolean }): AlertItem[] {
+  prefs: { email: boolean; telegram?: boolean; browser: boolean; mailboxConnected: boolean; telegramConnected?: boolean }): AlertItem[] {
   const out: AlertItem[] = [];
   for (const d of deadlines) {
     const target = new Date(d.date); if (Number.isNaN(target.getTime())) continue;
     const days = Math.ceil((Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), target.getUTCDate())
       - Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())) / 86400000);
     if (!(REMINDER_DAYS as readonly number[]).includes(days)) continue;
-    const channel = prefs.email && prefs.mailboxConnected ? 'email' : prefs.browser ? 'browser' : 'inbox';
-    out.push({ id: `deadline:${d.name}:${d.date}:${days}`, kind: 'deadline', title: `${d.name} closes in ${days} day${days === 1 ? '' : 's'}`,
-      dueDay: days, channel, status: 'queued',
-      note: channel === 'email' ? 'Queued for your connected mailbox. Nothing sends without your reminder opt-in.'
-        : channel === 'browser' ? 'Browser reminder fallback.'
-        : prefs.email && !prefs.mailboxConnected
-          ? 'Mailbox not connected, so this waits in your alerts inbox instead of email.'
-          : 'Shown in your alerts inbox.' });
+    const channels = [
+      ...(prefs.email && prefs.mailboxConnected ? ['email' as const] : []),
+      ...(prefs.telegram && prefs.telegramConnected ? ['telegram' as const] : []),
+      ...(prefs.browser ? ['browser' as const] : []),
+    ];
+    for (const channel of channels.length ? channels : ['inbox' as const]) {
+      out.push({ id: `deadline:${d.name}:${d.date}:${days}:${channel}`, kind: 'deadline', title: `${d.name} closes in ${days} day${days === 1 ? '' : 's'}`,
+        dueDay: days, channel, status: 'queued',
+        note: channel === 'email' ? 'Queued for your connected mailbox. Nothing sends without your reminder opt-in.'
+          : channel === 'telegram' ? 'Queued for your connected Telegram bot chat.'
+          : channel === 'browser' ? 'Browser reminder fallback.'
+          : prefs.telegram && !prefs.telegramConnected
+            ? 'Telegram not connected, so this waits in your alerts inbox instead.'
+            : prefs.email && !prefs.mailboxConnected
+              ? 'Mailbox not connected, so this waits in your alerts inbox instead of email.'
+              : 'Shown in your alerts inbox.' });
+    }
   }
   return out;
 }

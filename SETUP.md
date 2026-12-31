@@ -131,8 +131,31 @@ Full exact steps: `supabase/functions/alerts-worker/README.md`. Short form:
    existing Vault `lead_agent_service_key`.
 5. Verify the cron job is active and check **Finish setup → Alerts
    inbox**. Email reminders go only to the owner's own connected mailbox
-   when ticked; otherwise alerts wait in the inbox or as browser
+   when ticked; Telegram reminders go only to the connected bot chat when
+   ticked (section 11); otherwise alerts wait in the inbox or as browser
    reminders. There is no phone push.
+
+## 11. Telegram alerts
+
+1. SQL Editor: run all of
+   `supabase/migrations/0017_telegram_alerts.sql` once. Success says
+   **ON: Telegram alerts connection is ready**.
+2. Edge Functions → deploy a new function named exactly
+   `telegram-alerts`, paste
+   `supabase/functions/telegram-alerts/index.ts` and add `lib.ts`
+   beside it. Keep **JWT verification on**. No extra secrets:
+   `SUPABASE_URL`, `SUPABASE_ANON_KEY` and
+   `SUPABASE_SERVICE_ROLE_KEY` are automatic.
+3. Redeploy `alerts-worker` (`index.ts` + `lib.ts`) so the daily run
+   knows the Telegram channel. Keep its existing cron secret/schedule.
+4. In Telegram, open the owner's bot (for example
+   `@leadagent_alerts_bot`) and press **Start**.
+5. Lead Agent → **Finish setup → Telegram alerts**: paste the BotFather
+   token there only (never in chat), leave Chat ID blank, click
+   **Connect Telegram**. The token is saved encrypted in Vault and is
+   never shown again; only the bot name and masked chat ID show.
+6. Tick **Telegram reminders**, tick approve, click
+   **Send test message**, and confirm it arrives in Telegram.
 
 ## What "S0 done" means
 

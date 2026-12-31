@@ -1,10 +1,11 @@
 /** Pure alert rules shared by the alerts worker and its tests.
- *  No phone push: channels are email, browser and the in-app inbox. */
+ *  No phone push: channels are email, Telegram, browser and the in-app inbox. */
 
 export const REMINDER_DAYS = [30, 14, 7, 1] as const;
 
 export interface AlertPrefs {
   email: boolean;
+  telegram: boolean;
   browser: boolean;
   competitor: boolean;
 }
@@ -20,7 +21,7 @@ export interface AlertRow {
   kind: 'deadline' | 'competitor';
   dedupe_key: string;
   title: string;
-  channel: 'email' | 'browser' | 'inbox';
+  channel: 'email' | 'telegram' | 'browser' | 'inbox';
   status: 'queued';
   due_at: string;
 }
@@ -29,7 +30,7 @@ export interface AlertRow {
  *  Anything malformed is ignored, never guessed. */
 export function readSetupCentreAlerts(icp: unknown): SetupCentreAlerts {
   const empty: SetupCentreAlerts = {
-    alerts: { email: false, browser: false, competitor: false },
+    alerts: { email: false, telegram: false, browser: false, competitor: false },
     deadlines: [],
   };
   if (!icp || typeof icp !== 'object' || Array.isArray(icp)) return empty;
@@ -54,6 +55,7 @@ export function readSetupCentreAlerts(icp: unknown): SetupCentreAlerts {
   return {
     alerts: {
       email: rawAlerts.email === true,
+      telegram: rawAlerts.telegram === true,
       browser: rawAlerts.browser === true,
       competitor: rawAlerts.competitor === true,
     },
@@ -89,12 +91,22 @@ export function dueReminders(
   });
 }
 
-/** Email only with explicit opt-in AND a verified connected mailbox.
- *  Otherwise browser when chosen, else the in-app inbox. */
-export function alertChannel(prefs: AlertPrefs, mailboxConnected: boolean): AlertRow['channel'] {
-  if (prefs.email && mailboxConnected) return 'email';
-  if (prefs.browser) return 'browser';
-  return 'inbox';
+export interface AlertConnections { mailboxConnected: boolean; telegramConnected?: boolean }
+
+/** One row per chosen, connected channel: email needs opt-in AND a
+ *  verified mailbox; Telegram needs opt-in AND a verified bot chat.
+ *  Browser is its own choice. Nothing chosen/connected = inbox. */
+export function alertChannels(prefs: AlertPrefs, conn: AlertConnections): AlertRow['channel'][] {
+  const channels: AlertRow['channel'][] = [];
+  if (prefs.email && conn.mailboxConnected) channels.push('email');
+  if (prefs.telegram && conn.telegramConnected) channels.push('telegram');
+  if (prefs.browser) channels.push('browser');
+  return channels.length ? channels : ['inbox'];
+}
+
+/** First channel, kept for simple callers/tests. */
+export function alertChannel(prefs: AlertPrefs, mailboxConnected: boolean, telegramConnected = false): AlertRow['channel'] {
+  return alertChannels(prefs, { mailboxConnected, telegramConnected })[0];
 }
 
 export function deadlineAlertRows(input: {
@@ -104,20 +116,21 @@ export function deadlineAlertRows(input: {
   deadlines: { name: string; date: string }[];
   prefs: AlertPrefs;
   mailboxConnected: boolean;
+  telegramConnected?: boolean;
   today?: Date;
 }): AlertRow[] {
   const today = input.today ?? new Date();
-  const channel = alertChannel(input.prefs, input.mailboxConnected);
-  return dueReminders(input.deadlines, today).map((r) => ({
+  const channels = alertChannels(input.prefs, input);
+  return dueReminders(input.deadlines, today).flatMap((r) => channels.map((channel) => ({
     workspace_id: input.workspaceId,
     user_id: input.userId,
     kind: 'deadline' as const,
-    dedupe_key: `deadline:${input.businessId}:${r.name.toLowerCase()}:${r.date}:${r.days}`,
+    dedupe_key: `deadline:${input.businessId}:${r.name.toLowerCase()}:${r.date}:${r.days}:${channel}`,
     title: `${r.name} closes in ${r.days} day${r.days === 1 ? '' : 's'} (${r.date})`,
     channel,
     status: 'queued' as const,
     due_at: today.toISOString(),
-  }));
+  })));
 }
 
 export interface CompetitorLead {
@@ -137,11 +150,12 @@ export function competitorAlertRows(input: {
   leads: CompetitorLead[];
   prefs: AlertPrefs;
   mailboxConnected: boolean;
+  telegramConnected?: boolean;
   today?: Date;
 }): AlertRow[] {
   if (!input.prefs.competitor) return [];
   const today = input.today ?? new Date();
-  const channel = alertChannel(input.prefs, input.mailboxConnected);
+  const channels = alertChannels(input.prefs, input);
   const seen = new Set<string>();
   return input.leads.flatMap((lead) => {
     if (lead.classification !== 'competitor' || (lead.score ?? 0) < 80) return [];
@@ -150,16 +164,16 @@ export function competitorAlertRows(input: {
     const name = String(lead.name ?? '').trim().slice(0, 160);
     if (!name || seen.has(lead.id)) return [];
     seen.add(lead.id);
-    return [{
+    return channels.map((channel) => ({
       workspace_id: input.workspaceId,
       user_id: input.userId,
       kind: 'competitor' as const,
-      dedupe_key: `competitor:${input.businessId}:${lead.id}`,
+      dedupe_key: `competitor:${input.businessId}:${lead.id}:${channel}`,
       title: `Competitor change to check: ${name}`,
       channel,
       status: 'queued' as const,
       due_at: today.toISOString(),
-    }];
+    }));
   }).slice(0, 20);
 }
 
@@ -189,5 +203,16 @@ export function alertEmailBody(title: string): string {
     '',
     'Open Lead Agent and check Finish setup for the full alert list.',
     'You asked for email reminders in Lead Agent. Turn Email reminders off in Finish setup to stop these.',
+  ].join('\n');
+}
+
+export function alertTelegramText(title: string): string {
+  return [
+    'Lead Agent reminder',
+    '',
+    String(title ?? '').trim().slice(0, 500),
+    '',
+    'Open Lead Agent and check Finish setup for the full alert list.',
+    'Turn Telegram reminders off in Finish setup to stop these.',
   ].join('\n');
 }

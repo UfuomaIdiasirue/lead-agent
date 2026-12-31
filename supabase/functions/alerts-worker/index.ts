@@ -11,7 +11,10 @@
  * - Email only when the owner ticked Email reminders AND a verified
  *   mailbox is connected in email_connections. The email goes only to
  *   that mailbox's own from-address, never to a lead.
- * - No mailbox or no email opt-in: browser channel when chosen,
+ * - Telegram only when the owner ticked Telegram reminders AND a
+ *   verified bot chat is connected in telegram_connections. The bot
+ *   token is read from Vault server-side and never logged or returned.
+ * - No connected channel chosen: browser channel when chosen,
  *   otherwise the in-app inbox. There is no phone push.
  * - Rows are deduped and email rows are claimed before sending, so a
  *   repeat run cannot send the same alert twice.
@@ -20,7 +23,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import {
-  alertEmailBody, competitorAlertRows, deadlineAlertRows, dedupeAlertRows,
+  alertEmailBody, alertTelegramText, competitorAlertRows, deadlineAlertRows, dedupeAlertRows,
   readSetupCentreAlerts, secretMatches, type AlertRow,
 } from './lib.ts';
 
@@ -148,16 +151,30 @@ Deno.serve(async (req) => {
     for (const row of connections ?? []) mailboxByUser.set(row.user_id, row);
   }
 
+  const telegramByUser = new Map<string, { chat_id: string }>();
+  if (ownerIds.length) {
+    const { data: tgRows } = await db
+      .from('telegram_connections')
+      .select('user_id, chat_id, verified_at')
+      .in('user_id', ownerIds)
+      .not('verified_at', 'is', null);
+    // Missing table (migration 0017 not run yet) simply means no
+    // Telegram channel yet; email/browser/inbox still run.
+    for (const row of tgRows ?? []) telegramByUser.set(row.user_id, row);
+  }
+
   // 3. Build due deadline rows, plus competitor rows where opted in.
   const rows: AlertRow[] = [];
-  let emailFallbacks = 0;
+  let emailFallbacks = 0; let telegramFallbacks = 0;
   for (const { biz, ownerId } of active) {
     const setup = readSetupCentreAlerts(biz.icp);
     const mailboxConnected = mailboxByUser.has(ownerId);
+    const telegramConnected = telegramByUser.has(ownerId);
     if (setup.alerts.email && !mailboxConnected) emailFallbacks++;
+    if (setup.alerts.telegram && !telegramConnected) telegramFallbacks++;
     rows.push(...deadlineAlertRows({
       workspaceId: biz.workspace_id, businessId: biz.id, userId: ownerId,
-      deadlines: setup.deadlines, prefs: setup.alerts, mailboxConnected, today: now,
+      deadlines: setup.deadlines, prefs: setup.alerts, mailboxConnected, telegramConnected, today: now,
     }));
     if (!setup.alerts.competitor) continue;
     const since = new Date(now.getTime() - 48 * 3600000).toISOString();
@@ -173,7 +190,7 @@ Deno.serve(async (req) => {
     if (leadError) return json({ ok: false, error: leadError.message }, 500);
     rows.push(...competitorAlertRows({
       workspaceId: biz.workspace_id, businessId: biz.id, userId: ownerId,
-      leads: leads ?? [], prefs: setup.alerts, mailboxConnected, today: now,
+      leads: leads ?? [], prefs: setup.alerts, mailboxConnected, telegramConnected, today: now,
     }));
   }
 
@@ -278,6 +295,72 @@ Deno.serve(async (req) => {
     }
   }
 
+  // 6. Send queued Telegram alerts, claimed the same way as email so
+  //    a repeat run cannot send the same alert twice. The token is
+  //    read from Vault per user and never appears in errors/logs.
+  const { data: queuedTelegram } = await db
+    .from('alert_queue')
+    .select('id, user_id, title, attempts')
+    .eq('channel', 'telegram')
+    .eq('status', 'queued')
+    .order('created_at')
+    .limit(20);
+  let telegramSent = 0; let telegramFailed = 0; let telegramSetupNeeded = 0;
+  for (const alert of queuedTelegram ?? []) {
+    const { data: claimed } = await db
+      .from('alert_queue')
+      .update({ status: 'sending', claimed_at: now.toISOString(), attempts: (alert.attempts ?? 0) + 1 })
+      .eq('id', alert.id)
+      .eq('status', 'queued')
+      .select('id')
+      .maybeSingle();
+    if (!claimed) continue;
+    const connection = telegramByUser.get(alert.user_id)
+      ?? (await db.from('telegram_connections')
+        .select('user_id, chat_id, verified_at')
+        .eq('user_id', alert.user_id)
+        .not('verified_at', 'is', null)
+        .maybeSingle()).data;
+    const { data: token } = connection
+      ? await db.rpc('telegram_secret_read', { p_user: alert.user_id })
+      : { data: null };
+    if (!connection || !token) {
+      await db.from('alert_queue')
+        .update({ status: 'queued', channel: 'inbox', claimed_at: null,
+          last_error: 'Telegram not connected. Shown in alerts inbox instead.' })
+        .eq('id', alert.id);
+      telegramSetupNeeded++;
+      continue;
+    }
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${String(token)}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: connection.chat_id,
+          text: alertTelegramText(alert.title),
+          disable_web_page_preview: true,
+        }),
+      });
+      const data = await res.json().catch(() => null) as { ok?: boolean; description?: string } | null;
+      if (!res.ok || !data?.ok) {
+        throw new Error(String(data?.description ?? 'Telegram did not accept the message.')
+          .replace(/\d{5,}:[A-Za-z0-9_-]{20,}/g, '[hidden]').slice(0, 160));
+      }
+      await db.from('alert_queue')
+        .update({ status: 'sent', sent_at: new Date().toISOString(), last_error: null })
+        .eq('id', alert.id);
+      telegramSent++;
+    } catch (error) {
+      await db.from('alert_queue')
+        .update({ status: 'failed', claimed_at: null,
+          last_error: String((error as Error)?.message ?? error)
+            .replace(/\d{5,}:[A-Za-z0-9_-]{20,}/g, '[hidden]').slice(0, 200) })
+        .eq('id', alert.id);
+      telegramFailed++;
+    }
+  }
+
   return json({
     ok: true,
     businessesChecked: active.length,
@@ -288,7 +371,11 @@ Deno.serve(async (req) => {
     emailFailed,
     emailFallbacks,
     emailSetupNeeded,
-    note: 'Email alerts go only to the connected mailbox owner. '
+    telegramSent,
+    telegramFailed,
+    telegramFallbacks,
+    telegramSetupNeeded,
+    note: 'Email alerts go only to the connected mailbox owner. Telegram alerts go only to the connected bot chat. '
       + 'Browser and inbox alerts wait in Finish setup. No phone push is sent.',
   });
 });
