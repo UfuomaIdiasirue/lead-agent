@@ -27,9 +27,21 @@ import { AD_AND_NEWS_SOURCES, ANGLE_GUARDRAILS, REVIEW_PLATFORMS, adNewsQueries,
 const plainText = (v: string | null | undefined): string => {
   const cleaned = cleanInline(String(v ?? ''))
     .replace(/\bBrave API runs server-side[^.]*\.?/gi, 'Wider web search is available after one-time setup in Settings.')
-    .replace(/\b(server-side|server side|scraping|scrape[sd]?|403|HTML)\b/gi, 'web search')
+    // Query syntax and tech talk never show in the normal UI; the raw
+    // search words stay available under Advanced options only.
+    .replace(/\(\s*site:[^)]*\)/gi, '')
+    .replace(/-?\bsite:\S+/gi, ' ')
+    .replace(/\bpublic indexed pages\b/gi, 'public pages')
+    .replace(/\bindexed pages\b/gi, 'public pages')
+    .replace(/\bpublic indexed\b/gi, 'public')
+    .replace(/\bno logged-in (scraping|search|access)\b/gi, 'public pages only')
+    .replace(/\blogged-in\b/gi, 'private')
+    .replace(/\b(Exa|Brave)(\s+(MCP|API))?\b/gi, 'web search')
+    .replace(/\b(server-side|server side|scraping|scraped|scrape[sd]?|403|HTML|CORS|robots)\b/gi, 'web search')
     .replace(/\b(API|MCP)\b/g, 'search')
-    .replace(/\bbestieconnect\b/gi, 'BestieConnect');
+    .replace(/\bAi\b/g, 'AI').replace(/\bSaa s\b/g, 'SaaS').replace(/\bHr\b/g, 'HR')
+    .replace(/\b[be]stieconnect\b/gi, 'BestieConnect')
+    .replace(/\(\s*\)/g, ' ').replace(/\s+([.,;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
   const out: string[] = [];
   for (const w of cleaned.split(/\s+/).filter(Boolean)) {
     const stem = w.toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
@@ -498,12 +510,20 @@ export default function SearchesPage() {
     }, 350);
   }
 
-  // Same name + goal + type shown once; duplicates stay saved, just hidden.
+  // Shown once even when copies differ in name, punctuation, word order
+  // or saved type label; duplicates stay saved, just hidden (no deletion).
+  const normKey = (v: string) => [...new Set(plainText(v).toLowerCase()
+    .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean))].sort().join(' ');
   const seenSearchKeys = new Set<string>();
   const shownSearches = searches.filter((x) => {
-    const k = `${plainText(searchName(x)).toLowerCase()}|${plainText(x.goal_text).toLowerCase()}|${(x.plan as { mode?: string })?.mode ?? x.mode}`;
-    if (seenSearchKeys.has(k)) return false;
-    seenSearchKeys.add(k); return true;
+    const rawMode = (x.plan as { mode?: string })?.mode ?? x.mode;
+    const kind = DB_MODE[rawMode as SearchMode] ?? rawMode;
+    const keys = [`goal|${kind}|${normKey(x.goal_text)}`];
+    const savedName = savedMeta(x).name;
+    if (savedName) keys.push(`name|${kind}|${normKey(savedName)}`);
+    if (keys.some((k) => seenSearchKeys.has(k))) return false;
+    keys.forEach((k) => seenSearchKeys.add(k));
+    return true;
   });
   const duplicateSearchesHidden = searches.length - shownSearches.length;
   const suggestedCategory = searchGroup === 'company' ? 'Companies'
@@ -557,7 +577,7 @@ export default function SearchesPage() {
       <div aria-live="polite" className="space-y-3">
         <ErrorNote message={error} />
         {notice ? (
-          <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{cleanInline(notice ?? '')}</p>
+          <p className="rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">{plainText(notice)}</p>
         ) : null}
         {progress.length > 0 ? (
           <div className="rounded-lg border border-navy-700 bg-navy-950/40 p-3">
@@ -584,10 +604,16 @@ export default function SearchesPage() {
               {summary.weakLeads > 0 ? ` ${summary.weakLeads} weak matches.` : ''}
             </p>
             <ul className="mt-2 space-y-1 text-xs text-mist-400">
-              {Object.entries(summary.perSource).map(([key, src]) => (
-                <li key={key}>
-                  {SOURCES.find((x) => x.key === key)?.label ?? ({ brave: 'Brave Search', exa: 'Exa', 'exa-mcp': 'Exa', reddit: 'Reddit' } as Record<string, string>)[key] ?? key}: {src.found} found
-                  {src.error ? ` — ${plainSourceError(src.error)}; other sources still ran` : ''}
+              {[...Object.entries(summary.perSource).reduce((acc, [key, src]) => {
+                const label = plainText(SOURCES.find((x) => x.key === key)?.label
+                  ?? ({ brave: 'Web search', exa: 'Web search', 'exa-mcp': 'Web search', reddit: 'Reddit' } as Record<string, string>)[key] ?? key);
+                const prev = acc.get(label) ?? { found: 0, error: '' };
+                acc.set(label, { found: prev.found + src.found, error: prev.error || (src.error ? plainSourceError(src.error) : '') });
+                return acc;
+              }, new Map<string, { found: number; error: string }>())].map(([label, src]) => (
+                <li key={label}>
+                  {label}: {plural(src.found, 'result')} found
+                  {src.error ? ` — ${src.error}; other sources still ran` : ''}
                 </li>
               ))}
             </ul>
@@ -671,7 +697,7 @@ export default function SearchesPage() {
             {([
               ['Founders looking for lead generation tools', 'customers'],
               ['HR managers asking for staff wellbeing tools', 'customers'],
-              ['Developers asking for MCP agent security tools', 'users'],
+              ['Developers asking for AI agent security tools', 'users'],
               ['Small businesses looking for customer support help', 'customers'],
               ['Companies looking for partners and distributors', 'partners'],
               ['Startups looking for grants and funding', 'grants'],
@@ -701,16 +727,16 @@ export default function SearchesPage() {
           <legend className="text-sm font-medium">Review platforms to search</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {REVIEW_PLATFORMS.map((platform) => (
-              <label key={platform.key} className="flex items-center gap-1 rounded-full border border-navy-600 px-2 py-1 text-xs" title={platform.note}>
+              <label key={platform.key} className="flex items-center gap-1 rounded-full border border-navy-600 px-2 py-1 text-xs" title={plainText(platform.note)}>
                 <input type="checkbox" className="w-auto" checked={reviewPlatforms.includes(platform.key)}
                   onChange={(e) => setReviewPlatforms(e.target.checked ? [...reviewPlatforms, platform.key] : reviewPlatforms.filter((k) => k !== platform.key))} />
-                {cleanInline(String(platform.label ?? ''))}
+                {plainText(platform.label)}
               </label>
             ))}
           </div>
           <p className="mt-2 text-xs text-mist-400">
             Direct: {REVIEW_PLATFORMS.map((platform) => (
-              <span key={platform.key}><a className="text-teal-glow hover:underline" href={platform.url} target="_blank" rel="noreferrer">{cleanInline(String(platform.label ?? ''))}</a>{' · '}</span>
+              <span key={platform.key}><a className="text-teal-glow hover:underline" href={platform.url} target="_blank" rel="noreferrer">{plainText(platform.label)}</a>{' · '}</span>
             ))}
           </p>
         </fieldset>
@@ -718,7 +744,7 @@ export default function SearchesPage() {
           <ul className="mt-3 space-y-2">
             {business.competitors.map((comp) => (
               <li key={comp} className="flex flex-wrap items-center gap-2 text-sm">
-                <strong>{cleanInline(comp)}</strong>
+                <strong>{plainText(comp)}</strong>
                 <Button type="button" variant="ghost" className="px-2 py-1 text-xs" disabled={busy}
                   onClick={() => useSuggestion({ goal: `users unhappy with ${comp} bad reviews switching`, mode: 'competitor_reviews', group: 'Competitor reviews', geography, why: '', sources: ['hn_algolia', 'github', 'bluesky', 'lemmy', 'mastodon'] })}>
                   Use search
@@ -755,11 +781,11 @@ export default function SearchesPage() {
           <legend className="text-sm font-medium">Ad and news sources</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {AD_AND_NEWS_SOURCES.map((source) => (
-              <label key={source.key} className="flex items-center gap-1 rounded-full border border-navy-600 px-2 py-1 text-xs" title={source.note}>
+              <label key={source.key} className="flex items-center gap-1 rounded-full border border-navy-600 px-2 py-1 text-xs" title={plainText(source.note)}>
                 <input type="checkbox" className="w-auto" disabled={source.key === 'craigslist'}
                   checked={adSources.includes(source.key)}
                   onChange={(e) => setAdSources(e.target.checked ? [...adSources, source.key] : adSources.filter((k) => k !== source.key))} />
-                {cleanInline(String(source.label ?? ''))}{source.key === 'craigslist' ? ' (blocked)' : ''}
+                {plainText(source.label)}{source.key === 'craigslist' ? ' (blocked)' : ''}
               </label>
             ))}
           </div>
@@ -790,10 +816,10 @@ export default function SearchesPage() {
           More ways to find people and funding.
         </p>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-mist-400">
-          <li>{ANGLE_GUARDRAILS.scholarships}</li>
-          <li>{ANGLE_GUARDRAILS.dataMarket}</li>
-          <li>{ANGLE_GUARDRAILS.studentResearch}</li>
-          <li>{ANGLE_GUARDRAILS.universityBoards}</li>
+          <li>{plainText(ANGLE_GUARDRAILS.scholarships)}</li>
+          <li>{plainText(ANGLE_GUARDRAILS.dataMarket)}</li>
+          <li>{plainText(ANGLE_GUARDRAILS.studentResearch)}</li>
+          <li>{plainText(ANGLE_GUARDRAILS.universityBoards)}</li>
         </ul>
         <div className="mt-3 flex flex-wrap gap-2">
           {([
@@ -843,7 +869,7 @@ export default function SearchesPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Saved search name (optional)">
               <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. MCP security watch" />
+                placeholder="e.g. agent security watch" />
             </Field>
             <Field label="Schedule" hint="We remind you when due.">
               <select value={schedule} onChange={(e) => setSchedule(e.target.value as Schedule)}>
@@ -856,12 +882,12 @@ export default function SearchesPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="How new?" hint="Newest first. Old results are labelled.">
               <select value={recency} onChange={(e) => setRecency(e.target.value as RecencyWindow)}>
-                {RECENCY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{cleanInline(String(o.label ?? ''))}</option>)}
+                {RECENCY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{plainText(o.label)}</option>)}
               </select>
             </Field>
             <Field label="Type of search">
               <select value={mode} onChange={(e) => setMode(e.target.value as SearchMode)}>
-                {SEARCH_MODES.map((m) => <option key={m.value} value={m.value}>{cleanInline(String(m.label ?? ''))}</option>)}
+                {SEARCH_MODES.map((m) => <option key={m.value} value={m.value}>{plainText(m.label)}</option>)}
               </select>
             </Field>
             <Field label="Place (optional)">
@@ -870,7 +896,7 @@ export default function SearchesPage() {
             <Field label="Business">
               <select value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
                 <option value="">{businesses[0] ? `${businesses[0].name} (default)` : 'No business yet'}</option>
-                {businesses.map((b) => <option key={b.id} value={b.id}>{cleanInline(String(b.name ?? ''))}</option>)}
+                {businesses.map((b) => <option key={b.id} value={b.id}>{plainText(b.name)}</option>)}
               </select>
             </Field>
           </div>
@@ -912,7 +938,7 @@ export default function SearchesPage() {
 
           {plan && plan.warnings.length > 0 ? (
             <div className="rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200" role="alert">
-              {plan.warnings.map((w, i) => <p key={i}>{cleanInline(w)}</p>)}
+              {plan.warnings.map((w, i) => <p key={i}>{plainText(w)}</p>)}
               {plan.tooVague ? (
                 <p className="mt-1">
                   Tip: add your business in{' '}
@@ -925,11 +951,11 @@ export default function SearchesPage() {
           {plan && !plan.tooVague ? (
             <Field
               label="Search words (editable)"
-              hint={`Key words: ${plan.keywords.map((k) => plainText(k)).join(', ') || 'none yet'}. One line each.`}
+              hint={`Key words: ${plan.keywords.map((k) => plainText(k)).join(', ') || 'none yet'}. One line each. Exact search words are shown here, in Advanced options only.`}
             >
               <textarea
                 rows={plan.queries.length}
-                value={editedQueries ?? plan.queries.map((q) => plainText(q)).join('\n')}
+                value={editedQueries ?? plan.queries.join('\n')}
                 onChange={(e) => setEditedQueries(e.target.value)}
               />
             </Field>
@@ -1010,17 +1036,17 @@ export default function SearchesPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1 text-xs">
-                    <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{searchStatusLabel(s.status, { isRunningHere: runningId === s.id, updatedAt: s.updated_at })}</span>
-                    <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">
-                      {scheduleOf(s) === 'off' ? 'manual' : scheduleOf(s)}
+                    <span className="rounded-full bg-navy-700 px-2 py-0.5">{plainLabel(searchStatusLabel(s.status, { isRunningHere: runningId === s.id, updatedAt: s.updated_at }))}</span>
+                    <span className="rounded-full bg-navy-700 px-2 py-0.5">
+                      {scheduleOf(s) === 'off' ? 'Manual' : plainLabel(scheduleOf(s))}
                     </span>
-                    {isPaused(s) ? <span className="rounded-full bg-amber-900 px-2 py-0.5">paused</span> : null}
-                    {dueNow ? <span className="rounded-full bg-amber-900 px-2 py-0.5">due now</span> : null}
+                    {isPaused(s) ? <span className="rounded-full bg-amber-900 px-2 py-0.5">Paused</span> : null}
+                    {dueNow ? <span className="rounded-full bg-amber-900 px-2 py-0.5">Due now</span> : null}
                   </div>
                 </div>
                 <p className="mt-1 text-xs text-mist-400">
-                  {SEARCH_MODES.find((m) => m.value === ((s.plan as {mode?:string})?.mode ?? s.mode))?.label ?? ((s.plan as {mode?:string})?.mode ?? s.mode)}
-                  {savedPlan?.geography ? ` · ${savedPlan.geography}` : ''}
+                  {plainText(SEARCH_MODES.find((m) => m.value === ((s.plan as {mode?:string})?.mode ?? s.mode))?.label ?? plainLabel((s.plan as {mode?:string})?.mode ?? s.mode))}
+                  {savedPlan?.geography ? ` · ${plainText(savedPlan.geography)}` : ''}
                   {savedPlan?.sources?.length ? ` · ${plural(savedPlan.sources.length, 'source')}` : ''}
                   {s.last_run_at
                     ? ` · last run ${formatDateTime(s.last_run_at)}`

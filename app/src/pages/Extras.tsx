@@ -13,7 +13,15 @@ import DeepenPanel from '../components/DeepenPanel';
 import Partials2Panel from '../components/Partials2Panel';
 import SalesBoostPanel from '../components/SalesBoostPanel';
 import { parseDeadline } from '../lib/grants';
-import { formatDate } from '../lib/format';
+import { formatDate, plainLabel, plural } from '../lib/format';
+
+/** Plain labels: BestieConnect/AI/SaaS/HR casing, never "(s)" or ISO dates in words. */
+const plainText = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
+  .replace(/\b[be]stieconnect\b/gi, 'BestieConnect')
+  .replace(/\bAi\b/g, 'AI').replace(/\bSaa s\b/g, 'SaaS').replace(/\bHr\b/g, 'HR')
+  .replace(/(\d+)\s+(\w+)\(s\)/g, (_m, n: string, w: string) => plural(Number(n), w))
+  .replace(/\bcloses in 0 days\b/gi, 'closes today')
+  .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (m) => formatDate(m));
 import {
   REMINDER_CHOICES, deadlineReminders, appStoreSearchUrl, appStoreReviewsUrl,
   parseAppStoreSearch, parseAppStoreReviews, wpPluginUrl, parseWpPlugin,
@@ -79,7 +87,7 @@ export default function ExtrasPage() {
 
   async function checkReviews() {
     const term = reviewTerm.trim();
-    if (!term) { setReviewMsg('Type an app name or plugin slug first, for example contact-form-7 — then press Check reviews.'); setReviewOut([]); return; }
+    if (!term) { setReviewMsg('Type an app name or WordPress plugin name first, for example contact-form-7 — then press Check reviews.'); setReviewOut([]); return; }
     setReviewMsg('');
     setReviewOut(['Checking public review feeds…']);
     const lines: string[] = [];
@@ -88,13 +96,13 @@ export default function ExtrasPage() {
       if (found[0]) {
         const reviews = parseAppStoreReviews(await (await fetch(appStoreReviewsUrl(found[0].id))).json());
         const low = reviews.filter((r) => (r.rating ?? 5) <= 3);
-        lines.push(`App Store — ${found[0].name}: ${reviews.length} recent reviews, ${low.length} unhappy (3 stars or less).`);
+        lines.push(`App Store — ${found[0].name}: ${plural(reviews.length, 'recent review')}, ${low.length} unhappy (3 stars or less).`);
         for (const r of low.slice(0, 3)) lines.push(`${r.rating} stars: ${r.title} — ${r.text.slice(0, 160)}`);
       } else lines.push('App Store: no app found with that name.');
     } catch { lines.push('App Store feed did not answer. Try again later.'); }
     try {
       const wp = parseWpPlugin(await (await fetch(wpPluginUrl(term))).json());
-      if (wp) lines.push(`WordPress.org — ${wp.name}: ${wp.ratingPct ?? 'unknown'}% rating from ${wp.numRatings} ratings, ${wp.activeInstalls?.toLocaleString() ?? 'unknown'} active installs. 1-star: ${wp.ratings['1'] ?? 0}, 2-star: ${wp.ratings['2'] ?? 0}.`);
+      if (wp) lines.push(`WordPress.org — ${wp.name}: ${wp.ratingPct ?? 'not stated'}% rating from ${plural(wp.numRatings, 'rating')}, ${wp.activeInstalls?.toLocaleString() ?? 'not stated'} active installs. 1-star: ${wp.ratings['1'] ?? 0}, 2-star: ${wp.ratings['2'] ?? 0}.`);
       else lines.push('WordPress.org: no plugin with that exact slug (try the plugin slug, e.g. contact-form-7).');
     } catch { lines.push('WordPress.org feed did not answer. Try again later.'); }
     lines.push('For more reviews, use Find people.');
@@ -110,13 +118,13 @@ export default function ExtrasPage() {
     const end = new Date(); const start = new Date(Date.now() - 30 * 86_400_000);
     try {
       const v = parseWikipediaViews(await (await fetch(wikipediaViewsUrl(term, start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)))).json());
-      lines.push(v.days ? `Wikipedia page views for “${term}”: ${v.total.toLocaleString()} in the last ${v.days} days (latest day ${v.latest?.toLocaleString()}). Trend indicator, not search volume.` : `No Wikipedia article found for “${term}”.`);
+      lines.push(v.days ? `Wikipedia page views for “${term}”: ${v.total.toLocaleString()} in the last ${plural(v.days, 'day')} (latest day ${v.latest?.toLocaleString() ?? 'not stated'}). A trend guide only, not search volume.` : `No Wikipedia article found for “${term}”.`);
     } catch { lines.push('Wikipedia views did not answer. Try again later.'); }
     const repoUrl = githubRepoApiUrl(term);
     if (repoUrl && term.includes('/')) {
       try {
         const r = await (await fetch(repoUrl)).json() as { stargazers_count?: number; forks_count?: number; pushed_at?: string };
-        if (typeof r.stargazers_count === 'number') lines.push(`GitHub: ${r.stargazers_count.toLocaleString()} stars, ${r.forks_count?.toLocaleString() ?? 'unknown'} forks, last push ${r.pushed_at?.slice(0, 10) ?? 'unknown'}.`);
+        if (typeof r.stargazers_count === 'number') lines.push(`GitHub: ${plural(r.stargazers_count, 'star')}, ${r.forks_count !== undefined ? plural(r.forks_count, 'fork') : 'forks not stated'}, last updated ${r.pushed_at ? formatDate(r.pushed_at) : 'date not stated'}.`);
       } catch { lines.push('GitHub did not answer. Try again later.'); }
     }
     setInterestOut(lines.join(' '));
@@ -241,7 +249,7 @@ export default function ExtrasPage() {
         {speed ? (
           <p className={`mt-3 rounded-xl border p-3 text-sm ${speedState === 'error' ? 'border-red-800/70 bg-red-950/40 text-red-100' : speedState === 'done' ? 'border-teal-900 bg-navy-800 text-mist-100' : 'border-navy-700 text-mist-300'}`}
             role={speedState === 'error' ? 'alert' : 'status'} aria-live="polite">
-            {cleanInline(speed)}
+            {plainText(speed)}
           </p>
         ) : (
           <p className="mt-3 text-sm text-mist-400" role="status">No check run yet. Type a website above and press Check speed.</p>
@@ -267,7 +275,7 @@ export default function ExtrasPage() {
               <option value="competitor">Competitor</option><option value="topic">Topic</option><option value="website">Website</option>
             </select>
           </Field>
-          <Field label="Name or topic"><input value={value} onChange={(e) => setValue(e.target.value)} /></Field>
+          <Field label="Name or topic"><input placeholder="Competitor, topic or website to watch" value={value} onChange={(e) => setValue(e.target.value)} /></Field>
           <div className="self-end">
             <Button onClick={() => {
               if (!value.trim()) { setWatchMsg('Type a name or topic first — then press Add to watchlist.'); return; }
@@ -277,11 +285,11 @@ export default function ExtrasPage() {
             }}>Add to watchlist</Button>
           </div>
         </div>
-        {watchMsg ? <p role="status" className="mt-2 text-sm text-mist-300">{cleanInline(watchMsg)}</p> : null}
+        {watchMsg ? <p role="status" className="mt-2 text-sm text-mist-300">{plainText(watchMsg)}</p> : null}
         <ul className="mt-3 space-y-2">
           {watch.map((w) => (
             <li key={w.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-navy-700 px-3 py-2 text-sm">
-              <strong>{cleanInline(w.value)}</strong><span className="text-mist-400 capitalize">{w.kind}</span>
+              <strong>{plainText(w.value)}</strong><span className="text-mist-400">{plainLabel(w.kind)}</span>
               <span className="text-xs text-mist-400">{w.lastChecked ? `Last checked ${formatDate(w.lastChecked)}` : 'Not checked yet'}</span>
               <Link className="ml-auto font-semibold text-teal-glow hover:underline"
                 to={`/searches?goal=${encodeURIComponent(watchSearchGoal(w))}&mode=emerging&autorun=1`}
@@ -300,25 +308,25 @@ export default function ExtrasPage() {
           <h2 className="font-semibold">Customer retention</h2>
           <p className="mt-1 text-sm text-mist-300">Uses numbers you enter.</p>
           <div className="mt-3 grid gap-3">
-            <Field label="Customers at start"><input inputMode="numeric" value={ret.start} onChange={(e) => setRet({ ...ret, start: e.target.value })} /></Field>
-            <Field label="Customers now"><input inputMode="numeric" value={ret.now} onChange={(e) => setRet({ ...ret, now: e.target.value })} /></Field>
-            <Field label="Months between"><input inputMode="numeric" value={ret.months} onChange={(e) => setRet({ ...ret, months: e.target.value })} /></Field>
+            <Field label="Customers at start"><input inputMode="numeric" placeholder="e.g. 100" value={ret.start} onChange={(e) => setRet({ ...ret, start: e.target.value })} /></Field>
+            <Field label="Customers now"><input inputMode="numeric" placeholder="e.g. 90" value={ret.now} onChange={(e) => setRet({ ...ret, now: e.target.value })} /></Field>
+            <Field label="Months between"><input inputMode="numeric" placeholder="e.g. 3" value={ret.months} onChange={(e) => setRet({ ...ret, months: e.target.value })} /></Field>
           </div>
           {retention ? (
             <p className="mt-3 text-sm">Keeping about <strong>{retention.monthlyRetentionPct}%</strong> of customers each month
               (losing {retention.monthlyChurnPct}%). At this rate: about <strong>{retention.projectedIn6Months}</strong> in 6 months.
-              <span className="block text-mist-400">{retention.note}</span></p>
+              <span className="block text-mist-400">{plainText(retention.note)}</span></p>
           ) : null}
         </Card>
         <Card>
           <h2 className="font-semibold">Score learning</h2>
           <p className="mt-1 text-sm text-mist-300">Count your marks on Leads.</p>
           <div className="mt-3 grid gap-3">
-            <Field label="Relevant"><input inputMode="numeric" value={fb.relevant} onChange={(e) => setFb({ ...fb, relevant: e.target.value })} /></Field>
-            <Field label="Not relevant"><input inputMode="numeric" value={fb.notRelevant} onChange={(e) => setFb({ ...fb, notRelevant: e.target.value })} /></Field>
-            <Field label="Wrong audience"><input inputMode="numeric" value={fb.wrongAudience} onChange={(e) => setFb({ ...fb, wrongAudience: e.target.value })} /></Field>
+            <Field label="Relevant leads you marked"><input inputMode="numeric" placeholder="Count from Leads" value={fb.relevant} onChange={(e) => setFb({ ...fb, relevant: e.target.value })} /></Field>
+            <Field label="Not relevant leads you marked"><input inputMode="numeric" placeholder="Count from Leads" value={fb.notRelevant} onChange={(e) => setFb({ ...fb, notRelevant: e.target.value })} /></Field>
+            <Field label="Wrong audience leads you marked"><input inputMode="numeric" placeholder="Count from Leads" value={fb.wrongAudience} onChange={(e) => setFb({ ...fb, wrongAudience: e.target.value })} /></Field>
           </div>
-          <p className="mt-3 text-sm text-mist-300">{cleanInline(learning.note)}</p>
+          <p className="mt-3 text-sm text-mist-300">{plainText(learning.note)}</p>
         </Card>
       </div>
 
@@ -331,7 +339,7 @@ export default function ExtrasPage() {
             <label key={d} className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" className="h-5 w-5" checked={reminderDays.includes(d)}
                 onChange={(e) => setReminderDays(e.target.checked ? [...reminderDays, d] : reminderDays.filter((x) => x !== d))} />
-              {d} day{d > 1 ? 's' : ''} before
+              {`${plural(d, 'day')} before`}
             </label>
           ))}
         </div>
@@ -339,8 +347,8 @@ export default function ExtrasPage() {
           <ul className="mt-3 space-y-1 text-sm">
             {reminders.map((r) => (
               <li key={r.name + r.deadline} className="flex flex-wrap gap-2">
-                <strong>{cleanInline(r.name)}</strong>
-                <span className="text-mist-300">deadline {formatDate(r.deadline)} — {r.daysLeft === 0 ? 'today' : `${r.daysLeft} day${r.daysLeft > 1 ? 's' : ''} left`}</span>
+                <strong>{plainText(r.name)}</strong>
+                <span className="text-mist-300">{`deadline ${formatDate(r.deadline)} — ${r.daysLeft === 0 ? 'closes today' : r.daysLeft < 0 ? `closed ${plural(-r.daysLeft, 'day')} ago` : `${plural(r.daysLeft, 'day')} left`}`}</span>
                 {r.url ? <a className="font-semibold text-teal-glow hover:underline" href={r.url} target="_blank" rel="noreferrer">Official page</a> : null}
               </li>
             ))}
@@ -353,21 +361,21 @@ export default function ExtrasPage() {
           <h2 className="font-semibold">Competitor reviews</h2>
           <p className="mt-1 text-sm text-mist-300">Public reviews. Unhappy users may switch to you.</p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <div className="min-w-48 flex-1"><Field label="App name or plugin slug"><input value={reviewTerm} onChange={(e) => setReviewTerm(e.target.value)} placeholder="e.g. contact-form-7" /></Field></div>
+            <div className="min-w-48 flex-1"><Field label="App name or WordPress plugin name"><input value={reviewTerm} onChange={(e) => setReviewTerm(e.target.value)} placeholder="e.g. contact-form-7" /></Field></div>
             <div className="self-end"><Button onClick={checkReviews}>Check reviews</Button></div>
           </div>
-          {reviewMsg ? <p role="alert" className="mt-3 rounded-xl border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-100">{cleanInline(reviewMsg)}</p> : null}
-          {reviewOut.length ? <ul className="mt-3 space-y-1 text-sm text-mist-300">{reviewOut.map((l, i) => <li key={i}>{cleanInline(l)}</li>)}</ul> : null}
+          {reviewMsg ? <p role="alert" className="mt-3 rounded-xl border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-100">{plainText(reviewMsg)}</p> : null}
+          {reviewOut.length ? <ul className="mt-3 space-y-1 text-sm text-mist-300">{reviewOut.map((l, i) => <li key={i}>{plainText(l)}</li>)}</ul> : null}
         </Card>
         <Card>
           <h2 className="font-semibold">Competitor interest</h2>
-          <p className="mt-1 text-sm text-mist-300">Wikipedia views (30 days), plus GitHub stars for owner/repo. A trend guide only.</p>
+          <p className="mt-1 text-sm text-mist-300">Wikipedia views for the last 30 days, plus GitHub stars if you type owner/repository. A trend guide only.</p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <div className="min-w-48 flex-1"><Field label="Competitor name or owner/repo"><input value={interestTerm} onChange={(e) => setInterestTerm(e.target.value)} placeholder="e.g. Notion" /></Field></div>
+            <div className="min-w-48 flex-1"><Field label="Competitor name"><input value={interestTerm} onChange={(e) => setInterestTerm(e.target.value)} placeholder="e.g. Notion" /></Field></div>
             <div className="self-end"><Button onClick={checkInterest}>Check interest</Button></div>
           </div>
-          {interestMsg ? <p role="alert" className="mt-3 rounded-xl border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-100">{cleanInline(interestMsg)}</p> : null}
-          {interestOut ? <p className="mt-3 text-sm text-mist-300" role="status">{cleanInline(interestOut)}</p> : null}
+          {interestMsg ? <p role="alert" className="mt-3 rounded-xl border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-100">{plainText(interestMsg)}</p> : null}
+          {interestOut ? <p className="mt-3 text-sm text-mist-300" role="status">{plainText(interestOut)}</p> : null}
           <label className="mt-4 flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" className="h-5 w-5" checked={learnCtl.anonymisedLearning}
               onChange={(e) => { const next = { anonymisedLearning: e.target.checked }; setLearnCtl(next); localStorage.setItem('lead-agent:learning-control', JSON.stringify(next)); }} />
@@ -382,9 +390,9 @@ export default function ExtrasPage() {
           Daily searches run at 7am Lagos time. Only new leads are added, newest first.
         </p>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-mist-300">
-          {dailyDigest({ newLeads: 0, dueSearches: 0, closingSoon: 0, savedNews: 0, watchlist: watch.length }).map((l) => <li key={l}>{cleanInline(l)}</li>)}
+          {dailyDigest({ newLeads: 0, dueSearches: 0, closingSoon: 0, savedNews: 0, watchlist: watch.length }).map((l) => <li key={l}>{plainText(l)}</li>)}
         </ul>
-        <p className="mt-2 text-sm text-mist-400">{cleanInline(staleWarning('2026-12-22', new Date().toISOString().slice(0, 10)) ?? 'Confirm details on the official page.')}</p>
+        <p className="mt-2 text-sm text-mist-400">{plainText(staleWarning('2026-12-22', new Date().toISOString().slice(0, 10)) ?? 'Confirm details on the official page.')}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link className="inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-5 py-2.5 text-sm font-semibold text-navy-950" to="/searches">Run latest search</Link>
           <Link className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-5 py-2.5 text-sm" to="/news">Check latest news</Link>
@@ -409,9 +417,9 @@ export default function ExtrasPage() {
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {READINESS.map((r) => (
             <div key={r.id} className="rounded-xl border border-navy-700 p-4">
-              <p className="font-medium">{cleanInline(r.name)}</p>
-              <p className="text-sm font-semibold text-teal-glow">{cleanInline(r.status)}</p>
-              <p className="mt-1 text-sm text-mist-300">{cleanInline(r.steps)}</p>
+              <p className="font-medium">{plainText(r.name)}</p>
+              <p className="text-sm font-semibold text-teal-glow">{plainText(r.status)}</p>
+              <p className="mt-1 text-sm text-mist-300">{plainText(r.steps)}</p>
             </div>
           ))}
         </div>

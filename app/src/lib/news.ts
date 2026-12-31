@@ -47,10 +47,26 @@ export function classifyNews(title: string, snippet: string, competitors: string
 
 /** Normalised headline for duplicate checks: case, punctuation, spacing
  *  and a trailing " - Source" style suffix do not make a new story. */
+const NEWS_SOURCES = 'dow jones|reuters|bloomberg|associated press|ap news|bbc|cnbc|cnn|techcrunch|forbes|business insider|the verge|wired|guardian|financial times|wall street journal|wsj|marketwatch|yahoo finance|google news|hacker news|dev\.to|pr newswire|business wire|globe newswire|accesswire|ein presswire';
 export function normalizeNewsTitle(title: string): string {
-  return title.toLowerCase()
+  let t = String(title ?? '').toLowerCase().trim()
     .replace(/^\[[^\]]+\]\s*/, '')
-    .replace(/\s+[-–—|]\s+[^-–—|]{2,40}$/, '')
+    // "Dow Jones: SK Hynix ..." / "Reuters - ..." source prefixes.
+    .replace(new RegExp(`^(${NEWS_SOURCES})( newswires?| news)?\\s*[:|–—-]\\s*`), '')
+    .replace(/^(breaking|exclusive|update|watch|live)[:\s]+/, '');
+  // Trailing " - Source" / " | Source" suffixes, possibly stacked.
+  for (let i = 0; i < 3; i += 1) {
+    const next = t.replace(/\s+[-–—|:]\s+[^-–—|:]{2,40}$/, '');
+    if (next === t) break;
+    t = next;
+  }
+  return t
+    // $10m / 10 million / $10,000,000 read as the same amount.
+    .replace(/\$\s?(\d+(?:\.\d+)?)\s*(m|mn|million)\b/g, '$1m')
+    .replace(/\b(\d+(?:\.\d+)?)\s*(m|mn|million)\b/g, '$1m')
+    .replace(/\$\s?(\d+(?:\.\d+)?)\s*(b|bn|billion)\b/g, '$1b')
+    .replace(/\b(\d+(?:\.\d+)?)\s*(b|bn|billion)\b/g, '$1b')
+    .replace(/,/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim().replace(/\s+/g, ' ');
 }
@@ -86,7 +102,16 @@ export function isJobPostingNews(item: Pick<NewsItem, 'title' | 'url' | 'snippet
   const text = `${title} ${item.snippet ?? ''}`.toLowerCase();
   // Job-board roundups and listing pages are not news, whatever the source.
   // Real hiring news ("Acme hires 500 people in Lagos") has none of these.
-  if (/\b(remote jobs|audited job postings?|who is hiring|viktor jobs|job board|jobs board|latest jobs|job listings?|job postings?|open roles|career opportunities|current vacancies|jobs in \w+|\d+ (new )?jobs)\b/i.test(`${title} ${item.source ?? ''}`)) return true;
+  if (/\b(remote jobs|audited job postings?|viktor jobs|job board|jobs board|latest jobs|job listings?|job postings?|open (roles|positions)|career opportunities|current vacancies|jobs in \w+)\b/i.test(`${title} ${item.source ?? ''}`)) return true;
+  // Hiring roundups and recruitment notices are job listings, not news:
+  // "Who Is Actually Hiring", "Acme Opens Recruitment", "Mass recruitment".
+  // Real expansion news ("hires 500 people", "new plant creates 300 jobs")
+  // is kept by the guard below.
+  const expansionNews = /\b(hires?|hiring|recruit\w*|creates?|adding|adds?)\s+(\d[\d,]*\s+)?(people|workers|staff|employees|jobs|roles)\b/i.test(title)
+    || /\b(\d[\d,]*\s+(new\s+)?(jobs|roles|positions))\b/i.test(title)
+    || /\b(opens? (a |its |the )?new (office|plant|factory|headquarters|hub|facility)|expands?|expansion|new (office|plant|factory|headquarters|hub|facility))\b[^.]{0,60}\b(hir\w+|recruit\w*|jobs|roles|staff|workers)\b/i.test(title);
+  if (!expansionNews && /\b(who('s| is)( actually| really| still)? hiring|who is hiring|hiring now|now hiring|opens? recruitment|recruitment (drive|exercise|opens?|open|announcement|for|202\d)|mass recruitment|graduate (trainee|recruitment)|join our team|apply for (this|the|a) (job|role|position)|vacanc(y|ies) (at|in|for)|jobs at|employment opportunities|hiring for|we are recruiting|now recruiting)\b/i.test(title)) return true;
+  if (!expansionNews && /^\S+( \S+){0,4} recruitment\b/i.test(title)) return true;
   let host = ''; let path = '';
   try { const u = new URL(item.url); host = u.hostname; path = u.pathname; } catch { /* relative/invalid link: judge by words */ }
   if (JOB_BOARD.test(host) && (JOB_PATH.test(path) || /job|career|vacanc|hiring|apply/i.test(`${path} ${title}`))) return true;
@@ -105,29 +130,55 @@ export function isJobPostingNews(item: Pick<NewsItem, 'title' | 'url' | 'snippet
  *  normalised link OR same normalised headline), newest first. When two
  *  copies collide the newer, fuller one (with a snippet) is kept. */
 const NEWS_STOP = new Set(('a an the and or of to in for on with at by from is are was were be been this that it its as '
-  + 'news latest update updates says say said report reports').split(' '));
+  + 'news latest update updates says say said report reports newswire newswires dow jones reuters bloomberg').split(' '));
+const stemNews = (w: string): string => {
+  if (w === 'women') return 'woman';
+  if (w === 'men') return 'man';
+  const stemmed = w.replace(/(ing|edly|ed|es|s)$/, (m) => (w.length - m.length >= 4 ? '' : m));
+  return stemmed.length > 4 ? stemmed.replace(/e$/, '') : stemmed;
+};
 function newsTokens(title: string): Set<string> {
   return new Set(normalizeNewsTitle(title).split(' ')
-    .map((w) => (w === 'women' ? 'woman' : w))
+    .map(stemNews)
     .filter((w) => w.length > 2 && !NEWS_STOP.has(w) && !/^20\d\d$/.test(w)));
 }
-/** 0-1 headline similarity by meaningful words (containment-aware, so a
- *  syndicated copy with extra source words still matches the original). */
+/**
+ * 0-1 headline similarity by meaningful words. Containment-aware, so a
+ * syndicated copy carrying extra source/section words ("Dow Jones: SK
+ * Hynix ...") still matches the original, and a shorter copy of the same
+ * story ("Gigged.AI raises $2m") matches the fuller one.
+ */
 export function newsTitleSimilarity(a: string, b: string): number {
   const ta = newsTokens(a); const tb = newsTokens(b);
   if (!ta.size || !tb.size) return 0;
   let inter = 0;
   for (const x of ta) if (tb.has(x)) inter += 1;
+  if (!inter) return 0;
   const jaccard = inter / (ta.size + tb.size - inter);
   const containment = inter / Math.min(ta.size, tb.size);
-  return Math.max(jaccard, containment >= 0.85 && Math.min(ta.size, tb.size) >= 4 ? containment : 0);
+  // A short headline mostly contained in a longer one is the same story;
+  // discount slightly when very few words carry the match.
+  const contained = containment >= 0.75 && inter >= 3 ? containment
+    : containment >= 0.6 && inter >= 5 ? containment * 0.95 : 0;
+  return Math.max(jaccard, contained);
 }
 function sameNewsStory(a: NewsItem, b: NewsItem): boolean {
   const urlA = normalizeNewsUrl(a.url); const urlB = normalizeNewsUrl(b.url);
   if (urlA && urlA === urlB) return true;
   const titleA = normalizeNewsTitle(a.title); const titleB = normalizeNewsTitle(b.title);
   if (titleA && titleA === titleB) return true;
-  return newsTitleSimilarity(a.title, b.title) >= 0.85;
+  const ta = newsTokens(a.title); const tb = newsTokens(b.title);
+  let inter = 0;
+  for (const x of ta) if (tb.has(x)) inter += 1;
+  const containment = inter / Math.max(1, Math.min(ta.size, tb.size));
+  const jaccard = inter / Math.max(1, ta.size + tb.size - inter);
+  if (newsTitleSimilarity(a.title, b.title) >= 0.8) return true;
+  // Near-duplicates with reworded edges: most meaningful words shared.
+  if (inter >= 4 && (containment >= 0.65 || jaccard >= 0.5)) return true;
+  // Same lead company/name plus several shared story words.
+  const leadA = [...ta][0]; const leadB = [...tb][0];
+  if (leadA && leadA === leadB && inter >= 4 && containment >= 0.55) return true;
+  return false;
 }
 
 export function dedupeSortNews(items: NewsItem[]): NewsItem[] {
@@ -163,4 +214,9 @@ export function partnershipIdeas(keywords: string[], competitors: string[]): str
   ];
   if (competitors.length) ideas.push(`Watch ${competitors.slice(0, 3).join(', ')}: when they launch or raise prices, unhappy users look for alternatives — be ready with a switch guide.`);
   return ideas;
+}
+
+/** How many items dedupeSortNews hides (duplicates + job listings). */
+export function hiddenNewsCount(items: NewsItem[]): number {
+  return Math.max(0, items.length - dedupeSortNews(items).length);
 }

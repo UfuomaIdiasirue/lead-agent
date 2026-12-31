@@ -24,7 +24,7 @@ test('auto topic never empty, even with no business',()=>{
   assert.equal(autoPredictionTopic({workspaceName:'Staycai'}).topic,'Staycai');
   assert.match(autoPredictionTopic({workspaceName:'Staycai'}).source,/workspace/);
   assert.equal(autoPredictionTopic({workspaceName:'My Workspace'}).topic, FRESH_NEWS_TOPIC);
-  assert.equal(autoPredictionTopic({workspaceName:'Staycai',businessKeywords:['AI agents','MCP','safety','extra']}).topic,'AI agents MCP safety');
+  assert.equal(autoPredictionTopic({workspaceName:'Staycai',businessKeywords:['AI agents','MCP','safety','extra']}).topic,'AI agents, MCP, safety');
   assert.equal(autoPredictionTopic({workspaceName:'Staycai',savedTopic:'fintech Nigeria'}).topic,'fintech Nigeria');
   assert.equal(autoPredictionTopic({savedTopic:'fintech',typed:'  health tech '}).topic,'health tech');
   assert.ok(fallbackNewsQueries().length>=5);

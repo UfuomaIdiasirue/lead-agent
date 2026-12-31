@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
+import { formatDate } from '../lib/format';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { predictionQueries, predictionNewsQueries, classifySignal, confidence, relevantSignals, signalLabel, scenarios, salesActions, mergeSignals, dailyRefreshDue, signalFromNews, DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
 import { useSyncedState } from '../lib/useSyncedState';
 import { areaOutlook, predictionBrief } from '../lib/salesBoost';
-import { PREDICTION_SUGGESTIONS, seasonalNote, stockDirection, wowOutlook, customerPlan21, autoPredictionTopic, fallbackNewsQueries, hnFreshSearchUrl, isFreshDate, hasFreshSignal } from '../lib/predictions';
+import { PREDICTION_SUGGESTIONS, seasonalNote, stockDirection, wowOutlook, customerPlan21, autoPredictionTopic, readablePredictionTopic, fallbackNewsQueries, hnFreshSearchUrl, isFreshDate, hasFreshSignal } from '../lib/predictions';
 
 
 export default function PredictionsPage(){
@@ -19,7 +20,7 @@ export default function PredictionsPage(){
  const autoRan=useRef('');
  const today=new Date().toISOString().slice(0,10);
  const auto=autoPredictionTopic({typed:topic,savedTopic:meta.topic,businessKeywords:biz?.keywords,businessName:biz?.name,workspaceName:current?.name,businessModel:current?.business_model});
- const effective=auto.topic;
+ const effective=auto.topic; const effectiveLabel=readablePredictionTopic(effective)||effective;
  const [company,setCompany]=useState('');
  const [form,setForm]=useState({title:'',source:'',url:'',date:new Date().toISOString().slice(0,10)});
  const queries=predictionQueries(effective);
@@ -32,7 +33,7 @@ export default function PredictionsPage(){
  async function refreshToday(topicOverride?:string){
   if(busy) return;
   const topicUsed=topicOverride||effective;
-  setBusy(true); setRefreshNote(`Checking fresh public news for “${topicUsed}” (${auto.source})…`);
+  setBusy(true); setRefreshNote(`Checking fresh public news for “${readablePredictionTopic(topicUsed)||topicUsed}” (${auto.source})…`);
   const fresh:Signal[]=[]; let answered=0;
   for(const q of predictionNewsQueries(topicUsed)){
    try{
@@ -64,7 +65,7 @@ export default function PredictionsPage(){
   const merged=mergeSignals(signals,matching);
   setSignals(merged.signals);
   setMeta({...meta,topic:topic.trim()||meta.topic,lastAutoDate:today});
-  setRefreshNote(merged.added?`Added ${merged.added} fresh news item${merged.added===1?'':'s'} (last 30 days) matching “${topicUsed}”.`:`No new fresh news (last 30 days) matching “${topicUsed}” — showing saved matching evidence.`);
+  setRefreshNote(merged.added?`Added ${merged.added} fresh news item${merged.added===1?'':'s'} (last 30 days) matching “${readablePredictionTopic(topicUsed)||topicUsed}”.`:`No new fresh news (last 30 days) matching “${readablePredictionTopic(topicUsed)||topicUsed}” — showing saved matching evidence.`);
  }
  useEffect(()=>{
   if(businessesLoading||!signalsHydrated||!metaHydrated) return;
@@ -77,7 +78,7 @@ export default function PredictionsPage(){
   <header><h1 className="text-2xl font-bold">Predictions</h1>
   <p className="mt-1 text-sm text-mist-300">Outlook from fresh news, with evidence and confidence. Not financial advice. No guarantees.</p><p className="mt-2 text-sm text-teal-glow">Seasonal note: {seasonalNote()}</p><div className="mt-3 flex flex-wrap gap-2">{PREDICTION_SUGGESTIONS.map(x=><button key={x} type="button" onClick={()=>{setTopic(x);setMeta({...meta,topic:x});void refreshToday(x)}} className="rounded-full border border-navy-600 px-3 py-1 text-xs hover:border-teal-glow">{x}</button>)}</div></header>
 
-  {evidenceLoading ? <Card><p className="text-xs font-bold uppercase tracking-wide text-teal-glow">Your outlook</p><p className="mt-2 text-sm text-mist-300" role="status" aria-live="polite">Loading fresh evidence for “{effective}”...</p></Card> : (() => { const wow = wowOutlook(effective, signals); return (
+  {evidenceLoading ? <Card><p className="text-xs font-bold uppercase tracking-wide text-teal-glow">Your outlook</p><p className="mt-2 text-sm text-mist-300" role="status" aria-live="polite">Loading fresh evidence for “{effectiveLabel}”...</p></Card> : (() => { const wow = wowOutlook(effective, signals); return (
   <Card>
    <p className="text-xs font-bold uppercase tracking-wide text-teal-glow">Your outlook — {wow.momentum}</p>
    <h2 className="mt-1 text-xl font-bold">{wow.headline}</h2>
@@ -91,12 +92,12 @@ export default function PredictionsPage(){
   </Card>); })()}
 
   <Card><h2 className="font-semibold">1. Choose market / topic</h2>
-   <p className="mt-1 text-sm text-mist-300">Using topic: <strong>{effective}</strong> ({auto.source}). Fresh news loads by itself — type a different topic any time to change it.</p>
-   <div className="mt-4"><Field label="Topic (blank uses your business)"><input value={topic} onChange={e=>setTopic(e.target.value)} onBlur={e=>e.target.value.trim()&&setMeta({...meta,topic:e.target.value.trim()})} placeholder={`Auto: ${effective} — or type e.g. SaaS customer support Nigeria`} /></Field></div>
+   <p className="mt-1 text-sm text-mist-300">Using topic: <strong>{effectiveLabel}</strong> ({auto.source}). Fresh news loads by itself — type a different topic any time to change it.</p>
+   <div className="mt-4"><Field label="Topic (blank uses your business)"><input value={topic} onChange={e=>setTopic(e.target.value)} onBlur={e=>e.target.value.trim()&&setMeta({...meta,topic:e.target.value.trim()})} placeholder={`Auto: ${effectiveLabel} — or type e.g. SaaS customer support Nigeria`} /></Field></div>
    <div className="mt-4 flex flex-wrap items-center gap-3">
      <label className="check-row"><input type="checkbox" checked={meta.autoDaily} onChange={e=>setMeta({...meta,autoDaily:e.target.checked})} /> Refresh predictions daily</label>
      <Button variant="ghost" disabled={busy} onClick={()=>void refreshToday()}>{busy?'Checking news…':'Refresh today now'}</Button>
-     <span className="text-sm text-mist-400">{meta.lastAutoDate?`Last auto-refresh: ${meta.lastAutoDate}`:'Not auto-refreshed yet'} · runs when you open the app</span>
+     <span className="text-sm text-mist-400">{meta.lastAutoDate?`Last auto-refresh: ${formatDate(meta.lastAutoDate)}`:'Not auto-refreshed yet'} · runs when you open the app</span>
    </div>
    {refreshNote?<p className="mt-2 text-sm text-mist-300" role="status">{refreshNote}</p>:null}
    <div className="mt-4 grid gap-3 md:grid-cols-2">{queries.map(q=><div key={q.area} className="rounded-xl border border-navy-700 p-4">
@@ -118,7 +119,7 @@ export default function PredictionsPage(){
      <p className="mt-1">Confidence {sd.confidenceLabel} ({sd.confidenceScore}/100) · positive news {sd.upCount} · negative news {sd.downCount}</p>
      <p className="mt-2"><strong>Sales angle:</strong> {sd.salesAngle}</p>
      <div className="mt-3 grid gap-3 md:grid-cols-3">{sd.scenarios.map(x=><div key={x.name} className="rounded-xl border border-navy-700 p-3"><p className="font-semibold">{x.name}</p><p className="mt-1 text-mist-300">{x.body}</p></div>)}</div>
-     {sd.evidence.length ? <ul className="mt-3 space-y-1">{sd.evidence.map((e,i)=><li key={i}>{e.url?<a className="text-teal-glow hover:underline" href={e.url} target="_blank" rel="noreferrer">{cleanInline(e.title)}</a>:cleanInline(e.title)} <span className="text-mist-400">· {cleanInline(e.source)} · {e.date}</span></li>)}</ul> : <p className="mt-3 text-mist-400">No news for this company yet.</p>}
+     {sd.evidence.length ? <ul className="mt-3 space-y-1">{sd.evidence.map((e,i)=><li key={i}>{e.url?<a className="text-teal-glow hover:underline" href={e.url} target="_blank" rel="noreferrer">{cleanInline(e.title)}</a>:cleanInline(e.title)} <span className="text-mist-400">· {cleanInline(e.source)} · {formatDate(e.date)}</span></li>)}</ul> : <p className="mt-3 text-mist-400">No news for this company yet.</p>}
      <p className="mt-3 text-amber-300">{sd.disclaimer}</p>
    </div>; })() : null}
   </Card>
@@ -132,14 +133,14 @@ export default function PredictionsPage(){
     <Field label="Date"><input type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})} /></Field>
    </div>
    <Button className="mt-4" onClick={add}>Add headline</Button>
-   {leftOut>0&&!evidenceLoading?<p className="mt-2 text-sm text-mist-400">{leftOut} saved headline{leftOut===1?'':'s'} did not match “{effective}” and {leftOut===1?'is':'are'} left out of this outlook. Change the topic to use {leftOut===1?'it':'them'}.</p>:null}
+   {leftOut>0&&!evidenceLoading?<p className="mt-2 text-sm text-mist-400">{leftOut} saved headline{leftOut===1?'':'s'} did not match “{effectiveLabel}” and {leftOut===1?'is':'are'} left out of this outlook. Change the topic to use {leftOut===1?'it':'them'}.</p>:null}
    <div className="mt-4 space-y-4">{evidenceLoading?<p className="text-sm text-mist-300" role="status" aria-live="polite">Loading saved evidence...</p>:grouped.map(([area,items])=><div key={area}><h3 className="font-semibold">{area} ({items.length})</h3>
     <ul className="mt-2 space-y-2 text-sm">{items.map((s,i)=><li key={i} className="flex flex-wrap gap-2 rounded-xl bg-navy-800 p-3">
       {s.url?<a className="font-semibold text-teal-glow hover:underline" href={s.url} target="_blank" rel="noreferrer">{cleanInline(s.title)}</a>:<span className="font-semibold">{cleanInline(s.title)}</span>}
-      <span className="text-mist-400">{cleanInline(s.source)} · {s.date}</span>
+      <span className="text-mist-400">{cleanInline(s.source)} · {formatDate(s.date)}</span>
       <Button variant="ghost" onClick={()=>confirm('Delete headline?')&&setSignals(signals.filter(x=>x!==s))}>Delete</Button>
     </li>)}</ul></div>)}
-   {!evidenceLoading&&relevant.length===0?<p className="text-sm text-mist-400">No matching news yet for “{effective}”. Refresh today or add a headline about this topic.</p>:null}</div>
+   {!evidenceLoading&&relevant.length===0?<p className="text-sm text-mist-400">No matching news yet for “{effectiveLabel}”. Refresh today or add a headline about this topic.</p>:null}</div>
   </Card>
 
   <Card><h2 className="font-semibold">3. Outlook</h2>

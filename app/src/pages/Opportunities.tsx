@@ -11,7 +11,7 @@ import { downloadText, exportFilename, toCsv } from '../lib/s4';
 import {
    OPP_CHECKED, parseDeadline, daysLeft, oppKey, filterOpps,
   sortOpps, closingSoonOpps, oppNextAction, oppExpired, oppOpen, buildCalendar, oppExportRows,
-  OPP_EXPORT_COLUMNS, type Opportunity, type OppCountry, type OppKind, type OppSort,
+  OPP_EXPORT_COLUMNS, oppPlainText, oppFocusLabel, type Opportunity, type OppCountry, type OppKind, type OppSort,
 } from '../lib/opportunities';
 import { OPPORTUNITIES } from '../lib/opportunitiesData';
 import { useCheckedGrants } from '../lib/loadCheckedGrants';
@@ -23,12 +23,8 @@ import type { FindKind } from '../lib/dailyFinds';
 
 type Tab = 'all' | OppKind | 'calendar';
 /** Plain display text: no tech talk, no raw codes or separators. */
-const plainText = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
-  .replace(/\s*\|\s*/g, ' · ')
-  .replace(/\b(server-side|scraping|scrape[sd]?|403|HTML)\b/gi, 'web page')
-  .replace(/\bAPI\b/g, 'search')
-  .replace(/\bembassy_grant\b/gi, 'Embassy grant')
-  .replace(/\bbestieconnect\b/gi, 'BestieConnect');
+const plainText = (v: string | null | undefined, businessName?: string | null): string =>
+  oppPlainText(cleanInline(String(v ?? '')), businessName);
 const PAGE = 30;
 const isInvestor = (o: Opportunity) => o.kind === 'investor' || o.kind === 'accelerator';
 const asItem = (o: Opportunity): Applyable => ({ kind: isInvestor(o) ? 'investor' : 'grant', itemKey: oppKey(o), title: o.name, funder: o.org, url: o.url });
@@ -43,6 +39,9 @@ const FOCUS = ['', 'AI', 'developer', 'wellbeing', 'productivity', 'Africa', 'Sa
 
 export default function OpportunitiesPage() {
   const { current } = useWorkspace();
+  const businessName = current?.name?.trim() || null;
+  const fitLabel = businessName ? `Fit for ${businessName}` : 'Fit for your business';
+  const plain = (v: string | null | undefined) => plainText(v, businessName);
   const checkedGrants = useCheckedGrants();
   const apps = useApplications(current?.id ?? null);
   const { find: findApplied } = apps;
@@ -148,7 +147,7 @@ export default function OpportunitiesPage() {
   function exportCsv() {
     downloadText(exportFilename('opportunities', 'csv'),
       toCsv(oppExportRows(visible, trackedAll), OPP_EXPORT_COLUMNS), 'text/csv');
-    setNotice(`Exported ${visible.length} opportunities as CSV.`);
+    setNotice(`Exported ${plural(visible.length, 'opportunity', 'opportunities')} as CSV.`);
   }
 
   return (
@@ -156,7 +155,7 @@ export default function OpportunitiesPage() {
       <header>
         <h1>Investors and more</h1>
         <p className="mt-1 text-sm text-mist-300">
-Investors, accelerators, scholarships, embassy grants and tenders, all countries. Checked {OPP_CHECKED}. Confirm on the official page.
+Investors, accelerators, scholarships, embassy grants and tenders, all countries. Checked {formatDate(OPP_CHECKED)}. Confirm on the official page.
         </p>
       </header>
 
@@ -173,8 +172,8 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
           <h2 className="font-semibold text-amber-300">Closing soon (next 30 days)</h2>
           <ul className="mt-2 space-y-1 text-sm">
             {urgent.map((o) => (
-              <li key={oppKey(o)}><strong>{plainText(o.name)}</strong> ({plainLabel(o.kind)}) — {plainText(o.deadline)}
-                {' '}({plural(daysLeft(parseDeadline(o.deadline)) ?? 0, 'day')} left) · {plainText(o.amount)}</li>
+              <li key={oppKey(o)}><strong>{plain(o.name)}</strong> ({plainLabel(o.kind)}) — {plain(o.deadline)}
+                {' '}({(daysLeft(parseDeadline(o.deadline)) ?? 0) === 0 ? 'closes today' : `${plural(daysLeft(parseDeadline(o.deadline)) ?? 0, 'day')} left`}) · {plain(o.amount)}</li>
             ))}
           </ul>
         </Card>
@@ -196,8 +195,8 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
                   {items.map((it) => (
                     <li key={it.key} className="flex flex-wrap gap-x-2">
                       <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">{plainLabel(it.kind)}</span>
-                      <a className="font-medium text-teal-glow hover:underline" href={it.url} target="_blank" rel="noreferrer">{cleanInline(String(it.title ?? ''))}</a>
-                      <span className="text-mist-400">{cleanInline(String(it.org ?? ''))} · {formatDate(it.date)} · {it.days < 0 ? `${plural(-it.days, 'day')} ago` : `${plural(it.days, 'day')} left`} · {cleanInline(String(it.amount ?? ''))}{it.tracked ? ' · Tracked' : ''}</span>
+                      <a className="font-medium text-teal-glow hover:underline" href={it.url} target="_blank" rel="noreferrer">{plain(it.title)}</a>
+                      <span className="text-mist-400">{plain(it.org)} · {formatDate(it.date)} · {it.days < 0 ? `${plural(-it.days, 'day')} ago` : it.days === 0 ? 'closes today' : `${plural(it.days, 'day')} left`} · {plain(it.amount)}{it.tracked ? ' · Tracked' : ''}</span>
                     </li>
                   ))}
                 </ul>
@@ -219,12 +218,12 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
                   <option value="unknown">Unknown — verify</option>
                 </select></Field>
               <Field label="Stage"><select value={stage} onChange={(e) => setStage(e.target.value)}>
-                {STAGES.map((s) => <option key={s} value={s}>{s ? plainLabel(s) : 'Any stage'}</option>)}</select></Field>
+                {STAGES.map((s) => <option key={s} value={s}>{s ? oppFocusLabel(s) : 'Any stage'}</option>)}</select></Field>
               <Field label="Focus"><select value={focus} onChange={(e) => setFocus(e.target.value)}>
-                {FOCUS.map((s) => <option key={s} value={s}>{s ? plainLabel(s) : 'Any focus'}</option>)}</select></Field>
+                {FOCUS.map((s) => <option key={s} value={s}>{s ? oppFocusLabel(s) : 'Any focus'}</option>)}</select></Field>
               <Field label="Sort by"><select value={sort} onChange={(e) => setSort(e.target.value as OppSort)}>
                 <option value="deadline">Deadline (soonest first)</option>
-                <option value="fit">Fit for you</option></select></Field>
+                <option value="fit">{fitLabel}</option></select></Field>
             </div>
             <div className="mt-4 flex flex-wrap gap-4 text-sm">
               {([['Open / accepting', openOnly, setOpenOnly], ['Tracked by me', trackedOnly, setTrackedOnly]] as const)
@@ -236,7 +235,7 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <p className="text-xs text-mist-400" role="status">
-                Showing {Math.min(showCount, visible.length)} of {plural(visible.length, 'matching opportunity', 'matching opportunities')}
+                Showing{' '}{Math.min(showCount, visible.length)}{' '}of{' '}{plural(visible.length, 'matching opportunity', 'matching opportunities')}
                 {' '}({OPPORTUNITIES.length} in total; the tab, filters{openOnly ? ', Open / accepting' : ''} and already-applied items hide the rest)
                 {' '}· {trackedCount} tracked.
                 {visible.length > showCount ? ` Press Show more below to see the next ${Math.min(PAGE, visible.length - showCount)}.` : ''}
@@ -255,29 +254,29 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
               return (
                 <li key={key}><Card className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div><p className="font-semibold">{plainText(o.name)}</p>
-                      <p className="text-sm text-mist-300">{plainText(o.org)} · {plainText(o.amount)} · {plainText(o.stage)}</p></div>
+                    <div><p className="font-semibold">{plain(o.name)}</p>
+                      <p className="text-sm text-mist-300">{plain(o.org)} · {plain(o.amount)} · {plain(o.stage)}</p></div>
                     <div className="flex gap-2 text-xs">
                       <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{plainLabel(o.kind)}</span>
                       <span className="rounded-full bg-navy-700 px-2 py-0.5">Fit {o.fit}/5</span>
-                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{oppExpired(o)?'Expired — deadline passed':oppOpen(o)?'Open':plainText(o.status)}</span>
+                      <span className="rounded-full bg-navy-700 px-2 py-0.5 capitalize">{oppExpired(o)?'Expired — deadline passed':oppOpen(o)?'Open':plain(o.status)}</span>
                       {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
                     </div>
                   </div>
                   <dl className={`mt-3 grid gap-2 rounded-xl border-l-4 bg-navy-950/60 p-3 text-sm sm:grid-cols-2 ${o.kind === 'investor' || o.kind === 'accelerator' ? 'border-l-violet-400' : 'border-l-emerald-400'}`}>
                     <div><dt className="font-semibold text-mist-400">{o.kind === 'investor' || o.kind === 'accelerator' ? 'Cheque size' : 'Amount'}</dt>
-                      <dd className="text-mist-100">{plainText(o.amount) || 'Not stated — check the official page'}</dd></div>
+                      <dd className="text-mist-100">{plain(o.amount) || 'Not stated — check the official page'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">{o.kind === 'investor' || o.kind === 'accelerator' ? 'Stage' : 'Who it is for'}</dt>
-                      <dd className="text-mist-100">{plainText(o.stage) || 'Not stated — check the official page'}</dd></div>
+                      <dd className="text-mist-100">{plain(o.stage) || 'Not stated — check the official page'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Focus</dt>
-                      <dd className="text-mist-100">{plainText(o.focus)}</dd></div>
+                      <dd className="text-mist-100">{plain(o.focus)}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Eligible countries</dt>
-                      <dd className="text-mist-100">{plainText(o.country)} · {plainText(o.eligibility)}</dd></div>
+                      <dd className="text-mist-100">{plain(o.country)} · {plain(o.eligibility)}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Deadline</dt>
-                      <dd className="text-mist-100">{plainText(o.deadline)}
+                      <dd className="text-mist-100">{plain(o.deadline)}
                         {d !== null ? ` — ${d < 0 ? `${plural(-d, 'day')} ago (verify new round)` : d === 0 ? 'closes today' : `${plural(d, 'day')} left`}` : ''}</dd></div>
-                    <div><dt className="font-semibold text-mist-400">Fit for you</dt>
-                      <dd className="text-mist-100">Fit {o.fit}/5 — {plainText(o.fit_notes)}</dd></div>
+                    <div><dt className="font-semibold text-mist-400">{fitLabel}</dt>
+                      <dd className="text-mist-100">Fit {o.fit}/5 — {plain(o.fit_notes)}</dd></div>
                   </dl>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button variant="ghost" onClick={() => setExpanded(expanded === key ? null : key)}>
@@ -288,8 +287,8 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
                   </div>
                   {expanded === key ? (
                     <div className="mt-4 space-y-2 text-sm text-mist-200">
-                      <p><strong>Checked:</strong> {plainText(o.date_checked)}</p>
-                      <p className="text-teal-glow"><strong>Next action:</strong> {plainText(oppNextAction(o))}</p>
+                      <p><strong>Checked:</strong> {plain(o.date_checked)}</p>
+                      <p className="text-teal-glow"><strong>Next action:</strong> {plain(oppNextAction(o))}</p>
                     </div>) : null}
                 </Card></li>
               );
@@ -297,7 +296,7 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
           )}
           {visible.length > 0 ? (
             <div className="flex flex-wrap items-center gap-3">
-              <p className="text-sm text-mist-300" role="status">Showing {Math.min(showCount, visible.length)} of {plural(visible.length, 'matching opportunity', 'matching opportunities')}.</p>
+              <p className="text-sm text-mist-300" role="status">Showing{' '}{Math.min(showCount, visible.length)}{' '}of{' '}{plural(visible.length, 'matching opportunity', 'matching opportunities')}.</p>
               {showCount < visible.length ? (
                 <Button variant="ghost" onClick={() => setShowCount((n) => n + PAGE)}>Show more ({visible.length - showCount} more)</Button>
               ) : null}

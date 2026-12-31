@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FIND_LABEL, visibleFinds, type DailyFind, type FindKind } from '../lib/dailyFinds';
+import { FIND_LABEL, countHiddenFindsForCountry, visibleFinds, type DailyFind, type FindKind } from '../lib/dailyFinds';
+import { plural } from '../lib/format';
 import { formatDate } from '../lib/format';
 import { friendlyError } from '../lib/friendlyError';
 import { cleanInline } from '../lib/markdown';
@@ -66,12 +67,18 @@ export function DailyFinds({ kinds, checkedUrls, query = '', country = null, app
   const ordered = [...mainList, ...tenderList];
   useEffect(() => { setShowCount(FIRST); }, [query, country, wanted]);
 
+  const hiddenForCountry = country
+    ? countHiddenFindsForCountry(finds ?? [], { query, country, checkedUrls }) : 0;
   if (error) return <ErrorNote message={`Could not load newly found opportunities. ${error}`} />;
-  if (!list.length) return null;
+  if (!list.length) return hiddenForCountry ? (
+    <Card><h2 className="text-lg font-semibold">Newly found, not checked yet</h2>
+      <p className="mt-1 text-sm text-mist-300">{plural(hiddenForCountry, 'newly found item')} naming only other countries or regions {hiddenForCountry === 1 ? 'is' : 'are'} hidden in the {country} view. Switch to All countries to see {hiddenForCountry === 1 ? 'it' : 'them'}.</p></Card>
+  ) : null;
   return (
     <Card>
       <h2 className="text-lg font-semibold">Newly found, not checked yet ({list.length})</h2>
       <p className="mt-1 text-sm text-mist-300">Found by the site's own daily search. Amounts and deadlines are copied from each page, so confirm everything there before you apply.</p>
+      {hiddenForCountry ? <p className="mt-1 text-sm text-mist-300">{plural(hiddenForCountry, 'newly found item')} naming only other countries or regions {hiddenForCountry === 1 ? 'is' : 'are'} hidden in the {country} view.</p> : null}
       <ul className="mt-4 divide-y divide-navy-700/60">
         {ordered.slice(0, showCount).map((f, idx) => (
           <li key={f.id} className="py-4 first:pt-0 last:pb-0">

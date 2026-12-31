@@ -164,7 +164,7 @@ export function tailorAd(route: AdvertRoute, ad: PastedAd): { title: string; bod
   if (ad.price.trim()) parts.push(`Price: ${ad.price.trim()}.`);
   if (link) parts.push(link);
   if (ad.contact.trim()) parts.push(`Contact: ${ad.contact.trim()}`);
-  let body = parts.join('\n');
+  let body = fixDomainToProfile(parts.join('\n'), ad.link);
   if (route.limit && body.length > route.limit) {
     const tail = link ? `\n${link}` : '';
     body = body.slice(0, Math.max(0, route.limit - tail.length - 1)).trimEnd() + '…' + tail;
@@ -221,11 +221,23 @@ export interface BusinessForAdvert {
 
 const cleanSentence = (v: string) => v.replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
 
+/** Domain in advert words always matches the profile website:
+ *  bestieconnect.com in the text becomes bestieconnect.com.ng when that
+ *  is the saved website. Other domains are left alone. */
+export function fixDomainToProfile(text: string, profileWebsite: string | null | undefined): string {
+  const host = String(profileWebsite ?? '').trim()
+    .replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0];
+  if (!host || !host.includes('.')) return text;
+  const first = host.split('.')[0].toLowerCase();
+  return text.replace(/\b(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+\.[a-z]{2,}(?:\.[a-z]{2})?)\b/gi,
+    (m, found: string) => (found.split('.')[0].toLowerCase() === first ? m.replace(found, host) : m));
+}
+
 /** Create an advert ONLY from analysed/saved business facts. No invented
  *  proof, price, results or guarantees — user checks/edits before approving. */
 export function advertFromBusiness(biz: BusinessForAdvert, goal: AdvertGoal = 'customers'): PastedAd {
   const name = cleanSentence(biz.name || 'Our business').replace(/bestieconnect/gi, 'BestieConnect');
-  const desc = cleanSentence(biz.description || '');
+  const desc = fixDomainToProfile(cleanSentence(biz.description || ''), biz.website);
   const keywords = (biz.keywords ?? []).map(cleanSentence)
     .filter((k) => k && k.length <= 40 && k.split(/\s+/).length <= 4 && !/lead[- ]agent/i.test(k)).slice(0, 3);
   const audience = cleanSentence(biz.whoUses || biz.whoPays || '');
@@ -241,7 +253,7 @@ export function advertFromBusiness(biz: BusinessForAdvert, goal: AdvertGoal = 'c
         'About 100 individuals and 3 companies use BestieConnect so far.',
         'See the link to learn more. Questions welcome — we reply ourselves.',
       ].join('\n'),
-      link: (biz.website || '').trim(), audience: audience || 'Team leads, HR and people managers',
+      link: (biz.website || '').trim(), audience: fixDomainToProfile(audience || 'Team leads, HR and people managers', biz.website),
       price: 'Free for individuals; Team from $1/user/month', contact: '', place,
     };
   }

@@ -3,6 +3,15 @@ import { Link } from 'react-router-dom';
 import { Card } from '../components/ui';
 import StartWithWebsite from '../components/StartWithWebsite';
 import { EXAMPLE_SEARCHES, FIND_CHOICES, GUIDE_FEATURES, START_STEPS } from '../lib/guide';
+import { cleanInline } from '../lib/markdown';
+import { plural } from '../lib/format';
+
+/** Plain sentence-case text: AI/SaaS/HR casing, never "(s)". */
+const plainText = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
+  .replace(/\b[be]stieconnect\b/gi, 'BestieConnect')
+  .replace(/\bAi\b/g, 'AI').replace(/\bSaa s\b/g, 'SaaS').replace(/\bHr\b/g, 'HR')
+  .replace(/(\d+)\s+(\w+)\(s\)/g, (_m, n: string, w: string) => plural(Number(n), w))
+  .replace(/\bcloses in 0 days\b/gi, 'closes today');
 
 const WANT_CHOICES = [
   { label: 'I want customers', help: 'Find people who may buy, then approve a message.', to: '/searches' },
@@ -32,7 +41,7 @@ export default function GuidePage() {
       <h2 className="text-xl font-bold">What do you want to do?</h2>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {WANT_CHOICES.map(c => <Link key={c.label} to={c.to} className="rounded-2xl border border-navy-700 p-4 hover:border-teal-glow">
-          <p className="font-bold">{c.label}</p><p className="mt-1 text-sm text-mist-300">{c.help}</p>
+          <p className="font-bold">{plainText(c.label)}</p><p className="mt-1 text-sm text-mist-300">{plainText(c.help)}</p>
           <p className="mt-2 text-sm font-semibold text-teal-glow">Start here →</p>
         </Link>)}
       </div>
@@ -41,8 +50,8 @@ export default function GuidePage() {
       <h2 className="text-xl font-bold">Start here — 6 simple steps</h2>
       <ol className="mt-4 grid gap-3 md:grid-cols-2">
         {START_STEPS.map(s => <li key={s.title} className="rounded-2xl border border-navy-700 p-4">
-          <p className="font-bold">{s.title}</p><p className="mt-1 text-sm text-mist-300">{s.body}</p>
-          <Link className="mt-3 inline-flex min-h-11 items-center font-semibold text-teal-glow hover:underline" to={s.to}>{s.action} →</Link>
+          <p className="font-bold">{plainText(s.title)}</p><p className="mt-1 text-sm text-mist-300">{plainText(s.body)}</p>
+          <Link className="mt-3 inline-flex min-h-11 items-center font-semibold text-teal-glow hover:underline" to={s.to}>{plainText(s.action)} →</Link>
         </li>)}
       </ol>
     </Card>
@@ -51,7 +60,7 @@ export default function GuidePage() {
       <p className="mt-1 text-sm text-mist-300">Tap one. Lead Agent runs the search and puts results in the right group.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {FIND_CHOICES.map(c => <Link key={c.mode} to={`/searches?goal=${encodeURIComponent(c.label)}&mode=${c.mode}&autorun=1`} className="rounded-2xl border border-navy-700 p-4 hover:border-teal-glow">
-          <p className="font-bold">{c.label}</p><p className="mt-1 text-sm text-mist-300">{c.help}</p>
+          <p className="font-bold">{plainText(c.label)}</p><p className="mt-1 text-sm text-mist-300">{plainText(c.help)}</p>
           <p className="mt-2 text-sm font-semibold text-teal-glow">Results go to: {c.group} →</p>
         </Link>)}
       </div>
@@ -61,7 +70,7 @@ export default function GuidePage() {
       <p className="mt-1 text-sm text-mist-300">Plain examples, including companies posting about burnout and people doing research. Tap one and Lead Agent runs it.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {EXAMPLE_SEARCHES.map(c => <Link key={c.label} to={`/searches?goal=${encodeURIComponent(c.phrase)}&mode=${c.mode}&autorun=1`} className="rounded-2xl border border-navy-700 p-4 hover:border-teal-glow">
-          <p className="font-bold">{c.label}</p><p className="mt-1 text-sm text-mist-300">Search: “{c.phrase}”</p><p className="mt-1 text-sm text-mist-300">{c.help}</p>
+          <p className="font-bold">{plainText(c.label)}</p><p className="mt-1 text-sm text-mist-300">Search: “{plainText(c.phrase)}”</p><p className="mt-1 text-sm text-mist-300">{plainText(c.help)}</p>
           <p className="mt-2 text-sm font-semibold text-teal-glow">Run this example · Results: {c.group} →</p>
         </Link>)}
       </div>
@@ -82,14 +91,14 @@ export default function GuidePage() {
         </div>
       ) : (
         <>
-          {query.trim() ? <p className="mt-2 text-sm text-mist-400" aria-live="polite">Showing {features.length} of {GUIDE_FEATURES.length} features.</p> : null}
+          {query.trim() ? <p className="mt-2 text-sm text-mist-400" aria-live="polite">{`Showing ${features.length} of ${GUIDE_FEATURES.length} features.`}</p> : null}
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {features.map(f => <Card key={f.to}>
-              <h3 className="font-bold">{f.name}</h3>
-              <p className="mt-1 text-sm text-mist-200">{f.plain}</p>
-              <p className="mt-2 text-sm text-mist-300"><strong>Use it:</strong> {f.useWhen}</p>
-              <p className="text-sm text-mist-300"><strong>First step:</strong> {f.firstStep}</p>
-              <Link className="mt-2 inline-flex min-h-11 items-center font-semibold text-teal-glow hover:underline" to={f.to}>Open {f.name} →</Link>
+              <h3 className="font-bold">{plainText(f.name)}</h3>
+              <p className="mt-1 text-sm text-mist-200">{plainText(f.plain)}</p>
+              <p className="mt-2 text-sm text-mist-300"><strong>Use it:</strong> {plainText(f.useWhen)}</p>
+              <p className="text-sm text-mist-300"><strong>First step:</strong> {plainText(f.firstStep)}</p>
+              <Link className="mt-2 inline-flex min-h-11 items-center font-semibold text-teal-glow hover:underline" to={f.to}>Open {plainText(f.name)} →</Link>
             </Card>)}
           </div>
         </>

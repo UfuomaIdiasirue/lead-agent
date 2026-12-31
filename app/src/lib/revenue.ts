@@ -5,9 +5,10 @@
  * Money counted is only what the user records. Nothing auto-sends,
  * auto-posts or charges anyone; checkout links are user-provided.
  */
-import type { Lead } from './types';
+import type { Evidence, Lead } from './types';
+import { salesGate } from './salesFocus';
 import { leadConversion, sourceRoi } from './growth';
-import { effectiveProbability, intentSignal, leadDeal } from './pipeline';
+import { effectiveProbability, leadDeal } from './pipeline';
 import type { AdPost } from './freeAds';
 
 export interface Offer {
@@ -139,33 +140,33 @@ export function dailyRevenue(log: RevenueEntry[], target: number, now = new Date
   };
 }
 
-/** Hot leads today: intent + recency + fit, explainable. */
+/** Hot leads today, through the same display-time sales gate as Leads
+ *  and Outreach: vendor/tender/crypto/coin/exchange/article rows are
+ *  out whatever their stored score says, and Hot needs real intent in
+ *  the proof or a replied/interested stage. hotScore is the gated
+ *  sales score, never the stored score. */
 export interface HotLead { lead: Lead; hotScore: number; reasons: string[] }
-export function hotLeads(leads: Lead[], now = new Date(), limit = 10): HotLead[] {
-  const stageBoost: Record<string, number> = { interested: 40, replied: 30, sent: 10, new: 5, customer: 0, not_interested: -100 };
+export function hotLeads(
+  leads: Lead[], now = new Date(), limit = 10, offer = '',
+  evidenceByLead: Record<string, Evidence[]> = {},
+): HotLead[] {
   return leads
     .filter((l) => l.stage !== 'customer' && l.stage !== 'not_interested' && !l.metadata?.do_not_contact)
     .map((lead) => {
+      const gate = salesGate(lead, evidenceByLead[lead.id] ?? [], offer, now);
+      const replied = lead.stage === 'replied' || lead.stage === 'interested';
       const reasons: string[] = [];
-      let score = stageBoost[lead.stage] ?? 0;
       if (lead.stage === 'interested') reasons.push('Already interested — close today');
       else if (lead.stage === 'replied') reasons.push('Replied — answer today');
-      const fit = lead.score ?? 0;
-      score += Math.round(fit * 0.4);
-      if (fit >= 70) reasons.push(`Strong fit score ${fit}/100`);
-      const seen = new Date(lead.last_seen_at || lead.created_at);
-      const ageDays = Number.isNaN(seen.getTime()) ? 999 : Math.floor((now.getTime() - seen.getTime()) / 86_400_000);
-      if (ageDays <= 2) { score += 20; reasons.push('Seen in the last 2 days'); }
-      else if (ageDays <= 7) { score += 10; reasons.push('Seen this week'); }
-      else if (ageDays > 60) { score -= 10; reasons.push('Old lead — lower priority'); }
-      const intent = intentSignal(lead);
-      if (intent.startsWith('High intent') || intent.startsWith('Switching')) { score += 15; reasons.push(intent); }
+      reasons.push(...gate.view.reasons.filter((r) => !/already replied/i.test(r)));
       const deal = leadDeal(lead);
-      if (deal.value > 0) { score += 5; reasons.push(`Deal value set: ${deal.currency} ${deal.value} at ${effectiveProbability(lead)}%`); }
-      return { lead, hotScore: score, reasons };
+      if (deal.value > 0) reasons.push(`Deal value set: ${deal.currency} ${deal.value} at ${effectiveProbability(lead)}%`);
+      return { lead, hotScore: gate.view.salesScore, reasons: [...new Set(reasons)], gate, replied };
     })
-    .sort((a, b) => b.hotScore - a.hotScore)
-    .slice(0, limit);
+    .filter((h) => h.gate.eligible && (h.gate.hot || h.replied))
+    .sort((a, b) => Number(b.replied) - Number(a.replied) || b.hotScore - a.hotScore)
+    .slice(0, limit)
+    .map(({ lead, hotScore, reasons }) => ({ lead, hotScore, reasons }));
 }
 
 export function variantStats(v: PricingVariant): { conversionPct: number; revenuePerVisitor: number; revenue: number } {

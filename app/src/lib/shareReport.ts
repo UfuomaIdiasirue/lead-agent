@@ -1,13 +1,13 @@
 // Privacy-safe share summaries: only the public report facts the user chooses
 // to copy/download. No workspace, user, email or lead data is included.
-import type { SiteReport } from './analyser';
+import { scoreHeadline, type SiteReport } from './analyser';
 import { formatDate } from './format';
 
 export function analyserShareSummary(r: SiteReport): string {
   const lines = [
     `Lead Agent website check — ${r.url}`,
-    `Date: ${formatDate(r.analysedAt)} · Checklist score: ${r.score ?? 'not scored'}/100`,
-    ...r.categories.map((c) => `- ${c.category}: ${c.score ?? 'not scored'}/100`),
+    `Date: ${formatDate(r.analysedAt)} · Checklist: ${r.checks?.length ? scoreHeadline(r.checks).label : 'not scored'}`,
+    ...r.categories.map((c) => `- ${c.category}: ${c.score === null || c.score === undefined ? 'could not be read' : `${c.score}/100 of the readable checks`}`),
     'Top fixes:',
     ...(r.actions.length ? r.actions.slice(0, 5).map((a) => `- ${a.label}: ${a.fix}`) : ['- No failed or warning checks.']),
     'This is a checklist score, not a ranking, traffic or AI-citation guarantee.',

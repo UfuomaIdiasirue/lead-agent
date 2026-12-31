@@ -6,6 +6,7 @@ import { cleanInline } from '../lib/markdown';
 import { NEWS_DIRECTORIES, classifyNews, dedupeSortNews, isJobPostingNews, newsQueries, partnershipIdeas, type NewsItem } from '../lib/news';
 import { fetchServerNews } from '../lib/serverDiscovery';
 import { runSearchHref } from '../lib/searchRun';
+import { formatDate } from '../lib/format';
 
 const KIND_LABEL: Record<NewsItem['kind'], string> = {
   topic: 'Your topics', competitor: 'Competitor', funding: 'Funding',
@@ -65,7 +66,7 @@ export default function NewsPage() {
     const errors: string[] = [];
     const jobs: Promise<NewsItem[]>[] = [
       fetchServerNews(current.id, queries.map(q => q.query)).then(rows => rows.map((r, i) => ({
-        id: `exa-${r.url}-${i}`, title: r.title, url: r.url, source: r.source || 'Exa web search',
+        id: `exa-${r.url}-${i}`, title: r.title, url: r.url, source: r.source || 'Web search',
         date: r.date, snippet: r.snippet ?? '', kind: classifyNews(r.title, r.snippet ?? '', competitors),
       }))).catch(() => { errors.push('wider web search'); return []; }),
       ...queries.slice(0, 6).map(q => fetchHn(q.query.replace(/site:[^ ]+/g, '').replace(/ OR /g, ' '), competitors)
@@ -82,7 +83,7 @@ export default function NewsPage() {
     setItems(fresh);
     const dates = fresh.map((i) => i.date).filter(Boolean).sort() as string[];
     setNote(fresh.length
-      ? `Loaded just now — ${fresh.length} ${fresh.length === 1 ? 'story' : 'stories'}${dates.length ? `, ${dates[0]} to ${dates[dates.length-1]}, newest first` : ' (dates unknown)'}. Older than 30 days is labelled old.${errors.length ? ` Some sources did not answer (${[...new Set(errors)].join(', ')}).` : ''}`
+      ? `Loaded just now — ${fresh.length} ${fresh.length === 1 ? 'story' : 'stories'}${dates.length ? `, ${formatDate(dates[0])} to ${formatDate(dates[dates.length-1])}, newest first` : ' (dates unknown)'}. Older than 30 days is labelled old.${errors.length ? ` Some sources did not answer (${[...new Set(errors)].join(', ')}).` : ''}`
       : 'No news came back this time. Tap Check latest news again, or open a news directory below.');
     } catch { if (gen === genRef.current) setNote('News could not load. Tap Check latest news to retry.'); }
     finally { if (gen === genRef.current) { setBusy(false); setLoaded(true); } }
@@ -99,7 +100,7 @@ export default function NewsPage() {
   // was saved before this filter existed.
   const newsOnly = items.filter((i) => !isJobPostingNews(i));
   const savedNews = saved.filter((i) => !isJobPostingNews(i));
-  const shown = newsOnly.filter((i) => filter === 'all' || i.kind === filter);
+  const shown = dedupeSortNews(newsOnly).filter((i) => filter === 'all' || i.kind === filter);
   const isSaved = (id: string) => saved.some((s) => s.id === id);
 
   return (
@@ -124,7 +125,7 @@ export default function NewsPage() {
         </div>
         {businessesLoading ? <p className="mt-2 text-sm text-mist-400" role="status">Loading your business topics...</p> : !biz ? <p className="mt-2 text-sm text-mist-400">Add your business and competitors in Settings for matching news.</p> : null}
         {note ? <p className="mt-2 text-sm text-mist-300" role="status">{cleanInline(note)}</p> : null}
-        {hiddenCount > 0 ? <p className="mt-1 text-sm text-mist-400">{hiddenCount} duplicate {hiddenCount === 1 ? 'story' : 'stories'} and job {hiddenCount === 1 ? 'listing' : 'listings'} hidden — job listings belong in Job Finder, not News.</p> : null}
+        {hiddenCount > 0 ? <p className="mt-1 text-sm text-mist-400">{hiddenCount} {hiddenCount === 1 ? 'duplicate or job listing' : 'duplicates or job listings'} hidden — job listings belong in Job Finder, not News.</p> : null}
       </Card>
 
       {busy && items.length === 0 ? (
@@ -147,7 +148,7 @@ export default function NewsPage() {
                   <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">{KIND_LABEL[i.kind]}</span>{' '}
                   <a className="font-medium hover:underline" href={i.url} target="_blank" rel="noreferrer">{cleanInline(i.title).replace(/\s*\|\s*/g, ' · ').replace(/\bbestieconnect\b/gi, 'BestieConnect')}</a>
                 </p>
-                <p className="mt-1 text-xs text-mist-400">{i.source}{i.date ? ` · ${i.date}${Date.now()-new Date(i.date).getTime()>30*86400000?' · old':''}` : ' · date unknown'}</p>
+                <p className="mt-1 text-xs text-mist-400">{cleanInline(i.source).replace(/\bExa\b/gi, 'Web search')}{i.date ? ` · ${formatDate(i.date)}${Date.now()-new Date(i.date).getTime()>30*86400000?' · old':''}` : ' · date unknown'}</p>
                 {i.snippet ? <p className="mt-1 text-sm text-mist-300">{cleanInline(i.snippet).replace(/\s*\|\s*/g, ' · ')}</p> : null}
                 <Button variant="ghost" className="mt-2"
                   onClick={() => setSaved(isSaved(i.id) ? saved.filter((s) => s.id !== i.id) : [i, ...saved])}>
@@ -166,7 +167,7 @@ export default function NewsPage() {
             {savedNews.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-2 text-sm">
                 <a className="font-medium hover:underline" href={i.url} target="_blank" rel="noreferrer">{cleanInline(i.title).replace(/\s*\|\s*/g, ' · ').replace(/\bbestieconnect\b/gi, 'BestieConnect')}</a>
-                <span className="text-xs text-mist-400">{i.source}{i.date ? ` · ${i.date}` : ''}</span>
+                <span className="text-xs text-mist-400">{cleanInline(i.source).replace(/\bExa\b/gi, 'Web search')}{i.date ? ` · ${formatDate(i.date)}` : ''}</span>
                 <Button variant="danger" onClick={() => setSaved(saved.filter((s) => s.id !== i.id))}>Delete</Button>
               </li>
             ))}

@@ -1,7 +1,8 @@
 // 7-Day Customer Sprint, freelance-platform search, buying signals,
 // follow-up reminders, proof collector, daily top 10 hot leads.
 import { cleanInline } from './markdown';
-import { hotLeads, type HotLead } from './revenue';
+import type { HotLead } from './revenue';
+import { salesGate } from './salesFocus';
 import type { Lead } from './types';
 
 export interface SprintDay {
@@ -15,7 +16,7 @@ export interface SprintDay {
 
 /** A plain daily plan. No sales guarantee — it is a work plan, not a promise. */
 export function sprintPlan(businessName: string, keyword: string): SprintDay[] {
-  const biz = cleanInline(businessName) || 'your business';
+  const biz = cleanInline(businessName).replace(/\b[be]stieconnect\b/gi, 'BestieConnect') || 'your business';
   const kw = cleanInline(keyword) || 'your offer';
   return [
     { day: 1, title: 'Pick the offer and the buyer', goal: `One clear offer from ${biz}, one kind of buyer, one price.`,
@@ -44,13 +45,13 @@ export function sprintPlan(businessName: string, keyword: string): SprintDay[] {
 
 export const FREELANCE_PLATFORMS = [
   { key: 'upwork', name: 'Upwork', domain: 'upwork.com', note: 'Public job pages only. Apply on the company career page when the same job is there.' },
-  { key: 'fiverr', name: 'Fiverr', domain: 'fiverr.com', note: 'Public gigs and buyer requests pages that search engines indexed.' },
+  { key: 'fiverr', name: 'Fiverr', domain: 'fiverr.com', note: 'Public gig and buyer request pages.' },
   { key: 'contra', name: 'Contra', domain: 'contra.com', note: 'Public freelance opportunities and profiles.' },
   { key: 'toptal', name: 'Toptal', domain: 'toptal.com', note: 'Public roles and talent pages. Screening is strict — verify on their site.' },
   { key: 'freelancer', name: 'Freelancer', domain: 'freelancer.com', note: 'Public project listings. Watch for scams; never pay to get hired.' },
 ] as const;
 
-/** Public indexed search queries per platform — no logged-in scraping. */
+/** Exact search words per platform — shown under Advanced details only. */
 export function freelanceQueries(keyword: string): { platform: string; query: string }[] {
   const kw = cleanInline(keyword) || 'customer support';
   return FREELANCE_PLATFORMS.map((p) => ({
@@ -114,7 +115,7 @@ export function publishableProof(list: ProofItem[]): ProofItem[] {
 }
 
 export function caseStudyText(p: ProofItem, businessName: string): string {
-  const biz = cleanInline(businessName) || 'We';
+  const biz = cleanInline(businessName).replace(/\b[be]stieconnect\b/gi, 'BestieConnect') || 'We';
   return [
     `${cleanInline(p.name)} — case study`,
     p.result ? `Result: ${cleanInline(p.result)}` : '',
@@ -123,7 +124,19 @@ export function caseStudyText(p: ProofItem, businessName: string): string {
   ].filter(Boolean).join('\n');
 }
 
-/** Daily top 10: the same explainable ranking as Revenue, capped at 10. */
+/** Daily top 10 to work: gated sales-eligible leads only (vendor, tender,
+ *  crypto/exchange and article rows never appear), Hot first then Warm.
+ *  Revenue "best hot leads" is stricter: Hot with real intent only. */
 export function dailyTop10(leads: Lead[], now = new Date()): HotLead[] {
-  return hotLeads(leads, now, 10);
+  return leads
+    .filter((l) => l.stage !== 'customer' && l.stage !== 'not_interested' && !l.metadata?.do_not_contact)
+    .map((lead) => {
+      const gate = salesGate(lead, [], '', now);
+      return { lead, hotScore: gate.view.salesScore, gate,
+        reasons: [`${gate.view.heat} · sales score ${gate.view.salesScore}/100`, ...gate.view.reasons.slice(0, 2)] };
+    })
+    .filter((r) => r.gate.eligible)
+    .sort((a, b) => b.hotScore - a.hotScore)
+    .slice(0, 10)
+    .map(({ lead, hotScore, reasons }) => ({ lead, hotScore, reasons }));
 }

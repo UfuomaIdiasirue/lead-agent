@@ -2,7 +2,7 @@
 // Transparent scoring: every check shows pass/warn/fail/unknown + evidence.
 // Unknown (couldn't read it from the browser) is EXCLUDED from the score —
 // never counted as a failure. No ranking guarantees, no fake endorsements.
-import { decodeEntities, extractKeywords, normaliseUrl, parseHtml, stripSourceLabels } from './icpExtract';
+import { decodeEntities, extractKeywords, isJunkPageText, normaliseUrl, parseHtml, stripSourceLabels, urlVariants } from './icpExtract';
 import { formatDate, plural } from './format';
 
 export type CheckStatus = 'pass' | 'warn' | 'fail' | 'unknown';
@@ -240,18 +240,26 @@ export function analyserScore(checks: Check[]): number | null {
   return possible ? Math.round((earned / possible) * 100) : null;
 }
 export function scoreHeadline(checks: Check[]): {
-  score: number | null; passed: number; warnings: number; failed: number; notChecked: number; total: number; label: string;
+  score: number | null; passed: number; warnings: number; failed: number;
+  notChecked: number; readable: number; total: number; label: string;
 } {
   const passed = checks.filter((c) => c.status === 'pass').length;
   const warnings = checks.filter((c) => c.status === 'warn').length;
   const failed = checks.filter((c) => c.status === 'fail').length;
   const notChecked = checks.filter((c) => c.status === 'unknown').length;
+  const readable = checks.length - notChecked;
   const score = analyserScore(checks);
-  const label = score === null ? 'Not scored yet'
-    : `${score}/100 — ${passed} of ${plural(checks.length, 'check')} passed`
-      + (warnings ? `, ${plural(warnings, 'warning')}` : '')
-      + (notChecked ? `, ${notChecked} could not be checked` : '');
-  return { score, passed, warnings, failed, notChecked, total: checks.length, label };
+  // Plain basis first: "5 of 5 readable checks passed · 19 could not be
+  // read". A /100 score is only shown when every check could be read,
+  // so 5 passed of 24 can never read as 100/100.
+  const label = !checks.length ? 'Not scored yet'
+    : notChecked > 0
+      ? `${passed} of ${plural(readable, 'readable check')} passed · ${notChecked} could not be read`
+        + (warnings ? ` · ${plural(warnings, 'warning')}` : '')
+        + (failed ? ` · ${plural(failed, 'check')} to fix` : '')
+      : `${score}/100 — ${passed} of ${plural(checks.length, 'check')} passed`
+        + (warnings ? `, ${plural(warnings, 'warning')}` : '');
+  return { score, passed, warnings, failed, notChecked, readable, total: checks.length, label };
 }
 
 export function prioritiseActions(checks: Check[]): Check[] {
@@ -336,7 +344,7 @@ export async function analyseWebsite(input: string, pasted = ''): Promise<SiteRe
   const origin = parsed.origin + (basePath && basePath !== '/' ? basePath : '');
   const robotsProbe = await probeFile(origin, 'robots.txt');
   if (robotsProbe.text && /user-agent:\s*\*[\s\S]{0,200}?disallow:\s*\/\s*$/im.test(robotsProbe.text) && !pasted) {
-    throw new Error('This site asks automated tools not to read it. Paste the page text below instead.');
+    throw new Error('That website asks tools not to read it. Paste its main text below instead.');
   }
   const [llms, sitemap] = await Promise.all([probeFile(origin, 'llms.txt'), probeFile(origin, 'sitemap.xml')]);
   const probes: ProbeResult = { llms: llms.found, robots: robotsProbe.found, sitemap: sitemap.found, robotsText: robotsProbe.text };
@@ -346,12 +354,22 @@ export async function analyseWebsite(input: string, pasted = ''): Promise<SiteRe
     return analyseHtml(url, isHtml ? pasted : `<html><body>${pasted}</body></html>`, probes,
       isHtml ? 'Analysed from the page copy you pasted; the AI guide, reader rules and page list were checked live.' : 'Analysed from text you pasted — checks that need the full page copy are marked as could not be checked, not failed.', new Date(), isHtml);
   }
-  const direct = await fetchText(url, 15000);
-  if (direct?.ok && /<html|<!doctype/i.test(direct.text)) {
-    const finalUrl = direct.finalUrl || url;
-    return analyseHtml(finalUrl, direct.text, probes, `Read fresh from ${finalUrl}${finalUrl !== url ? ` (redirected from ${url})` : ''} on ${formatDate(new Date())}. The title and description below are what that page shows.`);
+  // Try the address as typed, then www/non-www and the other scheme.
+  for (const variant of urlVariants(input)) {
+    const direct = await fetchText(variant, 12000);
+    if (direct?.ok && /<html|<!doctype/i.test(direct.text)
+      && !isJunkPageText(parseHtml(direct.text).text)) {
+      const finalUrl = direct.finalUrl || variant;
+      return analyseHtml(finalUrl, direct.text, probes, `Read from ${finalUrl} on ${formatDate(new Date())}. The title and description below are what that page shows.`);
+    }
   }
-  const readable = await fetchText(`https://r.jina.ai/${url}`, 20000);
+  let readable: Awaited<ReturnType<typeof fetchText>> = null;
+  for (const variant of urlVariants(input)) {
+    const attempt = await fetchText(`https://r.jina.ai/${variant}`, 15000);
+    if (attempt?.ok && attempt.text.length > 200 && !isJunkPageText(stripSourceLabels(attempt.text))) {
+      readable = attempt; break;
+    }
+  }
   if (readable?.ok && readable.text.length > 200) {
     const title = readable.text.match(/^Title:\s*(.+)$/m)?.[1]?.trim() ?? '';
     const html = `<html><head><title>${title}</title></head><body>${stripSourceLabels(readable.text)}</body></html>`;
@@ -367,7 +385,7 @@ export async function analyseWebsite(input: string, pasted = ''): Promise<SiteRe
     report.actions = prioritiseActions(report.checks);
     return report;
   }
-  throw new Error('Could not read that site from here (many sites block this). Open the site, copy its main text, and paste it below.');
+  throw new Error('Could not read that website just now. Paste its main text below, or check the address and try again.');
 }
 
 export async function analyseGithub(input: string): Promise<GithubReport> {

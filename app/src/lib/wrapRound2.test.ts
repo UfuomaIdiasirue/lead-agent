@@ -264,7 +264,8 @@ test('analyser score headline matches checks passed; plain strings', () => {
   assert.equal(head.passed, 5);
   assert.equal(head.total, 24);
   assert.ok((head.score ?? 100) <= 25, String(head.score));
-  assert.match(head.label, /5 of 24 checks passed/);
+  assert.match(head.label, /5 of 5 readable checks passed · 19 could not be read/);
+  assert.doesNotMatch(head.label, /100/);
   assert.equal(analyserScore(checks), head.score);
 
   const report = analyseHtml('https://bestieconnect.com.ng/',

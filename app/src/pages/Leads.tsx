@@ -12,27 +12,31 @@ import { RECENCY_OPTIONS, SOURCES, dateLabel, recencyCutoff, type RecencyWindow 
 import { requireSupabase } from '../lib/supabase';
 import { LEAD_STAGES, type Evidence, type Lead, type LeadStage } from '../lib/types';
 import { leadConversion } from '../lib/growth';
-import { applyApprovedWeights } from '../lib/partials';
 import { LEAD_CATEGORIES, categoryCounts, salesView, type LeadCategory } from '../lib/salesFocus';
-import { CATEGORY_FORMAT, dedupeLeads, grantCard, investorCard, isFundingOpportunity, jobCard, plainLabel, sortByScoreDesc, stageLabel } from '../lib/cardFormats';
+import { CATEGORY_FORMAT, dedupeLeads, grantCard, investorCard, isFundingOpportunity, jobCard, plainLabel, stageLabel } from '../lib/cardFormats';
 import {
   LEAD_EXPORT_COLUMNS, downloadText, exportFilename, leadExportRows, toCsv, type DncRow,
 } from '../lib/s4';
 
 import { ApplyButtons } from '../components/Applied';
-import { displayName as libDisplayName } from '../lib/format';
+import { displayName as libDisplayName, fixAcronyms, formatDate, plainSourceLabel, plural, sentenceCase } from '../lib/format';
 import { useApplications } from '../lib/useApplications';
 interface Breakdown { reasons?: string[] }
 
 /** Display casing only — saved names are never renamed. */
 const displayName = (v: string | null | undefined): string => libDisplayName(cleanInline(String(v ?? '')));
 /** Proof text reads in plain words: no raw | separators, no tech talk. */
-const plainProof = (v: string | null | undefined): string => displayName(v)
+const plainProof = (v: string | null | undefined): string => sentenceCase(cleanInline(String(v ?? ''))
   .replace(/\s*\|\s*/g, ' · ')
-  .replace(/\b(server-side|scraping|scrape[sd]?|403|HTML)\b/gi, 'web page')
-  .replace(/\bAPI\b/g, 'search');
-const TENDER_TEXT = /\b(tenders?|rfp|request for proposals?|invitation to bid|procurement notice|bid submission)\b/i;
-const INTENT_TEXT = /\b(looking for|need|needs|want|wants|seeking|recommend|unhappy|frustrated|switching|alternative|no system|manual|struggling|help with|tool for)\b/i;
+  .replace(/\b(server-side|scraping|scrape[sd]?|403|HTML|CORS)\b/gi, 'web page')
+  .replace(/\b(exa[-_ ]?mcp|exa)\b/gi, 'web search')
+  .replace(/\bN\/A\b/gi, 'not stated')
+  .replace(/\bunknown\b/gi, 'not stated')
+  .replace(/closes in 0 days?\b/gi, 'closes today')
+  .replace(/closes in 1 days\b/gi, 'closes in 1 day')
+  .replace(/(\d[\d,]*)\s*([A-Za-z]+)\(s\)/g, (_m, n: string, w: string) => plural(Number(n.replace(/,/g, '')), w))
+  .replace(/\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?/g, (d) => formatDate(d))
+  .replace(/\bAPI\b/g, 'search'));
 
 export default function LeadsPage() {
   const { current, businesses } = useWorkspace();
@@ -289,26 +293,14 @@ export default function LeadsPage() {
   const duplicatesHidden = leads.length - deduped.length;
   const views = new Map(deduped.map((l) => {
     const ev = evidence[l.id] ?? [];
+    // Display-time sales gate (salesFocus): vendor/tender/crypto/coin/
+    // exchange/article rows leave Sales and Hot whatever their stored
+    // score, classification or search mode says.
     let view = salesView(l, ev, offer, new Date(), searchModes[leadSearch[l.id]]);
-    const text = `${l.name} ${l.classification ?? ''} ${String(l.metadata?.title ?? '')} ${ev.map((e) => e.quote).join(' ')}`;
-    // Grants, credits, tenders/RFPs and scholarships never sit in Sales.
-    if (isFundingOpportunity(l, ev) || TENDER_TEXT.test(text)
-      || ['tender', 'bids_tenders'].includes(String(l.metadata?.search_mode ?? ''))) {
-      view = { ...view, category: 'grants' as LeadCategory };
-    }
-    if (view.category === 'sales') {
-      const irrelevant = view.reasons.some((r) => /not a buyer|not the customer|already has|vendor selling|article\/guide|review\/directory/i.test(r));
-      const hasIntent = ['active_buyer', 'high_intent'].includes(l.classification ?? '')
-        || INTENT_TEXT.test(text)
-        || view.reasons.some((r) => /looking to buy|buying intent|wants this now|unhappy|no system|seeking better/i.test(r));
-      if (irrelevant && !hasIntent) {
-        // An article, vendor or review page is news, not a Hot sales lead.
-        view = { ...view, category: 'news' as LeadCategory, heat: 'Cold',
-          reasons: [...view.reasons, 'Not shown as a sales lead: no buying-intent proof'] };
-      } else if (view.heat === 'Hot' && !hasIntent) {
-        view = { ...view, heat: view.salesScore >= 45 ? 'Warm' : 'Cold',
-          reasons: [...view.reasons, 'Not Hot yet: no buying-intent proof shown'] };
-      }
+    if (isFundingOpportunity(l, ev) && view.category !== 'grants') {
+      view = { ...view, category: 'grants' as LeadCategory, heat: 'Cold',
+        salesScore: Math.min(view.salesScore, 25),
+        reasons: [...view.reasons, 'Funding opportunity — belongs in Grants, not Sales'] };
     }
     return [l.id, view];
   }));
@@ -317,7 +309,8 @@ export default function LeadsPage() {
     .filter(
       (l) =>
         (!query.trim() || cleanInline(l.name).toLowerCase().includes(query.trim().toLowerCase())) &&
-        (l.score ?? 0) >= minScore &&
+        ((['grants', 'investors', 'jobs'].includes(views.get(l.id)?.category ?? '')
+          ? (l.score ?? 0) : (views.get(l.id)?.salesScore ?? 0)) >= minScore) &&
         (!sourceFilter || l.source_keys.includes(sourceFilter)) &&
         (!cutoff || !newestEvidence(l) || new Date(newestEvidence(l) as string) >= cutoff) &&
         (category === 'all' || views.get(l.id)?.category === category),
@@ -332,9 +325,11 @@ export default function LeadsPage() {
       ? [...visible].sort((a, b) =>
           categoryRank[views.get(a.id)!.category] - categoryRank[views.get(b.id)!.category]
           || views.get(b.id)!.salesScore - views.get(a.id)!.salesScore
-          || (b.score ?? -1) - (a.score ?? -1)
           || String(newestEvidence(b) ?? '').localeCompare(String(newestEvidence(a) ?? '')))
-      : sortByScoreDesc(visible.map((lead) => ({ lead, newest: newestEvidence(lead) }))).map((r) => r.lead);
+      // Gated sales score first — never the stored score for sales groups.
+      : [...visible].sort((a, b) =>
+          views.get(b.id)!.salesScore - views.get(a.id)!.salesScore
+          || String(newestEvidence(b) ?? '').localeCompare(String(newestEvidence(a) ?? '')));
   // An expired grant is never presented as a fresh "New" lead.
   const effectiveStage = (l: Lead): LeadStage =>
     l.stage === 'new' && views.get(l.id)?.category === 'grants'
@@ -352,11 +347,11 @@ export default function LeadsPage() {
         </p>
         {leads.length >= 200 ? (
           <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
-            Showing your top 200 leads by score. Use the group tabs, search and filters to narrow them down.
+            Loaded your first 200 saved leads. Duplicate cards are hidden below, so the board can show fewer than 200. Use the group tabs, search and filters to narrow them down.
           </p>
         ) : null}
         {duplicatesHidden > 0 ? (
-          <p className="mt-2 text-sm text-mist-300">{duplicatesHidden} duplicate card{duplicatesHidden === 1 ? '' : 's'} hidden — the same chance listed more than once is shown once, keeping the highest score.</p>
+          <p className="mt-2 text-sm text-mist-300">{plural(duplicatesHidden, 'duplicate card')} hidden — the same chance listed more than once is shown once.</p>
         ) : null}
         {loading && leads.length > 0 ? (
           <p className="mt-2 text-sm text-mist-400" role="status" aria-live="polite">Refreshing leads for {displayName(current.name)}...</p>
@@ -428,7 +423,7 @@ export default function LeadsPage() {
           Source
           <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} className="block">
             <option value="">All sources</option>
-            {SOURCES.map((s) => <option key={s.key} value={s.key}>{cleanInline(String(s.label ?? ''))}</option>)}
+            {SOURCES.map((s) => <option key={s.key} value={s.key}>{plainSourceLabel(s.key)}</option>)}
           </select>
         </label>
         <label className="text-sm">
@@ -444,7 +439,7 @@ export default function LeadsPage() {
             <option value="newest">Newest proof first</option>
           </select>
         </label>
-        <p className="text-sm text-mist-400">Showing {rendered.length} of {visibleSorted.length} matching leads ({deduped.length} after duplicates hidden)</p>
+        <p className="text-sm text-mist-400">Showing {rendered.length} of {plural(visibleSorted.length, 'matching lead')} ({deduped.length} after duplicates hidden)</p>
         <div className="flex gap-2">
           <Button variant="ghost" disabled={visibleSorted.length === 0} onClick={() => exportLeads('csv')}>Export CSV</Button>
           <Button variant="ghost" disabled={visibleSorted.length === 0} onClick={() => exportLeads('json')}>Export JSON</Button>
@@ -502,13 +497,11 @@ export default function LeadsPage() {
                                 onChange={(e) => setSelected((prev) => { const next = new Set(prev); if (e.target.checked) next.add(lead.id); else next.delete(lead.id); return next; })} />
                               <span className="font-medium">{displayName(lead.name)}</span>
                             </label>
-                            {lead.score !== null ? (
-                              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${CATEGORY_FORMAT[views.get(lead.id)!.category].badge}`}>
+                            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${CATEGORY_FORMAT[views.get(lead.id)!.category].badge}`}>
 {['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category)
-  ? `Fit ${Math.max(0, Math.min(5, Math.round(lead.score / 20)))}/5`
-  : `${lead.score}/100${(() => { try { const w = JSON.parse(localStorage.getItem(`lead-agent:approved-weights:${current?.id}`) ?? 'null'); const adj = applyApprovedWeights(lead.score!, w, true); return w && adj !== lead.score ? ` · learned ${adj}` : ''; } catch { return ''; } })()}`}
-                              </span>
-                            ) : null}
+  ? (lead.score !== null ? `Fit ${Math.max(0, Math.min(5, Math.round(lead.score / 20)))}/5` : 'Fit not stated')
+  : `${views.get(lead.id)!.salesScore}/100`}
+                            </span>
                           </div>
                           {(() => { const v = views.get(lead.id)!; const fmt = CATEGORY_FORMAT[v.category];
                             const rows: [string, string][] = v.category === 'grants'
@@ -581,12 +574,12 @@ export default function LeadsPage() {
                             {lead.metadata?.competitor_review ? ' · competitor complaint' : ''}
                             {leadConversion(lead) && !['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? ` · converted ${leadConversion(lead)!.type} · ${leadConversion(lead)!.value} ${leadConversion(lead)!.currency}` : ''}
                           </p>
-                          <p className="mt-1 text-xs capitalize text-mist-400">
-                            {[plainLabel(lead.kind), plainLabel(lead.classification),
-                              lead.source_keys.map((k) => SOURCES.find((s) => s.key === k)?.label ?? ({brave:'Brave Search',exa:'Exa',reddit:'Reddit'} as Record<string,string>)[k] ?? k).join(', ')]
+                          <p className="mt-1 text-xs text-mist-400">
+                            {[plainLabel(lead.kind), fixAcronyms(plainLabel(lead.classification)),
+                              [...new Set(lead.source_keys.map((k) => plainSourceLabel(k)))].join(', ')]
                               .filter(Boolean).join(' · ')}
                           </p>
-                          {!['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? (() => { const pred = predictLead({ score: lead.score, evidenceCount: ev.length, sourceCount: lead.source_keys.length, lastSeenAt: lead.last_seen_at }); return (
+                          {!['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? (() => { const pred = predictLead({ score: views.get(lead.id)!.salesScore, evidenceCount: ev.length, sourceCount: lead.source_keys.length, lastSeenAt: lead.last_seen_at }); return (
                             <p className="mt-1 text-xs text-mist-400" title={pred.reason}>
                               Prediction: <strong className="text-mist-200">{cleanInline(String(pred.label ?? ''))}</strong> · confidence {pred.confidence} (not a guarantee)
                             </p> ); })() : null}
@@ -634,7 +627,7 @@ export default function LeadsPage() {
                                 <div key={e.id} className="rounded-lg bg-navy-950/60 p-2">
                                   <RichText text={plainProof(e.quote)} className="text-mist-300" />
                                   <p className="mt-1 text-mist-500">
-                                    {SOURCES.find((s) => s.key === e.source_key)?.label ?? ({brave:'Brave Search',exa:'Exa',reddit:'Reddit'} as Record<string,string>)[e.source_key] ?? e.source_key}
+                                    {plainSourceLabel(e.source_key)}
                                     {' · '}
                                     {dateLabel(e.published_at)}
                                     {e.signal_type ? ` · ${plainLabel(e.signal_type)}` : ''}

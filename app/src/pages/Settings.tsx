@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { friendlyError } from '../lib/friendlyError';
 import { cleanInline } from '../lib/markdown';
-import { formatDate, plainLabel, plural } from '../lib/format';
+import { displayName, formatDateForCountry, plainLabel, plural } from '../lib/format';
 import { CreateBusinessForm } from '../components/forms';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -86,16 +86,27 @@ export default function SettingsPage() {
     setError(null);
     setSaved(false);
     setSaving(true);
-    const { error: upErr } = await requireSupabase()
+    const { data: savedRow, error: upErr } = await requireSupabase()
       .from('profiles')
       .update({
         display_name: profile.display_name?.trim() || null,
         country: profile.country?.trim() || null,
       })
-      .eq('id', user.id);
+      .eq('id', user.id)
+      .select('*')
+      .maybeSingle();
     setSaving(false);
     if (upErr) setError(`Could not save your profile: ${friendlyError(upErr)}`);
-    else setSaved(true);
+    else {
+      // Last changed updates on screen straight away, from the saved row
+      // when it comes back, otherwise from now.
+      setProfile((prev) => prev ? {
+        ...prev,
+        ...((savedRow as Profile | null) ?? {}),
+        updated_at: (savedRow as Profile | null)?.updated_at ?? new Date().toISOString(),
+      } : prev);
+      setSaved(true);
+    }
   }
 
   return (
@@ -139,6 +150,7 @@ export default function SettingsPage() {
             </div>
             <p className="text-sm text-mist-400">
               Email: {profile.email ?? user?.email} · Plan: {plainLabel(profile.plan)}
+              {profile.updated_at ? ` · Last changed ${formatDateForCountry(profile.updated_at, profile.country)}` : ''}
             </p>
             <div className="flex items-center gap-3">
               <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save profile'}</Button>
@@ -157,7 +169,7 @@ export default function SettingsPage() {
         <h2 className="mb-3 font-semibold">This workspace</h2>
         <p className="mb-3 text-sm text-mist-400">A workspace is one business or project. Its leads and searches stay separate from your other workspaces.</p>
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
-          <div><dt className="text-mist-400">Name</dt><dd className="break-words font-medium">{cleanInline(String(current.name ?? '')).replace(/bestieconnect/gi, 'BestieConnect')}</dd></div>
+          <div><dt className="text-mist-400">Name</dt><dd className="break-words font-medium">{displayName(cleanInline(String(current.name ?? '')))}</dd></div>
           <div>
             <dt className="text-mist-400">How this business makes money</dt>
             <dd className="font-medium">
@@ -166,7 +178,11 @@ export default function SettingsPage() {
           </div>
           <div>
             <dt className="text-mist-400">Created</dt>
-            <dd className="font-medium">{formatDate(current.created_at)}</dd>
+            <dd className="font-medium">{formatDateForCountry(current.created_at, profile?.country)}</dd>
+          </div>
+          <div>
+            <dt className="text-mist-400">Last changed</dt>
+            <dd className="font-medium">{formatDateForCountry(current.updated_at, profile?.country)}</dd>
           </div>
         </dl>
       </Card>
@@ -215,7 +231,7 @@ Only people in this workspace can see its data.
           <ul className="space-y-3">
             {businesses.map((b) => (
               <li key={b.id} className="rounded-xl border border-navy-700 p-3 text-sm">
-                <p className="break-words font-medium">{cleanInline(String(b.name ?? '')).replace(/bestieconnect/gi, 'BestieConnect')}</p>
+                <p className="break-words font-medium">{displayName(cleanInline(String(b.name ?? '')))}</p>
                 {b.website_url ? (
                   <a href={b.website_url} target="_blank" rel="noreferrer" className="break-all text-teal-glow hover:underline">
                     {b.website_url}

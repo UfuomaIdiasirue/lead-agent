@@ -4,6 +4,14 @@ import { Button, Card } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { copilotReply, FEATURE_IDEAS, type CopilotAction, type CopilotReply } from '../lib/copilot';
 import { cleanInline } from '../lib/markdown';
+import { displayName, plural } from '../lib/format';
+
+/** Plain display: BestieConnect casing, AI/SaaS/HR, never "(s)". */
+const plainText = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
+  .replace(/\b[be]stieconnect\b/gi, 'BestieConnect')
+  .replace(/\bAi\b/g, 'AI').replace(/\bSaa s\b/g, 'SaaS').replace(/\bHr\b/g, 'HR')
+  .replace(/(\d+)\s+(\w+)\(s\)/g, (_m, n: string, w: string) => plural(Number(n), w))
+  .replace(/\bcloses in 0 days\b/gi, 'closes today');
 
 interface Msg { role: 'you' | 'ai'; text: string; reply?: CopilotReply }
 
@@ -80,7 +88,7 @@ export default function CopilotPage() {
     setWorking(question);
     timerRef.current = window.setTimeout(() => {
       try {
-        const reply = copilotReply(question, current?.name);
+        const reply = copilotReply(question, displayName(current?.name) || 'your business');
         setMsgs((prev) => {
           const next = [...prev, { role: 'you' as const, text: question }, { role: 'ai' as const, text: reply.text, reply }];
           save(next);
@@ -186,20 +194,20 @@ export default function CopilotPage() {
           ) : latest ? (
             <div className="mt-4 rounded-2xl border border-teal-800 bg-navy-900 p-4">
               <p className="text-xs font-bold uppercase tracking-wide text-teal-glow">Answer</p>
-              <p className="mt-1 text-sm text-mist-100">{cleanInline(latest.text)}</p>
+              <p className="mt-1 text-sm text-mist-100">{plainText(latest.text)}</p>
               {latest.reply?.actions.length ? (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {latest.reply.actions.map((a) => (
                     <button key={a.href + a.label} type="button" disabled={!!opening}
                       className="min-h-12 rounded-xl bg-teal-500 px-4 py-2 font-bold text-navy-950 hover:bg-teal-glow disabled:opacity-60"
                       onClick={() => openAction(a)}>
-                      {opening === a.label ? 'Opening...' : `${cleanInline(String(a.label ?? ''))}${a.needsApproval ? ' (you approve first)' : ''} →`}
+                      {opening === a.label ? 'Opening...' : `${plainText(a.label)}${a.needsApproval ? ' (you approve first)' : ''} →`}
                     </button>
                   ))}
                 </div>
               ) : null}
               <button type="button" className="mt-2 min-h-9 text-sm text-slate-300 underline"
-                onClick={() => void copyAnswer(latest.text)}>
+                onClick={() => void copyAnswer(plainText(latest.text))}>
                 Copy this answer
               </button>
             </div>
@@ -220,7 +228,7 @@ export default function CopilotPage() {
         </form>
         {askError ? <p id="copilot-ask-error" className="mt-2 text-sm font-semibold text-amber-200" role="alert">{askError}</p> : null}
         <p className="mt-2 text-xs text-mist-400">
-          Chat is saved only in this browser, for this workspace{current ? <> ({cleanInline(current.name)})</> : null}, last 50 messages.
+          Chat is saved only in this browser, for this workspace{current ? <> ({displayName(current.name)})</> : null}, last 50 messages.
         </p>
         {msgs.length > 0 ? (
           <button type="button" className="mt-1 min-h-11 text-sm text-slate-400 underline" onClick={clearChat}>Clear this chat</button>
@@ -234,12 +242,12 @@ export default function CopilotPage() {
             {msgs.slice(0, -2).map((m, i) => (
               <div key={i} className={m.role === 'you' ? 'text-right' : 'text-left'}>
                 <div className="inline-block max-w-[90%] rounded-2xl bg-navy-800 p-3 text-left text-sm">
-                  <b>{m.role === 'you' ? 'You' : 'Lead Agent AI'}:</b> {cleanInline(m.text)}
+                  <b>{m.role === 'you' ? 'You' : 'Lead Agent AI'}:</b> {plainText(m.text)}
                   {m.reply?.actions.map((a) => (
                     <button key={a.href + a.label} type="button" disabled={!!opening}
                       className="mt-2 block min-h-11 rounded-lg bg-teal-800 px-3 py-1.5 font-semibold text-white disabled:opacity-60"
                       onClick={() => openAction(a)}>
-                      {cleanInline(String(a.label ?? ''))}{a.needsApproval ? ' (you approve first)' : ''} →
+                      {plainText(a.label)}{a.needsApproval ? ' (you approve first)' : ''} →
                     </button>
                   ))}
                 </div>
@@ -255,7 +263,7 @@ export default function CopilotPage() {
         <ol className="mt-3 space-y-2">
           {FEATURE_IDEAS.map((f) => (
             <li key={f.rank} className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1"><b>{f.rank}. {cleanInline(f.name)}</b> — {cleanInline(String(f.value ?? ''))} <span className="text-teal-300">[{cleanInline(f.status)}]</span></span>
+              <span className="min-w-0 flex-1"><b>{`${f.rank}. ${plainText(f.name)}`}</b> — {plainText(f.value)} <span className="text-teal-300">[{plainText(f.status)}]</span></span>
               <button type="button" disabled={!!working}
                 className="min-h-11 rounded-full border border-slate-600 px-3 py-1 text-sm disabled:opacity-50"
                 onClick={() => ask(`What features should we add? Tell me about: ${f.name}`)}>

@@ -163,7 +163,7 @@ test('signed-in regressions stay fixed (source guards)', async () => {
   assert.match(opps, /already on your leads board — no duplicate/);
 
   const grants = read('src/pages/Grants.tsx');
-  assert.match(grants, /cleanInline\(String\(g\.rolling_or_deadline/);
+  assert.match(grants, /plainCounts\(g\.rolling_or_deadline\)/);
   assert.match(grants, /grantStatusLabel\(g\)/); // live status: expired never labelled open
   assert.match(grants, /busyRef\.current\.has\(key\)/);
 

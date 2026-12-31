@@ -5,7 +5,7 @@ import { Button, Card, ErrorNote, Field, Spinner, NoWorkspace } from '../compone
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
-import { currencyForCountry, formatDateForCountry, formatMoney, formatNumber, plainLabel, plural } from '../lib/format';
+import { currencyForCountry, displayName, formatDateForCountry, formatMoney, formatNumber, plainLabel, plainSourceLabel, plural } from '../lib/format';
 import { cleanInline } from '../lib/markdown';
 import {
   ABANDONED_CADENCE, AFFILIATE_PLAYBOOK, REFERRAL_ASK, REVENUE_LEVERS, TESTIMONIAL_ASK,
@@ -15,8 +15,8 @@ import {
 } from '../lib/revenue';
 import { FREE_AD_CHANNELS, adDraft, adStats, postingPlan, utmLink } from '../lib/freeAds';
 import { requireSupabase } from '../lib/supabase';
-import type { Business, Lead } from '../lib/types';
-import { plainSourceName } from '../lib/growth';
+import type { Business, Evidence, Lead } from '../lib/types';
+import { draftPlaceholders } from '../lib/outreach';
 
 /** Clean a generated/saved draft for display and copying: proper
  *  tracking tags, no double full stops, no repeated sentence. */
@@ -47,12 +47,13 @@ export default function RevenuePage() {
   const { user } = useAuth();
   const [bizId, setBizId] = useState('');
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [evidence, setEvidence] = useState<Record<string, Evidence[]>>({});
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [state, setState] = useState<RevenueState | null>(null);
-  const [entry, setEntry] = useState({ date: new Date().toISOString().slice(0, 10), amount: '', source: '', note: '' });
+  const [entry, setEntry] = useState({ date: new Date().toLocaleDateString('en-CA'), amount: '', source: '', note: '' });
   const [aff, setAff] = useState({ name: '', link: '', commissionPct: '' });
   const [testi, setTesti] = useState({ name: '', quote: '', permission: false });
   const [adKey, setAdKey] = useState('product_hunt');
@@ -106,7 +107,18 @@ export default function RevenuePage() {
     ]);
     if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
     if (leadRes.error) setError(friendlyError(leadRes.error));
-    else setLeads((leadRes.data ?? []) as Lead[]);
+    else {
+      const list = (leadRes.data ?? []) as Lead[];
+      setLeads(list);
+      if (list.length) {
+        const { data: ev } = await db.from('evidence').select('*')
+          .eq('workspace_id', ws).in('lead_id', list.map((l) => l.id));
+        if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
+        const grouped: Record<string, Evidence[]> = {};
+        for (const row of (ev ?? []) as Evidence[]) (grouped[row.lead_id] ??= []).push(row);
+        setEvidence(grouped);
+      } else setEvidence({});
+    }
     setDrafts((draftRes.data ?? []) as DraftRow[]);
     setLoading(false);
   }, [current]);
@@ -159,7 +171,7 @@ export default function RevenuePage() {
   }
 
   async function approveDraft(d: DraftRow) {
-    if (!current || approveBusyRef.current.has(d.id)) return;
+    if (!current || approveBusyRef.current.has(d.id) || draftPlaceholders(d.body).length) return;
     approveBusyRef.current.add(d.id);
     try {
     const { data, error: upErr } = await requireSupabase().from('outreach_drafts')
@@ -179,15 +191,15 @@ export default function RevenuePage() {
   if (!current) return <NoWorkspace />;
   if (businessesLoading) return <Spinner label="Loading revenue…" />;
   if (businesses.length === 0) {
-    const hot0 = hotLeads(leads); const roi0 = sourceRoi(leads);
+    const hot0 = hotLeads(leads, new Date(), 10, '', evidence); const roi0 = sourceRoi(leads);
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-bold">Revenue</h1>
         <p className="rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">No business added yet in this workspace, so offer/target tracking is off — but your {plural(leads.length, 'saved lead')} still count below. <Link to="/settings" className="font-semibold underline">Add what you sell</Link></p>
         <Card><h2 className="font-semibold">Hot leads ({hot0.length} of {plural(leads.length, 'lead')})</h2>
-        {hot0.length===0?<p className="mt-2 text-sm text-mist-400">No hot leads yet. <Link className="text-teal-glow hover:underline" to="/searches">Find customers</Link></p>:<ul className="mt-2 space-y-1 text-sm">{hot0.slice(0,10).map(h=><li key={h.lead.id}>{cleanInline(h.lead.name)}</li>)}</ul>}
+        {hot0.length===0?<p className="mt-2 text-sm text-mist-400">No hot leads yet — hot means real buying intent or a reply. <Link className="text-teal-glow hover:underline" to="/searches">Find customers</Link></p>:<ul className="mt-2 space-y-1 text-sm">{hot0.slice(0,10).map(h=><li key={h.lead.id}>{displayName(cleanInline(h.lead.name))} · Hot · sales score {h.hotScore}/100</li>)}</ul>}
         <p className="mt-2 text-sm">Recorded from leads: {money(conversionRevenue(leads))} · Drafts waiting: {plural(drafts.length, 'draft')}</p>
-        {roi0.length?<p className="mt-1 text-sm text-mist-300">Sources: {roi0.map(r=>`${plainSourceName(r.source)} ${r.leads}`).join(' · ')}. One lead can count under more than one source.</p>:null}</Card>
+        {roi0.length?<p className="mt-1 text-sm text-mist-300">Sources: {roi0.map(r=>`${plainSourceLabel(r.source)} ${r.leads}`).join(' · ')}. One lead can count under more than one source.</p>:null}</Card>
       </div>
     );
   }
@@ -195,7 +207,7 @@ export default function RevenuePage() {
 
   const math = revenueMath(state.dailyTarget, state.calc.price || state.offer.price, state.calc.replyRatePct, state.calc.closeRatePct);
   const daily = dailyRevenue(state.log, state.dailyTarget);
-  const hot = hotLeads(bizLeads);
+  const hot = hotLeads(bizLeads, new Date(), 10, (biz.keywords ?? []).slice(0, 3).join(' '), evidence);
   const roi = sourceRoi(bizLeads);
   const links = checkoutLinks(state.offer);
   const affTotals = affiliateTotals(state.affiliates);
@@ -242,7 +254,7 @@ export default function RevenuePage() {
       </div>
       <p className="text-sm text-mist-300">
         Recorded from leads: {money(conversionRevenue(bizLeads))}.
-        {daily.bySource.length ? ` Log by source: ${daily.bySource.map((s) => `${cleanInline(s.source)} ${money(s.amount)}`).join(' · ')}` : ''}
+        {daily.bySource.length ? ` Log by source: ${daily.bySource.map((s) => `${plainSourceLabel(s.source)} ${money(s.amount)}`).join(' · ')}` : ''}
       </p>
 
       <Card>
@@ -261,7 +273,7 @@ export default function RevenuePage() {
           <ul className="mt-3 space-y-1 text-sm">
             {state.log.slice(0, 8).map((e) => (
               <li key={e.id} className="flex flex-wrap gap-2">
-                <span>{day(e.date)} — {money(e.amount)}{e.source ? ` via ${cleanInline(e.source)}` : ''}{e.note ? ` (${cleanInline(e.note)})` : ''}</span>
+                <span>{day(e.date)} — {money(e.amount)}{e.source ? ` via ${plainSourceLabel(e.source)}` : ''}{e.note ? ` (${cleanInline(e.note)})` : ''}</span>
                 <button type="button" className="text-red-300 hover:underline" onClick={() => save((prev) => ({ ...prev, log: prev.log.filter((x) => x.id !== e.id) }), 'Entry removed.')}>Remove</button>
               </li>
             ))}
@@ -314,12 +326,12 @@ export default function RevenuePage() {
         <Card>
           <h2 className="font-semibold">Hot leads today ({hot.length})</h2>
           <p className="text-sm text-mist-300">Work these first.</p>
-          {hot.length === 0 ? <p className="mt-2 text-sm">No open leads yet. Run a search.</p> : (
+          {hot.length === 0 ? <p className="mt-2 text-sm">No hot leads yet — hot means real buying intent in the proof, or a reply. Work the warm leads in <Link className="text-teal-glow hover:underline" to="/leads">Leads</Link>.</p> : (
             <ol className="mt-2 space-y-2 text-sm">
               {hot.map((h) => (
                 <li key={h.lead.id} className="rounded-xl border border-navy-700 p-3">
-                  <Link to="/leads" className="font-semibold text-teal-glow hover:underline">{cleanInline(h.lead.name)}</Link>
-                  <span className="text-mist-400"> · hot {h.hotScore} · {plainLabel(h.lead.stage)}</span>
+                  <Link to="/leads" className="font-semibold text-teal-glow hover:underline">{displayName(cleanInline(h.lead.name))}</Link>
+                  <span className="text-mist-400"> · Hot · sales score {h.hotScore}/100 · {plainLabel(h.lead.stage)}</span>
                   <p className="text-mist-300">{cleanInline(h.reasons.join(' · ')) || 'Open lead'}</p>
                 </li>
               ))}
@@ -335,7 +347,12 @@ export default function RevenuePage() {
                 <li key={d.id} className="rounded-xl border border-navy-700 p-3">
                   <p className="font-semibold">{leadName(d.lead_id)}{d.subject ? ` — ${cleanInline(d.subject)}` : ''}</p>
                   <p className="mt-1 line-clamp-3 text-mist-300">{cleanInline(d.body)}</p>
-                  <Button className="mt-2" onClick={() => void approveDraft(d)}>Approve</Button>
+                  {draftPlaceholders(d.body).length ? (
+                    <p className="mt-1 text-sm text-amber-200">Still to fill: {draftPlaceholders(d.body).join(', ')}. Fill these in Messages to approve first — this cannot be approved yet.</p>
+                  ) : null}
+                  <Button className="mt-2" disabled={draftPlaceholders(d.body).length > 0}
+                    title={draftPlaceholders(d.body).length ? 'Fill the placeholders first' : ''}
+                    onClick={() => void approveDraft(d)}>Approve</Button>
                 </li>
               ))}
             </ul>
@@ -343,7 +360,7 @@ export default function RevenuePage() {
           <h3 className="mt-4 font-semibold">Best sources</h3>
           {roi.length === 0 ? <p className="text-sm">No recorded conversions yet.</p> : (
             <ul className="mt-1 space-y-1 text-sm">
-              {roi.slice(0, 8).map((r) => <li key={r.source}>{plainSourceName(r.source)}: {plural(r.leads, 'lead')}, {plural(r.customers, 'customer')}, {money(r.revenue)} recorded</li>)}
+              {roi.slice(0, 8).map((r) => <li key={r.source}>{plainSourceLabel(r.source)}: {plural(r.leads, 'lead')}, {plural(r.customers, 'customer')}, {money(r.revenue)} recorded</li>)}
             </ul>
           )}
         </Card>

@@ -12,6 +12,17 @@ export const REGIONS: Record<string, string[]> = {
 };
 export const COUNTRIES = [...new Set(Object.values(REGIONS).flat())].sort((a, b) => a.localeCompare(b));
 
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+/** ISO dates inside display text become plain dates: 2027-01-05 -> 5 Jan 2027.
+ *  Stored data is never changed; this is display only. */
+export function plainDatesInText(value: string | null | undefined): string {
+  return String(value ?? '').replace(/\b(20\d\d)-(\d{2})-(\d{2})(?:[T ][0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)?\b/g,
+    (_m, y: string, mo: string, d: string) => {
+      const month = MONTHS[Number(mo) - 1];
+      return month ? `${Number(d)} ${month} ${y}` : _m;
+    });
+}
+
 export interface GrantPlace {
   where?: string[]; only?: boolean;
   eligibility?: string; nigeria_eligible?: string;
@@ -53,6 +64,30 @@ function placeIncludes(place: string, country: string): boolean {
   return regionCountries(clean)?.includes(country) ?? false;
 }
 export type CountryStatus = 'yes' | 'no' | 'check';
+/** Place entries that actually state a place. "Unknown" / "not stated" /
+ *  "check first" entries are not a country list and must stay check-first. */
+export function statedPlaces(g: GrantPlace): string[] {
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const raw of g.where ?? []) {
+    const place = String(raw ?? '').trim();
+    if (!place || /^(unknown|not stated|check( first)?|n\/a|none|tbc|to confirm|verify)\b/i.test(place)) continue;
+    const key = place.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); out.push(place); }
+  }
+  return out;
+}
+const OTHER_PLACE_WORDS = /\b(india|indian|europe|european|eu|caribbean|latin america|asia|asian|asean|middle east|north america|south america|oceania|pacific|mediterranean|united states|america|american|united kingdom|britain|british|canada|canadian|australia|australian|brazil|mexico|china|chinese|japan|japanese|korea|korean|germany|german|france|french|spain|spanish|italy|netherlands|dutch|kenya|kenyan|ghana|ghanaian|south africa|egypt|morocco|tunisia|ethiopia|uganda|tanzania|rwanda|senegal|cameroon|zambia|zimbabwe)\b/i;
+function mentionsOtherPlace(text: string, country: string): boolean {
+  if (OTHER_PLACE_WORDS.test(text)) {
+    // A mention of the chosen country's own region is not "other".
+    if (REGIONS.Africa.includes(country)
+      && !/\b(india|indian|europe|european|eu|caribbean|latin america|asia|asian|asean|middle east|north america|south america|oceania|pacific|mediterranean|united states|america|american|united kingdom|britain|british|canada|canadian|australia|australian|brazil|mexico|china|chinese|japan|japanese|korea|korean|germany|german|france|french|spain|spanish|italy|netherlands|dutch)\b/i.test(text)) return false;
+    return true;
+  }
+  const lower = ` ${text.toLowerCase()} `;
+  return COUNTRIES.some((c) => c !== country && lower.includes(` ${c.toLowerCase()} `)
+    || c !== country && new RegExp(`\\b${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text));
+}
 /**
  * "yes" when the confirmed places include the country (or Worldwide).
  * When confirmed places are listed and the country is not among them, that
@@ -61,7 +96,7 @@ export type CountryStatus = 'yes' | 'no' | 'check';
  * "check" is reserved for grants whose country rules are truly not stated.
  */
 export function countryStatus(g: GrantPlace, country: string): CountryStatus {
-  const where = (g.where ?? []).filter(Boolean);
+  const where = statedPlaces(g);
   if (where.length) {
     return where.some((w) => placeIncludes(w, country)) ? 'yes' : 'no';
   }
@@ -77,14 +112,23 @@ export function countryStatus(g: GrantPlace, country: string): CountryStatus {
   if (country === 'Nigeria' && /^yes\b/i.test((g.nigeria_eligible ?? '').trim())) return 'yes';
   const regionHit = RESTRICTED_REGIONS.find(([re]) => re.test(text));
   const stated = WORLDWIDE_WORDS.test(text)
-    || new RegExp(`\\b${country}\\b`, 'i').test(text)
+    || /\b(no country restriction|regardless of (country|nationality|location)|open to all)\b/i.test(text)
+    || new RegExp(`\\b(${country}|${country === 'Nigeria' ? 'nigerian' : country === 'Kenya' ? 'kenyan' : country === 'Ghana' ? 'ghanaian' : country === 'India' ? 'indian' : country})\\b`, 'i').test(text)
     || (REGIONS.Africa.includes(country) && /\b(africa|african|west africa|sub-saharan)\b/i.test(text));
-  if (stated && !regionHit) return 'yes';
-  if (regionHit && !stated) return 'no';
+  // An explicit "EU only"-style restriction wins over a passing mention;
+  // otherwise a stated Nigeria/Africa/worldwide is a yes even when other
+  // places are named too ("Nigeria, Kenya and the Caribbean").
+  const restrictedOnly = /\bonly\b/i.test(text) && regionHit
+    && !(regionCountries(regionHit[1])?.includes(country));
+  if (restrictedOnly) return 'no';
+  if (stated) return 'yes';
   if (regionHit) {
     const countries = regionCountries(regionHit[1]);
     return countries?.includes(country) ? 'yes' : 'no';
   }
+  // Eligibility naming only other places ("startups in India") is a no for
+  // this country, not check-first. Truly unstated stays check.
+  if (mentionsOtherPlace(text, country)) return 'no';
   return 'check';
 }
 
@@ -110,8 +154,42 @@ export function splitByNigeria<T extends GrantPlace>(grants: T[]):
   return out;
 }
 
+/** Eligible-countries wording for a card. Unstated is said plainly. */
+export const eligibleCountriesLabel = (g: GrantPlace): string => whereLabel(g);
+/**
+ * The one label a card may show for a country, kept consistent with the
+ * eligible-countries line: if that line says the rules are not stated, the
+ * status is "Check first" — never "Can apply". "Can apply" needs Nigeria /
+ * Africa / worldwide (or the chosen country) actually stated.
+ */
+export function countryDisplayLabel(g: GrantPlace, country: string): string {
+  const status = countryStatus(g, country);
+  const unstated = /not stated/i.test(whereLabel(g));
+  if (status === 'yes' && !unstated) return `${country}: Can apply`;
+  if (status === 'no') return `${country}: Cannot apply`;
+  return `${country}: Check first`;
+}
+export const nigeriaDisplayLabel = (g: GrantPlace): string => countryDisplayLabel(g, 'Nigeria');
+
+/** Saved-search suggestions: in the Nigeria view only Nigeria / Africa /
+ *  worldwide (or place-neutral) searches belong. Europe, Latin America,
+ *  EU-embassy and other-region searches are hidden there, with a count. */
+const SEARCH_OTHER_REGION = /\b(europe|european|eu|uk|united kingdom|britain|latin america|caribbean|asia|asian|asean|pacific|middle east|mena|united states|canada|australia|new zealand|india|mediterranean|erc|ukri|nsf|nih)\b|(?<!-)site:(ec\.europa\.eu|eeas\.europa\.eu|grants\.gov|gov\.uk|ukri\.org|erc\.europa\.eu|nsf\.gov|nih\.gov|daad\.de|campusfrance\.org|studyinjapan\.go\.jp|ted\.europa\.eu)/i;
+const SEARCH_NIGERIA_OK = /\b(nigeria|nigerian|africa|african|worldwide|global|developing countries|low-income countries)\b|ng\.usembassy\.gov|nigeria\.diplo\.de|vc4a\.com|aasciences\.africa|afdb\.org/i;
+export function isNigeriaRelevantSearch(text: string): boolean {
+  const t = String(text ?? '');
+  if (SEARCH_NIGERIA_OK.test(t) && !/\b(eu|europe|european|latin america|caribbean)\b[^.]{0,30}\bembass/i.test(t)) return true;
+  return !SEARCH_OTHER_REGION.test(t);
+}
+export function splitNigeriaSearches<T>(items: T[], textOf: (item: T) => string):
+  { shown: T[]; hidden: T[] } {
+  const shown: T[] = []; const hidden: T[] = [];
+  for (const item of items) (isNigeriaRelevantSearch(textOf(item)) ? shown : hidden).push(item);
+  return { shown, hidden };
+}
+
 export function whereLabel(g: GrantPlace): string {
-  const where = (g.where ?? []).filter(Boolean);
+  const where = statedPlaces(g);
   if (where.some((w) => /^worldwide$/i.test(w.trim()) || WORLDWIDE_WORDS.test(w))) return 'Worldwide';
   if (where.length) {
     // "only" only when the data actually says only-these-countries.
@@ -125,7 +203,15 @@ export function whereLabel(g: GrantPlace): string {
   if (/\bnigeria\b/i.test(text) || /^yes\b/i.test((g.nigeria_eligible ?? '').trim())) {
     return 'Nigeria listed as eligible';
   }
-  if (/\bafrica\b/i.test(text)) return 'Africa listed as eligible';
+  if (/\b(africa|african)\b/i.test(text)) return 'Africa listed as eligible';
+  if (/\bnigerian\b/i.test(text)) return 'Nigeria listed as eligible';
+  const other = text.match(OTHER_PLACE_WORDS);
+  if (other) {
+    const place = other[0].replace(/\b\w/g, (c) => c.toUpperCase());
+    return `${place} listed as eligible`;
+  }
+  const named = COUNTRIES.find((c) => new RegExp(`\\b${c}\\b`, 'i').test(text));
+  if (named) return `${named} listed as eligible`;
   return 'Country rules not stated — check the official page';
 }
 

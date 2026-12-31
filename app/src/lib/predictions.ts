@@ -333,6 +333,19 @@ export interface AutoTopicInput {
   businessName?: string; workspaceName?: string; businessModel?: string;
 }
 export const FRESH_NEWS_TOPIC = 'small business sales marketing funding hiring';
+/**
+ * A topic people can read: keyword phrases joined with commas, never run
+ * together. Accepts a list or a stored string separated by commas,
+ * semicolons or pipes; duplicate phrases are dropped.
+ */
+export function readablePredictionTopic(topic: string | string[] | null | undefined): string {
+  const parts = (Array.isArray(topic) ? topic : String(topic ?? '').split(/[,;|]+/))
+    .map((part) => cleanInline(part).replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  return [...new Set(parts.map((part) => part.toLowerCase()))]
+    .map((lower) => parts.find((part) => part.toLowerCase() === lower)!)
+    .join(', ');
+}
 const GENERIC_WORKSPACE = /^(my )?(workspace|business|company|team|untitled|new workspace|default)$/i;
 export function autoPredictionTopic(input: AutoTopicInput): { topic: string; source: string } {
   const typed = cleanInline(input.typed ?? '');
@@ -340,13 +353,13 @@ export function autoPredictionTopic(input: AutoTopicInput): { topic: string; sou
   const saved = cleanInline(input.savedTopic ?? '');
   if (saved) return { topic: saved, source: 'your saved topic' };
   const keywords = (input.businessKeywords ?? []).map((k) => cleanInline(k)).filter(Boolean).slice(0, 3);
-  if (keywords.length) return { topic: keywords.join(' '), source: 'your business keywords' };
+  if (keywords.length) return { topic: readablePredictionTopic(keywords), source: 'your business keywords' };
   const biz = cleanInline(input.businessName ?? '');
   if (biz) return { topic: biz, source: 'your business' };
   const ws = cleanInline(input.workspaceName ?? '');
   if (ws && !GENERIC_WORKSPACE.test(ws)) {
     const model = cleanInline(input.businessModel ?? '');
-    return { topic: model && model.toLowerCase() !== 'mixed' && !GENERIC_WORKSPACE.test(model) ? `${ws} ${model}` : ws, source: 'your workspace name — no business needed' };
+    return { topic: model && model.toLowerCase() !== 'mixed' && !GENERIC_WORKSPACE.test(model) ? readablePredictionTopic([ws, model]) : ws, source: 'your workspace name — no business needed' };
   }
   return { topic: FRESH_NEWS_TOPIC, source: 'fresh business news — no business needed' };
 }

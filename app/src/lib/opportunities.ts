@@ -4,7 +4,8 @@
  * All countries by default; unknown amounts/deadlines stay unknown.
  */
 import { parseDeadline, daysLeft, grantKey, isOpen as grantOpen, type Grant } from './grants';
-import { plainLabel } from './format';
+import { formatDate, plainLabel, plural } from './format';
+import { plainDatesInText } from './grantCountries';
 
 export type OppKind = 'investor' | 'accelerator' | 'grant_giver' | 'tender_portal' | 'scholarship' | 'embassy_grant';
 export interface Opportunity {
@@ -23,6 +24,44 @@ export function oppKindLabel(kind: string | null | undefined): string {
   };
   return known[String(kind ?? '')] ?? plainLabel(kind);
 }
+/** Focus/stage label with correct casing: AI and SaaS, never Ai / Saa s. */
+export function oppFocusLabel(value: string | null | undefined): string {
+  const raw = String(value ?? '').trim();
+  if (/^ai$/i.test(raw)) return 'AI';
+  if (/^saas$/i.test(raw)) return 'SaaS';
+  return plainLabel(raw).replace(/\bAi\b/g, 'AI').replace(/\bSaa s\b/gi, 'SaaS');
+}
+/**
+ * Plain display text for an opportunity card: correct AI/SaaS casing,
+ * plain dates instead of ISO dates, proper plurals ("closes today", never
+ * "0 day(s)"), no tech talk, and fit wording for the current business —
+ * a note written for another product (Staycai, BestieConnect...) is shown
+ * for this workspace, or neutrally as "your business".
+ */
+export function oppPlainText(value: string | null | undefined, businessName?: string | null): string {
+  const business = String(businessName ?? '').trim() || 'your business';
+  return plainDatesInText(String(value ?? ''))
+    .replace(/\s*\|\s*/g, ' · ')
+    .replace(/(\d[\d,]*)\s*([A-Za-z]+)\(s\)/g, (_m, n: string, w: string) =>
+      plural(Number(n.replace(/,/g, '')), w))
+    .replace(/\bcloses in 0 days?\b/gi, 'closes today')
+    .replace(/\b0 days? (left|remaining)\b/gi, 'closes today')
+    .replace(/\b1 days\b/g, '1 day')
+    .replace(/\bAi\b/g, 'AI')
+    .replace(/\bSaa s\b/gi, 'SaaS')
+    .replace(/\bSaas\b/g, 'SaaS')
+    .replace(/\b(server-side|scraping|scrape[sd]?|403|HTML|backend|frontend)\b/gi, 'web page')
+    .replace(/\bAPI\b/g, 'connection')
+    .replace(/\bSupabase\b/g, 'our system')
+    .replace(/\bembassy_grant\b/gi, 'Embassy grant')
+    .replace(/\bbestieconnect\b/gi, 'BestieConnect')
+    .replace(/\bfit for (staycai|bestieconnect|lead agent|preaching nuggets|value paddy)\b/gi,
+      (m, name: string) => (business.toLowerCase() === name.toLowerCase() ? m : `Fit for ${business}`))
+    .replace(/\s+/g, ' ').trim();
+}
+/** Checked date in plain words; unstated stays unstated. */
+export const oppCheckedLabel = (o: Pick<Opportunity, 'date_checked'>): string =>
+  o.date_checked ? formatDate(o.date_checked) : 'not stated';
 export const isTenderOpp = (o: Pick<Opportunity, 'kind' | 'name' | 'focus' | 'eligibility'>): boolean =>
   o.kind === 'tender_portal'
   || /\b(tenders?|request for proposals?|rfp|invitation to bid|procurement (notice|process|opportunit\w+|portal|deadline))\b/i
@@ -100,7 +139,8 @@ export function oppNextAction(o: Opportunity, today = new Date()): string {
   const d = daysLeft(parseDeadline(o.deadline), today);
   if (!oppOpen(o)) return 'Status not confirmed open at last check — verify on the official page first.';
   if (d !== null && d < 0) return 'Deadline passed since last check — verify if a new cohort/round opened.';
-  if (d !== null && d <= 14) return `Urgent: about ${d} day${d === 1 ? '' : 's'} left. Verify eligibility today, then prepare application/pitch.`;
+  if (d === 0) return 'Urgent: closes today. Verify eligibility now, then prepare application/pitch.';
+  if (d !== null && d <= 14) return `Urgent: about ${plural(d, 'day')} left. Verify eligibility today, then prepare application/pitch.`;
   if (/rolling/i.test(o.deadline)) return 'Rolling — prepare pitch when ready; verify still accepting first.';
   return 'Verify deadline, stage and eligibility on the official page, then prepare.';
 }

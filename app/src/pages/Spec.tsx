@@ -7,7 +7,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { downloadText, exportFilename } from '../lib/s4';
 import { requireSupabase } from '../lib/supabase';
 import { SPEC_AUDIT, audienceEstimate, buyerKeywords, geoDemand, lookalikeQueries, specSummary, visibilityCsv, type SpecStatus, type VisibilityCheck } from '../lib/specAudit';
-import { formatDate, plural } from '../lib/format';
+import { displayName, formatDate, plural } from '../lib/format';
 
 const LABEL: Record<SpecStatus, string> = { done: 'Done', partial: 'Partial', missing: 'Missing', setup: 'Setup needed' };
 const COLOR: Record<SpecStatus, string> = { done: 'bg-teal-900 text-teal-200', partial: 'bg-amber-900 text-amber-200', missing: 'bg-red-950 text-red-200', setup: 'bg-navy-700 text-mist-200' };
@@ -93,6 +93,9 @@ function PdfAudit() {
 
 import { diffSnapshots, extractFeatures, fetchPageText, normaliseUrl, suggestFeatures, type FeatureChange, type SiteFeatures } from '../lib/featureIdeas';
 
+const isExampleSite = (v: string) => /example\.(com|org|net)/i.test(v);
+const isLeadAgentSite = (v: string) => /lead-agent\.pages\.dev|github\.io\/lead-agent/i.test(v);
+
 export default function SpecPage() {
   const { current, businesses } = useWorkspace();
   const business = businesses[0] ?? null;
@@ -107,25 +110,35 @@ export default function SpecPage() {
   const [lastChecked, setLastChecked] = useState<string | null>(null);
   const [namedOnly, setNamedOnly] = useState<string[]>([]);
 
+  const businessIsLeadAgent = /lead ?agent/i.test(business?.name ?? '');
   useEffect(() => {
-    // Your company website comes from your profile — an old Lead Agent
-    // address left in the box is replaced, never kept as "your site".
-    if (business?.website_url && (!ownUrl || /lead-agent\.pages\.dev|github\.io\/lead-agent/i.test(ownUrl)))
+    // Your company website comes from your workspace profile — an old
+    // Lead Agent address left in the box is replaced, never kept as
+    // "your site" for another company.
+    if (business?.website_url && !isLeadAgentSite(business.website_url)
+      && (!ownUrl || isLeadAgentSite(ownUrl)))
       setOwnUrl(business.website_url);
-  }, [business?.website_url]); // eslint-disable-line react-hooks/exhaustive-deps
+    else if (!businessIsLeadAgent && isLeadAgentSite(ownUrl)
+      && (!business?.website_url || isLeadAgentSite(business.website_url)))
+      setOwnUrl('');
+  }, [business?.website_url, businessIsLeadAgent]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storeKey) ?? 'null') as { at?: string; rivals?: SiteFeatures[]; own?: SiteFeatures; competitorText?: string } | null;
       if (saved?.at) setLastChecked(saved.at);
-      if (saved?.rivals?.length) setRivals(saved.rivals);
-      if (saved?.own) setOwn(saved.own);
+      // Display guards for stale saved data: example.com is never a
+      // competitor, and Lead Agent is not your company site.
+      if (saved?.rivals?.length) setRivals(saved.rivals.filter((r) => !isExampleSite(r.url)));
+      if (saved?.own && !isExampleSite(saved.own.url)
+        && !(isLeadAgentSite(saved.own.url) && !/lead ?agent/i.test(saved.own.name)))
+        setOwn(saved.own);
       if (saved?.competitorText)
         setCompetitorText(saved.competitorText.split(/[\n,]/).map((x) => x.trim())
-          .filter((x) => x && !/example\.(com|org|net)/i.test(x)).join('\n'));
+          .filter((x) => x && !isExampleSite(x)).join('\n'));
     } catch { /* fresh start */ }
   }, [storeKey]);
 
-  const suggestions = own && rivals.length ? suggestFeatures(own, rivals) : [];
+  const suggestions = own && rivals.length ? suggestFeatures(own, rivals).filter((x) => !x.sourceUrl || !isExampleSite(x.sourceUrl)) : [];
   const today = new Date().toISOString().slice(0, 10);
   const checkedToday = lastChecked?.slice(0, 10) === today;
 
@@ -133,9 +146,9 @@ export default function SpecPage() {
     const ownClean = normaliseUrl(ownUrl);
     if (!ownClean) { setError('Add your company website first, for example your-company.com'); return; }
     const typed = competitorText.split(/[\n,]/).map((x) => x.trim())
-      .filter((x) => x && !/example\.(com|org|net)/i.test(x));
+      .filter((x) => x && !isExampleSite(x));
     const fromBusiness = (business?.competitors ?? []).map((x) => x.trim())
-      .filter((x) => x && !/example\.(com|org|net)/i.test(x));
+      .filter((x) => x && !isExampleSite(x));
     const all = [...new Set([...typed, ...fromBusiness])];
     const rivalUrls: { name: string; url: string }[] = [];
     const names: string[] = [];
@@ -199,7 +212,7 @@ export default function SpecPage() {
 
       <Card>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Field label="Your company website" hint={business ? `From your business profile: ${business.name.replace(/bestieconnect/gi, 'BestieConnect')}` : 'Paste your website address.'}>
+          <Field label="Your company website" hint={business?.website_url && !isLeadAgentSite(business.website_url) ? `From your business profile: ${displayName(business.name)}` : business ? 'Your profile website is not stated — type your company website.' : 'Paste your website address.'}>
             <input value={ownUrl} onChange={(e) => setOwnUrl(e.target.value)} placeholder="e.g. your-company.com" />
           </Field>
           <Field label="Competitor websites (one per line)" hint="One website per line.">
@@ -207,8 +220,8 @@ export default function SpecPage() {
               placeholder={'Add a competitor website, one per line'} />
           </Field>
         </div>
-        {(business?.competitors ?? []).filter((x) => !/example\.(com|org|net)/i.test(x)).length ? (
-          <p className="mt-2 text-xs text-mist-400">Competitors on your profile: {(business?.competitors ?? []).filter((x) => !/example\.(com|org|net)/i.test(x)).join(', ')}</p>
+        {(business?.competitors ?? []).filter((x) => !isExampleSite(x)).length ? (
+          <p className="mt-2 text-xs text-mist-400">Competitors on your profile: {(business?.competitors ?? []).filter((x) => !isExampleSite(x)).join(', ')}</p>
         ) : (
           <p className="mt-2 text-xs text-mist-400">Add a competitor website above to compare.</p>
         )}
@@ -244,7 +257,7 @@ export default function SpecPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[own, ...rivals].map((site) => (
               <Card key={site.url}>
-                <p className="font-semibold">{site.name}</p>
+                <p className="font-semibold">{displayName(site.name)}</p>
                 <a className="break-all text-xs text-teal-glow hover:underline" href={site.url} target="_blank" rel="noreferrer">{site.url}</a>
                 <p className="mt-1 text-xs text-mist-400">Checked {formatDate(site.checkedAt)} · {plural(site.features.length, 'feature')} mentioned</p>
               </Card>

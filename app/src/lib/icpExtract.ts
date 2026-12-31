@@ -1,8 +1,8 @@
 // S2: website onboarding / ICP extraction (rule-based, no AI key needed).
 // Drafts a business profile + ICP ONLY from words actually on the page.
 // Unknown fields stay blank. Nothing is saved until the user edits + approves
-// in the form. Fetching is client-side: direct fetch where CORS allows,
-// then a public readable-text endpoint, then manual paste as final fallback.
+// in the form. Reading is done in the browser: direct where the site
+// allows it, then a plain-text reading route, then manual paste.
 
 import { companyNameFromDomain, displayName } from './format';
 export { companyNameFromDomain };
@@ -86,6 +86,8 @@ const GENERIC_NAMES = new Set(['not found', 'company not found', 'home', 'homepa
 export function cleanCompanyName(name: string | null | undefined, website = ''): string {
   const cleaned = String(name ?? '').replace(/^\s*(title|company|name)\s*:\s*/i, '').replace(/\s+/g, ' ').trim();
   if (!cleaned || GENERIC_NAMES.has(cleaned.toLowerCase())) return companyNameFromDomain(website);
+  // A full page title is not a company name: prefer the domain name.
+  if (cleaned.split(' ').length > 4) return companyNameFromDomain(website) || displayName(cleaned.split(/[|\u2013\u2014\u00b7-]/)[0].trim());
   return displayName(cleaned);
 }
 
@@ -119,7 +121,10 @@ function sentences(text: string): string[] {
 }
 
 const JUNK_KEYWORDS = new Set(['lead', 'agent', 'agents', 'never', 'early', 'private',
-  'public', 'always', 'often', 'really', 'title', 'url', 'source', 'markdown', 'content']);
+  'public', 'always', 'often', 'really', 'title', 'url', 'source', 'markdown', 'content',
+  // Page furniture / sign-in prompts, never offer keywords:
+  'count', 'counts', 'towards', 'toward', 'daily', 'load', 'loads', 'loading',
+  'busy', 'connect', 'connects', 'connected', 'google']);
 const SHORT_OK = new Set(['ai', 'hr', 'mcp', 'crm', 'seo']);
 
 /** Sales-weighted keywords from real page words. Generic filler
@@ -141,7 +146,7 @@ export function extractKeywords(text: string, headings: string[] = [], context =
     const next = raw[i + 1];
     if (next && usable(w) && usable(next)
       && !(JUNK_KEYWORDS.has(w) && JUNK_KEYWORDS.has(next))
-      && !['never', 'early', 'private'].includes(w) && !['never', 'early', 'private'].includes(next)) {
+      && !JUNK_KEYWORDS.has(w) && !JUNK_KEYWORDS.has(next)) {
       const bi = `${w} ${next}`;
       counts.set(bi, (counts.get(bi) ?? 0) + 2);
     }
@@ -152,7 +157,7 @@ export function extractKeywords(text: string, headings: string[] = [], context =
     .filter(([w, c]) => {
       if (JUNK_KEYWORDS.has(w)) return false;
       if (w === 'lead agent' && !allowLeadAgent) return false;
-      if (w.split(' ').some((x) => ['never', 'early', 'private', 'title', 'url', 'source'].includes(x))) return false;
+      if (w.split(' ').some((x) => JUNK_KEYWORDS.has(x))) return false;
       const sales = SALES_BOOST.some((b) => w.split(' ').includes(b));
       return c >= 2 && (sales || c >= 4) && (w.includes(' ') || sales || c >= 5);
     })
@@ -178,7 +183,12 @@ export function draftFromPage(page: ParsedPage, website: string, sourceNote: str
   const shortPart = parts.find((x) => x.split(/\s+/).length <= 4 && x.length <= 60
     && !GENERIC_NAMES.has(x.toLowerCase()));
   const firstPart = (parts[0] ?? cleanTitle.split(/\s+-\s+/)[0] ?? '').trim();
-  const candidate = firstPart.split(/\s+/).length <= 4 ? firstPart : (shortPart ?? '');
+  const domainName = companyNameFromDomain(website);
+  const welcome = cleanTitle.match(/welcome to ([A-Z][A-Za-z0-9&.'-]*(?: [A-Z][A-Za-z0-9&.'-]*){0,3})/i)?.[1] ?? '';
+  const candidate = domainName && cleanTitle.toLowerCase().replace(/[^a-z0-9]/g, '')
+      .includes(domainName.toLowerCase().replace(/[^a-z0-9]/g, ''))
+    ? domainName
+    : welcome || (firstPart.split(/\s+/).length <= 4 ? firstPart : (shortPart ?? ''));
   const name = cleanCompanyName(
     candidate.length >= 2 && candidate.length <= 60 ? candidate : '', website);
   if (name) evidence.push({ field: 'Name', quote: cleanTitle || name });
@@ -264,44 +274,164 @@ async function tryFetch(url: string, timeoutMs = 12000): Promise<string | null> 
   } catch { return null; }
 }
 
-/** Fetch a public page: direct (CORS permitting), else readable-text endpoint. */
-export async function fetchWebsiteDraft(input: string): Promise<IcpDraft> {
+/** Address variants to try, in order: as typed, www / non-www, then
+ *  the other scheme. bestieconnect.com.ng also tries
+ *  www.bestieconnect.com.ng and the http forms. */
+export function urlVariants(input: string): string[] {
+  const first = normaliseUrl(input);
+  const out: string[] = [];
+  const add = (u: URL) => { const v = u.toString(); if (!out.includes(v)) out.push(v); };
+  const base = new URL(first);
+  add(base);
+  const flipWww = (u: URL) => {
+    const v = new URL(u.toString());
+    v.hostname = v.hostname.startsWith('www.') ? v.hostname.slice(4) : `www.${v.hostname}`;
+    return v;
+  };
+  add(flipWww(base));
+  const otherScheme = new URL(first);
+  otherScheme.protocol = base.protocol === 'https:' ? 'http:' : 'https:';
+  add(otherScheme);
+  add(flipWww(otherScheme));
+  return out;
+}
+
+/** Host without www, for comparing two website addresses. '' if unusable. */
+export function domainOf(value: string | null | undefined): string {
+  try {
+    return new URL(normaliseUrl(String(value ?? ''))).hostname.replace(/^www\./, '').toLowerCase();
+  } catch { return ''; }
+}
+export function sameDomain(a: string | null | undefined, b: string | null | undefined): boolean {
+  const da = domainOf(a); const db = domainOf(b);
+  return Boolean(da && db && da === db);
+}
+
+/** A saved business profile, as already stored in the workspace. */
+export interface SavedBusinessProfile {
+  name?: string | null; website?: string | null; description?: string | null;
+  keywords?: string[] | null; competitors?: string[] | null;
+  whoUses?: string | null; whoPays?: string | null; whoDecides?: string | null;
+  pains?: string | null; geographies?: string | null;
+}
+/** Does this typed address belong to the saved profile? Same domain, or
+ *  the domain name matches the saved company name (bestieconnect.com.ng
+ *  for a saved BestieConnect profile with no website saved yet). */
+export function profileMatchesWebsite(
+  profile: SavedBusinessProfile | null | undefined, input: string,
+): boolean {
+  if (!profile) return false;
+  if (sameDomain(profile.website, input)) return true;
+  const squash = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const fromDomain = squash(companyNameFromDomain(input));
+  return Boolean(fromDomain && profile.name && squash(profile.name) === fromDomain);
+}
+/** Draft from the saved profile — used when the site cannot be opened
+ *  just now, so Company / What / Who are never blank for your own site. */
+export function draftFromSavedProfile(
+  profile: SavedBusinessProfile, website: string, note?: string,
+): IcpDraft {
+  const keywords = [...new Set((profile.keywords ?? []).map((k) => k.trim()).filter(Boolean))].slice(0, 15);
+  return {
+    name: cleanCompanyName(profile.name, website || profile.website || ''),
+    website: website || profile.website || '',
+    description: String(profile.description ?? '').trim(),
+    keywords,
+    competitors: (profile.competitors ?? []).filter((c) => c && !/example\.(com|org|net)/i.test(c)),
+    whoUses: String(profile.whoUses ?? '').trim(),
+    whoPays: String(profile.whoPays ?? '').trim(),
+    whoDecides: String(profile.whoDecides ?? '').trim(),
+    pains: String(profile.pains ?? '').trim(),
+    geographies: String(profile.geographies ?? '').trim(),
+    evidence: [{ field: 'Saved setup', quote: 'Taken from your saved business profile.' }],
+    sourceNote: note ?? 'We could not open that website just now, so this draft uses your saved setup. Check it before saving.',
+  };
+}
+
+/** Placeholder / parked / not-found pages are not a real homepage. */
+export function isJunkPageText(text: string): boolean {
+  const t = String(text ?? '').trim();
+  if (t.length < 120) return true;
+  return /^(company not found|page not found|404|domain (is )?parked|coming soon|under construction|this domain)/i.test(t)
+    || (t.length < 600 && /\b(company not found|page not found|domain parked|coming soon)\b/i.test(t));
+}
+
+/** Read a public website draft. Tries www/non-www and https/http
+ *  variants, then a plain-text reading route. If the typed site is the
+ *  saved profile's own site and it cannot be opened, the draft comes
+ *  from the saved profile instead of coming back empty. */
+export async function fetchWebsiteDraft(
+  input: string, savedProfile?: SavedBusinessProfile | null,
+): Promise<IcpDraft> {
   const url = normaliseUrl(input);
+  const variants = urlVariants(input);
   const origin = new URL(url).origin;
 
-  // robots.txt best-effort: only blocks when we can actually read a blanket disallow.
+  // Site reader rules, best effort: only block on a clear blanket "no".
   const robots = await tryFetch(`${origin}/robots.txt`, 6000);
   if (robots && /user-agent:\s*\*[\s\S]{0,200}?disallow:\s*\/\s*$/im.test(robots)) {
-    throw new Error('This site asks automated tools not to read it. Paste the page text manually below instead.');
+    if (profileMatchesWebsite(savedProfile, input)) {
+      return draftFromSavedProfile(savedProfile!, url,
+        'That website asks tools not to read it, so this draft uses your saved setup. Check it before saving.');
+    }
+    throw new Error('That website asks tools not to read it. Paste its main text below instead, or type your keywords.');
   }
 
   let page: ParsedPage | null = null;
+  let usedUrl = url;
   let note = '';
-  const direct = await tryFetch(url);
-  if (direct && /<html|<!doctype/i.test(direct)) {
-    page = parseHtml(direct);
-    note = `Read directly from ${url}. Draft only — edit before saving.`;
-  } else {
-    const readable = await tryFetch(`https://r.jina.ai/${url}`, 20000);
-    if (readable && readable.length > 200) {
-      const title = readable.match(/^Title:\s*(.+)$/m)?.[1]?.trim() ?? '';
-      page = { title, metaDescription: '', headings: [], text: stripSourceLabels(readable) };
-      note = `Read via a public readable-text service (the site blocks direct browser reads). Draft only — edit before saving.`;
+  for (const variant of variants) {
+    const direct = await tryFetch(variant, 10000);
+    if (direct && /<html|<!doctype/i.test(direct)) {
+      const parsed = parseHtml(direct);
+      if (!isJunkPageText(parsed.text)) {
+        page = parsed; usedUrl = variant;
+        note = `Read from ${variant}. Draft only — check it before saving.`;
+        break;
+      }
     }
   }
-  if (!page || page.text.length < 120) {
-    throw new Error('Could not read that site from the browser (many sites block this). Open the site, copy its main text, and paste it below — the draft works the same.');
+  if (!page) {
+    for (const variant of variants) {
+      const readable = await tryFetch(`https://r.jina.ai/${variant}`, 15000);
+      if (readable && readable.length > 200) {
+        const title = readable.match(/^Title:\s*(.+)$/m)?.[1]?.trim() ?? '';
+        const text = stripSourceLabels(readable);
+        if (!isJunkPageText(text)) {
+          page = { title, metaDescription: '', headings: [], text };
+          usedUrl = variant;
+          note = 'We could not open the website directly, so we read its public text another way. Draft only — check it before saving.';
+          break;
+        }
+      }
+    }
+  }
+  if (!page) {
+    if (profileMatchesWebsite(savedProfile, input)) {
+      return draftFromSavedProfile(savedProfile!, url);
+    }
+    throw new Error('Could not read that website just now. Your saved keywords are filled in below — check them, type your keywords, or paste the main website text.');
   }
 
-  // Best-effort extra pages (about/pricing) via the same readable route.
+  // Best-effort extra pages (about/pricing) on the address that worked.
+  const usedOrigin = new URL(usedUrl).origin;
   for (const path of ['/about', '/pricing']) {
-    const extra = await tryFetch(`https://r.jina.ai/${origin}${path}`, 15000);
+    const extra = await tryFetch(`https://r.jina.ai/${usedOrigin}${path}`, 10000);
     if (extra && extra.length > 300 && !/404|not found/i.test(extra.slice(0, 300))) {
       page.text += ' ' + stripSourceLabels(extra);
-      note += ` Also read ${path}.`;
+      note += ` Also read the ${path.slice(1)} page.`;
     }
   }
-  return draftFromPage(page, url, note);
+  const draft = draftFromPage(page, usedUrl, note);
+  // Fill any blank Company/What/Who from the saved profile for your own site.
+  if (profileMatchesWebsite(savedProfile, input) && savedProfile) {
+    const saved = draftFromSavedProfile(savedProfile, usedUrl);
+    draft.name = draft.name || saved.name;
+    draft.description = draft.description || saved.description;
+    draft.whoUses = draft.whoUses || saved.whoUses;
+    if (!draft.keywords.length) draft.keywords = saved.keywords;
+  }
+  return draft;
 }
 
 /** Alternative to website analyse: user types 10-15 keywords/features

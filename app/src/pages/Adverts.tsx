@@ -10,7 +10,7 @@ import { plural } from '../lib/format';
 import { useSyncedState } from '../lib/useSyncedState';
 import {
   ADVERT_CATEGORIES, ADVERT_GOALS, ADVERT_ROUTES, advertFromBusiness, advertPlan,
-  advertSearchRoutes, advertStats, recommendAdvertRoutes, tailorAd,
+  advertSearchRoutes, advertStats, fixDomainToProfile, recommendAdvertRoutes, tailorAd,
   type AdvertGoal, type AdvertPost, type PastedAd,
 } from '../lib/advertsBoard';
 
@@ -37,12 +37,27 @@ function safePosts(v: unknown): AdvertPost[] {
 }
 const uid = () => Math.random().toString(36).slice(2, 10);
 const num = (v: string) => Math.max(0, Number(v) || 0);
+/** Plain labels: AI, SaaS, HR casing; never "(s)" or "closes in 0 days". */
+const plainText = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
+  .replace(/\bAi\b/g, 'AI').replace(/\bSaa s\b/g, 'SaaS').replace(/\bHr\b/g, 'HR')
+  .replace(/(\d+)\s+(\w+)\(s\)/g, (_m, n: string, w: string) => plural(Number(n), w))
+  .replace(/\bcloses in 0 days\b/gi, 'closes today')
+  .replace(/\b[be]stieconnect\b/gi, 'BestieConnect');
 
 export default function AdvertsPage() {
   const { current, businesses, businessesLoading, addBusiness, refresh } = useWorkspace();
   const biz = businesses[0];
   const [rawAd, setAd, adStatus] = useSyncedState<PastedAd>('la-advert-ad', 'advertAd', EMPTY_AD);
-  const ad = safeAd(rawAd);
+  const savedAd = safeAd(rawAd);
+  // Shown/copied advert uses the profile website domain (.com.ng, not a
+  // stale .com in saved words). Saved data itself is not deleted.
+  const profileWebsite = (biz?.website_url ?? '').trim();
+  const ad: PastedAd = profileWebsite ? {
+    ...savedAd,
+    title: fixDomainToProfile(savedAd.title, profileWebsite),
+    body: fixDomainToProfile(savedAd.body, profileWebsite),
+    link: fixDomainToProfile(savedAd.link || profileWebsite, profileWebsite),
+  } : savedAd;
   const [rawPosts, setPosts, postStatus] = useSyncedState<AdvertPost[]>('la-advert-posts', 'advertPosts', []);
   const posts = safePosts(rawPosts);
   const [cat, setCat] = useState('');
@@ -124,7 +139,7 @@ export default function AdvertsPage() {
       name: biz.name, description: biz.description, website: biz.website_url,
       keywords: biz.keywords, whoUses: biz.icp?.who_uses, whoPays: biz.icp?.who_pays,
       pains: biz.icp?.pains, geographies: biz.icp?.geographies,
-    }, goal), `Advert created from your saved ${biz.name.replace(/bestieconnect/gi, 'BestieConnect')} setup.`);
+    }, goal), `Advert created from your saved ${plainText(biz.name)} setup.`);
   }
   async function analyseWebsite() {
     const input = website.trim() || biz?.website_url || '';
@@ -134,7 +149,7 @@ export default function AdvertsPage() {
       const d = await fetchWebsiteDraft(input); setDraft(d);
       useAdvert(advertFromBusiness({
         name: d.name || biz?.name || current?.name || 'Our business', description: d.description,
-        website: d.website, keywords: d.keywords, whoUses: d.whoUses, whoPays: d.whoPays,
+        website: fixDomainToProfile(d.website, profileWebsite) || profileWebsite, keywords: d.keywords, whoUses: d.whoUses, whoPays: d.whoPays,
         pains: d.pains, geographies: d.geographies,
       }, goal), 'Website analysed and advert created.');
     } catch (e) {
@@ -146,14 +161,14 @@ export default function AdvertsPage() {
     const d = draftFromPastedText(pasteText, website.trim()); setDraft(d);
     useAdvert(advertFromBusiness({
       name: d.name || biz?.name || current?.name || 'Our business', description: d.description,
-      website: d.website, keywords: d.keywords, whoUses: d.whoUses, pains: d.pains, geographies: d.geographies,
+      website: fixDomainToProfile(d.website, profileWebsite) || profileWebsite, keywords: d.keywords, whoUses: d.whoUses, pains: d.pains, geographies: d.geographies,
     }, goal), 'Advert created from the text you pasted.');
   }
   async function saveDraftBusiness() {
     if (!current || !draft) return;
     setSavingBiz(true);
     const payload = { workspace_id: current.id, name: draft.name || biz?.name || current.name,
-      website_url: draft.website || website, description: draft.description || null,
+      website_url: fixDomainToProfile(draft.website || website, profileWebsite), description: draft.description || null,
       keywords: draft.keywords, competitors: draft.competitors,
       icp: { ...(biz?.icp ?? {}), who_uses: draft.whoUses || undefined, who_pays: draft.whoPays || undefined,
         who_decides: draft.whoDecides || undefined, pains: draft.pains || undefined,
@@ -206,8 +221,8 @@ export default function AdvertsPage() {
           {businessesLoading ? <p className="text-sm text-mist-300" role="status">Loading your saved business…</p>
           : biz ? (
             <div className="flex flex-wrap items-center gap-3">
-              <p className="min-w-56 flex-1 text-sm"><strong>Saved business:</strong> {cleanInline(biz.name).replace(/bestieconnect/gi, 'BestieConnect')}
-                {biz.description ? ` — ${cleanInline(biz.description)}` : ' — add what you sell on Homepage for a stronger advert.'}</p>
+              <p className="min-w-56 flex-1 text-sm"><strong>Saved business:</strong> {plainText(biz.name)}
+                {biz.description ? ` — ${plainText(fixDomainToProfile(biz.description, profileWebsite))}` : ' — add what you sell on Homepage for a stronger advert.'}</p>
               <Button onClick={createFromSaved}>Create advert from my business</Button>
             </div>
           ) : (
@@ -233,8 +248,8 @@ export default function AdvertsPage() {
           </details>
           {draft ? (
             <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-              <span>Found: <strong>{cleanInline(draft.name || 'your business')}</strong>
-                {draft.keywords.length ? ` · keywords: ${cleanInline(draft.keywords.slice(0, 6).join(', '))}` : ''}</span>
+              <span>Found: <strong>{plainText(draft.name || 'your business')}</strong>
+                {draft.keywords.length ? ` · keywords: ${plainText(draft.keywords.slice(0, 6).join(', '))}` : ''}</span>
               <Button variant="ghost" disabled={savingBiz} onClick={() => void saveDraftBusiness()}>
                 {savingBiz ? 'Saving setup…' : 'Save this business setup'}</Button>
             </div>
@@ -246,7 +261,7 @@ export default function AdvertsPage() {
             <input ref={titleRef} className="w-full" value={ad.title} placeholder="What are you advertising?"
               onChange={(e) => set({ title: e.target.value })} />
           </Field>
-          <Field label="Your link (https)" hint="We add a tracking tag per board so you can see which board brought people.">
+          <Field label="Your website link" hint="From your business profile. We add a small tag per board so you can see which board brought people.">
             <input className="w-full" value={ad.link} placeholder="Your website link" inputMode="url"
               onChange={(e) => set({ link: e.target.value })} />
           </Field>
@@ -291,7 +306,7 @@ export default function AdvertsPage() {
           {advertSearchRoutes(ad.place, ad.audience || ad.title).map((s) => (
             <a key={s.label} href={s.url} target="_blank" rel="noreferrer"
               className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 bg-navy-800/50 px-4 py-2 text-sm font-semibold text-mist-200 hover:border-teal-glow/60">
-              {cleanInline(s.label)} ↗
+              {plainText(s.label)} ↗
             </a>
           ))}
         </div>
@@ -303,7 +318,7 @@ export default function AdvertsPage() {
           {plural(ADVERT_ROUTES.length, 'board')}, ranked for “{ADVERT_GOALS.find((g) => g.value === goal)?.label}”.
           Start with the top suggestions. Free tiers and rules change — always verify on the site;
           boards that may cost money say so and rank lower.
-          Tracker: {stats.posted} posted · {stats.planned} planned · {plural(stats.clicks, 'click')} · {plural(stats.sales, 'sale')}
+          Tracker: {plural(stats.posted, 'posted advert')} · {plural(stats.planned, 'planned advert')} · {plural(stats.clicks, 'click')} · {plural(stats.sales, 'sale')}
           {stats.best ? ` · best so far: ${ADVERT_ROUTES.find((x) => x.key === stats.best!.routeKey)?.name ?? stats.best.routeKey}` : ''}.
         </p>
         <div className="mt-3 rounded-xl bg-navy-800/60 p-3 text-sm">
@@ -341,19 +356,19 @@ export default function AdvertsPage() {
               const post = posts.find((p) => p.routeKey === route.key);
               return (
                 <article key={route.key} className="rounded-xl border border-navy-700 p-4 text-sm">
-                  <h3 className="font-semibold text-mist-100">{cleanInline(route.name)}
+                  <h3 className="font-semibold text-mist-100">{plainText(route.name)}
                     {(recByKey.get(route.key)?.rank ?? 99) <= 6
                       ? <span className="ml-2 rounded-full bg-teal-500/15 px-2 py-0.5 text-xs text-teal-glow">Suggested #{recByKey.get(route.key)?.rank}</span> : null}
                   </h3>
-                  <p className="mt-1 text-teal-100">Why suggested: {cleanInline((recByKey.get(route.key)?.reasons ?? []).join(' · '))}.</p>
-                  <p className="mt-0.5 text-mist-400">{cleanInline(route.category)} · {cleanInline(route.region)} · {cleanInline(route.cost)}</p>
-                  <p className="mt-1 text-mist-300">Who sees it: {cleanInline(route.audience)}. Best for: {cleanInline(route.bestFor)}.</p>
-                  <p className="mt-1 text-mist-400">Rules: {cleanInline(route.rules)}</p>
+                  <p className="mt-1 text-teal-100">Why suggested: {plainText((recByKey.get(route.key)?.reasons ?? []).join(' · '))}.</p>
+                  <p className="mt-0.5 text-mist-400">{plainText(route.category)} · {plainText(route.region)} · {plainText(route.cost)}</p>
+                  <p className="mt-1 text-mist-300">Who sees it: {plainText(route.audience)}. Best for: {plainText(route.bestFor)}.</p>
+                  <p className="mt-1 text-mist-400">Rules: {plainText(route.rules)}</p>
 
                   {openKey === route.key ? (
                     <div className="mt-3 rounded-lg bg-navy-800 p-3">
-                      <p className="font-semibold">{cleanInline(t.title)}</p>
-                      <p className="mt-1 whitespace-pre-line">{cleanInline(t.body) || 'Paste your advert in Step 1 first.'}</p>
+                      <p className="font-semibold">{plainText(t.title)}</p>
+                      <p className="mt-1 whitespace-pre-line">{plainText(t.body) || 'Paste your advert in Step 1 first.'}</p>
                       {route.limit ? <p className="mt-1 text-xs text-mist-400">Fitted to this board&apos;s {route.limit}-character limit.</p> : null}
                     </div>
                   ) : null}
@@ -361,7 +376,7 @@ export default function AdvertsPage() {
                   <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3">
                     <input type="checkbox" className="h-5 w-5 shrink-0" checked={isApproved}
                       onChange={(e) => setApproved(e.target.checked ? [...approved, route.key] : approved.filter((k) => k !== route.key))} />
-                    <span>I approve this advert for {cleanInline(route.name)} and I will follow its rules.</span>
+                    <span>I approve this advert for {plainText(route.name)} and I will follow its rules.</span>
                   </label>
 
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -441,7 +456,7 @@ export default function AdvertsPage() {
         <h2 className="font-semibold">Step 3 — Post in this order (do not blast everything at once)</h2>
         <ul className="mt-2 space-y-2 text-sm text-mist-300">
           {advertPlan(ADVERT_ROUTES).map((row) => (
-            <li key={row.day}><strong className="text-mist-100">{row.day}:</strong> {cleanInline(row.names.join(', '))} — {cleanInline(row.note)}</li>
+            <li key={row.day}><strong className="text-mist-100">{row.day}:</strong> {plainText(row.names.join(', '))} — {plainText(row.note)}</li>
           ))}
         </ul>
         <p className="mt-3 text-sm text-mist-400">

@@ -3,7 +3,7 @@ import { friendlyError } from '../lib/friendlyError';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, EmptyState } from './ui';
 import { cleanInline } from '../lib/markdown';
-import { formatDate, plural } from '../lib/format';
+import { displayName, formatDate, plural } from '../lib/format';
 import { requireSupabase } from '../lib/supabase';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { BUSINESS_MODELS, type Workspace } from '../lib/types';
@@ -224,7 +224,7 @@ export default function WorkspaceDetails() {
             return (
               <li key={w.id} className={`rounded-xl border-2 p-4 text-sm ${dup ? 'border-amber-700/80 bg-amber-950/10' : 'border-navy-700'}`}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="break-words text-lg font-bold text-mist-100">{cleanInline(w.name).replace(/bestieconnect/gi, 'BestieConnect')}</span>
+                  <span className="break-words text-lg font-bold text-mist-100">{displayName(cleanInline(w.name))}</span>
                   {isCurrent ? <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">Open now</span> : null}
                   {isLastUsed ? <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs">Last used</span> : null}
                   {dup ? <span className="rounded-full bg-amber-950 px-2 py-0.5 text-xs font-semibold text-amber-200">Duplicate {dupNumber.get(w.id)} of {dupSizes.get(w.id)} with this name</span> : null}
@@ -242,7 +242,7 @@ export default function WorkspaceDetails() {
                 <div className="mt-4 flex flex-col gap-3">
                   {deleteId !== w.id ? (
                     <Button variant="danger" disabled={!check.ok || busy} title={check.ok ? '' : check.reason}
-                      aria-label={`Delete workspace ${w.name}${dup ? `, duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}`}
+                      aria-label={`Delete workspace ${displayName(w.name)}${dup ? `, duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}`}
                       className="min-h-11 px-4 py-2.5 text-sm font-semibold sm:self-start"
                       onClick={() => { setDeleteId(w.id); setError(''); }}>
                       Delete this workspace
@@ -259,7 +259,7 @@ export default function WorkspaceDetails() {
                 {!check.ok ? <p className="mt-2 text-xs text-mist-400">{cleanInline(check.reason)}</p> : null}
                 {deleteId === w.id ? (
                   <div className="mt-3 rounded-xl border border-red-900/70 bg-red-950/30 p-4">
-                    <p className="text-lg font-bold text-red-100">Delete “{cleanInline(w.name).replace(/bestieconnect/gi, 'BestieConnect')}”{dup ? ` — Duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}?</p>
+                    <p className="text-lg font-bold text-red-100">Delete “{displayName(cleanInline(w.name))}”{dup ? ` — Duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}?</p>
                     <p className="mt-1 text-mist-200">
                       Its {c ? `${plural(c.leads, 'lead')} and ${plural(c.searches, 'search', 'searches')}` : 'leads and searches'} will be hidden.
                       Your other workspaces stay. You can Undo right after, or Restore it below within 7 days. After 7 days it cannot be restored.
@@ -292,7 +292,7 @@ export default function WorkspaceDetails() {
           <ul className="mt-3 space-y-2">
             {deleted.map((w) => (
               <li key={w.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-navy-700 p-3 text-sm">
-                <span className="break-words font-semibold">{cleanInline(w.name).replace(/bestieconnect/gi, 'BestieConnect')}</span>
+                <span className="break-words font-semibold">{displayName(cleanInline(w.name))}</span>
                 <span className="text-mist-400">Deleted {w.deleted_at ? formatDate(w.deleted_at) : ''} · Created {formatDate(w.created_at)}</span>
                 <span className="rounded-full bg-amber-950 px-2 py-0.5 text-xs font-semibold text-amber-200">
                   {`${plural(workspaceRestoreDaysLeft(w.deleted_at), 'day')} left to restore`}

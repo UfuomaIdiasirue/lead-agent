@@ -1,5 +1,5 @@
 import RichText from '../components/RichText';
-import { formatDate } from '../lib/format';
+import { displayKeyword, displayName, formatDate, plural } from '../lib/format';
 import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -7,8 +7,9 @@ import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../componen
 import { useWorkspace } from '../context/WorkspaceContext';
 import {
   ANALYSER_EXPORT_COLUMNS, analyseGithub, analyseWebsite, analyserExportRows,
-  type Check, type SiteReport,
+  scoreHeadline, type Check, type SiteReport,
 } from '../lib/analyser';
+import { profileMatchesWebsite } from '../lib/icpExtract';
 import { errorMessage } from '../lib/errors';
 import { buildAiVisibilityPlan } from '../lib/aiVisibility';
 import { analyserShareSummary, shareHtml } from '../lib/shareReport';
@@ -39,23 +40,33 @@ function plainTech(text: unknown): string {
     .replace(/canonical URL/gi, 'main web address')
     .replace(/Open Graph/gi, 'social sharing')
     .replace(/SEO basics/gi, 'Being found on Google')
+    .replace(/\bCORS\b/gi, 'website rules')
+    .replace(/\bfetched\b/gi, 'read')
+    .replace(/we read the page text at\s*\./gi, 'we read the page text.')
+    .replace(/\bat\s*\./g, '.')
+    .replace(/\bN\/A\b/gi, 'not stated')
+    .replace(/(\d[\d,]*)\s*([A-Za-z]+)\(s\)/g, (_m, n: string, w: string) => plural(Number(n.replace(/,/g, '')), w))
+    .replace(/closes in 0 days?\b/gi, 'closes today')
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
-/** Headline score that agrees with the checks shown: points earned
- *  out of points possible across the checks that could be read. */
-function checksScore(report: SiteReport): number | null {
-  const earned = report.categories.reduce((sum, c) => sum + (c.earned ?? 0), 0);
-  const possible = report.categories.reduce((sum, c) => sum + (c.possible ?? 0), 0);
-  if (possible > 0) return Math.round((earned / possible) * 100);
-  const read = report.checks.filter((c) => c.status !== 'unknown');
-  if (!read.length) return null;
-  const points = read.reduce((sum, c) => sum + (c.status === 'pass' ? 1 : c.status === 'warn' ? 0.5 : 0), 0);
-  return Math.round((points / read.length) * 100);
-}
+const JUNK_TERMS = /^(count|counts|towards|toward|daily|load|loads|loading|busy|connect|connects|connected|google)$/i;
 const cleanKeywords = (keywords: string[]) => [...new Set(keywords
-  .map((k) => cleanInline(k).trim())
-  .filter((k) => k && k.length <= 40 && !/lead[- ]agent|pages\.dev|example\.com|https?:/i.test(k)))];
+  .map((k) => cleanInline(k).trim().toLowerCase())
+  .filter((k) => k && k.length <= 40 && !/lead[- ]agent|pages\.dev|example\.com|https?:/i.test(k)
+    && !k.split(' ').some((w) => JUNK_TERMS.test(w))))];
+/** Plain category basis: never "100/100" when some checks could not be read. */
+function categoryBasis(report: SiteReport, category: string): { label: string; pct: number } {
+  const checks = report.checks.filter((c) => c.category === category);
+  const head = scoreHeadline(checks);
+  const cat = report.categories.find((c) => c.category === category);
+  return {
+    label: head.notChecked > 0
+      ? `${head.passed} of ${plural(head.readable, 'readable check')} passed · ${head.notChecked} could not be read`
+      : `${cat?.score ?? head.score ?? '—'}/100`,
+    pct: cat?.score ?? 0,
+  };
+}
 
 function CheckList({ checks }: { checks: Check[] }) {
   return (
@@ -131,7 +142,7 @@ function AiPlan({ report }: { report: SiteReport }) {
 }
 
 function ReportView({ report, heading }: { report: SiteReport; heading: string }) {
-  const score = checksScore(report);
+  const head = scoreHeadline(report.checks);
   const keywords = cleanKeywords(report.keywords);
   return (
     <div className="space-y-4">
@@ -142,23 +153,27 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
           {plainTech(report.sourceNote) ? <p className="mt-1 text-xs text-mist-400">{plainTech(report.sourceNote)}</p> : null}
           {report.title ? <p className="mt-1 text-sm">Title ({report.title.length} characters): “{cleanInline(report.title)}”</p> : null}
           {report.metaDescription ? <p className="mt-1 text-sm text-mist-300">Search description ({report.metaDescription.length} characters): “{cleanInline(report.metaDescription)}”</p> : null}
-          {keywords.length ? <p className="text-sm text-mist-300">Top terms: {keywords.join(', ')}</p> : null}
+          {keywords.length ? <p className="text-sm text-mist-300">Top terms: {keywords.map(displayKeyword).join(', ')}</p> : null}
         </div>
-        <div className="text-center">
-          <p className="text-4xl font-bold text-teal-glow">{score ?? '—'}</p>
-          <p className="text-xs text-mist-400">score out of 100<br />from {report.checks.filter(c=>c.status!=='unknown').length} of {report.checks.length} checks that could be read</p>
+        <div className="max-w-xs text-center">
+          <p className="text-2xl font-bold text-teal-glow">{head.label}</p>
+          <p className="text-xs text-mist-400">
+            {head.notChecked > 0
+              ? 'Checks that could not be read are not counted as passed or failed. Paste the page text for a full check.'
+              : 'Every check could be read.'}
+          </p>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {report.categories.map((c) => (
+        {report.categories.map((c) => { const basis = categoryBasis(report, c.category); return (
           <Card key={c.category} className="p-4">
             <p className="text-sm font-semibold">{plainTech(c.category)}</p>
-            <p className="mt-1 text-2xl font-bold">{c.score ?? '—'}<span className="text-sm text-mist-400">/100</span></p>
+            <p className="mt-1 text-lg font-bold">{basis.label}</p>
             <div className="mt-2 h-2 rounded bg-navy-700">
-              <div className="h-2 rounded bg-teal-500" style={{ width: `${c.score ?? 0}%` }} />
+              <div className="h-2 rounded bg-teal-500" style={{ width: `${basis.pct}%` }} />
             </div>
           </Card>
-        ))}
+        ); })}
       </div>
       {report.actions.length ? (
         <Card className="border-amber-800">
@@ -179,7 +194,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
       </details>
       {report.github ? (
         <Card>
-          <h3 className="font-semibold">GitHub page — {report.github.repo} · {report.github.score ?? '—'} out of 100</h3>
+          <h3 className="font-semibold">GitHub page — {report.github.repo} · {scoreHeadline(report.github.checks).label}</h3>
           <p className="mt-1 text-sm text-mist-300">
             {cleanInline(report.github.description ?? '') || 'No description'} · {report.github.stars} stars · {report.github.forks} forks
             {report.github.topics.length ? ` · topics: ${report.github.topics.join(', ')}` : ''}
@@ -265,7 +280,16 @@ export default function AnalyserPage() {
       if (saveErr) setNotice(`Report ready, but saving failed: ${errorMessage(saveErr, 'save error')}`);
       else { setNotice('Report saved. Re-run after fixes to compare.'); void load(); }
     } catch (e) {
-      setError(errorMessage(e, 'Analysis failed.'));
+      const savedBiz = businesses.find((b) => profileMatchesWebsite(
+        { name: b.name, website: b.website_url }, url));
+      if (savedBiz && !pasted.trim()) {
+        setPasted([savedBiz.name, savedBiz.description ?? '',
+          (savedBiz.keywords ?? []).join(', '), savedBiz.icp?.who_uses ?? '']
+          .filter(Boolean).join('\n'));
+        setError('Could not read that website just now. Your saved setup is filled in below — press Check my website again to check that text, or paste fresh website text.');
+      } else {
+        setError(errorMessage(e, 'Could not read that website just now. Paste its main text below and try again.'));
+      }
       setShowPaste(true);
     } finally { setBusy(false); }
   }
@@ -328,7 +352,7 @@ export default function AnalyserPage() {
           <Field label="Which business is this for? (optional)">
             <select value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
               <option value="">Not linked to a business</option>
-              {businesses.map((b) => <option key={b.id} value={b.id}>{cleanInline(String(b.name ?? ''))}</option>)}
+              {businesses.map((b) => <option key={b.id} value={b.id}>{displayName(cleanInline(String(b.name ?? '')))}</option>)}
             </select>
           </Field>
         </div>
@@ -362,7 +386,7 @@ export default function AnalyserPage() {
         <Card className="border-teal-500/50">
           <h2 className="text-xl font-bold">Priority: keywords, sales and marketing searches</h2>
           <p className="mt-1 text-sm text-mist-300">Use these keywords to find buyers now. One tap runs the search.</p>
-          <div className="mt-3 flex flex-wrap gap-2">{cleanKeywords(report.keywords).length?cleanKeywords(report.keywords).map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm font-semibold text-teal-glow">{cleanInline(k)}</span>):<span className="text-sm">No clear keywords found. Add plain offer words to your homepage title and first heading.</span>}</div>
+          <div className="mt-3 flex flex-wrap gap-2">{cleanKeywords(report.keywords).length?cleanKeywords(report.keywords).map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm font-semibold text-teal-glow">{displayKeyword(k)}</span>):<span className="text-sm">No clear keywords found. Add plain offer words to your homepage title and first heading.</span>}</div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {([
               ['Sales — buyers now',`companies and people looking for ${cleanKeywords(report.keywords).slice(0,3).join(' ')||'our offer'} solutions`,'customers'],
@@ -388,13 +412,13 @@ export default function AnalyserPage() {
                 <thead><tr><th scope="col" className="py-1 pr-3">Category</th><th scope="col" className="py-1 pr-3">You</th><th scope="col" className="py-1">Competitor</th></tr></thead>
                 <tbody>
                   <tr className="border-t border-navy-700 font-semibold">
-                    <td className="py-1 pr-3">Overall</td><td className="py-1 pr-3">{checksScore(report) ?? '—'}</td><td className="py-1">{checksScore(competitor) ?? '—'}</td>
+                    <td className="py-1 pr-3">Overall</td><td className="py-1 pr-3">{scoreHeadline(report.checks).label}</td><td className="py-1">{scoreHeadline(competitor.checks).label}</td>
                   </tr>
                   {report.categories.map((c) => (
                     <tr key={c.category} className="border-t border-navy-700">
                       <td className="py-1 pr-3">{plainTech(c.category)}</td>
-                      <td className="py-1 pr-3">{c.score ?? '—'}</td>
-                      <td className="py-1">{competitor.categories.find((x) => x.category === c.category)?.score ?? '—'}</td>
+                      <td className="py-1 pr-3">{categoryBasis(report, c.category).label}</td>
+                      <td className="py-1">{categoryBasis(competitor, c.category).label}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -413,8 +437,8 @@ export default function AnalyserPage() {
           {watch.length ? (
             <ul className="mt-2 space-y-1 text-sm text-mist-300">
               {watch.map((w) => (
-                <li key={w.url}>{w.url} — score {w.score ?? '—'} out of 100 on {formatDate(w.at)}.
-                  Re-check to compare.</li>
+                <li key={w.url}>{w.url} — last checked {formatDate(w.at)}.
+                  Re-check to compare on the same basis.</li>
               ))}
             </ul>
           ) : <p className="mt-1 text-sm text-mist-400">None watched yet. Add a competitor above, then press Watch.</p>}
@@ -423,14 +447,14 @@ export default function AnalyserPage() {
           <ul className="mt-2 space-y-1 text-sm text-mist-300">
             {[...new Set(saved.map((x) => x.url))].slice(0, 5).map((u) => {
               const rows = saved.filter((x) => x.url === u).slice().reverse();
-              return <li key={u} className="break-all">{u}: {rows.map((x) => `${formatDate(x.created_at)} — ${x.score ?? '—'} out of 100`).join(' → ')}</li>;
+              return <li key={u} className="break-all">{u}: {rows.map((x) => `${formatDate(x.created_at)} — ${x.report?.checks ? scoreHeadline(x.report.checks).label : 'basis not saved'}`).join(' → ')}</li>;
             })}
           </ul>
           <h2 className="mt-4 font-semibold">Saved reports</h2>
           <ul className="mt-2 space-y-2 text-sm">
             {saved.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-navy-700 p-3">
-                <span className="break-all">{s.url} · score {s.score ?? '—'} · {formatDate(s.created_at)}</span>
+                <span className="break-all">{s.url} · {s.report?.checks ? scoreHeadline(s.report.checks).label : 'basis not saved'} · {formatDate(s.created_at)}</span>
                 <Button variant="ghost" onClick={() => { setReport(s.report); setCompetitor(null); }}>Open</Button>
               </li>
             ))}

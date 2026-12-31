@@ -19,7 +19,10 @@ const GOALS: { value: SocialGoal; label: string }[] = [
 
 /** Saved posts from earlier versions: fix casing and repeated (UN). */
 const cleanPost = (s: string) => cleanInline(s)
-  .replace(/bestieconnect/gi, 'BestieConnect')
+  .replace(/\b[be]stieconnect\b/gi, 'BestieConnect')
+  .replace(/\bAi\b/g, 'AI').replace(/\bSaa s\b/g, 'SaaS').replace(/\bHr\b/g, 'HR')
+  .replace(/(\d+)\s+(\w+)\(s\)/g, (_m, n: string, w: string) => plural(Number(n), w))
+  .replace(/\bcloses in 0 days\b/gi, 'closes today')
   .replace(/\(UN\)\s*\(UN\)/g, '(UN)')
   .replace(/\s+—\s+UN$/, '');
 const cleanTag = (s: string) => s.replace(/#bestieconnect/i, '#BestieConnect');
@@ -41,6 +44,11 @@ export default function SocialPage() {
   const [filter, setFilter] = useState('all');
   const [copied, setCopied] = useState('');
   const [offer,setOffer]=useState(''); const [audience,setAudience]=useState(''); const [pain,setPain]=useState(''); const [proof,setProof]=useState('');
+  useEffect(()=>{ if(!biz) return;
+    if(biz.description) setOffer(v=>v||biz.description!);
+    if(biz.icp?.who_uses) setAudience(v=>v||biz.icp.who_uses!);
+    if(biz.icp?.pains) setPain(v=>v||biz.icp.pains!);
+  },[biz?.id]); // eslint-disable-line
   const pack=buildCopyPack({business:biz?.name??current?.name??'Your business',offer:offer||biz?.description||'',audience:audience||biz?.icp?.who_uses||'',pain:pain||biz?.icp?.pains||'',proof,website:biz?.website_url??undefined});
   const copyText=(s:string)=>{ if(!navigator.clipboard?.writeText){setCopied('Copy not available — copy by hand');return;} void navigator.clipboard.writeText(s).then(()=>setCopied(s.slice(0,40))).catch(()=>setCopied('Copy failed — copy by hand')); };
 
@@ -80,17 +88,17 @@ export default function SocialPage() {
 
       <Card>
         <h2 className="font-semibold">Copywriting studio</h2>
-        <p className="mt-1 text-sm text-mist-300">Enter your true offer. Edit the copy before posting.</p>
+        <p className="mt-1 text-sm text-mist-300">Filled in from your business profile where we have it — edit anything that is not right. Empty boxes mean it is not in your profile yet; type it here. Edit the copy before posting, and approve before you post.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="What do you offer?"><input value={offer} onChange={e=>setOffer(e.target.value)} placeholder={biz?.description??'What you offer, in plain words'} /></Field>
-          <Field label="Who is it for?"><input value={audience} onChange={e=>setAudience(e.target.value)} placeholder={biz?.icp?.who_uses || 'Who it is for'} /></Field>
-          <Field label="Their pain"><input value={pain} onChange={e=>setPain(e.target.value)} placeholder={biz?.icp?.pains || 'The problem they have'} /></Field>
-          <Field label="True proof (optional)"><input value={proof} onChange={e=>setProof(e.target.value)} placeholder="Only if true" /></Field>
+          <Field label="What do you offer?" hint={biz?.description ? 'From your business profile — edit if needed.' : 'Not in your profile yet — type it here.'}><input value={offer} onChange={e=>setOffer(e.target.value)} placeholder="What you offer, in plain words" /></Field>
+          <Field label="Who is it for?" hint={biz?.icp?.who_uses ? 'From your business profile — edit if needed.' : 'Not in your profile yet — type it here.'}><input value={audience} onChange={e=>setAudience(e.target.value)} placeholder="Who it is for, e.g. HR managers" /></Field>
+          <Field label="Their pain" hint={biz?.icp?.pains ? 'From your business profile — edit if needed.' : 'Not in your profile yet — type it here.'}><input value={pain} onChange={e=>setPain(e.target.value)} placeholder="The problem they have" /></Field>
+          <Field label="True proof (optional)" hint="Only if true — never invented."><input value={proof} onChange={e=>setProof(e.target.value)} placeholder="e.g. About 100 people use it" /></Field>
         </div>
         {([['Hooks',pack.hooks],['Captions',pack.captions],['Headlines',pack.headlines],['Call to action',pack.ctas]] as const).map(([label,items])=>(
           <div key={label} className="mt-4"><h3 className="text-sm font-semibold">{label}</h3><ul className="mt-2 space-y-2">{items.map(s=><li key={s} className="flex items-start justify-between gap-3 rounded-xl border border-navy-700 px-3 py-2 text-sm"><span>{cleanPost(s)}</span><button className="shrink-0 font-semibold text-teal-glow" onClick={()=>copyText(cleanPost(s))}>Copy</button></li>)}</ul></div>
         ))}
-        <p className="mt-3 text-sm text-mist-300">{pack.hashtags.join(' ')}</p>
+        <p className="mt-3 text-sm text-mist-300">{pack.hashtags.map(cleanTag).join(' ')}</p>
         {copied?<p className="mt-2 text-sm text-teal-glow">Copied: {copied}…</p>:null}
       </Card>
 
@@ -113,7 +121,7 @@ export default function SocialPage() {
             </select>
           </Field>
           <Field label="Business used">
-            <input readOnly value={(biz?.name ?? current?.name ?? 'Add a business in Settings').replace(/bestieconnect/gi, 'BestieConnect')} aria-label="Business used" />
+            <input readOnly value={cleanPost(biz?.name ?? current?.name ?? 'Add a business in Settings')} aria-label="Business used" />
           </Field>
         </div>
         <fieldset className="mt-5">

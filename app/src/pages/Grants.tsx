@@ -12,7 +12,7 @@ import {
   grantKey, nextAction, grantStatus, grantStatusLabel, type Grant, type GrantSort, type CountryFilter,
 } from '../lib/grants';
 import { useCheckedGrants } from '../lib/loadCheckedGrants';
-import { COUNTRIES } from '../lib/grantCountries';
+import { COUNTRIES, eligibleCountriesLabel, plainDatesInText, splitNigeriaSearches } from '../lib/grantCountries';
 import { requireSupabase } from '../lib/supabase';
 import {
   GRANT_EXPORT_COLUMNS, downloadText, exportFilename, grantExportRows, toCsv, type DncRow,
@@ -24,16 +24,20 @@ import { AppliedList, ApplyButtons } from '../components/Applied';
 import { useApplications } from '../lib/useApplications';
 import type { Applyable } from '../lib/applications';
 import type { FindKind } from '../lib/dailyFinds';
-import { grantExplainer } from '../lib/grantHelp';
+import { deepGrantQueries, grantExplainer } from '../lib/grantHelp';
+import { runSearchHref } from '../lib/searchRun';
 import { applicantTypeLabel, dedupeCards } from '../lib/cardFormats';
 import { plural } from '../lib/format';
 
 /** Fix lib text like "3 day(s)" / "0day(s)" at display time. */
-const plainCounts = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
+const plainCounts = (v: string | null | undefined): string => plainDatesInText(cleanInline(String(v ?? '')))
   .replace(/(\d[\d,]*)\s*([A-Za-z]+)\(s\)/g, (_m, n: string, w: string) =>
     plural(Number(n.replace(/,/g, '')), w))
   .replace(/(\d)(days?|grants?|programmes?)\b/gi, '$1 $2')
   .replace(/\s*\|\s*/g, ' · ')
+  .replace(/\bcloses in 0 days?\b/gi, 'closes today')
+  .replace(/\b0 days? (left|remaining)\b/gi, 'closes today')
+  .replace(/\b1 days\b/g, '1 day')
   .replace(/\bbestieconnect\b/gi, 'BestieConnect');
 /**
  * Country status for display/filtering. The lib status is trusted when it
@@ -72,12 +76,19 @@ const pageCountryStatus = (g: Grant, country: string): 'yes' | 'no' | 'check' =>
 };
 /** Eligible-countries label: "X only" only when that is truly stated. */
 const eligibleLabel = (g: Grant, picked: string | null): string => {
-  const where = (g.where ?? []).filter(Boolean);
-  if (where.length) return whereLabel(g);
   const text = `${g.eligibility} ${g.nigeria_eligible}`;
   if (picked && new RegExp(`\\b${picked} only\\b`, 'i').test(text)) return `${picked} only`;
-  if (/\b(worldwide|global|any country|all countries)\b/i.test(text)) return 'Worldwide';
-  return 'Country rules not stated — check the official page';
+  // One source of truth: Nigeria/Africa/worldwide stated in the record is
+  // named here; truly unstated says so — and then the status below can
+  // only ever be "Check first", never "Can apply".
+  return eligibleCountriesLabel(g);
+};
+/** Status a card may show: "Can apply" only when eligible countries are
+ *  actually stated for the picked country. */
+const displayStatus = (g: Grant, picked: string): 'yes' | 'no' | 'check' => {
+  const status = pageCountryStatus(g, picked);
+  if (status === 'yes' && /not stated/i.test(eligibleLabel(g, picked))) return 'check';
+  return status;
 };
 
 const asItem = (g: Grant): Applyable => ({ kind: 'grant', itemKey: grantKey(g), title: g.program, funder: g.funder, url: g.url });
@@ -145,8 +156,8 @@ export default function GrantsPage() {
     ).filter((g) => !picked || pageCountryStatus(g, picked) !== 'no');
     // Confirmed for the chosen country first; truly unstated after, labelled.
     return picked
-      ? [...base.filter((g) => pageCountryStatus(g, picked) === 'yes'),
-         ...base.filter((g) => pageCountryStatus(g, picked) === 'check')]
+      ? [...base.filter((g) => displayStatus(g, picked) === 'yes'),
+         ...base.filter((g) => displayStatus(g, picked) === 'check')]
       : base;
   }, [pool, query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, sort, picked]);
   // Matches the "Open now" box is hiding, so a known funder never looks missing.
@@ -166,6 +177,18 @@ export default function GrantsPage() {
       (daysLeft(parseDeadline(b.rolling_or_deadline)) ?? 999)),
     [pool, topic, country, picked],
   );
+
+  // Grants confirmed for other countries/regions only, hidden in this view.
+  const hiddenOtherCountry = useMemo(() => (!picked ? 0
+    : filterGrants(pool, { query, topic, openOnly, country: 'all', fastOnly, minAmount, trackedOnly }, tracked)
+      .filter((g) => displayStatus(g, picked) === 'no').length),
+  [pool, query, topic, openOnly, picked, fastOnly, minAmount, trackedOnly, tracked]);
+  // Saved-search suggestions for the Nigeria view: Nigeria / Africa /
+  // worldwide only. Europe, Latin America and EU-embassy searches are
+  // hidden there (counted below), never deleted.
+  const nigeriaSearches = useMemo(
+    () => splitNigeriaSearches(deepGrantQueries('', 'Nigeria'),
+      (q) => `${q.group} ${q.label} ${q.query}`), []);
 
   if (!current) return <NoWorkspace />;
 
@@ -262,7 +285,7 @@ export default function GrantsPage() {
       <header>
         <h1>Grants</h1>
         <p className="mt-1 text-sm text-mist-300">
-{plural(grants.filter((g)=>isOpen(g)).length, 'grant')} open now of {plural(grants.length, 'grant')} and free credits, for people in every country. List last updated {lastChecked(grants)}. Confirm details on the official page before applying.
+{plural(grants.filter((g)=>isOpen(g)).length, 'grant')} open now of {plural(grants.length, 'grant')} and free credits, for people in every country. List last updated {plainDatesInText(lastChecked(grants))}. Confirm details on the official page before applying.
         </p>
       </header>
 
@@ -274,8 +297,8 @@ export default function GrantsPage() {
           <ul className="mt-2 space-y-1 text-sm">
             {urgent.slice(0, 8).map((g) => (
               <li key={grantKey(g)}>
-                <strong>{cleanInline(String(g.program ?? ''))}</strong> — {cleanInline(String(g.rolling_or_deadline ?? ''))}
-                {' '}({daysLeftLabel(daysLeft(parseDeadline(g.rolling_or_deadline)))}) · {cleanInline(String(g.amount ?? ''))}
+                <strong>{cleanInline(String(g.program ?? ''))}</strong> — {plainCounts(g.rolling_or_deadline)}
+                {' '}({daysLeftLabel(daysLeft(parseDeadline(g.rolling_or_deadline)))}) · {plainCounts(g.amount)}
               </li>
             ))}
           </ul>
@@ -339,15 +362,13 @@ export default function GrantsPage() {
           ))}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="text-xs text-mist-400">Showing {Math.min(showCount, visible.length)} of {plural(visible.length, 'matching programme')} ({plural(grants.filter((g)=>isOpen(g)).length, 'grant')} open now of {plural(grants.length, 'tracked grant')}) · {tracked.size} tracked by you.</p>
+          <p className="text-xs text-mist-400">Showing{' '}{Math.min(showCount, visible.length)}{' '}of{' '}{plural(visible.length, 'matching programme')} ({plural(grants.filter((g)=>isOpen(g)).length, 'grant')} open now of {plural(grants.length, 'tracked grant')}) · {tracked.size} tracked by you.</p>
           <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('csv')}>Export tracked CSV</Button>
           <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('json')}>Export tracked JSON</Button>
         </div>
       </Card>
 
-      {picked ? <p className="text-sm text-mist-300">{plural(visible.filter((g) => pageCountryStatus(g, picked) === 'yes').length, 'grant')} confirmed for {picked}{visible.some((g) => pageCountryStatus(g, picked) === 'check') ? `, and ${plural(visible.filter((g) => pageCountryStatus(g, picked) === 'check').length, 'grant')} in the separate Check first section below do not state their country rules, so check those before applying` : ''}. Grants for other countries or regions only are not shown in the {picked} view.</p> : null}
-
-      <DailyFinds kinds={topic === 'credits' ? ['credits'] : DAILY_KINDS} checkedUrls={checkedUrls} query={query} country={picked} apps={apps} />
+      {picked ? <p className="text-sm text-mist-300">{plural(visible.filter((g) => displayStatus(g, picked) === 'yes').length, 'grant')} confirmed for {picked} first{visible.some((g) => displayStatus(g, picked) === 'check') ? `, then ${plural(visible.filter((g) => displayStatus(g, picked) === 'check').length, 'grant')} in the separate Check first section below that do not state their country rules, so check those before applying` : ''}.{hiddenOtherCountry > 0 ? ` ${plural(hiddenOtherCountry, 'grant')} for other countries or regions only ${hiddenOtherCountry === 1 ? 'is' : 'are'} hidden in the ${picked} view — switch to All countries to see ${hiddenOtherCountry === 1 ? 'it' : 'them'}.` : ''}</p> : null}
 
       {hiddenNotOpen > 0 ? (
         <Card>
@@ -363,8 +384,8 @@ export default function GrantsPage() {
         <ul className="space-y-3">
           {visible.slice(0, showCount).map((g, idx, shownList) => {
             const key = grantKey(g);
-            const statusHere = picked ? pageCountryStatus(g, picked) : null;
-            const prevStatus = picked && idx > 0 ? pageCountryStatus(shownList[idx - 1], picked) : null;
+            const statusHere = picked ? displayStatus(g, picked) : null;
+            const prevStatus = picked && idx > 0 ? displayStatus(shownList[idx - 1], picked) : null;
             const sectionHead = !picked || statusHere === prevStatus ? null
               : statusHere === 'yes'
                 ? <li className="pt-2"><h2 className="font-semibold">Confirmed for {picked}</h2></li>
@@ -384,7 +405,7 @@ export default function GrantsPage() {
                     </div>
                     <div className="flex gap-2 text-xs">
                       <span className={`rounded-full px-2 py-0.5 ${grantStatus(g) === 'expired' ? 'bg-red-950 font-semibold text-red-200' : grantStatus(g) === 'open' ? 'bg-teal-900 text-teal-100' : 'bg-navy-700'}`}>{grantStatusLabel(g)}</span>
-                      {picked ? <span className={`rounded-full px-2 py-0.5 ${pageCountryStatus(g, picked) === 'yes' ? 'bg-teal-900 text-teal-100' : 'bg-navy-700'}`}>{picked}: {STATUS_TEXT[pageCountryStatus(g, picked)]}</span> : isWorldwide(g) ? <span className="rounded-full bg-navy-700 px-2 py-0.5">Worldwide</span> : null}
+                      {picked ? <span className={`rounded-full px-2 py-0.5 ${displayStatus(g, picked) === 'yes' ? 'bg-teal-900 text-teal-100' : 'bg-navy-700'}`}>{picked}: {STATUS_TEXT[displayStatus(g, picked)]}</span> : isWorldwide(g) ? <span className="rounded-full bg-navy-700 px-2 py-0.5">Worldwide</span> : null}
                       {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
                     </div>
                   </div>
@@ -392,17 +413,17 @@ export default function GrantsPage() {
                     <div><dt className="font-semibold text-mist-400">Amount</dt>
                       <dd className="text-mist-100">{plainCounts(g.amount) || 'Not stated — check the official page'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Deadline</dt>
-                      <dd className="text-mist-100">{cleanInline(String(g.rolling_or_deadline ?? '')) || 'Not stated — check the official page'}
+                      <dd className="text-mist-100">{plainCounts(g.rolling_or_deadline) || 'Not stated — check the official page'}
                         {d !== null ? ` — ${daysLeftLabel(d)}${d < 0 ? ' (verify new round)' : ''}` : ''}
-                        {' · '}Decision: {cleanInline(String(g.decision_timeline ?? '')) || 'not stated'}</dd></div>
+                        {' · '}Decision: {plainCounts(g.decision_timeline) || 'not stated'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Eligible countries</dt>
                       <dd className="text-mist-100">{eligibleLabel(g, picked)}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Who can apply</dt>
-                      <dd className="text-mist-100">{plainCounts(g.eligibility)} · Individuals: {cleanInline(String(g.individual_eligible ?? '')) || 'unknown — verify'}</dd></div>
+                      <dd className="text-mist-100">{plainCounts(g.eligibility)} · Individuals: {plainCounts(g.individual_eligible) || 'not stated — check first'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Applicant type</dt>
                       <dd className="text-mist-100">{applicantTypeLabel(g.eligibility, g.individual_eligible, g.focus)}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Requirements / focus</dt>
-                      <dd className="text-mist-100">{plainCounts(g.focus)} · Effort: {cleanInline(String(g.application_effort ?? '')) || 'not stated'}</dd></div>
+                      <dd className="text-mist-100">{plainCounts(g.focus)} · Effort: {plainCounts(g.application_effort) || 'not stated'}</dd></div>
                     {grantTip(g) ? <div><dt className="font-semibold text-mist-400">Good to know</dt>
                       <dd className="text-mist-100">{plainCounts(grantTip(g))}</dd></div> : null}
                   </dl>
@@ -427,9 +448,9 @@ export default function GrantsPage() {
                   </div>
                   {expanded === key ? (
                     <div className="mt-4 space-y-2 text-sm text-mist-200">
-                      <p><strong>Effort:</strong> {cleanInline(String(g.application_effort ?? ''))} · <strong>Checked:</strong> {cleanInline(String(g.date_checked ?? ''))}</p>
+                      <p><strong>Effort:</strong> {plainCounts(g.application_effort) || 'not stated'} · <strong>Checked:</strong> {plainCounts(g.date_checked) || 'not stated'}</p>
                       <p className="text-teal-glow"><strong>Next action:</strong> {plainCounts(nextAction(g))}</p>
-                      {picked && pageCountryStatus(g, picked) === 'check' ? <p className="text-amber-300">{picked} is not confirmed. Check the official page first.</p> : null}
+                      {picked && displayStatus(g, picked) === 'check' ? <p className="text-amber-300">{picked} is not confirmed. Check the official page first.</p> : null}
                     </div>
                   ) : null}
                 </Card>
@@ -441,7 +462,7 @@ export default function GrantsPage() {
       )}
       {visible.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-mist-300" role="status">Showing {Math.min(showCount, visible.length)} of {plural(visible.length, 'matching programme')}.</p>
+          <p className="text-sm text-mist-300" role="status">Showing{' '}{Math.min(showCount, visible.length)}{' '}of{' '}{plural(visible.length, 'matching programme')}.</p>
           {showCount < visible.length ? (
             <Button variant="ghost" onClick={() => setShowCount((n) => n + 30)}>Show more ({visible.length - showCount} more)</Button>
           ) : null}
@@ -449,7 +470,38 @@ export default function GrantsPage() {
         </div>
       ) : null}
 
-      <DeepGrantsPanel />
+      <div className="space-y-3">
+        <h2 className="font-semibold">Newly found — not checked yet</h2>
+        <p className="text-sm text-mist-300">
+          {picked
+            ? `Below the confirmed grants: newly found items for ${picked} or with country rules not stated. Items naming only other countries or regions are hidden in the ${picked} view.`
+            : 'Below the confirmed grants: items the daily search found that nobody has checked yet.'}
+        </p>
+        <DailyFinds kinds={topic === 'credits' ? ['credits'] : DAILY_KINDS} checkedUrls={checkedUrls} query={query} country={picked} apps={apps} />
+      </div>
+
+      {picked === 'Nigeria' ? (
+        <Card>
+          <h2 className="font-semibold">Saved searches for Nigeria</h2>
+          <p className="mt-1 text-sm text-mist-300">
+            Showing {nigeriaSearches.shown.length} saved-search suggestions for Nigeria, Africa or worldwide.
+            {nigeriaSearches.hidden.length > 0
+              ? ` ${plural(nigeriaSearches.hidden.length, 'suggestion')} for other regions (Europe, Latin America, EU embassies and similar) ${nigeriaSearches.hidden.length === 1 ? 'is' : 'are'} hidden in the Nigeria view — switch Your country to All countries to see them.`
+              : ''}
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {nigeriaSearches.shown.map((q) => (
+              <div key={`${q.group}-${q.label}`} className="rounded-xl border border-navy-700 p-4">
+                <p className="font-semibold">{q.label}</p>
+                <p className="mt-1 break-words text-sm text-mist-300">{q.query}</p>
+                <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={runSearchHref(q.query, q.mode)}>Run search now →</Link>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : (
+        <DeepGrantsPanel />
+      )}
     </div>
   );
 }

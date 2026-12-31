@@ -8,14 +8,16 @@ import { cleanInline } from '../lib/markdown';
 import {
   COMPETITORS, DELIVERABILITY_CHECKLIST, EMAIL_VERIFICATION_READINESS, ENRICHMENT_WATERFALL,
   PLAIN_STAGES, abVariants, businessForLead, campaignStats, crmCsv, dealCurrencies, effectiveProbability,
-  forecast, formatMoney, intentSignal, isOverdue, leadDeal, pipelineScore, plainStage, preferredCurrency,
+  forecast, intentSignal, isOverdue, leadDeal, pipelineScore, plainStage, preferredCurrency,
   sequencePlan, stageCounts,
   validateDeal, type Deal,
 } from '../lib/pipeline';
 import { downloadText, exportFilename } from '../lib/s4';
 import { requireSupabase } from '../lib/supabase';
 import type { Evidence, Lead, LeadStage } from '../lib/types';
-import { displayName as libDisplayName } from '../lib/format';
+import { currencyForCountry, displayName as libDisplayName, formatDateForCountry, plainLabel, plural } from '../lib/format';
+import { useAuth } from '../context/AuthContext';
+import { salesGate } from '../lib/salesFocus';
 
 const PAGE_SIZE = 10;
 /** Display casing only — saved names are never renamed. */
@@ -30,9 +32,28 @@ const isFundingLead = (l: Lead): boolean =>
   || /\b(grants?|scholarships?|fellowships?|tenders?|embassy grant|call for proposals)\b/i
     .test(`${l.name} ${String(l.metadata?.title ?? '')}`);
 const LOAD_CAP = 300;
+/** Money shows the symbol only (₦5,000); the code (NGN) lives in the field label. */
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  NGN: '₦', USD: '$', GBP: '£', EUR: '€', GHS: 'GH₵', KES: 'KSh ', ZAR: 'R', CAD: 'CA$', AUD: 'A$', INR: '₹',
+};
+const moneyDisplay = (amount: number, code: string): string => {
+  const shown = amount.toLocaleString('en-NG', { maximumFractionDigits: 2 });
+  const symbol = CURRENCY_SYMBOLS[code.trim().toUpperCase()];
+  return symbol ? `${symbol}${shown}` : `${code.trim().toUpperCase()} ${shown}`;
+};
+/** Plain chips/labels: AI, SaaS, HR casing; never "(s)" or "closes in 0 days". */
+const plainText = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
+  .replace(/\bAi\b/g, 'AI').replace(/\bSaa s\b/g, 'SaaS').replace(/\bHr\b/g, 'HR')
+  .replace(/(\d+)\s+(\w+)\(s\)/g, (_m, n: string, w: string) => plural(Number(n), w))
+  .replace(/\bcloses in 0 days\b/gi, 'closes today')
+  .replace(/\b[be]stieconnect\b/gi, 'BestieConnect');
+/** Obvious non-buyers kept out of the Sales tab (still in All cards). */
+const isNotSalesName = (l: Lead): boolean => !salesGate(l).eligible;
 
 export default function PipelinePage() {
   const { current, businesses } = useWorkspace();
+  const { user } = useAuth();
+  const [country, setCountry] = useState('');
   const [leads, setLeads] = useState<Lead[]>([]);
   const [totalLeads, setTotalLeads] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -70,21 +91,39 @@ export default function PipelinePage() {
     }
   }, [current]);
   useEffect(() => { void load(); }, [load]);
+  // Workspace country for currency prefill and plain dates: profile
+  // country first, then the business geography. Blank stays blank.
+  useEffect(() => {
+    const geo = businesses[0]?.icp?.geographies?.split(/[,;/]/)[0]?.trim();
+    if (geo) setCountry((v) => v || geo);
+  }, [businesses]);
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    requireSupabase().from('profiles').select('country').eq('id', user.id).maybeSingle()
+      .then(({ data }) => { if (live && data?.country) setCountry(String(data.country)); }, () => {});
+    return () => { live = false; };
+  }, [user]);
+  const prefillCurrency = currencyForCountry(country);
+  const plainDate = (v: string) => formatDateForCountry(v, country);
 
   const fundingLeads = useMemo(() => leads.filter(isFundingLead), [leads]);
-  const salesLeads = useMemo(() => leads.filter((l) => !isFundingLead(l)), [leads]);
+  const notSalesLeads = useMemo(
+    () => leads.filter((l) => !isFundingLead(l) && isNotSalesName(l)), [leads]);
+  const salesLeads = useMemo(
+    () => leads.filter((l) => !isFundingLead(l) && !isNotSalesName(l)), [leads]);
   const shownLeads = pipelineView === 'sales' ? salesLeads
     : pipelineView === 'funding' ? fundingLeads : leads;
   const f = useMemo(() => forecast(shownLeads), [shownLeads]);
-  const moneyCurrency = preferredCurrency(businesses, leads);
+  const moneyCurrency = preferredCurrency(businesses, leads) || prefillCurrency;
   const mixedCurrencies = dealCurrencies(shownLeads);
   const knownCurrency = mixedCurrencies[0] ?? moneyCurrency;
   const money = (amount: number) => mixedCurrencies.length > 1
-    ? `${amount.toLocaleString('en-US')} (mixed currencies: ${mixedCurrencies.join(', ')} — check each card)`
+    ? `${amount.toLocaleString('en-NG')} (mixed currencies: ${mixedCurrencies.map((c) => CURRENCY_SYMBOLS[c] ?? c).join(', ')} — check each card)`
     : knownCurrency
-      ? formatMoney(amount, knownCurrency)
+      ? moneyDisplay(amount, knownCurrency)
       : amount > 0
-        ? `${amount.toLocaleString('en-US')} (currency not stated — add it on the card)`
+        ? `${amount.toLocaleString('en-NG')} (currency not stated — add it on the card)`
         : '0 (no amount typed yet)';
   const stats = useMemo(() => campaignStats(shownLeads), [shownLeads]);
   const counts = useMemo(() => stageCounts(shownLeads), [shownLeads]);
@@ -132,7 +171,8 @@ export default function PipelinePage() {
   }
 
   async function saveDeal(lead: Lead) {
-    const deal = edit[lead.id] ?? leadDeal(lead);
+    const rawDeal = edit[lead.id] ?? leadDeal(lead);
+    const deal = rawDeal.currency.trim() || !prefillCurrency ? rawDeal : { ...rawDeal, currency: prefillCurrency };
     const problems = validateDeal(deal);
     if (problems.length) {
       setCardProblems((p) => ({ ...p, [lead.id]: problems }));
@@ -155,7 +195,7 @@ export default function PipelinePage() {
       }
       setLeads((prev) => prev.map((l) => (l.id === lead.id ? saved : l)));
       setEdit((prev) => { const next = { ...prev }; delete next[lead.id]; return next; });
-      setNotice(`Saved and checked for ${displayName(lead.name)}: next action “${deal.nextStep || 'none written yet'}”${deal.nextStepDate ? ` by ${deal.nextStepDate}` : ''}.`);
+      setNotice(`Saved and checked for ${displayName(lead.name)}: next action “${deal.nextStep || 'none written yet'}”${deal.nextStepDate ? ` by ${plainDate(deal.nextStepDate)}` : ''}.`);
     } catch (e) {
       setError(errorMessage(e, `Could not save for ${displayName(lead.name)}. Nothing was changed — try again.`));
     } finally {
@@ -216,8 +256,8 @@ export default function PipelinePage() {
         {totalLeads > leads.length || leads.length >= LOAD_CAP ? (
           <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100" role="status">
             {totalLeads > leads.length
-              ? `Showing first ${leads.length} of ${totalLeads} people. Highest scores are shown first — search by name to find someone outside this list.`
-              : `Showing ${leads.length} people — the most this page loads at once. Highest scores are shown first.`}
+              ? `Showing the first ${plural(leads.length, 'person', 'people')} of ${plural(totalLeads, 'person', 'people')} in total. Highest scores are shown first — search by name to find someone outside this list.`
+              : `Showing ${plural(leads.length, 'person', 'people')} — the most this page loads at once. Highest scores are shown first.`}
           </p>
         ) : null}
         <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Pipeline type">
@@ -233,7 +273,7 @@ export default function PipelinePage() {
         </div>
         <p className="mt-2 text-sm text-mist-300" role="status">
           {pipelineView === 'sales'
-            ? `Sales pipeline only: ${fundingLeads.length} grant, funding, investor and job ${fundingLeads.length === 1 ? 'card is' : 'cards are'} kept in the separate Grants and funding tab, so they do not crowd out buyers.`
+            ? `Sales pipeline only: ${plural(fundingLeads.length, 'grant, funding, investor or job card')} ${fundingLeads.length === 1 ? 'is' : 'are'} kept in the separate Grants and funding tab${notSalesLeads.length ? `, and ${plural(notSalesLeads.length, 'crypto, exchange, vendor or tender card')} ${notSalesLeads.length === 1 ? 'is' : 'are'} kept out of Sales (see All cards)` : ''}, so they do not crowd out buyers.`
             : pipelineView === 'funding'
               ? 'Grants and funding only — these are chances to apply for, not people to sell to.'
               : 'All cards together, including grants and funding.'}
@@ -321,7 +361,7 @@ export default function PipelinePage() {
       <Card>
         <h2 className="font-semibold">Money, in plain words (only from amounts you type in)</h2>
         <ul className="mt-2 space-y-1 text-sm text-mist-200">
-          <li><strong>Possible money still open: {money(f.openValue)}</strong> — the amounts you typed for people who have not bought yet ({f.openDeals} open).</li>
+          <li><strong>Possible money still open: {money(f.openValue)}</strong> — the amounts you typed for people who have not bought yet ({plural(f.openDeals, 'open deal')}).</li>
           <li><strong>Likely money: {money(f.weighted)}</strong> — possible money reduced by the chance of buying, so early talks count for less. It is a guide, not a promise.</li>
           <li><strong>Money already won: {money(f.wonValue)}</strong> — amounts you typed for customers.</li>
         </ul>
@@ -340,7 +380,7 @@ export default function PipelinePage() {
           <ul className="mt-2 space-y-2 text-sm">
             {overdue.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center gap-2">
-                <span><strong>{displayName(l.name)}</strong> — {cleanInline(leadDeal(l).nextStep || plainStage(l.stage).suggestedNextStep)} (was due {leadDeal(l).nextStepDate})</span>
+                <span><strong>{displayName(l.name)}</strong> — {cleanInline(leadDeal(l).nextStep || plainStage(l.stage).suggestedNextStep)} (was due {plainDate(leadDeal(l).nextStepDate)})</span>
                 <Button variant="ghost" onClick={() => choose(l)}>See plan and message</Button>
               </li>
             ))}
@@ -411,7 +451,7 @@ export default function PipelinePage() {
                   <p className="mt-1 text-sm text-mist-300">{stageInfo.meaning}</p>
                   <p className="mt-1 text-sm"><strong>You do:</strong> {stageInfo.action}</p>
                   {inStage.length > 0 ? (
-                    <p className="mt-1 text-xs text-mist-400">Showing {shown.length} of {inStage.length}{needle ? ' matching' : ''} in this stage.</p>
+                    <p className="mt-1 text-xs text-mist-400">{`Showing ${shown.length} of ${inStage.length}${needle ? ' matching' : ''} in this stage.`}</p>
                   ) : null}
                 </div>
                 {inStage.length === 0 ? (
@@ -432,7 +472,7 @@ export default function PipelinePage() {
                     <Card key={lead.id} className="p-4">
                       <h3 className="break-words font-semibold">{displayName(lead.name)}</h3>
                       <p className="mt-1 text-xs text-mist-400">
-                        {cleanInline(intentSignal(lead))} · {fit.label}: {fit.score}/100
+                        {plainText(intentSignal(lead))} · {plainText(fit.label)}: {fit.score}/100
                         {business ? ` · Selling as ${displayName(business.name)}` : ''}
                       </p>
                       <Button className="mt-3 w-full" onClick={() => choose(lead)}>
@@ -457,7 +497,7 @@ export default function PipelinePage() {
                           onChange={(e) => set({ nextStepDate: e.target.value })} />
                       </label>
                       {isOverdue(lead) && !dirty ? (
-                        <p role="alert" className="mt-1 text-sm text-amber-200">This was due {leadDeal(lead).nextStepDate}. Do it today or pick a new date, then Save.</p>
+                        <p role="alert" className="mt-1 text-sm text-amber-200">This was due {plainDate(leadDeal(lead).nextStepDate)}. Do it today or pick a new date, then Save.</p>
                       ) : null}
 
                       <details className="mt-3">
@@ -466,8 +506,8 @@ export default function PipelinePage() {
                           <label>Possible money amount (you set it)
                             <input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={deal.value || ''} placeholder="0 if unknown" onChange={(e) => set({ value: Number(e.target.value) || 0 })} />
                           </label>
-                          <label>Currency
-                            <input className="w-full rounded-lg bg-navy-900 p-2" value={deal.currency} placeholder="USD, NGN, GBP…" onChange={(e) => set({ currency: e.target.value })} />
+                          <label>Currency code (NGN for ₦, USD for $)
+                            <input className="w-full rounded-lg bg-navy-900 p-2" value={edit[lead.id] ? deal.currency : deal.currency || prefillCurrency} placeholder="NGN, USD, GBP…" onChange={(e) => set({ currency: e.target.value.toUpperCase().slice(0, 3) })} />
                           </label>
                           <label>Chance of buying, % (your guess)
                             <input type="number" min="0" max="100" className="w-full rounded-lg bg-navy-900 p-2" value={deal.probability || ''} placeholder={`Stage guide: ${effectiveProbability(lead)}`} onChange={(e) => set({ probability: Number(e.target.value) || 0 })} />
@@ -487,9 +527,9 @@ export default function PipelinePage() {
                         </div>
                         <p className="pb-1 text-xs text-mist-300">
                           Amount on this card: {deal.value > 0
-                            ? deal.currency.trim()
-                              ? formatMoney(deal.value, deal.currency)
-                              : `${deal.value.toLocaleString('en-US')} (currency not stated — type it above)`
+                            ? (deal.currency.trim() || prefillCurrency)
+                              ? moneyDisplay(deal.value, deal.currency.trim() || prefillCurrency)
+                              : `${deal.value.toLocaleString('en-NG')} (currency not stated — type it above)`
                             : 'no amount typed yet'}
                         </p>
                         <p className="pb-2 text-xs text-mist-400">Chance of buying only changes the “likely money” guide. Leave it empty to use the stage guide ({effectiveProbability(lead)}% here).</p>
@@ -548,7 +588,7 @@ export default function PipelinePage() {
             <p className="text-sm text-mist-300">A gentle rhythm. You approve and send everything yourself; stop at once if they say no.</p>
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
               {sequencePlan(sel ? displayName(sel.name) : 'your lead').map((s) => (
-                <li key={s.day}>Day {s.day} · {s.channel}: {cleanInline(String(s.action ?? ''))}</li>
+                <li key={s.day}>Day {s.day} · {plainLabel(s.channel)}: {plainText(s.action)}</li>
               ))}
             </ol>
             <label className="mt-3 block text-sm">Try two openings — paste yours
@@ -567,16 +607,16 @@ export default function PipelinePage() {
             {stats.length === 0 ? <p className="text-sm">No groups yet. Add a group name on a card if you want to compare batches.</p> : (
               <ul className="mt-2 space-y-1 text-sm">
                 {stats.map((s) => (
-                  <li key={s.campaign}>{cleanInline(s.campaign)}: {s.leads} people, {s.customers} customers, {s.conversionPct}% became customers, won amount {money(s.value)}</li>
+                  <li key={s.campaign}>{plainText(s.campaign)}: {plural(s.leads, 'person', 'people')}, {plural(s.customers, 'customer')}, {s.conversionPct}% became customers, won amount {money(s.value)}</li>
                 ))}
               </ul>
             )}
             <h3 className="mt-4 font-semibold">Finding public contact details</h3>
-            <ul className="list-disc pl-5 text-sm">{ENRICHMENT_WATERFALL.map((x) => <li key={x}>{cleanInline(x)}</li>)}</ul>
+            <ul className="list-disc pl-5 text-sm">{ENRICHMENT_WATERFALL.map((x) => <li key={x}>{plainText(x)}</li>)}</ul>
             <h3 className="mt-4 font-semibold">Avoiding the spam folder</h3>
-            <ul className="list-disc pl-5 text-sm">{DELIVERABILITY_CHECKLIST.map((x) => <li key={x}>{cleanInline(x)}</li>)}</ul>
+            <ul className="list-disc pl-5 text-sm">{DELIVERABILITY_CHECKLIST.map((x) => <li key={x}>{plainText(x)}</li>)}</ul>
             <h3 className="mt-4 font-semibold">Checking email addresses you were given</h3>
-            <ul className="list-disc pl-5 text-sm">{EMAIL_VERIFICATION_READINESS.map((x) => <li key={x}>{cleanInline(x)}</li>)}</ul>
+            <ul className="list-disc pl-5 text-sm">{EMAIL_VERIFICATION_READINESS.map((x) => <li key={x}>{plainText(x)}</li>)}</ul>
           </Card>
         </div>
         <Card>
@@ -588,9 +628,9 @@ export default function PipelinePage() {
               <tbody>
                 {COMPETITORS.map((c) => (
                   <tr key={c.name} className="border-t border-navy-800">
-                    <th scope="row" className="p-2">{cleanInline(String(c.name ?? ''))}</th>
-                    <td className="p-2">{cleanInline(String(c.knownFor ?? ''))}</td>
-                    <td className="p-2">{cleanInline(String(c.leadAgent ?? ''))}</td>
+                    <th scope="row" className="p-2">{plainText(c.name)}</th>
+                    <td className="p-2">{plainText(c.knownFor)}</td>
+                    <td className="p-2">{plainText(c.leadAgent)}</td>
                   </tr>
                 ))}
               </tbody>

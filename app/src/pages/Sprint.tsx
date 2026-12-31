@@ -4,6 +4,14 @@ import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { cleanInline } from '../lib/markdown';
+import { displayName, formatDate, plainLabel, plural } from '../lib/format';
+
+/** Plain sentence-case text: BestieConnect/AI/SaaS/HR casing, never "(s)". */
+const plainText = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
+  .replace(/\b[be]stieconnect\b/gi, 'BestieConnect')
+  .replace(/\bAi\b/g, 'AI').replace(/\bSaa s\b/g, 'SaaS').replace(/\bHr\b/g, 'HR')
+  .replace(/(\d+)\s+(\w+)\(s\)/g, (_m, n: string, w: string) => plural(Number(n), w))
+  .replace(/\bcloses in 0 days\b/gi, 'closes today');
 import { requireSupabase } from '../lib/supabase';
 import type { Lead } from '../lib/types';
 import {
@@ -61,11 +69,11 @@ export default function SprintPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">7-Day Customer Sprint</h1>
+        <h1 className="text-2xl font-bold">7-day customer sprint</h1>
         <p className="mt-1 text-sm text-mist-300">
-          One clear job per day for {cleanInline(business?.name ?? 'your business')}.
+          One clear job per day for {displayName(cleanInline(business?.name ?? '')) || 'your business'}.
           A work plan, not a sales guarantee.
-          Progress: {doneCount}/{taskCount} tasks done.
+          {`Progress: ${doneCount} of ${taskCount} tasks done.`}
         </p>
       </header>
 
@@ -74,7 +82,7 @@ export default function SprintPage() {
           <h2 className="font-semibold text-amber-200">No business added yet in this workspace</h2>
           <p className="mt-1 text-sm text-mist-300">
             The top leads, follow-ups and proof below are saved data for the
-            {' '}{cleanInline(current?.name ?? 'this')} workspace. The 7-day plan is
+            {' '}{displayName(cleanInline(current?.name ?? '')) || 'this'} workspace. The 7-day plan is
             general until you add what you sell and your keywords — its searches
             use general words, not your offer.
           </p>
@@ -94,7 +102,7 @@ export default function SprintPage() {
           <p className="mt-3 text-sm text-mist-400" role="status">Loading your leads...</p>
         ) : top10.length === 0 ? (
           <p className="mt-3 text-sm text-mist-400">
-            {leads.length>0?`${leads.length} leads loaded, but none are eligible for today's top 10 (already customers, not interested, or do-not-contact).`:'No leads yet.'} <Link className="font-semibold text-teal-glow hover:underline" to="/searches">Run a search</Link> to fill your top 10.
+            {leads.length>0?`${plural(leads.length,'lead')} loaded, but none ${leads.length===1?'is':'are'} right for today's top 10 (already customers, not interested, or do not contact).`:'No leads yet.'} <Link className="font-semibold text-teal-glow hover:underline" to="/searches">Run a search</Link> to fill your top 10.
           </p>
         ) : (
           <ol className="mt-3 space-y-2">
@@ -102,8 +110,8 @@ export default function SprintPage() {
               <li key={lead.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-navy-700 px-4 py-3 text-sm">
                 <span className="font-bold text-teal-glow">{i + 1}.</span>
                 <span className="min-w-0 flex-1">
-                  <strong>{cleanInline(lead.name)}</strong>
-                  <span className="block text-xs text-mist-400">{reasons.map(cleanInline).join(' · ') || 'Fresh lead'}</span>
+                  <strong>{displayName(cleanInline(lead.name))}</strong>
+                  <span className="block text-xs text-mist-400">{reasons.map(plainText).join(' · ') || 'Fresh lead'}</span>
                 </span>
                 <Link className="font-semibold text-teal-glow hover:underline" to="/leads">Approach plan</Link>
               </li>
@@ -115,8 +123,8 @@ export default function SprintPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {plan.map((d) => (
           <Card key={d.day}>
-            <h2 className="font-semibold">Day {d.day} — {cleanInline(d.title)}</h2>
-            <p className="mt-1 text-sm text-mist-300">{cleanInline(d.goal)}</p>
+            <h2 className="font-semibold">{`Day ${d.day} — ${plainText(d.title)}`}</h2>
+            <p className="mt-1 text-sm text-mist-300">{plainText(d.goal)}</p>
             <ul className="mt-3 space-y-2">
               {d.tasks.map((task, i) => {
                 const id = `${d.day}-${i}`;
@@ -128,7 +136,7 @@ export default function SprintPage() {
                         checked={!!done[id]}
                         onChange={(e) => setDone({ ...done, [id]: e.target.checked })}
                       />
-                      <span className={done[id] ? 'text-mist-400 line-through' : ''}>{cleanInline(task)}</span>
+                      <span className={done[id] ? 'text-mist-400 line-through' : ''}>{plainText(task)}</span>
                     </label>
                   </li>
                 );
@@ -152,14 +160,22 @@ export default function SprintPage() {
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {FREELANCE_PLATFORMS.map((p) => (
             <div key={p.key} className="rounded-xl border border-navy-700 p-4 text-sm">
-              <p className="font-semibold">{p.name}</p>
-              <p className="mt-1 text-mist-300">{p.note}</p>
+              <p className="font-semibold">{plainText(p.name)}</p>
+              <p className="mt-1 text-mist-300">{plainText(p.note)}</p>
             </div>
           ))}
         </div>
         <ul className="mt-3 space-y-1 text-sm text-mist-300">
-          {freelanceQueries(keyword).map((q) => <li key={q.platform}>{q.platform}: {cleanInline(q.query)}</li>)}
+          {freelanceQueries(keyword).map((q) => (
+            <li key={q.platform}>{`Search ${q.platform} for ${keyword || 'your offer'} work`}</li>
+          ))}
         </ul>
+        <details className="mt-2">
+          <summary className="min-h-11 cursor-pointer text-sm font-semibold">Advanced: exact search words</summary>
+          <ul className="mt-1 space-y-1 text-xs text-mist-400">
+            {freelanceQueries(keyword).map((q) => <li key={q.platform}>{q.platform}: {q.query}</li>)}
+          </ul>
+        </details>
         <Link className="mt-3 inline-block font-semibold text-teal-glow hover:underline"
           to={`/searches?mode=freelance&goal=${encodeURIComponent(`fresh freelance work ${keyword}`.trim())}&autorun=1`}>
           Search freelance platforms now
@@ -170,7 +186,7 @@ export default function SprintPage() {
         <h2 className="font-semibold">Buying signals</h2>
         <p className="mt-1 text-sm text-mist-300">Hiring, funded or struggling companies may need help now.</p>
         <ul className="mt-3 space-y-1 text-sm text-mist-300">
-          {signalQueries(keyword).map((q) => <li key={q.signal}><strong>{q.signal}:</strong> {cleanInline(q.query)}</li>)}
+          {signalQueries(keyword).map((q) => <li key={q.signal}><strong>{plainText(q.signal)}:</strong> {plainText(q.query)}</li>)}
         </ul>
         <Link className="mt-3 inline-block font-semibold text-teal-glow hover:underline"
           to={`/searches?mode=signals&goal=${encodeURIComponent(`companies hiring funding new website ${keyword}`.trim())}&autorun=1`}>
@@ -185,7 +201,7 @@ export default function SprintPage() {
           One gentle follow-up, then stop if they say no.
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <Field label="Who did you contact?"><input value={fu.name} onChange={(e) => setFu({ ...fu, name: e.target.value })} /></Field>
+          <Field label="Who did you contact?"><input placeholder="Their name" value={fu.name} onChange={(e) => setFu({ ...fu, name: e.target.value })} /></Field>
           <Field label="Channel">
             <select value={fu.channel} onChange={(e) => setFu({ ...fu, channel: e.target.value })}>
               <option value="email">Email</option><option value="whatsapp">WhatsApp</option>
@@ -202,7 +218,7 @@ export default function SprintPage() {
           {sortedFu.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
               <span className={f.due ? 'font-bold text-amber-300' : ''}>
-                {f.due ? 'Due now — ' : ''}{cleanInline(f.name)} · {f.channel} · follow up {f.dueAt} · {f.status.replace('_', ' ')}
+                {`${f.due ? 'Due now — ' : ''}${displayName(cleanInline(f.name))} · ${plainLabel(f.channel)} · follow up ${formatDate(f.dueAt)} · ${plainLabel(f.status)}`}
               </span>
               {(['replied', 'closed', 'no_reply'] as const).map((status) => (
                 <Button key={status} variant="ghost" onClick={() => setFollowUps(followUps.map((x) => x.id === f.id ? { ...x, status } : x))}>
@@ -218,10 +234,10 @@ export default function SprintPage() {
       <Card>
         <h2 className="font-semibold">Proof and testimonials</h2>
         <p className="mt-1 text-sm text-mist-300">
-          Real proof only. {publishable.length} item(s) can be published.
+          {`Real proof only. ${plural(publishable.length, 'item')} can be published.`}
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="Customer name"><input value={pr.name} onChange={(e) => setPr({ ...pr, name: e.target.value })} /></Field>
+          <Field label="Customer name"><input placeholder="Who said it?" value={pr.name} onChange={(e) => setPr({ ...pr, name: e.target.value })} /></Field>
           <Field label="Kind">
             <select value={pr.kind} onChange={(e) => setPr({ ...pr, kind: e.target.value as ProofItem['kind'] })}>
               <option value="testimonial">Testimonial</option>
@@ -229,7 +245,7 @@ export default function SprintPage() {
               <option value="result">Result</option>
             </select>
           </Field>
-          <Field label="Their exact words"><textarea rows={2} value={pr.quote} onChange={(e) => setPr({ ...pr, quote: e.target.value })} /></Field>
+          <Field label="Their exact words"><textarea rows={2} placeholder="Their exact words, with permission" value={pr.quote} onChange={(e) => setPr({ ...pr, quote: e.target.value })} /></Field>
           <Field label="Real result (if any)"><input value={pr.result} onChange={(e) => setPr({ ...pr, result: e.target.value })} placeholder="e.g. Saved 5 hours a week" /></Field>
         </div>
         <label className="mt-3 flex min-h-11 items-center gap-3 text-sm">

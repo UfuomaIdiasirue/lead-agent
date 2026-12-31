@@ -13,8 +13,17 @@ export const CHECKED_COLUMNS =
 /** Country entries that mean "not stated" must not become a place list —
  *  they stay check-first, never labelled Nigeria or anywhere else. */
 export function cleanCountries(countries: string[] | null | undefined): string[] {
-  return (countries ?? []).map((c) => c.trim())
-    .filter((c) => c && !/^(unknown|not stated|check|n\/a|none)$/i.test(c));
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const raw of countries ?? []) {
+    const c = String(raw ?? '').trim();
+    // "Check first", "Unknown — verify" and friends state no place at all:
+    // they must not become a country list (that would label the grant as
+    // for somewhere it never claimed, or rule Nigeria out by accident).
+    if (!c || /^(unknown|not stated|check( first)?|n\/a|none|tbc|to confirm|verify)\b/i.test(c)) continue;
+    const key = c.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); out.push(c); }
+  }
+  return out;
 }
 
 const toGrant = (r: CheckedGrantRow): Grant => ({

@@ -18,15 +18,21 @@ import { buildAlerts, isDue, searchName, type AlertItem, type SearchRunRow } fro
 import type { Lead, Search } from '../lib/types';
 import { funnelCounts, growthProgress, nextBestActions, readGrowth, sourceRoi } from '../lib/growth';
 import { masterTotals, type WorkspaceTotals } from '../lib/specExtras';
-import { plural, plainLabel, displayName as libDisplayName } from '../lib/format';
+import { daysLeftLabel, displayKeyword, plural, plainLabel, displayName as libDisplayName } from '../lib/format';
+import { salesView } from '../lib/salesFocus';
 
 /** Display casing only — saved workspace/business names are never renamed. */
 const displayName = (v: string | null | undefined): string => libDisplayName(cleanInline(String(v ?? '')));
 /** Fix lib text like "2 lead(s)", "0day(s)" at display time. */
 const plainCounts = (v: string): string => cleanInline(v)
+  .replace(/closes in 0 days?\b/gi, 'closes today')
+  .replace(/closes in 1 days\b/gi, 'closes in 1 day')
+  .replace(/\b0 days left\b/gi, 'closes today')
+  .replace(/\b1 days left\b/gi, '1 day left')
   .replace(/(\d[\d,]*)\s*([A-Za-z]+)\(s\)/g, (_m, n: string, w: string) =>
     plural(Number(n.replace(/,/g, '')), w))
   .replace(/(\d)(days?|leads?|deadlines?|searches|alerts?)\b/gi, '$1 $2')
+  .replace(/\bN\/A\b/gi, 'not stated')
   .replace(/\bbestieconnect\b/gi, 'BestieConnect');
 
 interface Counts {
@@ -301,7 +307,7 @@ export default function DashboardPage() {
                   <ul className="mt-2 space-y-2 text-sm">
                     {brief.deadlines.map((d) => (
                       <li key={d.label}><Link className="font-semibold text-teal-glow hover:underline" to={d.href}>{cleanInline(d.label)}</Link>
-                        <span className={d.days <= 7 ? 'font-bold text-amber-300' : 'text-mist-400'}> · {plural(d.days, 'day')} left</span></li>
+                        <span className={d.days <= 7 ? 'font-bold text-amber-300' : 'text-mist-400'}> · {daysLeftLabel(d.days)}</span></li>
                     ))}
                   </ul>
                 )}
@@ -424,7 +430,7 @@ export default function DashboardPage() {
               ) : null}
               {closingSoon.map((c) => (
                 <li key={c.key}><Link className="text-teal-glow hover:underline" to={c.href}>{cleanInline(c.label)}</Link>
-                  <span className={c.days <= 7 ? 'font-bold text-amber-300' : 'text-mist-400'}> · {plainLabel(c.kind)} · {plural(c.days, 'day')} left</span></li>
+                  <span className={c.days <= 7 ? 'font-bold text-amber-300' : 'text-mist-400'}> · {plainLabel(c.kind)} · {daysLeftLabel(c.days)}</span></li>
               ))}
             </ul>
           )}
@@ -438,10 +444,10 @@ export default function DashboardPage() {
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
               {(counts?.leads ?? 0) > 100 ? <li className="text-xs text-mist-400">Home checks your newest 100 leads. Open Leads to see all {plural(counts?.leads ?? 0, 'lead')}.</li> : null}
-              {newLeads.map((l) => (
+              {newLeads.map((l) => { const v = salesView(l, [], (businesses[0]?.keywords ?? []).slice(0, 3).join(' ')); return (
                 <li key={l.id}><Link className="text-teal-glow hover:underline" to="/leads">{displayName(l.name)}</Link>
-                  <span className="text-mist-400"> · {l.score ?? '–'}/100</span></li>
-              ))}
+                  <span className="text-mist-400"> · {v.heat} · sales score {v.salesScore}/100</span></li>
+              ); })}
             </ul>
           )}
         </Card>
@@ -498,7 +504,7 @@ export default function DashboardPage() {
                 <p className="font-medium">{displayName(b.name)}</p>
                 {b.description ? <p className="text-sm text-mist-300">{plainCounts(b.description)}</p> : null}
                 {b.keywords.length > 0 ? (
-                  <p className="mt-1 text-xs text-mist-400">{cleanInline(b.keywords.join(' · '))}</p>
+                  <p className="mt-1 text-xs text-mist-400">{b.keywords.map((k) => displayKeyword(cleanInline(k))).join(' · ')}</p>
                 ) : null}
               </li>
             ))}

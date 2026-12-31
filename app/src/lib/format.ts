@@ -14,9 +14,38 @@ export function formatDateTime(value: string | Date | null | undefined): string 
 }
 export function formatNumber(value: number): string { return numberFmt.format(value); }
 
+const IRREGULAR_PLURALS: Record<string, string> = {
+  person: 'people', search: 'searches', business: 'businesses',
+  company: 'companies', opportunity: 'opportunities', category: 'categories',
+  class: 'classes', watch: 'watches', day: 'days',
+};
 /** "1 search", "2 searches", "1 person", "2 people" — never "1 searches". */
-export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
-  return `${formatNumber(count)} ${count === 1 ? singular : pluralForm}`;
+export function plural(count: number, singular: string, pluralForm?: string): string {
+  const many = pluralForm ?? IRREGULAR_PLURALS[singular.toLowerCase()]
+    ?? (/(?:s|x|z|ch|sh)$/i.test(singular) ? `${singular}es`
+      : /[^aeiou]y$/i.test(singular) ? `${singular.slice(0, -1)}ies` : `${singular}s`);
+  return `${formatNumber(count)} ${count === 1 ? singular : many}`;
+}
+
+const ACRONYMS: Record<string, string> = {
+  hr: 'HR', ai: 'AI', seo: 'SEO', crm: 'CRM', it: 'IT', uk: 'UK', usa: 'USA',
+  ngo: 'NGO', ngos: 'NGOs', ceo: 'CEO', faq: 'FAQ', url: 'web address',
+};
+/** Fix known acronyms inside plain text: "Hr dashboard" -> "HR dashboard".
+ *  Sentence casing is otherwise left exactly as written. */
+export function fixAcronyms(value: string): string {
+  return String(value ?? '').replace(/\b(hr|ai|seo|crm|ngo|ngos|ceo|faq)\b/gi,
+    (w) => ACRONYMS[w.toLowerCase()] ?? w);
+}
+/** One plain sentence: first letter capital, acronyms fixed, the rest
+ *  NOT title-cased word by word. */
+export function sentenceCase(value: string | null | undefined): string {
+  const text = fixAcronyms(String(value ?? '').replace(/\s+/g, ' ').trim());
+  return text ? text[0].toUpperCase() + text.slice(1) : '';
+}
+/** Keyword chip label: "hr dashboard" -> "HR dashboard", "burnout" stays. */
+export function displayKeyword(value: string | null | undefined): string {
+  return sentenceCase(value);
 }
 
 /** Raw code labels in plain words: embassy_grant -> Embassy grant, nextStep -> Next step. */
@@ -25,7 +54,21 @@ export function plainLabel(value: string | null | undefined): string {
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
     .trim().toLowerCase();
-  return words ? words[0].toUpperCase() + words.slice(1) : '';
+  return words ? sentenceCase(words) : '';
+}
+
+/** Source keys in plain words: exa_mcp / Exa-Mcp / brave -> Web search. */
+export function plainSourceLabel(value: string | null | undefined): string {
+  const key = String(value ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const known: Record<string, string> = {
+    exa: 'Web search', exa_mcp: 'Web search', brave: 'Web search',
+    brave_search: 'Web search', hn: 'Hacker News', hn_algolia: 'Hacker News',
+    reddit: 'Reddit', github: 'GitHub', gitlab: 'GitLab', linkedin: 'LinkedIn',
+    unknown: 'Source not stated', '': 'Source not stated', n_a: 'Source not stated',
+    manual: 'Added by you', import: 'Imported by you',
+  };
+  if (known[key]) return known[key];
+  return plainLabel(key.replace(/_mcp$/, '')) || 'Source not stated';
 }
 
 /** "1 day left", "2 days left", "closes today", "1 day ago" — never "day(s)". */
@@ -79,6 +122,8 @@ export function displayName(value: string | null | undefined): string {
   return name.split(' ').map((word) => {
     const known = KNOWN_NAMES[word.toLowerCase().replace(/[^a-z0-9]/g, '')];
     if (known) return known;
+    const acronym = ACRONYMS[word.toLowerCase().replace(/[^a-z0-9]/g, '')];
+    if (acronym && word.length <= 4) return acronym;
     // Only fix words typed all-lower or all-upper; mixed case was chosen.
     if (word === word.toLowerCase() || (word === word.toUpperCase() && word.length > 4)) {
       return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();

@@ -5,7 +5,8 @@ const clean = (s: string) => s.trim().replace(/\s+/g, ' ');
 /** One plain phrase, never a keyword list: first clause, capped, no
  *  trailing full stop, no placeholder brackets. */
 function phrase(s: string, fallback: string, max = 70): string {
-  let out = clean(s).replace(/bestieconnect/gi, 'BestieConnect');
+  let out = clean(s).replace(/\b[be]stieconnect\b/gi, 'BestieConnect')
+    .replace(/\bAi\b/g, 'AI').replace(/\bSaa s\b/g, 'SaaS').replace(/\bHr\b/g, 'HR');
   if ((out.match(/,/g) ?? []).length >= 2) out = out.split(',')[0].trim();
   out = out.replace(/\[[^\]]*\]/g, '').replace(/\.+$/, '').trim();
   if (!out || out.length > max || /lead[- ]agent/i.test(out)) return fallback;
@@ -13,9 +14,9 @@ function phrase(s: string, fallback: string, max = 70): string {
 }
 export function buildCopyPack(i: CopyInput): CopyPack {
   const b = phrase(i.business, 'Our business', 40);
-  const o = phrase(i.offer, 'what we offer');
-  const a = phrase(i.audience, 'busy people', 50);
-  const p = phrase(i.pain, 'too much work and not enough rest', 60);
+  const o = phrase(i.offer, 'what we offer (add your offer above)');
+  const a = phrase(i.audience, 'busy people (add who it is for above)', 60);
+  const p = phrase(i.pain, 'too much work and not enough rest (add their pain above)', 80);
   const proof = phrase(i.proof ?? '', '', 120);
   const web = clean(i.website ?? '');
   const proofLine = proof ? ` ${proof}.` : '';
@@ -35,6 +36,6 @@ export function buildCopyPack(i: CopyInput): CopyPack {
     ],
     headlines: [`${b}: ${o} for ${a}`, `Less ${p} — try ${b}`, `${cap(o)}, made simple`],
     ctas: ['Reply YES and I will send details.', 'Tap the link and try it free today.', 'Send us a message — we reply fast.', 'Book a quick look this week.'],
-    hashtags: ['#SmallBusiness', '#Marketing', '#Sales', '#NigeriaBusiness', '#GrowYourBusiness'],
+    hashtags: [`#${b.replace(/[^A-Za-z0-9]/g, '')}`, '#SmallBusiness', '#Marketing', '#Sales', '#GrowYourBusiness'].filter((h) => h.length > 1),
   };
 }
