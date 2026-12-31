@@ -69,8 +69,10 @@ export default function AdvertsPage() {
     (!cat || x.category === cat) && (!region || x.region === region) &&
     (!query.trim() || `${x.name} ${x.audience} ${x.bestFor} ${x.region}`.toLowerCase().includes(query.trim().toLowerCase())));
   const stats = advertStats(posts);
-  // One save status, never the same line twice.
-  const saveStatus = [...new Set([adStatus, postStatus].filter(Boolean))].join(' · ');
+  // One save line only: the most useful status wins, never two lines
+  // that repeat or contradict each other.
+  const saveStatus = [adStatus, postStatus].filter(Boolean)
+    .sort((a, b) => Number(/failed|retry|only/.test(b)) - Number(/failed|retry|only/.test(a)))[0] ?? '';
   useEffect(() => { if (!website && biz?.website_url) setWebsite(biz.website_url); }, [biz?.website_url]); // eslint-disable-line
   const hasAd = ad.title.trim().length > 0 && ad.body.trim().length > 0;
 
@@ -122,7 +124,7 @@ export default function AdvertsPage() {
       name: biz.name, description: biz.description, website: biz.website_url,
       keywords: biz.keywords, whoUses: biz.icp?.who_uses, whoPays: biz.icp?.who_pays,
       pains: biz.icp?.pains, geographies: biz.icp?.geographies,
-    }, goal), `Advert created from your saved ${biz.name} setup.`);
+    }, goal), `Advert created from your saved ${biz.name.replace(/bestieconnect/gi, 'BestieConnect')} setup.`);
   }
   async function analyseWebsite() {
     const input = website.trim() || biz?.website_url || '';
@@ -204,7 +206,7 @@ export default function AdvertsPage() {
           {businessesLoading ? <p className="text-sm text-mist-300" role="status">Loading your saved business…</p>
           : biz ? (
             <div className="flex flex-wrap items-center gap-3">
-              <p className="min-w-56 flex-1 text-sm"><strong>Saved business:</strong> {cleanInline(biz.name)}
+              <p className="min-w-56 flex-1 text-sm"><strong>Saved business:</strong> {cleanInline(biz.name).replace(/bestieconnect/gi, 'BestieConnect')}
                 {biz.description ? ` — ${cleanInline(biz.description)}` : ' — add what you sell on Homepage for a stronger advert.'}</p>
               <Button onClick={createFromSaved}>Create advert from my business</Button>
             </div>

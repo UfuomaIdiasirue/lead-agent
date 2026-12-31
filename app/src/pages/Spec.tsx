@@ -7,6 +7,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { downloadText, exportFilename } from '../lib/s4';
 import { requireSupabase } from '../lib/supabase';
 import { SPEC_AUDIT, audienceEstimate, buyerKeywords, geoDemand, lookalikeQueries, specSummary, visibilityCsv, type SpecStatus, type VisibilityCheck } from '../lib/specAudit';
+import { formatDate, plural } from '../lib/format';
 
 const LABEL: Record<SpecStatus, string> = { done: 'Done', partial: 'Partial', missing: 'Missing', setup: 'Setup needed' };
 const COLOR: Record<SpecStatus, string> = { done: 'bg-teal-900 text-teal-200', partial: 'bg-amber-900 text-amber-200', missing: 'bg-red-950 text-red-200', setup: 'bg-navy-700 text-mist-200' };
@@ -82,7 +83,7 @@ function PdfAudit() {
           <Field label="Platform"><select value={vp} onChange={e => setVp(e.target.value)}>{['ChatGPT search','Claude','Perplexity','Google AI','Bing/Copilot','GitHub search'].map(p => <option key={p}>{p}</option>)}</select></Field>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={vm} onChange={e => setVm(e.target.checked)} /> We were mentioned</label>
           <Button onClick={addCheck}>Record check</Button></div>{vNote?<p className="mt-2 text-sm" role="status">{vNote}</p>:null}
-        {checks.length ? <><ul className="mt-3 space-y-1 text-sm">{checks.slice(0, 20).map((c, i) => <li key={i}>{c.date} · {c.platform} · “{c.query}” — {c.mentioned ? 'mentioned' : 'not mentioned'}</li>)}</ul>
+        {checks.length ? <><ul className="mt-3 space-y-1 text-sm">{checks.slice(0, 20).map((c, i) => <li key={i}>{formatDate(c.date)} · {c.platform} · “{c.query}” — {c.mentioned ? 'mentioned' : 'not mentioned'}</li>)}</ul>
         <Button variant="ghost" className="mt-3" onClick={() => downloadText(exportFilename('visibility-checks', 'csv'), visibilityCsv(checks), 'text/csv')}>Export CSV</Button></> : null}
       </Card>
     </div>
@@ -106,14 +107,21 @@ export default function SpecPage() {
   const [lastChecked, setLastChecked] = useState<string | null>(null);
   const [namedOnly, setNamedOnly] = useState<string[]>([]);
 
-  useEffect(() => { if (business?.website_url && !ownUrl) setOwnUrl(business.website_url); }, [business?.website_url]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // Your company website comes from your profile — an old Lead Agent
+    // address left in the box is replaced, never kept as "your site".
+    if (business?.website_url && (!ownUrl || /lead-agent\.pages\.dev|github\.io\/lead-agent/i.test(ownUrl)))
+      setOwnUrl(business.website_url);
+  }, [business?.website_url]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storeKey) ?? 'null') as { at?: string; rivals?: SiteFeatures[]; own?: SiteFeatures; competitorText?: string } | null;
       if (saved?.at) setLastChecked(saved.at);
       if (saved?.rivals?.length) setRivals(saved.rivals);
       if (saved?.own) setOwn(saved.own);
-      if (saved?.competitorText) setCompetitorText(saved.competitorText);
+      if (saved?.competitorText)
+        setCompetitorText(saved.competitorText.split(/[\n,]/).map((x) => x.trim())
+          .filter((x) => x && !/example\.(com|org|net)/i.test(x)).join('\n'));
     } catch { /* fresh start */ }
   }, [storeKey]);
 
@@ -124,8 +132,10 @@ export default function SpecPage() {
   async function checkNow() {
     const ownClean = normaliseUrl(ownUrl);
     if (!ownClean) { setError('Add your company website first, for example your-company.com'); return; }
-    const typed = competitorText.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
-    const fromBusiness = (business?.competitors ?? []).map((x) => x.trim()).filter(Boolean);
+    const typed = competitorText.split(/[\n,]/).map((x) => x.trim())
+      .filter((x) => x && !/example\.(com|org|net)/i.test(x));
+    const fromBusiness = (business?.competitors ?? []).map((x) => x.trim())
+      .filter((x) => x && !/example\.(com|org|net)/i.test(x));
     const all = [...new Set([...typed, ...fromBusiness])];
     const rivalUrls: { name: string; url: string }[] = [];
     const names: string[] = [];
@@ -182,25 +192,25 @@ export default function SpecPage() {
         </p>
         {lastChecked ? (
           <p className="mt-1 text-xs text-mist-400">
-            Last checked {lastChecked.slice(0, 10)}{checkedToday ? ' (today)' : ' — check again today.'}
+            Last checked {formatDate(lastChecked)}{checkedToday ? ' (today)' : ' — check again today.'}
           </p>
         ) : null}
       </div>
 
       <Card>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Field label="Your company website" hint={business ? `From your business profile: ${business.name}` : 'Paste your website address.'}>
+          <Field label="Your company website" hint={business ? `From your business profile: ${business.name.replace(/bestieconnect/gi, 'BestieConnect')}` : 'Paste your website address.'}>
             <input value={ownUrl} onChange={(e) => setOwnUrl(e.target.value)} placeholder="e.g. your-company.com" />
           </Field>
           <Field label="Competitor websites (one per line)" hint="One website per line.">
             <textarea rows={3} value={competitorText} onChange={(e) => setCompetitorText(e.target.value)}
-              placeholder={'e.g.\ncompetitor-one.com\ncompetitor-two.com'} />
+              placeholder={'Add a competitor website, one per line'} />
           </Field>
         </div>
-        {business?.competitors?.length ? (
-          <p className="mt-2 text-xs text-mist-400">Competitors on your profile: {business.competitors.join(', ')}</p>
+        {(business?.competitors ?? []).filter((x) => !/example\.(com|org|net)/i.test(x)).length ? (
+          <p className="mt-2 text-xs text-mist-400">Competitors on your profile: {(business?.competitors ?? []).filter((x) => !/example\.(com|org|net)/i.test(x)).join(', ')}</p>
         ) : (
-          <p className="mt-2 text-xs text-mist-400">No competitors on your profile. Paste their websites above.</p>
+          <p className="mt-2 text-xs text-mist-400">Add a competitor website above to compare.</p>
         )}
         {namedOnly.length ? <p className="mt-2 text-xs text-amber-200">Add websites for: {namedOnly.join(', ')}</p> : null}
         {error ? <p className="mt-3 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200" role="alert">{error}</p> : null}
@@ -215,7 +225,7 @@ export default function SpecPage() {
           <ul className="mt-2 space-y-2 text-sm">
             {changes.map((c) => (
               <li key={c.url}>
-                <strong>{c.competitor}</strong> ({c.fromDate} to {c.toDate}):{' '}
+                <strong>{c.competitor}</strong> ({formatDate(c.fromDate)} to {formatDate(c.toDate)}):{' '}
                 {c.added.length ? <>added <strong>{c.added.join(', ')}</strong>. </> : null}
                 {c.removed.length ? <>removed <strong>{c.removed.join(', ')}</strong>. </> : null}
                 <a className="text-teal-glow hover:underline" href={c.url} target="_blank" rel="noreferrer">Source</a>
@@ -236,7 +246,7 @@ export default function SpecPage() {
               <Card key={site.url}>
                 <p className="font-semibold">{site.name}</p>
                 <a className="break-all text-xs text-teal-glow hover:underline" href={site.url} target="_blank" rel="noreferrer">{site.url}</a>
-                <p className="mt-1 text-xs text-mist-400">Checked {site.checkedAt.slice(0, 10)} · {site.features.length} features mentioned</p>
+                <p className="mt-1 text-xs text-mist-400">Checked {formatDate(site.checkedAt)} · {plural(site.features.length, 'feature')} mentioned</p>
               </Card>
             ))}
           </div>

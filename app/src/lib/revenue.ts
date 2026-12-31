@@ -195,9 +195,10 @@ export function checkoutLinks(offer: Offer): { provider: string; url: string; va
 }
 
 export function offerSummary(offer: Offer, bizName: string): string {
+  const name = (bizName || 'Our offer').replace(/bestieconnect/gi, 'BestieConnect');
   const parts = [
-    `${bizName || 'Our offer'}: ${offer.product || '[product]'}`,
-    offer.price > 0 ? `Price: ${offer.currency || ''} ${offer.price}`.trim() : 'Price: [you set this]',
+    offer.product ? `${name}: ${offer.product.replace(/\.+$/, '')}` : name,
+    offer.price > 0 ? `Price: ${offer.currency ? `${offer.currency} ` : ''}${offer.price}` : 'Price: you set this',
     offer.bonus ? `Bonus: ${offer.bonus}` : '',
     offer.guarantee ? `Guarantee: ${offer.guarantee}` : '',
     offer.urgency ? `Timing: ${offer.urgency}` : '',
@@ -218,7 +219,7 @@ export const REFERRAL_ASK = 'Quick favour: who else do you know dealing with thi
 export const TESTIMONIAL_ASK = 'Would you be happy for me to quote you? Two lines is plenty: what changed for you, and may I use your name/company? I will not publish anything without your yes.';
 export const AFFILIATE_PLAYBOOK = [
   'Recruit where buyers already trust someone: communities, creators, complementary tools, past customers.',
-  'Give each partner their own tracked link (your checkout provider or UTM) and record sales here.',
+  'Give each partner their own tracked link from your checkout provider and record sales here.',
   'Pay commission on time, every time — partners who get paid promote again.',
   'Give partners ready copy + your offer summary; they approve/post themselves.',
   'Start with 5 partners who can each bring a few buyers, not 500 who bring none.',
@@ -229,7 +230,7 @@ export const REVENUE_LEVERS = [
   'Checkout friction: one working payment link in every approved message.',
   'Partners/affiliates: other people’s audiences multiply you beyond your own outreach hours.',
   'Upsell + referral + testimonial: every buyer is the cheapest next buyer.',
-  'Double down on the source that already produced recorded revenue (Source ROI below).',
+  'Double down on the source that already produced recorded revenue (see Best sources below).',
 ];
 
 export function affiliateTotals(affiliates: Affiliate[]): { sales: number; revenue: number; owed: number } {

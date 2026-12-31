@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { friendlyError } from '../lib/friendlyError';
 import { cleanInline } from '../lib/markdown';
-import { formatNumber, plural } from '../lib/format';
+import { currencyForCountry, formatNumber, plainLabel, plural } from '../lib/format';
+import { useAuth } from '../context/AuthContext';
 import { growthShareSummary, shareHtml } from '../lib/shareReport';
 import { downloadText, exportFilename } from '../lib/s4';
 import { Link } from 'react-router-dom';
@@ -10,7 +11,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
 import {
   LAUNCH_CHANNELS, dailyActions, funnelCounts, growthProgress, launchChecklist,
-  nextBestActions, postDrafts, readGrowth, sourceRoi,
+  nextBestActions, plainSourceName, postDrafts, readGrowth, sourceRoi,
   type Campaign, type GrowthState,
 } from '../lib/growth';
 import { requireSupabase } from '../lib/supabase';
@@ -20,6 +21,7 @@ const num = (v: string) => Math.max(0, Number(v) || 0);
 
 export default function GrowthPage() {
   const { current, businesses, refresh } = useWorkspace();
+  const { user } = useAuth();
   const [bizId, setBizId] = useState('');
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +42,22 @@ export default function GrowthPage() {
     if (biz) { const g = readGrowth(biz.icp); latestRef.current = g; setDraft(g); }
   }, [biz?.id]); // eslint-disable-line
   useEffect(() => { if (draft) latestRef.current = draft; }, [draft]);
+  // Currency prefill: profile country first (Nigeria -> NGN), then the
+  // business geography. Only fills a blank currency; never overwrites.
+  useEffect(() => {
+    const fromGeo = currencyForCountry(biz?.icp?.geographies?.split(/[,;/]/)[0]);
+    if (fromGeo) setDraft((d) => (d && !d.target.currency ? { ...d, target: { ...d.target, currency: fromGeo } } : d));
+  }, [biz?.id, biz?.icp?.geographies]);
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    requireSupabase().from('profiles').select('country').eq('id', user.id).maybeSingle()
+      .then(({ data }) => {
+        const cur = currencyForCountry(data?.country as string | undefined);
+        if (live && cur) setDraft((d) => (d && !d.target.currency ? { ...d, target: { ...d.target, currency: cur } } : d));
+      }, () => {});
+    return () => { live = false; };
+  }, [user]);
 
   const load = useCallback(async () => {
     if (!current) return;
@@ -174,7 +192,7 @@ Set your target. See daily steps and best sources.
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Your target for {cleanInline(String(biz.name ?? ''))}</h2>
+        <h2 className="font-semibold">Your target for {cleanInline(String(biz.name ?? '')).replace(/bestieconnect/gi, 'BestieConnect')}</h2>
         <p className="mt-1 text-xs text-mist-400">
           You set these numbers. Progress counts your manual entries plus recorded conversions.
         </p>
@@ -186,7 +204,7 @@ Set your target. See daily steps and best sources.
           <label className="text-sm">Money target
             <input type="number" min={0} value={t.revenue || ''} placeholder="Optional" onChange={(e) => setTarget({ revenue: num(e.target.value) })} /></label>
           <label className="text-sm">Currency
-            <input value={t.currency} placeholder="Optional" onChange={(e) => setTarget({ currency: e.target.value.toUpperCase().slice(0, 3) })} /></label>
+            <input value={t.currency} placeholder="e.g. NGN" onChange={(e) => setTarget({ currency: e.target.value.toUpperCase().slice(0, 3) })} /></label>
           <label className="text-sm">Deadline
             <input type="date" value={t.deadline} onChange={(e) => setTarget({ deadline: e.target.value })} /></label>
           <label className="text-sm">Users so far (manual count)
@@ -251,14 +269,19 @@ Set your target. See daily steps and best sources.
           {roi.length === 0 ? (
             <p className="mt-2 text-sm text-mist-400">No leads yet — run a search first.</p>
           ) : (
+            <>
+            <p className="mt-2 text-xs text-mist-400">
+              {plural(bizLeads.length, 'lead')} in total. Source counts add up to {formatNumber(roi.reduce((sum, r) => sum + r.leads, 0))} because one lead can be found by more than one source, so it is counted under each source that found it.
+            </p>
             <ul className="mt-3 space-y-2 text-sm">
               {roi.slice(0, 8).map((r) => (
                 <li key={r.source} className="rounded-lg border border-navy-700 px-3 py-2">
-                  <strong>{cleanInline(String(r.source ?? ''))}</strong>
+                  <strong>{plainSourceName(r.source)}</strong>
                   <span className="text-mist-300"> · {plural(r.leads, 'lead')} · {plural(r.customers, 'customer')} · {formatNumber(r.revenue)}{savedT.currency ? ` ${savedT.currency}` : ''} recorded</span>
                 </li>
               ))}
             </ul>
+            </>
           )}
           <p className="mt-2 text-xs text-mist-400">Only recorded revenue counts. Focus on sources with customers.</p>
         </Card>
@@ -281,7 +304,7 @@ Set your target. See daily steps and best sources.
             <div key={c.key} className="rounded-xl border border-navy-700 p-3 text-sm">
               <p className="font-semibold">
                 <a href={c.url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">{cleanInline(String(c.label ?? ''))}</a>
-                <span className="ml-2 rounded-full bg-navy-700 px-2 py-0.5 text-xs">{cleanInline(String(c.status ?? ''))}</span>
+                <span className="ml-2 rounded-full bg-navy-700 px-2 py-0.5 text-xs">{plainLabel(String(c.status ?? '')).replace('Live search', 'Search here').replace('Key needed', 'Setup needed').replace('Manual launch', 'Post yourself')}</span>
               </p>
               <p className="mt-1 text-mist-300">{cleanInline(String(c.audience ?? ''))} · {cleanInline(String(c.cost ?? ''))}</p>
               <p className="mt-1 text-mist-400">{cleanInline(String(c.note ?? ''))}</p>
@@ -291,7 +314,7 @@ Set your target. See daily steps and best sources.
                   Search this angle
                 </Link>
                 <Button variant="ghost" className="px-2 py-1 text-xs"
-                  onClick={() => setCamp({ ...camp, channel: c.key, name: `${biz.name} on ${c.label}` })}>
+                  onClick={() => setCamp({ ...camp, channel: c.key, name: `${biz.name.replace(/bestieconnect/gi, 'BestieConnect')} on ${c.label}` })}>
                   Start campaign here
                 </Button>
               </div>
@@ -304,7 +327,7 @@ Set your target. See daily steps and best sources.
         <h2 className="font-semibold">Acquisition campaigns</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-sm">Campaign name
-            <input value={camp.name} onChange={(e) => setCamp({ ...camp, name: e.target.value })} placeholder={`${biz.name} launch`} /></label>
+            <input value={camp.name} onChange={(e) => setCamp({ ...camp, name: e.target.value })} placeholder={`${biz.name.replace(/bestieconnect/gi, 'BestieConnect')} launch`} /></label>
           <label className="text-sm">Audience
             <input value={camp.audience} onChange={(e) => setCamp({ ...camp, audience: e.target.value })} placeholder={biz.icp?.who_uses ?? 'Who exactly?'} /></label>
           <label className="text-sm">Channel
@@ -340,7 +363,7 @@ Set your target. See daily steps and best sources.
             <div key={c.id} className="mt-4 rounded-xl border border-navy-700 p-4">
               <p className="font-semibold">{cleanInline(String(c.name ?? ''))}
                 <span className="ml-2 text-xs text-mist-400">
-                  {cleanInline(String(channel?.label ?? c.channel))}{c.audience ? ` · ${cleanInline(c.audience)}` : ''}{c.goal ? ` · Goal: ${cleanInline(c.goal)}` : ''}
+                  {cleanInline(String(channel?.label ?? plainLabel(c.channel)))}{c.audience ? ` · ${cleanInline(c.audience)}` : ''}{c.goal ? ` · Goal: ${cleanInline(c.goal)}` : ''}
                   {` · ${c.done.length}/${items.length} checklist done`}
                 </span>
               </p>

@@ -109,7 +109,7 @@ export default function SettingsPage() {
             : ' Every workspace is listed under Workspaces below, with its counts.'}
         </p>
       </header>
-      <ErrorNote message={error} />
+      {!loading ? <ErrorNote message={error} /> : null}
       {loading ? (
         <div className="space-y-3" role="status" aria-live="polite">
           <Spinner label="Loading your profile and team…" />
@@ -118,7 +118,9 @@ export default function SettingsPage() {
 
       <Card>
         <h2 className="mb-3 font-semibold">About you</h2>
-        {profile ? (
+        {loading && !profile ? (
+          <p className="text-sm text-mist-400" role="status">Loading your profile…</p>
+        ) : profile ? (
           <form onSubmit={saveProfile} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Display name">
@@ -155,7 +157,7 @@ export default function SettingsPage() {
         <h2 className="mb-3 font-semibold">This workspace</h2>
         <p className="mb-3 text-sm text-mist-400">A workspace is one business or project. Its leads and searches stay separate from your other workspaces.</p>
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
-          <div><dt className="text-mist-400">Name</dt><dd className="font-medium">{cleanInline(String(current.name ?? ''))}</dd></div>
+          <div><dt className="text-mist-400">Name</dt><dd className="break-words font-medium">{cleanInline(String(current.name ?? '')).replace(/bestieconnect/gi, 'BestieConnect')}</dd></div>
           <div>
             <dt className="text-mist-400">How this business makes money</dt>
             <dd className="font-medium">
@@ -173,7 +175,9 @@ export default function SettingsPage() {
       <Card>
         <h2 className="mb-3 font-semibold">People who can see this workspace</h2>
         <p className="mb-3 text-sm text-mist-400">Owner = full control. Admin = can manage the team. Member = can work with leads.</p>
-        {members.length === 0 ? (
+        {loading && members.length === 0 ? (
+          <p className="text-sm text-mist-400" role="status">Loading team members…</p>
+        ) : members.length === 0 ? (
           <EmptyState title="No members found" body="Workspace members will appear here." />
         ) : (
           <ul className="divide-y divide-navy-700">
@@ -211,7 +215,7 @@ Only people in this workspace can see its data.
           <ul className="space-y-3">
             {businesses.map((b) => (
               <li key={b.id} className="rounded-xl border border-navy-700 p-3 text-sm">
-                <p className="font-medium">{cleanInline(String(b.name ?? ''))}</p>
+                <p className="break-words font-medium">{cleanInline(String(b.name ?? '')).replace(/bestieconnect/gi, 'BestieConnect')}</p>
                 {b.website_url ? (
                   <a href={b.website_url} target="_blank" rel="noreferrer" className="break-all text-teal-glow hover:underline">
                     {b.website_url}
@@ -270,22 +274,20 @@ Free in early access. No charging yet.
         <h2 className="font-semibold">Domain and email alerts</h2>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-mist-300">
           <li>Domain: when bought, connect it to the marketing site and the app, then update the sign-in links. No code change needed.</li>
-          <li>Email alerts readiness: in-app alerts work now. To turn email on: (1) buy/connect a domain, (2) verify it with a sender such as Resend (DNS records), (3) save the sender key in the secure setup area, (4) turn on the scheduled sender, (5) send yourself a test alert. Until all five are done, email alerts are not claimed live.</li>
+          <li>Email alerts readiness: in-app alerts work now. To turn email on: (1) buy/connect a domain, (2) verify it with your email sender, (3) save the sender key in the secure setup area, (4) turn on the scheduled sender, (5) send yourself a test alert. Until all five are done, email alerts are not claimed live.</li>
           <li>Daily auto-runs: live — saved searches set to Daily run every morning at 7am Lagos time.</li>
         </ul>
       </Card>
 
       <Card>
-        <h2 className="font-semibold">Server search (Brave / Exa / Reddit)</h2>
+        <h2 className="font-semibold">Wider web search setup</h2>
         <p className="mt-1 text-sm text-mist-300">
           Optional. Free sources keep working either way.
         </p>
         <ServerSetupChecklist />
         <p className="mt-3 text-xs text-mist-400">
-          Other setup names (add only in the secure setup area, never in chat):
-          SMTP_USER, SMTP_PASS (Spacemail mailbox), OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY,
-          BESTIECONNECT_API_URL, BESTIECONNECT_API_KEY, BESTIECONNECT_WEBHOOK_SECRET,
-          plus each social platform's client ID and secret from its developer page.
+          Other setup values go only in the secure setup area, never in chat.
+          The setup checklist above names each one where it is needed.
         </p>
       </Card>
         </div>

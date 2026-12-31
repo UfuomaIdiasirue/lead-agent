@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { friendlyError } from '../lib/friendlyError';
 import { DirectoriesPanel, IndustryPacksPanel, WorldPacksPanel } from '../components/GrowthPanels';
-import { formatDateTime } from '../lib/format';
+import { formatDateTime, plainLabel, plural } from '../lib/format';
 import { errorMessage } from '../lib/errors';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner, NoWorkspace } from '../components/ui';
@@ -22,6 +22,28 @@ import { cleanInline } from '../lib/markdown';
 import { parseBudget, budgetCheck, recordSearchUse } from '../lib/partials';
 import { parseRunParams, autoRunKey, groupForMode, emptyRunMessage, enqueueRun, dequeueRun, searchStatusLabel, GUIDED_CHOICES, EXAMPLE_SEARCHES, type QueuedRun, type RunParams, type SearchGroup } from '../lib/searchRun';
 import { AD_AND_NEWS_SOURCES, ANGLE_GUARDRAILS, REVIEW_PLATFORMS, adNewsQueries, angleQueries, reviewQueries, type AngleKind } from '../lib/discoveryAngles';
+
+/** Plain display text: no tech talk, no repeated word ("scholarship scholarship"). */
+const plainText = (v: string | null | undefined): string => {
+  const cleaned = cleanInline(String(v ?? ''))
+    .replace(/\bBrave API runs server-side[^.]*\.?/gi, 'Wider web search is available after one-time setup in Settings.')
+    .replace(/\b(server-side|server side|scraping|scrape[sd]?|403|HTML)\b/gi, 'web search')
+    .replace(/\b(API|MCP)\b/g, 'search')
+    .replace(/\bbestieconnect\b/gi, 'BestieConnect');
+  const out: string[] = [];
+  for (const w of cleaned.split(/\s+/).filter(Boolean)) {
+    const stem = w.toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
+    const prev = out[out.length - 1]?.toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
+    if (stem.length > 2 && stem === prev) continue;
+    out.push(w);
+  }
+  return out.join(' ');
+};
+/** A source failure in plain words — never raw codes in the normal UI. */
+const plainSourceError = (v: string | null | undefined): string =>
+  /api|403|scrape|server|html|fetch|network|timeout/i.test(String(v ?? ''))
+    ? 'that source did not answer this time'
+    : plainText(v);
 
 export default function SearchesPage() {
   const { current, businesses } = useWorkspace();
@@ -476,6 +498,20 @@ export default function SearchesPage() {
     }, 350);
   }
 
+  // Same name + goal + type shown once; duplicates stay saved, just hidden.
+  const seenSearchKeys = new Set<string>();
+  const shownSearches = searches.filter((x) => {
+    const k = `${plainText(searchName(x)).toLowerCase()}|${plainText(x.goal_text).toLowerCase()}|${(x.plan as { mode?: string })?.mode ?? x.mode}`;
+    if (seenSearchKeys.has(k)) return false;
+    seenSearchKeys.add(k); return true;
+  });
+  const duplicateSearchesHidden = searches.length - shownSearches.length;
+  const suggestedCategory = searchGroup === 'company' ? 'Companies'
+    : searchGroup === 'individual' ? 'People'
+    : searchGroup === 'grants' || searchGroup === 'investors' ? 'Grants & money'
+    : searchGroup === 'competitor' ? 'Competitors'
+    : searchGroup === 'news' || searchGroup === 'jobs' ? 'More' : 'Sales';
+
   return (
     <div className="space-y-6" onClick={onRootClick}>
       <header>
@@ -527,7 +563,7 @@ export default function SearchesPage() {
           <div className="rounded-lg border border-navy-700 bg-navy-950/40 p-3">
             <p className="text-sm font-semibold text-teal-glow">{runningId ? 'Searching… please wait' : 'Last search'}</p>
             <ul className="mt-1 space-y-0.5 text-sm text-mist-300">
-              {progress.map((step, i) => <li key={i}>• {step}</li>)}
+              {progress.map((step, i) => <li key={i}>• {plainText(step)}</li>)}
             </ul>
           </div>
         ) : null}
@@ -540,9 +576,9 @@ export default function SearchesPage() {
             </h2>
             <p className="mt-1 text-sm text-mist-300">
               {summary.kept === 0
-                ? emptyRunMessage(searchGroup, summary.found)
+                ? plainText(emptyRunMessage(searchGroup, summary.found))
                 : `Checked ${summary.found} pages, kept ${summary.kept}. See Leads → ${searchGroup}.`}
-              {summary.saveErrors > 0 ? ` ${summary.saveErrors} save error(s) — first: ${summary.firstSaveError}` : ''}
+              {summary.saveErrors > 0 ? ` ${plural(summary.saveErrors, 'save error')} — first: ${plainSourceError(summary.firstSaveError)}` : ''}
               {summary.droppedOld > 0 ? ` ${summary.droppedOld} older posts hidden.` : ''}
               {summary.oldKept > 0 ? ` ${summary.oldKept} old results shown lower.` : ''}
               {summary.weakLeads > 0 ? ` ${summary.weakLeads} weak matches.` : ''}
@@ -551,7 +587,7 @@ export default function SearchesPage() {
               {Object.entries(summary.perSource).map(([key, src]) => (
                 <li key={key}>
                   {SOURCES.find((x) => x.key === key)?.label ?? ({ brave: 'Brave Search', exa: 'Exa', 'exa-mcp': 'Exa', reddit: 'Reddit' } as Record<string, string>)[key] ?? key}: {src.found} found
-                  {src.error ? ` — failed (${src.error}); other sources still ran` : ''}
+                  {src.error ? ` — ${plainSourceError(src.error)}; other sources still ran` : ''}
                 </li>
               ))}
             </ul>
@@ -580,15 +616,16 @@ export default function SearchesPage() {
             ['news', 'News', 'signals', 'companies with fresh news hiring funding launching'],
           ] as const).map(([key, label, m, goalText]) => (
             <button key={key} type="button" role="tab" aria-selected={searchGroup === key}
-              onClick={() => { setEditingId(null); setName(''); setSchedule('off'); setEditingPaused(false); setSearchGroup(key); setMode(m as SearchMode); setGoal(`${goalText}${business?.keywords?.length ? ` ${business.keywords.slice(0, 3).join(' ')}` : ''}`); setEditedQueries(null); }}
+              onClick={() => { setEditingId(null); setName(''); setSchedule('off'); setEditingPaused(false); setSearchGroup(key); setMode(m as SearchMode); setGoal(plainText(`${goalText}${business?.keywords?.length ? ` ${business.keywords.slice(0, 3).join(' ')}` : ''}`)); setEditedQueries(null); }}
               className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${searchGroup === key ? 'border-teal-400 bg-teal-950 text-teal-glow' : 'border-navy-600 text-mist-200'}`}>
               {label}
             </button>
           ))}
         </div>
-        <p className="mt-2 text-xs text-mist-400">Edit the words below if needed, then run.</p>
+        <p className="mt-2 text-xs text-mist-400" role="status">Showing {plainLabel(searchGroup)} searches below. Picking a group fills the search box further down this page — you can change those words there before you run.</p>
       </section>
 
+      {['grants', 'company'].includes(searchGroup) ? (
       <Card className="border-teal-900">
         <h2 className="font-semibold text-teal-glow">NGOs and charities</h2>
         <p className="mt-1 text-sm text-mist-300">NGOs, grant calls, donors, volunteers and partnerships. You approve messages before sending.</p>
@@ -611,21 +648,22 @@ export default function SearchesPage() {
           ))}
         </div>
       </Card>
+      ) : null}
 
-      <IndustryPacksPanel />
-
-      <WorldPacksPanel />
-
-      <DirectoriesPanel />
+      {['sales', 'company', 'individual', 'competitor', 'news'].includes(searchGroup) ? (
+        <><IndustryPacksPanel /><WorldPacksPanel /><DirectoriesPanel /></>
+      ) : null}
 
       <SuggestedSearches
+        key={suggestedCategory}
+        initialCategory={suggestedCategory}
         business={business}
         busy={busy}
         onUse={useSuggestion}
         onSave={(s) => void saveSuggestion(s, false)}
         onRun={(s) => void saveSuggestion(s, true)}
       />
-      {!business?.keywords?.length ? (
+      {!business?.keywords?.length && ['sales', 'company', 'individual'].includes(searchGroup) ? (
         <section aria-label="Starter searches">
           <h2 className="text-xl font-bold">Recommended for you</h2>
           <p className="mt-1 text-sm text-mist-300">Tap to run. Add your business for personal suggestions.</p>
@@ -653,6 +691,7 @@ export default function SearchesPage() {
       <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-4 py-2">
         <summary>More ways to search</summary>
         <div className="space-y-4 pb-4">
+      {['competitor', 'sales'].includes(searchGroup) ? (
       <Card className="border-teal-900">
         <h2 className="font-semibold text-teal-glow">Competitor reviews — find unhappy users</h2>
         <p className="mt-1 text-sm text-mist-300">
@@ -705,6 +744,8 @@ export default function SearchesPage() {
           </p>
         )}
       </Card>
+      ) : null}
+      {['sales', 'company', 'news'].includes(searchGroup) ? (
       <Card className="border-teal-900">
         <h2 className="font-semibold text-teal-glow">Ads, newspapers and campus media</h2>
         <p className="mt-1 text-sm text-mist-300">
@@ -741,6 +782,8 @@ export default function SearchesPage() {
           </Button>
         </div>
       </Card>
+      ) : null}
+      {searchGroup === 'grants' ? (
       <Card className="border-teal-900">
         <h2 className="font-semibold text-teal-glow">Scholarships, partnerships and embassies</h2>
         <p className="mt-1 text-sm text-mist-300">
@@ -771,6 +814,10 @@ export default function SearchesPage() {
           ))}
         </div>
       </Card>
+      ) : null}
+      {!['competitor', 'sales', 'company', 'news', 'grants'].includes(searchGroup) ? (
+        <p className="text-sm text-mist-300">No extra search packs for {plainLabel(searchGroup)} — use the search box below, or pick another group above.</p>
+      ) : null}
         </div>
       </details>
       <div ref={formRef} className="scroll-mt-24">
@@ -846,7 +893,7 @@ export default function SearchesPage() {
                         e.target.checked ? [...prev, s.key] : prev.filter((k) => k !== s.key),
                       )}
                   />
-                  <span>{cleanInline(String(s.label ?? ''))} <span className="text-mist-400">— {cleanInline(String(s.note ?? ''))}</span></span>
+                  <span>{plainText(s.label)} <span className="text-mist-400">— {plainText(s.note)}</span></span>
                 </label>
               ))}
             </div>
@@ -856,7 +903,7 @@ export default function SearchesPage() {
               </summary>
               <ul className="mt-2 space-y-1 text-xs text-mist-400">
                 {PLANNED_SOURCES.map((s) => (
-                  <li key={s.label}><strong>{cleanInline(String(s.label ?? ''))}</strong> [{s.status === 'key-needed' ? 'setup needed' : s.status}] — {cleanInline(String(s.note ?? ''))}</li>
+                  <li key={s.label}><strong>{plainText(s.label)}</strong> [{s.status === 'key-needed' ? 'setup needed' : s.status}] — {plainText(s.note)}</li>
                 ))}
               </ul>
               <p className="mt-2 text-xs text-mist-400">Setup: Settings → Advanced setup.</p>
@@ -878,11 +925,11 @@ export default function SearchesPage() {
           {plan && !plan.tooVague ? (
             <Field
               label="Search words (editable)"
-              hint={`Key words: ${plan.keywords.join(', ') || 'none yet'}. One line each.`}
+              hint={`Key words: ${plan.keywords.map((k) => plainText(k)).join(', ') || 'none yet'}. One line each.`}
             >
               <textarea
                 rows={plan.queries.length}
-                value={editedQueries ?? plan.queries.join('\n')}
+                value={editedQueries ?? plan.queries.map((q) => plainText(q)).join('\n')}
                 onChange={(e) => setEditedQueries(e.target.value)}
               />
             </Field>
@@ -914,7 +961,7 @@ export default function SearchesPage() {
                 {runningId ? 'Searching…' : 'Last search'}
               </p>
               <ul className="mt-1 space-y-0.5 text-xs text-mist-300">
-                {progress.map((step, i) => <li key={i}>• {step}</li>)}
+                {progress.map((step, i) => <li key={i}>• {plainText(step)}</li>)}
               </ul>
             </div>
           ) : null}
@@ -932,11 +979,12 @@ export default function SearchesPage() {
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-semibold">Saved searches ({searches.length})</h2>
+            <h2 className="font-semibold">Saved searches ({shownSearches.length})</h2>
+            {duplicateSearchesHidden > 0 ? <span className="text-sm text-mist-400">{plural(duplicateSearchesHidden, 'duplicate')} hidden — same name and search shown once. Nothing was deleted.</span> : null}
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" className="h-5 w-5"
-                checked={searches.length > 0 && searches.every((x) => selectedSearches.has(x.id))}
-                onChange={(e) => setSelectedSearches(e.target.checked ? new Set(searches.map((x) => x.id)) : new Set())} />
+                checked={shownSearches.length > 0 && shownSearches.every((x) => selectedSearches.has(x.id))}
+                onChange={(e) => setSelectedSearches(e.target.checked ? new Set(shownSearches.map((x) => x.id)) : new Set())} />
               Select all
             </label>
             <span className="text-sm text-mist-400">{selectedSearches.size} selected</span>
@@ -944,7 +992,7 @@ export default function SearchesPage() {
             <Button variant="danger" disabled={selectedSearches.size === 0} onClick={() => void bulkDeleteSearches(true)}>Delete selected + their leads</Button>
           </div>
           <ul className="space-y-3">
-          {searches.map((s) => {
+          {shownSearches.map((s) => {
             const savedPlan = s.plan as unknown as SearchPlan;
             const due = nextDue(s);
             const dueNow = isDue(s);
@@ -957,8 +1005,8 @@ export default function SearchesPage() {
                       checked={selectedSearches.has(s.id)}
                       onChange={(e) => setSelectedSearches((prev) => { const next = new Set(prev); if (e.target.checked) next.add(s.id); else next.delete(s.id); return next; })} />
                     <div>
-                    <p className="font-medium">{cleanInline(searchName(s))}</p>
-                    {savedMeta(s).name ? <p className="text-sm text-mist-300">{cleanInline(s.goal_text)}</p> : null}
+                    <p className="font-medium">{plainText(searchName(s))}</p>
+                    {savedMeta(s).name ? <p className="text-sm text-mist-300">{plainText(s.goal_text)}</p> : null}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1 text-xs">
@@ -973,7 +1021,7 @@ export default function SearchesPage() {
                 <p className="mt-1 text-xs text-mist-400">
                   {SEARCH_MODES.find((m) => m.value === ((s.plan as {mode?:string})?.mode ?? s.mode))?.label ?? ((s.plan as {mode?:string})?.mode ?? s.mode)}
                   {savedPlan?.geography ? ` · ${savedPlan.geography}` : ''}
-                  {savedPlan?.sources?.length ? ` · ${savedPlan.sources.length} sources` : ''}
+                  {savedPlan?.sources?.length ? ` · ${plural(savedPlan.sources.length, 'source')}` : ''}
                   {s.last_run_at
                     ? ` · last run ${formatDateTime(s.last_run_at)}`
                     : ' · not run yet'}

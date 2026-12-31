@@ -10,6 +10,13 @@ export interface CheckedGrantRow {
 export const CHECKED_COLUMNS =
   'id, program, funder, focus, amount, deadline, status, who_can_apply, countries, only_these_countries, individuals, nigeria, decision_time, effort, topics, tip, url, tier, date_checked, hidden';
 
+/** Country entries that mean "not stated" must not become a place list —
+ *  they stay check-first, never labelled Nigeria or anywhere else. */
+export function cleanCountries(countries: string[] | null | undefined): string[] {
+  return (countries ?? []).map((c) => c.trim())
+    .filter((c) => c && !/^(unknown|not stated|check|n\/a|none)$/i.test(c));
+}
+
 const toGrant = (r: CheckedGrantRow): Grant => ({
   rank: r.id, tier: r.tier, program: r.program, funder: r.funder, focus: r.focus, amount: r.amount,
   decision_timeline: r.decision_time, rolling_or_deadline: r.deadline, eligibility: r.who_can_apply,
@@ -17,9 +24,11 @@ const toGrant = (r: CheckedGrantRow): Grant => ({
   fit_for_ufuoma: '', fit_notes: r.tip, url: r.url, date_checked: r.date_checked,
   status_open_closed_unknown: r.status,
   ...(r.topics?.length ? { topics: r.topics } : {}),
-  ...(r.countries?.length ? { where: r.countries } : {}),
+  ...(cleanCountries(r.countries).length ? { where: cleanCountries(r.countries) } : {}),
   ...(r.only_these_countries ? { only: true } : {}),
 });
+
+export const checkedGrantToGrant = toGrant;
 
 /**
  * Supabase decides, and the list built into the site fills any gap. A built-in

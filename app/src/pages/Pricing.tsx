@@ -20,7 +20,7 @@ export default function PricingPage() {
   // Only empty fields are filled, so typing is never overwritten.
   useEffect(() => {
     if (user?.email) setEmail((v) => v || user.email!);
-    if (biz?.name || current?.name) setBusiness((v) => v || biz?.name || current?.name || '');
+    if (biz?.name || current?.name) setBusiness((v) => v || (biz?.name || current?.name || '').replace(/bestieconnect/gi, 'BestieConnect'));
     if (biz?.website_url) setWebsite((v) => v || biz.website_url!);
     if (biz?.icp?.geographies) setCountry((v) => v || biz.icp.geographies!.split(/[,;/]/)[0].trim());
   }, [user?.email, biz?.name, biz?.website_url, biz?.icp?.geographies, current?.name]);
@@ -30,7 +30,7 @@ export default function PricingPage() {
     requireSupabase().from('profiles').select('country,email').eq('id', user.id).maybeSingle()
       .then(({ data }) => {
         if (!live || !data) return;
-        if (data.country) setCountry((v) => v || String(data.country));
+        if (data.country) setCountry(String(data.country));
         if (data.email) setEmail((v) => v || String(data.email));
       }, () => { /* prefill only: the form still works without it */ });
     return () => { live = false; };

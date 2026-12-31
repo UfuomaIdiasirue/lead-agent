@@ -49,6 +49,7 @@ export function classifyNews(title: string, snippet: string, competitors: string
  *  and a trailing " - Source" style suffix do not make a new story. */
 export function normalizeNewsTitle(title: string): string {
   return title.toLowerCase()
+    .replace(/^\[[^\]]+\]\s*/, '')
     .replace(/\s+[-–—|]\s+[^-–—|]{2,40}$/, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim().replace(/\s+/g, ' ');
@@ -80,9 +81,12 @@ const JOB_PATH = /\/(jobs?|careers?|vacanc(y|ies)|openings?|positions?)(\/|$)/i;
  *  not news. "Company hires 500 people" is news and stays; "Senior
  *  Engineer at Acme — apply now" on a job board does not. Job listings
  *  belong in Job Finder, never in News. */
-export function isJobPostingNews(item: Pick<NewsItem, 'title' | 'url' | 'snippet'>): boolean {
+export function isJobPostingNews(item: Pick<NewsItem, 'title' | 'url' | 'snippet'> & { source?: string }): boolean {
   const title = (item.title ?? '').trim();
   const text = `${title} ${item.snippet ?? ''}`.toLowerCase();
+  // Job-board roundups and listing pages are not news, whatever the source.
+  // Real hiring news ("Acme hires 500 people in Lagos") has none of these.
+  if (/\b(remote jobs|audited job postings?|who is hiring|viktor jobs|job board|jobs board|latest jobs|job listings?|job postings?|open roles|career opportunities|current vacancies|jobs in \w+|\d+ (new )?jobs)\b/i.test(`${title} ${item.source ?? ''}`)) return true;
   let host = ''; let path = '';
   try { const u = new URL(item.url); host = u.hostname; path = u.pathname; } catch { /* relative/invalid link: judge by words */ }
   if (JOB_BOARD.test(host) && (JOB_PATH.test(path) || /job|career|vacanc|hiring|apply/i.test(`${path} ${title}`))) return true;
@@ -100,6 +104,32 @@ export function isJobPostingNews(item: Pick<NewsItem, 'title' | 'url' | 'snippet
 /** News list with job listings removed and duplicates dropped (same
  *  normalised link OR same normalised headline), newest first. When two
  *  copies collide the newer, fuller one (with a snippet) is kept. */
+const NEWS_STOP = new Set(('a an the and or of to in for on with at by from is are was were be been this that it its as '
+  + 'news latest update updates says say said report reports').split(' '));
+function newsTokens(title: string): Set<string> {
+  return new Set(normalizeNewsTitle(title).split(' ')
+    .map((w) => (w === 'women' ? 'woman' : w))
+    .filter((w) => w.length > 2 && !NEWS_STOP.has(w) && !/^20\d\d$/.test(w)));
+}
+/** 0-1 headline similarity by meaningful words (containment-aware, so a
+ *  syndicated copy with extra source words still matches the original). */
+export function newsTitleSimilarity(a: string, b: string): number {
+  const ta = newsTokens(a); const tb = newsTokens(b);
+  if (!ta.size || !tb.size) return 0;
+  let inter = 0;
+  for (const x of ta) if (tb.has(x)) inter += 1;
+  const jaccard = inter / (ta.size + tb.size - inter);
+  const containment = inter / Math.min(ta.size, tb.size);
+  return Math.max(jaccard, containment >= 0.85 && Math.min(ta.size, tb.size) >= 4 ? containment : 0);
+}
+function sameNewsStory(a: NewsItem, b: NewsItem): boolean {
+  const urlA = normalizeNewsUrl(a.url); const urlB = normalizeNewsUrl(b.url);
+  if (urlA && urlA === urlB) return true;
+  const titleA = normalizeNewsTitle(a.title); const titleB = normalizeNewsTitle(b.title);
+  if (titleA && titleA === titleB) return true;
+  return newsTitleSimilarity(a.title, b.title) >= 0.85;
+}
+
 export function dedupeSortNews(items: NewsItem[]): NewsItem[] {
   const ranked = [...items]
     .filter((i) => i.title?.trim() && !isJobPostingNews(i))
@@ -111,7 +141,8 @@ export function dedupeSortNews(items: NewsItem[]): NewsItem[] {
   for (const i of ranked) {
     const urlKey = normalizeNewsUrl(i.url);
     const titleKey = normalizeNewsTitle(i.title);
-    const duplicate = (urlKey && seenUrls.has(urlKey)) || (titleKey && seenTitles.has(titleKey));
+    const duplicate = (urlKey && seenUrls.has(urlKey)) || (titleKey && seenTitles.has(titleKey))
+      || out.some((kept) => sameNewsStory(kept, i));
     // Register dropped copies too: A=B by title and B=C by link means
     // all three are one story, even though A and C share neither key.
     if (urlKey) seenUrls.add(urlKey);

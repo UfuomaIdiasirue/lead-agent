@@ -3,12 +3,13 @@ import type { Signal } from './predictions';
 import { SKILL_WORDS, type PitchInput, type ResumeProfile } from './jobFinder';
 
 /* Deepens the 8 partial areas with public/paste tools only — no setup,
-   no scraping of logged-in pages, no invented data. */
+   never reading logged-in pages, no invented data. */
 
 const lines = (t: string) => t.split('\n').map((s) => s.trim()).filter(Boolean);
+const plainDay = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d); };
 const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 3));
 
-/** 1. Opportunity portals with no public API: paste listings, get a
+/** 1. Opportunity portals with no public list: paste listings, get a
  *  deadline plan sorted by urgency + calendar file. */
 export function portalDeadlinePlan(text: string, today = new Date().toISOString().slice(0, 10)) {
   const items = lines(text).map((l) => {
@@ -21,8 +22,8 @@ export function portalDeadlinePlan(text: string, today = new Date().toISOString(
   }).sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999));
   const out = items.map((i) => i.days === null
     ? `${i.title} — no date found, check the official page`
-    : i.days < 0 ? `${i.title} — deadline passed ${-i.days} day(s) ago (${i.date}), skip unless reopened`
-    : `${i.title} — ${i.days} day(s) left (${i.date})${i.days <= 7 ? ' — apply this week' : i.days <= 30 ? ' — prepare documents now' : ''}`);
+    : i.days < 0 ? `${i.title} — deadline passed ${-i.days} ${-i.days === 1 ? 'day' : 'days'} ago (${plainDay(i.date)}), skip unless reopened`
+    : `${i.title} — ${i.days} ${i.days === 1 ? 'day' : 'days'} left (${plainDay(i.date)})${i.days <= 7 ? ' — apply this week' : i.days <= 30 ? ' — prepare documents now' : ''}`);
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...items.filter((i) => i.date && (i.days ?? -1) >= 0).flatMap((i) => [
     'BEGIN:VEVENT', `DTSTART;VALUE=DATE:${i.date.replace(/-/g, '')}`, `SUMMARY:Deadline — ${i.title}`, 'END:VEVENT',
   ]), 'END:VCALENDAR'].join('\r\n');
@@ -38,9 +39,9 @@ export function seoOpportunities(csv: string) {
   for (const c of rows) {
     const [query, clicks, impressions, ctr, position] = [c[0], num(c[1]), num(c[2]), num(c[3]), num(c[4])];
     if (position >= 4 && position <= 20 && impressions >= 50)
-      out.push(`Striking distance: “${cleanInline(query)}” is position ${position} with ${impressions} impressions — improve that page's title, FAQ and internal links to reach page 1.`);
+      out.push(`Striking distance: “${cleanInline(query)}” is position ${position} with ${impressions} impressions — improve that page's title, questions section and links to your other pages to reach page 1.`);
     else if (impressions >= 100 && ctr > 0 && ctr < 2)
-      out.push(`CTR gap: “${cleanInline(query)}” gets ${impressions} impressions but only ${ctr}% clicks (${clicks} clicks) — rewrite the title/meta to match what searchers want.`);
+      out.push(`Click gap: “${cleanInline(query)}” gets ${impressions} impressions but only ${ctr}% clicks (${clicks} clicks) — rewrite the title and search description to match what searchers want.`);
     else if (clicks >= 20)
       out.push(`Protect: “${cleanInline(query)}” already brings ${clicks} clicks — keep it fresh, add proof and a clear next step.`);
   }
@@ -68,7 +69,7 @@ export function snapshotDiff(before: string, after: string) {
 /** 4. Anonymised learning: aggregate only, held back under 5 workspaces. */
 export function anonymisedLearning(input: { workspaces: number; relevant: number; notRelevant: number; wrongAudience: number }) {
   if (input.workspaces < 5)
-    return [`Held back: only ${input.workspaces} workspace(s) opted in — shared learning needs at least 5 so nobody can be identified. Your own feedback still improves your workspace.`];
+    return [`Held back: only ${input.workspaces} ${input.workspaces === 1 ? 'workspace' : 'workspaces'} opted in — shared learning needs at least 5 so nobody can be identified. Your own feedback still improves your workspace.`];
   const total = input.relevant + input.notRelevant + input.wrongAudience;
   if (!total) return ['No feedback counted yet. Mark leads Relevant / Not relevant / Wrong audience first.'];
   const pct = Math.round((input.relevant / total) * 100);
@@ -79,7 +80,7 @@ export function anonymisedLearning(input: { workspaces: number; relevant: number
   ];
 }
 
-/** 5. MCP / agency: validate a pasted tool list, summarise readiness. */
+/** 5. AI tools / agency: check a pasted tool list, summarise readiness. */
 export function mcpReadiness(text: string) {
   const tools = lines(text).filter((l) => /tool|search|lead|grant|export/i.test(l));
   const has = (re: RegExp) => tools.some((t) => re.test(t));
@@ -91,8 +92,8 @@ export function mcpReadiness(text: string) {
   ];
   return [
     ...checks.map(([name, ok]) => `${ok ? 'Ready' : 'Missing'}: ${name}`),
-    tools.length ? `${tools.length} tool line(s) found. Local connector can run these; hosted use still needs your server + key (setup, parked).`
-      : 'Paste the tool list from the MCP tester (tools/list) to check readiness.',
+    tools.length ? `${tools.length} ${tools.length === 1 ? 'tool' : 'tools'} found. These can run on this computer; using them for other people still needs setup.`
+      : 'Paste the tool list from your AI-tools tester to check readiness.',
   ];
 }
 
@@ -111,7 +112,7 @@ export function publicSourcePack(topic: string) {
 /** 8. Delete-your-data: export manifest + deletion readiness. */
 export function deletionPlan(input: { leads: number; searches: number; syncedFields: number }) {
   return [
-    `Export first: ${input.leads} lead(s), ${input.searches} search(es), ${input.syncedFields} synced field group(s) — download the export in Settings and keep the checksum.`,
+    `Export first: ${input.leads} ${input.leads === 1 ? 'lead' : 'leads'}, ${input.searches} ${input.searches === 1 ? 'search' : 'searches'}, ${input.syncedFields} saved ${input.syncedFields === 1 ? 'group' : 'groups'} — download the export in Settings and keep the checksum.`,
     'Then delete leads and searches in the app (tick boxes, with Undo), and clear browser data in Setup and extras.',
     'Full account deletion still needs support confirmation so nobody can delete your account by mistake.',
   ];
@@ -137,10 +138,10 @@ export function areaOutlook(signals: Signal[]) {
 export function predictionBrief(topic: string, signals: Signal[], confLabel: string, confScore: number) {
   const outlook = areaOutlook(signals);
   return [
-    `Prediction brief — ${cleanInline(topic) || 'your market'} (${new Date().toISOString().slice(0, 10)})`,
+    `Prediction brief — ${cleanInline(topic) || 'your market'} (${plainDay(new Date().toISOString().slice(0, 10))})`,
     `Confidence: ${confLabel} (${confScore}/100). Not financial advice. No guarantees.`,
     '',
-    ...outlook.map((o) => `${o.area}: ${o.direction}, strength ${o.strength}/100 from ${o.count} signal(s). ${o.note}`),
+    ...outlook.map((o) => `${o.area}: ${o.direction}, strength ${o.strength}/100 from ${o.count} ${o.count === 1 ? 'signal' : 'signals'}. ${o.note}`),
     '',
     'Evidence:',
     ...signals.slice(0, 15).map((s) => `- [${s.area}] ${cleanInline(s.title)} (${cleanInline(s.source)}, ${s.date}) ${s.url}`),
@@ -164,20 +165,25 @@ export function jobMatch(profile: ResumeProfile, jobText: string) {
 
 /* ---- Pitch polish ---- */
 export function pitchVariants(i: PitchInput) {
-  const b = cleanInline(i.business) || 'We';
-  const client = cleanInline(i.client) || 'you';
-  const problem = cleanInline(i.problem) || 'the problem you mentioned';
-  const solution = cleanInline(i.solution) || 'our service';
-  const proof = cleanInline(i.proof);
-  const price = cleanInline(i.price);
+  const fixName = (s: string) => s.replace(/bestieconnect/gi, 'BestieConnect');
+  const noDot = (s: string) => s.replace(/\.+$/, '');
+  const b = fixName(cleanInline(i.business)) || 'We';
+  const rawClient = cleanInline(i.client);
+  const client = rawClient && !/^(you|there|team|everyone)$/i.test(rawClient) ? rawClient : '';
+  const hi = client ? `Hi ${client},` : 'Hi there,';
+  const hello = client ? `Hello ${client}` : 'Hello there';
+  const problem = noDot(cleanInline(i.problem)) || 'the problem you mentioned';
+  const solution = noDot(fixName(cleanInline(i.solution))) || 'our service';
+  const proof = noDot(fixName(cleanInline(i.proof)));
+  const price = noDot(cleanInline(i.price));
   const next = cleanInline(i.nextStep) || 'Reply yes and we start this week.';
   const filled = [i.client, i.problem, i.solution, i.proof, i.price, i.nextStep].filter((x) => x?.trim()).length;
   return {
     completeness: Math.round((filled / 6) * 100),
     missing: (['client', 'problem', 'solution', 'proof', 'price', 'nextStep'] as const).filter((k) => !i[k]?.trim()),
-    thirtySecond: `Hi ${client}, ${b} helps with ${problem}. ${solution}.${proof ? ` Proof: ${proof}.` : ''}${price ? ` Price: ${price}.` : ''} ${next}`,
-    whatsapp: `Hello ${client} 👋 ${b} can help with ${problem}. ${solution}.${proof ? ` ${proof}.` : ''}${price ? ` ${price}.` : ''} ${next}`,
-    email: `Subject: Help with ${problem}\n\nHello ${client},\n\n${b} — ${solution}.${proof ? `\n\nProof: ${proof}.` : ''}${price ? `\n\nPrice: ${price}.` : ''}\n\n${next}\n\n${cleanInline(i.website)}`,
+    thirtySecond: `${hi} ${b} helps with ${problem}. ${solution}.${proof ? ` Proof: ${proof}.` : ''}${price ? ` Price: ${price}.` : ''} ${next}`,
+    whatsapp: `${hello} 👋 ${b} can help with ${problem}. ${solution}.${proof ? ` ${proof}.` : ''}${price ? ` ${price}.` : ''} ${next}`,
+    email: `Subject: Help with ${problem}\n\n${hello},\n\n${b} — ${solution}.${proof ? `\n\nProof: ${proof}.` : ''}${price ? `\n\nPrice: ${price}.` : ''}\n\n${next}\n\n${cleanInline(i.website)}`,
     objection: `If price is the worry: start smaller, prove value first${price ? ` (full price ${price})` : ''}. If timing is the worry: ${next} No pressure either way.`,
   };
 }

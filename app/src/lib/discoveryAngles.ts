@@ -77,11 +77,16 @@ export function angleQueries(kind: AngleKind, topic: string, place: string): str
   const t = topic.trim() || 'opportunities';
   const where = place.trim() ? ` ${place.trim()}` : '';
   switch (kind) {
-    case 'scholarships': return [
-      ...SCHOLARSHIP_SOURCES.slice(0, 4).map((s) => `site:${s.domain} scholarship ${t}${where} applications open deadline`),
-      `${t} scholarship fellowship fully funded${where} applications open deadline`,
-      `site:eacea.ec.europa.eu Erasmus Mundus ${t} scholarship`,
-    ];
+    case 'scholarships': {
+      // Topic may already say "scholarship" — never "scholarship scholarship".
+      const hasScholarship = /\bscholarships?\b/i.test(t);
+      const topicWith = hasScholarship ? t : `${t} scholarship`;
+      return [
+        ...SCHOLARSHIP_SOURCES.slice(0, 4).map((s) => `site:${s.domain} ${topicWith}${where} applications open deadline`),
+        `${topicWith} fellowship fully funded${where} applications open deadline`,
+        `site:eacea.ec.europa.eu Erasmus Mundus ${topicWith}`,
+      ];
+    }
     case 'embassy_grants': return [
       ...EMBASSY_SOURCES.slice(0, 4).map((s) => `site:${s.domain} grants call for proposals ${t}${where}`),
       `embassy small grants${where} call for proposals deadline`,

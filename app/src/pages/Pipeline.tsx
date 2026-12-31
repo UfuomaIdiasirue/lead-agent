@@ -9,14 +9,26 @@ import {
   COMPETITORS, DELIVERABILITY_CHECKLIST, EMAIL_VERIFICATION_READINESS, ENRICHMENT_WATERFALL,
   PLAIN_STAGES, abVariants, businessForLead, campaignStats, crmCsv, dealCurrencies, effectiveProbability,
   forecast, formatMoney, intentSignal, isOverdue, leadDeal, pipelineScore, plainStage, preferredCurrency,
-  sequencePlan, showingFirstLabel, stageCounts,
+  sequencePlan, stageCounts,
   validateDeal, type Deal,
 } from '../lib/pipeline';
 import { downloadText, exportFilename } from '../lib/s4';
 import { requireSupabase } from '../lib/supabase';
 import type { Evidence, Lead, LeadStage } from '../lib/types';
+import { displayName as libDisplayName } from '../lib/format';
 
 const PAGE_SIZE = 10;
+/** Display casing only — saved names are never renamed. */
+const displayName = (v: string | null | undefined): string => libDisplayName(cleanInline(String(v ?? '')));
+const FUNDING_CLASS = new Set(['grant', 'grants', 'scholarship', 'scholarships', 'embassy_grant',
+  'embassy_grants', 'tender', 'bids_tenders', 'credits', 'ngo_grant', 'ngo_grants', 'fellowship',
+  'investor', 'accelerator', 'job', 'freelance']);
+/** Grants/funding/jobs are not sales pipeline cards by default. */
+const isFundingLead = (l: Lead): boolean =>
+  FUNDING_CLASS.has((l.classification ?? '').trim().toLowerCase())
+  || FUNDING_CLASS.has(String(l.metadata?.search_mode ?? '').trim().toLowerCase())
+  || /\b(grants?|scholarships?|fellowships?|tenders?|embassy grant|call for proposals)\b/i
+    .test(`${l.name} ${String(l.metadata?.title ?? '')}`);
 const LOAD_CAP = 300;
 
 export default function PipelinePage() {
@@ -34,6 +46,7 @@ export default function PipelinePage() {
   const [selected, setSelected] = useState<string>('');
   const [abBase, setAbBase] = useState('');
   const [query, setQuery] = useState('');
+  const [pipelineView, setPipelineView] = useState<'sales' | 'funding' | 'all'>('sales');
   const [visible, setVisible] = useState<Record<string, number>>({});
   const [selEvidence, setSelEvidence] = useState<Evidence[]>([]);
   const [evidenceState, setEvidenceState] = useState<'idle' | 'loading' | 'error'>('idle');
@@ -58,21 +71,30 @@ export default function PipelinePage() {
   }, [current]);
   useEffect(() => { void load(); }, [load]);
 
-  const f = useMemo(() => forecast(leads), [leads]);
+  const fundingLeads = useMemo(() => leads.filter(isFundingLead), [leads]);
+  const salesLeads = useMemo(() => leads.filter((l) => !isFundingLead(l)), [leads]);
+  const shownLeads = pipelineView === 'sales' ? salesLeads
+    : pipelineView === 'funding' ? fundingLeads : leads;
+  const f = useMemo(() => forecast(shownLeads), [shownLeads]);
   const moneyCurrency = preferredCurrency(businesses, leads);
-  const mixedCurrencies = dealCurrencies(leads);
+  const mixedCurrencies = dealCurrencies(shownLeads);
+  const knownCurrency = mixedCurrencies[0] ?? moneyCurrency;
   const money = (amount: number) => mixedCurrencies.length > 1
     ? `${amount.toLocaleString('en-US')} (mixed currencies: ${mixedCurrencies.join(', ')} — check each card)`
-    : formatMoney(amount, mixedCurrencies[0] ?? moneyCurrency);
-  const stats = useMemo(() => campaignStats(leads), [leads]);
-  const counts = useMemo(() => stageCounts(leads), [leads]);
+    : knownCurrency
+      ? formatMoney(amount, knownCurrency)
+      : amount > 0
+        ? `${amount.toLocaleString('en-US')} (currency not stated — add it on the card)`
+        : '0 (no amount typed yet)';
+  const stats = useMemo(() => campaignStats(shownLeads), [shownLeads]);
+  const counts = useMemo(() => stageCounts(shownLeads), [shownLeads]);
   const sel = leads.find((l) => l.id === selected);
   const selBusiness = sel ? businessForLead(sel, businesses) : undefined;
-  const overdue = leads.filter((l) => isOverdue(l));
+  const overdue = shownLeads.filter((l) => isOverdue(l));
   const needle = query.trim().toLowerCase();
   const matching = [...(needle
-    ? leads.filter((l) => cleanInline(l.name).toLowerCase().includes(needle))
-    : leads)].sort((a, b) =>
+    ? shownLeads.filter((l) => displayName(l.name).toLowerCase().includes(needle))
+    : shownLeads)].sort((a, b) =>
       pipelineScore(b, businessForLead(b, businesses)?.keywords ?? []).score
       - pipelineScore(a, businessForLead(a, businesses)?.keywords ?? []).score);
 
@@ -133,9 +155,9 @@ export default function PipelinePage() {
       }
       setLeads((prev) => prev.map((l) => (l.id === lead.id ? saved : l)));
       setEdit((prev) => { const next = { ...prev }; delete next[lead.id]; return next; });
-      setNotice(`Saved and checked for ${cleanInline(lead.name)}: next action “${deal.nextStep || 'none written yet'}”${deal.nextStepDate ? ` by ${deal.nextStepDate}` : ''}.`);
+      setNotice(`Saved and checked for ${displayName(lead.name)}: next action “${deal.nextStep || 'none written yet'}”${deal.nextStepDate ? ` by ${deal.nextStepDate}` : ''}.`);
     } catch (e) {
-      setError(errorMessage(e, `Could not save for ${cleanInline(lead.name)}. Nothing was changed — try again.`));
+      setError(errorMessage(e, `Could not save for ${displayName(lead.name)}. Nothing was changed — try again.`));
     } finally {
       setSavingId(null);
     }
@@ -152,16 +174,16 @@ export default function PipelinePage() {
       const saved = data as Lead;
       if (saved.stage !== stage) throw new Error('Moved, but the check-back shows a different stage. Reload to see the truth.');
       setLeads((prev) => prev.map((l) => (l.id === lead.id ? saved : l)));
-      setNotice(`${cleanInline(lead.name)} is now “${plainStage(stage).label}”. Saved and checked. Next: ${plainStage(stage).action}`);
+      setNotice(`${displayName(lead.name)} is now “${plainStage(stage).label}”. Saved and checked. Next: ${plainStage(stage).action}`);
     } catch (e) {
-      setError(errorMessage(e, `Could not move ${cleanInline(lead.name)}. They are still “${plainStage(lead.stage).label}” — try again.`));
+      setError(errorMessage(e, `Could not move ${displayName(lead.name)}. They are still “${plainStage(lead.stage).label}” — try again.`));
     } finally {
       setMovingId(null);
     }
   }
 
   async function deleteItem(lead: Lead) {
-    if (!window.confirm(`Remove “${cleanInline(lead.name)}” from your sales list and leads?`)) return;
+    if (!window.confirm(`Remove “${displayName(lead.name)}” from your sales list and leads?`)) return;
     setError(null);
     const { error: delErr } = await requireSupabase().from('leads')
       .update({ deleted_at: new Date().toISOString() }).eq('id', lead.id);
@@ -169,7 +191,7 @@ export default function PipelinePage() {
     setLeads((prev) => prev.filter((l) => l.id !== lead.id));
     setTotalLeads((n) => Math.max(0, n - 1));
     if (selected === lead.id) setSelected('');
-    setNotice(`Removed “${cleanInline(lead.name)}”.`);
+    setNotice(`Removed “${displayName(lead.name)}”.`);
   }
 
   if (!current) {
@@ -191,11 +213,31 @@ export default function PipelinePage() {
           (or apply to). You move each card as things happen: not contacted, message sent, they replied,
           interested, then customer. Nothing is sent from this page by itself — you always approve first.
         </p>
-        {totalLeads > leads.length ? (
+        {totalLeads > leads.length || leads.length >= LOAD_CAP ? (
           <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100" role="status">
-            {showingFirstLabel(leads.length, totalLeads)} Highest scores are shown first.
+            {totalLeads > leads.length
+              ? `Showing first ${leads.length} of ${totalLeads} people. Highest scores are shown first — search by name to find someone outside this list.`
+              : `Showing ${leads.length} people — the most this page loads at once. Highest scores are shown first.`}
           </p>
         ) : null}
+        <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Pipeline type">
+          {([['sales', `Sales leads (${salesLeads.length})`],
+            ['funding', `Grants and funding — separate (${fundingLeads.length})`],
+            ['all', `All cards (${leads.length})`]] as const).map(([v, label]) => (
+            <button key={v} type="button" role="tab" aria-selected={pipelineView === v}
+              onClick={() => { setPipelineView(v); setVisible({}); }}
+              className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${pipelineView === v ? 'border-teal-400 bg-teal-950 text-teal-glow' : 'border-navy-600 text-mist-200'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-mist-300" role="status">
+          {pipelineView === 'sales'
+            ? `Sales pipeline only: ${fundingLeads.length} grant, funding, investor and job ${fundingLeads.length === 1 ? 'card is' : 'cards are'} kept in the separate Grants and funding tab, so they do not crowd out buyers.`
+            : pipelineView === 'funding'
+              ? 'Grants and funding only — these are chances to apply for, not people to sell to.'
+              : 'All cards together, including grants and funding.'}
+        </p>
       </header>
 
       <ErrorNote message={loadError} />
@@ -224,13 +266,13 @@ export default function PipelinePage() {
             <div className="flex flex-wrap items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold uppercase tracking-wide text-teal-glow">You picked this person</p>
-                <h2 className="mt-1 break-words text-xl font-bold">{cleanInline(sel.name)}</h2>
+                <h2 className="mt-1 break-words text-xl font-bold">{displayName(sel.name)}</h2>
                 <p className="mt-1 text-sm text-mist-300">
                   Where they are now: <strong>{plainStage(sel.stage).label}</strong>. {plainStage(sel.stage).meaning}
                 </p>
                 <p className="mt-1 text-sm text-mist-200"><strong>What to do now:</strong> {plainStage(sel.stage).action}</p>
                 {selBusiness ? (
-                  <p className="mt-1 text-sm text-mist-400">Selling as: {cleanInline(selBusiness.name)}</p>
+                  <p className="mt-1 text-sm text-mist-400">Selling as: {displayName(selBusiness.name)}</p>
                 ) : (
                   <p className="mt-1 text-sm text-amber-200" role="status">
                     {sel.business_id
@@ -248,7 +290,7 @@ export default function PipelinePage() {
               Wait for evidence first so the draft cannot change under the user's edits. */}
           {evidenceState === 'loading' ? (
             <p role="status" className="rounded-2xl border border-navy-700 bg-navy-900/60 p-4 text-sm text-mist-300">
-              Loading {cleanInline(sel.name)}'s plan, proof, and contact links…
+              Loading {displayName(sel.name)}'s plan, proof, and contact links…
             </p>
           ) : (
             <ApproachPlan key={sel.id} lead={sel} evidence={selEvidence} business={selBusiness} />
@@ -262,7 +304,7 @@ export default function PipelinePage() {
 
       <section aria-label="Your numbers" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[
-          ['People you are selling to', leads.length, 'Every card on this page'],
+          ['People you are selling to', shownLeads.length, pipelineView === 'sales' ? 'Sales cards on this page' : 'Cards in this view'],
           ['Not contacted yet', counts.new, 'Start with these'],
           ['Waiting or talking', counts.sent + counts.replied + counts.interested, 'Sent, replied, or interested'],
           ['Customers won', counts.customer, 'They bought or started'],
@@ -285,7 +327,7 @@ export default function PipelinePage() {
         </ul>
         <p className="mt-2 text-sm text-mist-400">Amounts start at {money(0)}. Open “Money and extra details” on a card and type your own amount — this tool never invents your prices or targets.</p>
         <div className="mt-3">
-          <Button variant="ghost" onClick={() => downloadText(exportFilename('pipeline-crm', 'csv'), crmCsv(leads), 'text/csv')}>
+          <Button variant="ghost" onClick={() => downloadText(exportFilename('pipeline-crm', 'csv'), crmCsv(shownLeads), 'text/csv')}>
             Download this list (CSV file)
           </Button>
         </div>
@@ -298,7 +340,7 @@ export default function PipelinePage() {
           <ul className="mt-2 space-y-2 text-sm">
             {overdue.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center gap-2">
-                <span><strong>{cleanInline(l.name)}</strong> — {cleanInline(leadDeal(l).nextStep || plainStage(l.stage).suggestedNextStep)} (was due {leadDeal(l).nextStepDate})</span>
+                <span><strong>{displayName(l.name)}</strong> — {cleanInline(leadDeal(l).nextStep || plainStage(l.stage).suggestedNextStep)} (was due {leadDeal(l).nextStepDate})</span>
                 <Button variant="ghost" onClick={() => choose(l)}>See plan and message</Button>
               </li>
             ))}
@@ -324,11 +366,14 @@ export default function PipelinePage() {
         <input id="pipeline-search" value={query} onChange={(e) => { setQuery(e.target.value); setVisible({}); }}
           placeholder="Type a name, e.g. Acme" className="mt-1 max-w-md" />
         <p role="status" className="mt-1 text-sm text-mist-400">
-          {leads.length === 0
-            ? 'Nobody is on this page yet.'
+          {shownLeads.length === 0
+            ? 'Nobody is in this view yet.'
             : needle
-              ? `Showing ${matching.length} of ${leads.length} people matching “${query.trim()}”.`
-              : showingFirstLabel(leads.length, Math.max(totalLeads, leads.length)) + ' Grouped by stage below, highest score first in each stage.'}
+              ? `Showing ${matching.length} of ${shownLeads.length} people matching “${query.trim()}”.`
+              : (totalLeads > leads.length
+                  ? `Showing first ${leads.length} of ${totalLeads} people in total, ${shownLeads.length} in this view.`
+                  : `Showing ${shownLeads.length} ${shownLeads.length === 1 ? 'person' : 'people'} in this view.`)
+                + ' Grouped by stage below, highest score first in each stage.'}
         </p>
         {needle && matching.length === 0 ? (
           <p role="alert" className="mt-2 rounded-xl border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-100">
@@ -339,11 +384,13 @@ export default function PipelinePage() {
         ) : null}
       </div>
 
-      {leads.length === 0 && !loadError ? (
+      {shownLeads.length === 0 && !loadError ? (
         <div className="space-y-3">
           <EmptyState
-            title="Nobody to sell to yet"
-            body="This page fills up after you search. Step 1: run a search in Find customers. Step 2: save good people from Leads. Step 3: come back here, open their plan, approve a message, and move their card as they reply."
+            title={pipelineView === 'funding' ? 'No grants or funding cards yet' : 'Nobody to sell to yet'}
+            body={pipelineView === 'funding'
+              ? 'Grant and funding cards you track will appear here, separate from your sales pipeline.'
+              : 'This page fills up after you search. Step 1: run a search in Find customers. Step 2: save good people from Leads. Step 3: come back here, open their plan, approve a message, and move their card as they reply.'}
           />
           <div className="flex flex-wrap gap-2">
             <Link className="inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-5 py-2.5 text-sm font-semibold text-navy-950" to="/searches">1. Find customers</Link>
@@ -383,10 +430,10 @@ export default function PipelinePage() {
                   const set = (patch: Partial<Deal>) => setEdit((p) => ({ ...p, [lead.id]: { ...deal, ...patch } }));
                   return (
                     <Card key={lead.id} className="p-4">
-                      <h3 className="break-words font-semibold">{cleanInline(lead.name)}</h3>
+                      <h3 className="break-words font-semibold">{displayName(lead.name)}</h3>
                       <p className="mt-1 text-xs text-mist-400">
                         {cleanInline(intentSignal(lead))} · {fit.label}: {fit.score}/100
-                        {business ? ` · Selling as ${cleanInline(business.name)}` : ''}
+                        {business ? ` · Selling as ${displayName(business.name)}` : ''}
                       </p>
                       <Button className="mt-3 w-full" onClick={() => choose(lead)}>
                         {selected === lead.id ? 'Plan is open at the top — go to it' : 'See plan and message'}
@@ -438,6 +485,13 @@ export default function PipelinePage() {
                             <input className="w-full rounded-lg bg-navy-900 p-2" value={deal.bookingLink} placeholder="https://cal.com/your-name" onChange={(e) => set({ bookingLink: e.target.value })} />
                           </label>
                         </div>
+                        <p className="pb-1 text-xs text-mist-300">
+                          Amount on this card: {deal.value > 0
+                            ? deal.currency.trim()
+                              ? formatMoney(deal.value, deal.currency)
+                              : `${deal.value.toLocaleString('en-US')} (currency not stated — type it above)`
+                            : 'no amount typed yet'}
+                        </p>
                         <p className="pb-2 text-xs text-mist-400">Chance of buying only changes the “likely money” guide. Leave it empty to use the stage guide ({effectiveProbability(lead)}% here).</p>
                       </details>
 
@@ -457,7 +511,7 @@ export default function PipelinePage() {
                           Where are they now?
                           <select className="mt-1 block w-full rounded-lg bg-navy-900 p-2 font-normal"
                             value={lead.stage} disabled={movingId === lead.id}
-                            aria-label={`Where is ${cleanInline(lead.name)} now? Move them when this changes.`}
+                            aria-label={`Where is ${displayName(lead.name)} now? Move them when this changes.`}
                             onChange={(e) => void moveStage(lead, e.target.value as LeadStage)}>
                             {PLAIN_STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                           </select>
@@ -490,10 +544,10 @@ export default function PipelinePage() {
         <summary className="min-h-11 cursor-pointer font-semibold">Follow-up timing, groups, and avoiding the spam folder</summary>
         <div className="grid gap-4 pb-4 lg:grid-cols-2">
           <Card>
-            <h2 className="font-semibold">When to follow up{sel ? ` — ${cleanInline(sel.name)}` : ''}</h2>
+            <h2 className="font-semibold">When to follow up{sel ? ` — ${displayName(sel.name)}` : ''}</h2>
             <p className="text-sm text-mist-300">A gentle rhythm. You approve and send everything yourself; stop at once if they say no.</p>
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-              {sequencePlan(sel ? cleanInline(sel.name) : 'your lead').map((s) => (
+              {sequencePlan(sel ? displayName(sel.name) : 'your lead').map((s) => (
                 <li key={s.day}>Day {s.day} · {s.channel}: {cleanInline(String(s.action ?? ''))}</li>
               ))}
             </ol>

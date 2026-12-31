@@ -39,7 +39,7 @@ const grant: Grant = {
 test('grant explainer, deep queries, truthful answer help', () => {
   const ex = grantExplainer(grant, new Date('2026-12-24T00:00:00Z'));
   assert.ok(ex.what.includes('Test Grant')); assert.ok(ex.amount.includes('$5,000'));
-  assert.ok(ex.deadline.includes('day(s) left')); assert.ok(ex.warning.includes('Never pay'));
+  assert.ok(/\d+ days? left/.test(ex.deadline)); assert.ok(ex.warning.includes('Never pay'));
   const qs = deepGrantQueries('AI safety');
   for (const g of ['Embassies — all countries', 'UN and agencies', 'Private individuals and family foundations', 'Hidden / deep grants', 'Silent and small investors']) assert.ok(qs.some((q) => q.group === g), g);
   assert.ok(qs.some((q) => q.query.includes('openvc.app')));
@@ -109,7 +109,7 @@ test('daily update new since yesterday and honest limits', () => {
   assert.equal(u.newLeads24h, 1); assert.equal(u.freshSignals24h, 1);
   assert.ok(u.areas.some((a) => a.name === 'Grants'));
   assert.ok(DAILY_UPDATE_HONESTY.includes('7:00am Lagos'));
-  assert.ok(DAILY_UPDATE_HONESTY.includes('7am cron'));
+  assert.ok(!DAILY_UPDATE_HONESTY.includes('cron'));
 });
 
 test('NGO pack covers grants donors volunteers partnerships', () => {

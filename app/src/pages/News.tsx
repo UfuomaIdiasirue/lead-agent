@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button, Card, EmptyState } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
-import { NEWS_DIRECTORIES, classifyNews, dedupeSortNews, newsQueries, partnershipIdeas, type NewsItem } from '../lib/news';
+import { NEWS_DIRECTORIES, classifyNews, dedupeSortNews, isJobPostingNews, newsQueries, partnershipIdeas, type NewsItem } from '../lib/news';
 import { fetchServerNews } from '../lib/serverDiscovery';
 import { runSearchHref } from '../lib/searchRun';
 
@@ -51,6 +51,7 @@ export default function NewsPage() {
   const [loaded, setLoaded] = useState(false);
   const [note, setNote] = useState('');
   const [filter, setFilter] = useState('all');
+  const [hiddenCount, setHiddenCount] = useState(0);
 
   useEffect(() => { if(savedLoaded.current===storageKey) localStorage.setItem(storageKey, JSON.stringify(saved)); }, [saved, storageKey]);
 
@@ -74,7 +75,10 @@ export default function NewsPage() {
     ];
     const results = (await Promise.all(jobs)).flat();
     if (gen !== genRef.current) return;
-    const fresh = dedupeSortNews(results).slice(0, 80);
+    // Job listings and duplicate stories are hidden, and counted openly.
+    const deduped = dedupeSortNews(results);
+    setHiddenCount(Math.max(0, results.length - deduped.length));
+    const fresh = deduped.slice(0, 80);
     setItems(fresh);
     const dates = fresh.map((i) => i.date).filter(Boolean).sort() as string[];
     setNote(fresh.length
@@ -91,7 +95,11 @@ export default function NewsPage() {
     autoKey.current = key; void refresh();
   }, [current, keywords, competitors, refresh]);
 
-  const shown = items.filter((i) => filter === 'all' || i.kind === filter);
+  // Display-side guard too: a job listing never shows as news, even if it
+  // was saved before this filter existed.
+  const newsOnly = items.filter((i) => !isJobPostingNews(i));
+  const savedNews = saved.filter((i) => !isJobPostingNews(i));
+  const shown = newsOnly.filter((i) => filter === 'all' || i.kind === filter);
   const isSaved = (id: string) => saved.some((s) => s.id === id);
 
   return (
@@ -116,6 +124,7 @@ export default function NewsPage() {
         </div>
         {businessesLoading ? <p className="mt-2 text-sm text-mist-400" role="status">Loading your business topics...</p> : !biz ? <p className="mt-2 text-sm text-mist-400">Add your business and competitors in Settings for matching news.</p> : null}
         {note ? <p className="mt-2 text-sm text-mist-300" role="status">{cleanInline(note)}</p> : null}
+        {hiddenCount > 0 ? <p className="mt-1 text-sm text-mist-400">{hiddenCount} duplicate {hiddenCount === 1 ? 'story' : 'stories'} and job {hiddenCount === 1 ? 'listing' : 'listings'} hidden — job listings belong in Job Finder, not News.</p> : null}
       </Card>
 
       {busy && items.length === 0 ? (
@@ -136,10 +145,10 @@ export default function NewsPage() {
               <li key={i.id} className="py-3">
                 <p className="text-sm">
                   <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">{KIND_LABEL[i.kind]}</span>{' '}
-                  <a className="font-medium hover:underline" href={i.url} target="_blank" rel="noreferrer">{cleanInline(i.title)}</a>
+                  <a className="font-medium hover:underline" href={i.url} target="_blank" rel="noreferrer">{cleanInline(i.title).replace(/\s*\|\s*/g, ' · ').replace(/\bbestieconnect\b/gi, 'BestieConnect')}</a>
                 </p>
                 <p className="mt-1 text-xs text-mist-400">{i.source}{i.date ? ` · ${i.date}${Date.now()-new Date(i.date).getTime()>30*86400000?' · old':''}` : ' · date unknown'}</p>
-                {i.snippet ? <p className="mt-1 text-sm text-mist-300">{cleanInline(i.snippet)}</p> : null}
+                {i.snippet ? <p className="mt-1 text-sm text-mist-300">{cleanInline(i.snippet).replace(/\s*\|\s*/g, ' · ')}</p> : null}
                 <Button variant="ghost" className="mt-2"
                   onClick={() => setSaved(isSaved(i.id) ? saved.filter((s) => s.id !== i.id) : [i, ...saved])}>
                   {isSaved(i.id) ? 'Saved — tap to remove' : 'Save to track'}
@@ -150,13 +159,13 @@ export default function NewsPage() {
         </Card>
       )}
 
-      {saved.length ? (
+      {savedNews.length ? (
         <Card>
-          <h2 className="font-semibold">Saved to track ({saved.length})</h2>
+          <h2 className="font-semibold">Saved to track ({savedNews.length})</h2>
           <ul className="mt-3 space-y-2">
-            {saved.map((i) => (
+            {savedNews.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-2 text-sm">
-                <a className="font-medium hover:underline" href={i.url} target="_blank" rel="noreferrer">{cleanInline(i.title)}</a>
+                <a className="font-medium hover:underline" href={i.url} target="_blank" rel="noreferrer">{cleanInline(i.title).replace(/\s*\|\s*/g, ' · ').replace(/\bbestieconnect\b/gi, 'BestieConnect')}</a>
                 <span className="text-xs text-mist-400">{i.source}{i.date ? ` · ${i.date}` : ''}</span>
                 <Button variant="danger" onClick={() => setSaved(saved.filter((s) => s.id !== i.id))}>Delete</Button>
               </li>

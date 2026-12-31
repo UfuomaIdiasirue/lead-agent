@@ -2,7 +2,8 @@
 // Transparent scoring: every check shows pass/warn/fail/unknown + evidence.
 // Unknown (couldn't read it from the browser) is EXCLUDED from the score —
 // never counted as a failure. No ranking guarantees, no fake endorsements.
-import { decodeEntities, extractKeywords, normaliseUrl, parseHtml } from './icpExtract';
+import { decodeEntities, extractKeywords, normaliseUrl, parseHtml, stripSourceLabels } from './icpExtract';
+import { formatDate, plural } from './format';
 
 export type CheckStatus = 'pass' | 'warn' | 'fail' | 'unknown';
 export interface Check {
@@ -65,43 +66,43 @@ export function analyseHtml(url: string, html: string, probes: ProbeResult, sour
   const tLen = page.title.length;
   add({ id: 'title', category: 'SEO basics', label: 'Page title', weight: 15, effort: 'quick',
     status: unknownIf(tLen >= 15 && tLen <= 65) ?? (tLen ? 'warn' : 'fail'),
-    evidence: page.title ? `"${page.title}" (${tLen} chars)` : 'No <title> found',
+    evidence: page.title ? `"${page.title}" (${tLen} chars)` : 'No page title found',
     fix: 'Write a clear 15–65 character title: what it is + who it is for.' });
 
   const realMeta = meta(html, 'description');
   const dLen = realMeta.length;
-  add({ id: 'meta-desc', category: 'SEO basics', label: 'Meta description', weight: 15, effort: 'quick',
+  add({ id: 'meta-desc', category: 'SEO basics', label: 'Search description', weight: 15, effort: 'quick',
     status: unknownIf(dLen >= 70 && dLen <= 170) ?? (dLen ? 'warn' : 'fail'),
-    evidence: realMeta ? `"${realMeta.slice(0, 180)}" (${dLen} chars)` : 'No meta description found (og:description does not count)',
-    fix: 'Add a 70–170 character meta description saying what, who, and the main benefit.' });
+    evidence: realMeta ? `"${realMeta.slice(0, 180)}" (${dLen} chars)` : 'No search description found',
+    fix: 'Add a 70–170 character search description saying what, who, and the main benefit.' });
 
   const canonical = html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)?.[1] ?? html.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i)?.[1] ?? '';
-  add({ id: 'canonical', category: 'SEO basics', label: 'Canonical URL', weight: 10, effort: 'quick',
-    status: unknownIf(!!canonical) ?? 'fail', evidence: canonical || 'No rel=canonical link',
-    fix: 'Add <link rel="canonical"> pointing to the preferred URL of this page.' });
+  add({ id: 'canonical', category: 'SEO basics', label: 'Preferred page link', weight: 10, effort: 'quick',
+    status: unknownIf(!!canonical) ?? 'fail', evidence: canonical || 'No preferred page link set',
+    fix: 'Set the preferred link for this page so search tools use one address.' });
 
-  add({ id: 'viewport', category: 'SEO basics', label: 'Mobile viewport', weight: 10, effort: 'quick',
+  add({ id: 'viewport', category: 'SEO basics', label: 'Mobile view setting', weight: 10, effort: 'quick',
     status: unknownIf(/<meta[^>]+name=["']viewport["']/i.test(html)) ?? 'fail',
-    evidence: /name=["']viewport["']/i.test(html) ? 'Viewport meta present' : 'No viewport meta',
-    fix: 'Add <meta name="viewport" content="width=device-width, initial-scale=1">.' });
+    evidence: /name=["']viewport["']/i.test(html) ? 'Mobile view setting present' : 'No mobile view setting',
+    fix: 'Add the mobile view setting so the page fits phone screens.' });
 
   const lang = html.match(/<html[^>]+lang=["']([^"']+)["']/i)?.[1] ?? '';
   add({ id: 'lang', category: 'SEO basics', label: 'Language declared', weight: 5, effort: 'quick',
-    status: unknownIf(!!lang) ?? 'warn', evidence: lang ? `lang="${lang}"` : 'No lang attribute on <html>',
-    fix: 'Set <html lang="en"> (or your main language).' });
+    status: unknownIf(!!lang) ?? 'warn', evidence: lang ? `Page language: ${lang}` : 'Page language not declared',
+    fix: 'Declare the page language (for example English).' });
 
   const h1s = [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/gi)].map((m) => strip(m[1])).filter(Boolean);
-  add({ id: 'h1', category: 'SEO basics', label: 'One clear H1 heading', weight: 15, effort: 'quick',
+  add({ id: 'h1', category: 'SEO basics', label: 'One clear main heading', weight: 15, effort: 'quick',
     status: unknownIf(h1s.length === 1) ?? (h1s.length ? 'warn' : 'fail'),
-    evidence: h1s.length ? `${h1s.length} H1: ${h1s.slice(0, 3).join(' | ')}` : 'No H1 found',
-    fix: 'Use exactly one H1 that plainly says what the product/page is.' });
+    evidence: h1s.length ? `${plural(h1s.length, 'main heading')}: ${h1s.slice(0, 3).join(' | ')}` : 'No main heading found',
+    fix: 'Use exactly one main heading that plainly says what the product or page is.' });
 
   const imgs = [...html.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]);
   const withAlt = imgs.filter((i) => /alt=["'][^"']+["']/i.test(i)).length;
-  add({ id: 'img-alt', category: 'SEO basics', label: 'Image alt text', weight: 10, effort: 'medium',
+  add({ id: 'img-alt', category: 'SEO basics', label: 'Image descriptions', weight: 10, effort: 'medium',
     status: !isHtml ? 'unknown' : imgs.length === 0 ? 'pass' : withAlt / imgs.length >= 0.8 ? 'pass' : withAlt ? 'warn' : 'fail',
-    evidence: imgs.length ? `${withAlt}/${imgs.length} images have alt text` : 'No <img> tags on this page',
-    fix: 'Give meaningful images short descriptive alt text (helps search + accessibility).' });
+    evidence: imgs.length ? `${withAlt}/${imgs.length} images have a written description` : 'No images on this page',
+    fix: 'Give meaningful images a short written description (helps search and accessibility).' });
 
   const links = [...html.matchAll(/<a\b[^>]+href=["']([^"']+)["']/gi)].map((m) => m[1]);
   const internal = links.filter((l) => { try { return new URL(l, url).hostname === new URL(url).hostname; } catch { return false; } }).length;
@@ -112,17 +113,17 @@ export function analyseHtml(url: string, html: string, probes: ProbeResult, sour
 
   // Social / sharing
   const ogT = meta(html, 'og:title'), ogD = meta(html, 'og:description'), ogI = meta(html, 'og:image');
-  add({ id: 'og', category: 'Sharing (Open Graph)', label: 'Open Graph title + description', weight: 50, effort: 'quick',
+  add({ id: 'og', category: 'Sharing preview', label: 'Sharing title and description', weight: 50, effort: 'quick',
     status: unknownIf(!!ogT && !!ogD) ?? (ogT || ogD ? 'warn' : 'fail'),
-    evidence: `og:title ${ogT ? 'yes' : 'no'}, og:description ${ogD ? 'yes' : 'no'}`,
-    fix: 'Add og:title and og:description so shared links show a clear preview.' });
-  add({ id: 'og-image', category: 'Sharing (Open Graph)', label: 'Open Graph image', weight: 30, effort: 'medium',
-    status: unknownIf(!!ogI) ?? 'fail', evidence: ogI || 'No og:image',
-    fix: 'Add a 1200×630 og:image so links shared on social/chat look trustworthy.' });
+    evidence: `Sharing title ${ogT ? 'yes' : 'no'}, sharing description ${ogD ? 'yes' : 'no'}`,
+    fix: 'Add a sharing title and description so shared links show a clear preview.' });
+  add({ id: 'og-image', category: 'Sharing preview', label: 'Sharing image', weight: 30, effort: 'medium',
+    status: unknownIf(!!ogI) ?? 'fail', evidence: ogI || 'No sharing image',
+    fix: 'Add a wide sharing image so links shared on social or chat look trustworthy.' });
   const tw = meta(html, 'twitter:card');
-  add({ id: 'twitter-card', category: 'Sharing (Open Graph)', label: 'Twitter/X card', weight: 20, effort: 'quick',
-    status: unknownIf(!!tw) ?? 'warn', evidence: tw ? `twitter:card=${tw}` : 'No twitter:card meta',
-    fix: 'Add twitter:card=summary_large_image (can reuse the OG image).' });
+  add({ id: 'twitter-card', category: 'Sharing preview', label: 'X sharing card', weight: 20, effort: 'quick',
+    status: unknownIf(!!tw) ?? 'warn', evidence: tw ? 'X sharing card set' : 'No X sharing card set',
+    fix: 'Add an X sharing card (it can reuse the sharing image).' });
 
   // Structured data / AI readiness
   const ldBlocks = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
@@ -135,59 +136,59 @@ export function analyseHtml(url: string, html: string, probes: ProbeResult, sour
       for (const it of items) if (it?.['@type']) ldTypes.push(String(it['@type']));
     } catch { /* invalid JSON-LD counts below */ }
   }
-  add({ id: 'jsonld', category: 'AI-search readiness', label: 'Structured data (JSON-LD)', weight: 25, effort: 'medium',
+  add({ id: 'jsonld', category: 'AI-search readiness', label: 'Structured details for search and AI', weight: 25, effort: 'medium',
     status: !isHtml ? 'unknown' : ldValid && ldTypes.length ? 'pass' : 'fail',
-    evidence: ldBlocks.length ? `${ldValid}/${ldBlocks.length} valid block(s); types: ${[...new Set(ldTypes)].join(', ') || 'none'}` : 'No JSON-LD found',
-    fix: 'Add JSON-LD (Organization + WebSite/SoftwareApplication/Product as fits) so search + AI tools can identify you correctly.' });
+    evidence: ldBlocks.length ? `${ldValid}/${ldBlocks.length} valid ${ldBlocks.length === 1 ? 'block' : 'blocks'}; kinds: ${[...new Set(ldTypes)].join(', ') || 'none'}` : 'No structured details found',
+    fix: 'Add structured details about your organisation and product so search and AI tools can identify you correctly.' });
 
   const faqSchema = ldTypes.some((t) => /faq/i.test(t));
   const faqContent = /\b(faq|frequently asked questions|common questions)\b/i.test(page.text) || page.headings.filter((h) => h.trim().endsWith('?')).length >= 3;
   const questionHeadings = page.headings.filter((h) => h.trim().endsWith('?')).length;
-  add({ id: 'faq', category: 'AI-search readiness', label: 'FAQ section (important for AI answers)', weight: 20, effort: 'medium',
+  add({ id: 'faq', category: 'AI-search readiness', label: 'Questions and answers section (important for AI answers)', weight: 20, effort: 'medium',
     status: !isHtml ? 'unknown' : faqSchema || faqContent ? 'pass' : 'fail',
     evidence: faqSchema
-      ? `FAQPage schema present${questionHeadings ? `, ${questionHeadings} question heading(s)` : ''}`
+      ? `Questions-and-answers details present${questionHeadings ? `, ${plural(questionHeadings, 'question heading')}` : ''}`
       : faqContent
-        ? `FAQ/question content found (${questionHeadings} question heading(s)), no FAQPage schema`
-        : 'No FAQ section, no question headings, no FAQPage schema found on this page',
-    fix: 'Add a visible FAQ answering 5-8 real buyer questions (what, who for, price, how to start, privacy), then FAQPage schema matching it word-for-word.' });
+        ? `Questions found on the page (${plural(questionHeadings, 'question heading')})`
+        : 'No questions-and-answers section found on this page',
+    fix: 'Add a visible questions-and-answers section answering 5-8 real buyer questions (what, who for, price, how to start, privacy).' });
 
   const probe = (id: string, label: string, val: boolean | null, weight: number, fix: string, file: string) =>
     add({ id, category: 'AI-search readiness', label, weight, effort: 'quick',
       status: val === null ? 'unknown' : val ? 'pass' : 'fail',
-      evidence: val === null ? `Could not check ${file} from the browser (blocked/CORS)` : val ? `${file} found` : `${file} not found`,
+      evidence: val === null ? `Could not check ${file} from here` : val ? `${file} found` : `${file} not found`,
       fix });
-  probe('llms', 'llms.txt for AI tools', probes.llms, 20, 'Add /llms.txt: plain summary of what you do, key pages and docs links for AI assistants.', 'llms.txt');
-  probe('robots', 'robots.txt', probes.robots, 15, 'Add /robots.txt allowing search/AI crawlers you want, pointing to your sitemap.', 'robots.txt');
-  probe('sitemap', 'Sitemap', probes.sitemap, 15, 'Add /sitemap.xml listing key pages and reference it in robots.txt.', 'sitemap.xml');
+  probe('llms', 'AI guide file (llms.txt)', probes.llms, 20, 'Add /llms.txt: plain summary of what you do, key pages and docs links for AI assistants.', 'llms.txt');
+  probe('robots', 'Search reader rules (robots.txt)', probes.robots, 15, 'Add /robots.txt allowing search/AI crawlers you want, pointing to your sitemap.', 'robots.txt');
+  probe('sitemap', 'Page list for search (sitemap)', probes.sitemap, 15, 'Add /sitemap.xml listing key pages and reference it in robots.txt.', 'sitemap.xml');
   if (probes.robotsText && /user-agent:\s*(gptbot|claudebot|perplexitybot|google-extended)[^\n]*(\n[^\n]*)*?\ndisallow:\s*\/\s*($|\n)/i.test(probes.robotsText)) {
-    add({ id: 'ai-crawlers', category: 'AI-search readiness', label: 'AI crawlers not blocked', weight: 10, effort: 'quick',
-      status: 'warn', evidence: 'robots.txt appears to block at least one AI crawler (GPTBot/ClaudeBot/PerplexityBot/Google-Extended)',
-      fix: 'Only block AI crawlers on purpose — blocking them removes you from AI answers.' });
+    add({ id: 'ai-crawlers', category: 'AI-search readiness', label: 'AI readers not blocked', weight: 10, effort: 'quick',
+      status: 'warn', evidence: 'Your search reader rules appear to block at least one AI reader',
+      fix: 'Only block AI readers on purpose — blocking them removes you from AI answers.' });
   }
 
-  else add({ id: 'ai-crawlers', category: 'AI-search readiness', label: 'AI crawlers not blocked', weight: 10, effort: 'quick',
-    status: probes.robotsText ? 'pass' : 'unknown', evidence: probes.robotsText ? 'robots.txt read; no full AI-crawler block found' : 'robots.txt could not be read', fix: 'Only block AI crawlers on purpose.' });
+  else add({ id: 'ai-crawlers', category: 'AI-search readiness', label: 'AI readers not blocked', weight: 10, effort: 'quick',
+    status: probes.robotsText ? 'pass' : 'unknown', evidence: probes.robotsText ? 'Search reader rules read; no full AI reader block found' : 'Search reader rules could not be read', fix: 'Only block AI readers on purpose.' });
   // Clarity / entity
-  const keywords = extractKeywords(page.text, page.headings);
+  const keywords = extractKeywords(page.text, page.headings, `${url} ${page.title}`);
   const headText = `${page.title} ${page.metaDescription} ${h1s.join(' ')}`.toLowerCase();
   const kwInHead = keywords.filter((k) => headText.includes(k.split(' ')[0]));
-  add({ id: 'keyword-clarity', category: 'Content clarity', label: 'Topic clarity (title/meta/H1 match page)', weight: 30, effort: 'quick',
+  add({ id: 'keyword-clarity', category: 'Content clarity', label: 'Topic clarity (title and heading match page)', weight: 30, effort: 'quick',
     status: !isHtml ? 'unknown' : kwInHead.length >= 2 ? 'pass' : kwInHead.length === 1 ? 'warn' : 'fail',
-    evidence: `Top page terms: ${keywords.slice(0, 6).join(', ') || 'none'}; in title/meta/H1: ${kwInHead.join(', ') || 'none'}`,
-    fix: 'Make title, meta description and H1 use the same plain words your buyers would search.' });
+    evidence: `Top page terms: ${keywords.slice(0, 6).join(', ') || 'none'}; in title, description or main heading: ${kwInHead.join(', ') || 'none'}`,
+    fix: 'Make the title, search description and main heading use the same plain words your buyers would search.' });
 
   const bodyOnly = page.text.split(page.title).join(' ').split(page.metaDescription).join(' ');
   const align = keywordAlignment(page.title, page.metaDescription, h1s, bodyOnly);
   add({ id: 'keyword-alignment', category: 'Content clarity',
-    label: 'Title/meta words match H1 + page words', weight: 30, effort: 'quick',
+    label: 'Title words match heading and page words', weight: 30, effort: 'quick',
     status: !isHtml || align.headTerms.length === 0 ? 'unknown'
       : align.matched.length >= 3 && align.missing.length <= align.matched.length ? 'pass'
       : align.matched.length >= 1 ? 'warn' : 'fail',
     evidence: align.headTerms.length
-      ? `Title/meta terms: ${align.headTerms.slice(0, 10).join(', ')}. Also on page: ${align.matched.join(', ') || 'none'}. Not on page: ${align.missing.join(', ') || 'none'}. H1: ${h1s[0] ?? 'none'}`
-      : 'No title/meta terms to align (title/meta missing or unreadable)',
-    fix: 'Use the same plain words in title, meta description, H1 and first paragraph — if the title promises "burnout prevention", the page itself must say those words.' });
+      ? `Title and description terms: ${align.headTerms.slice(0, 10).join(', ')}. Also on page: ${align.matched.join(', ') || 'none'}. Not on page: ${align.missing.join(', ') || 'none'}. Main heading: ${h1s[0] ?? 'none'}`
+      : 'No title or description terms to compare (missing or unreadable)',
+    fix: 'Use the same plain words in the title, search description, main heading and first paragraph — if the title promises "burnout prevention", the page itself must say those words.' });
 
   const words = page.text.split(/\s+/).filter(Boolean).length;
   add({ id: 'content-depth', category: 'Content clarity', label: 'Enough explanatory content', weight: 25, effort: 'bigger',
@@ -208,7 +209,7 @@ export function analyseHtml(url: string, html: string, probes: ProbeResult, sour
   return {
     url, analysedAt: now.toISOString(), sourceNote, title: page.title,
     metaDescription: page.metaDescription, keywords, checks, categories,
-    score: overallScore(categories), actions: prioritiseActions(checks), github: null,
+    score: analyserScore(checks), actions: prioritiseActions(checks), github: null,
   };
 }
 
@@ -230,6 +231,29 @@ export function overallScore(categories: CategoryScore[]): number | null {
   if (!scored.length) return null;
   return Math.round(scored.reduce((s, c) => s + (c.score ?? 0), 0) / scored.length);
 }
+/** Headline score from ALL checks: pass = full, warning = half, fail or
+ *  not checked = none. 5 passed of 24 can never read as 100/100. */
+export function analyserScore(checks: Check[]): number | null {
+  if (!checks.length) return null;
+  const earned = checks.reduce((sum, c) => sum + c.weight * (c.status === 'pass' ? 1 : c.status === 'warn' ? 0.5 : 0), 0);
+  const possible = checks.reduce((sum, c) => sum + c.weight, 0);
+  return possible ? Math.round((earned / possible) * 100) : null;
+}
+export function scoreHeadline(checks: Check[]): {
+  score: number | null; passed: number; warnings: number; failed: number; notChecked: number; total: number; label: string;
+} {
+  const passed = checks.filter((c) => c.status === 'pass').length;
+  const warnings = checks.filter((c) => c.status === 'warn').length;
+  const failed = checks.filter((c) => c.status === 'fail').length;
+  const notChecked = checks.filter((c) => c.status === 'unknown').length;
+  const score = analyserScore(checks);
+  const label = score === null ? 'Not scored yet'
+    : `${score}/100 — ${passed} of ${plural(checks.length, 'check')} passed`
+      + (warnings ? `, ${plural(warnings, 'warning')}` : '')
+      + (notChecked ? `, ${notChecked} could not be checked` : '');
+  return { score, passed, warnings, failed, notChecked, total: checks.length, label };
+}
+
 export function prioritiseActions(checks: Check[]): Check[] {
   const rank = (c: Check) => (c.status === 'fail' ? 0 : c.status === 'warn' ? 1 : 2) * 10
     + (c.effort === 'quick' ? 0 : c.effort === 'medium' ? 1 : 2);
@@ -267,12 +291,11 @@ export function analyseGithubData(repo: string, data: Record<string, unknown>, r
     status: readme.length >= 800 && hasInstall ? 'pass' : readme.length >= 200 ? 'warn' : 'fail',
     evidence: `README ~${readme.length} chars${hasInstall ? ', has install/usage section' : ', no install/usage wording found'}`,
     fix: 'README: what it is, who for, install, quick example, licence, links. No fake stars/claims.' });
-  const cats = scoreCategories(checks);
   return {
     repo, url: String(data.html_url ?? `https://github.com/${repo}`), description, topics,
     homepage: String(data.homepage ?? ''), license,
     stars: Number(data.stargazers_count ?? 0), forks: Number(data.forks_count ?? 0),
-    readmeChars: readme.length, checks, score: overallScore(cats),
+    readmeChars: readme.length, checks, score: analyserScore(checks),
   };
 }
 
@@ -313,7 +336,7 @@ export async function analyseWebsite(input: string, pasted = ''): Promise<SiteRe
   const origin = parsed.origin + (basePath && basePath !== '/' ? basePath : '');
   const robotsProbe = await probeFile(origin, 'robots.txt');
   if (robotsProbe.text && /user-agent:\s*\*[\s\S]{0,200}?disallow:\s*\/\s*$/im.test(robotsProbe.text) && !pasted) {
-    throw new Error('This site\'s robots.txt asks automated tools not to read it. Paste the page HTML/text below instead.');
+    throw new Error('This site asks automated tools not to read it. Paste the page text below instead.');
   }
   const [llms, sitemap] = await Promise.all([probeFile(origin, 'llms.txt'), probeFile(origin, 'sitemap.xml')]);
   const probes: ProbeResult = { llms: llms.found, robots: robotsProbe.found, sitemap: sitemap.found, robotsText: robotsProbe.text };
@@ -321,30 +344,30 @@ export async function analyseWebsite(input: string, pasted = ''): Promise<SiteRe
   if (pasted.trim()) {
     const isHtml = /<html|<!doctype|<head|<title/i.test(pasted);
     return analyseHtml(url, isHtml ? pasted : `<html><body>${pasted}</body></html>`, probes,
-      isHtml ? 'Analysed from HTML you pasted; llms/robots/sitemap checked live.' : 'Analysed from text you pasted — HTML checks (title/meta/OG/schema) are marked unknown, not failed.', new Date(), isHtml);
+      isHtml ? 'Analysed from the page copy you pasted; the AI guide, reader rules and page list were checked live.' : 'Analysed from text you pasted — checks that need the full page copy are marked as could not be checked, not failed.', new Date(), isHtml);
   }
   const direct = await fetchText(url, 15000);
   if (direct?.ok && /<html|<!doctype/i.test(direct.text)) {
     const finalUrl = direct.finalUrl || url;
-    return analyseHtml(finalUrl, direct.text, probes, `Fetched fresh (no cache) from ${finalUrl}${finalUrl !== url ? ` (redirected from ${url})` : ''} at ${new Date().toISOString()}. Title/meta below are the values in that fetched page.`);
+    return analyseHtml(finalUrl, direct.text, probes, `Read fresh from ${finalUrl}${finalUrl !== url ? ` (redirected from ${url})` : ''} on ${formatDate(new Date())}. The title and description below are what that page shows.`);
   }
   const readable = await fetchText(`https://r.jina.ai/${url}`, 20000);
   if (readable?.ok && readable.text.length > 200) {
     const title = readable.text.match(/^Title:\s*(.+)$/m)?.[1]?.trim() ?? '';
-    const html = `<html><head><title>${title}</title></head><body>${readable.text}</body></html>`;
+    const html = `<html><head><title>${title}</title></head><body>${stripSourceLabels(readable.text)}</body></html>`;
     const report = analyseHtml(url, html, probes,
-      `Site blocks direct browser reads; fetched readable text at ${new Date().toISOString()}. Title/meta/HTML-only checks are marked unknown, not failed — paste page source for exact title/meta.`);
+      `This site would not let us read it directly, so we read its plain text on ${formatDate(new Date())}. Checks that need the full page copy are marked as could not be checked, not failed — paste the page copy for exact title and description.`);
     // Title came from readable service; HTML-only checks must not fail on synthetic shell.
     report.checks = report.checks.map((c) =>
       ['canonical', 'viewport', 'lang', 'h1', 'img-alt', 'links', 'og', 'og-image', 'twitter-card', 'jsonld', 'meta-desc', 'keyword-alignment', 'faq', 'keyword-clarity', 'content-depth', 'contact-findable', 'pricing-or-how-to-start-findable', 'about-who-we-are-findable', ...(title ? [] : ['title'])].includes(c.id)
-        ? { ...c, status: 'unknown' as CheckStatus, evidence: 'Could not read page HTML from the browser, so this is unknown (not missing) — paste page source to check the exact value.' }
+        ? { ...c, status: 'unknown' as CheckStatus, evidence: 'Could not read the full page copy from here, so this could not be checked (not missing) — paste the page copy to check the exact value.' }
         : c);
     report.categories = scoreCategories(report.checks);
-    report.score = overallScore(report.categories);
+    report.score = analyserScore(report.checks);
     report.actions = prioritiseActions(report.checks);
     return report;
   }
-  throw new Error('Could not read that site from the browser (many sites block this). Open the site, view/copy its page source or main text, and paste it below.');
+  throw new Error('Could not read that site from here (many sites block this). Open the site, copy its main text, and paste it below.');
 }
 
 export async function analyseGithub(input: string): Promise<GithubReport> {
@@ -352,7 +375,7 @@ export async function analyseGithub(input: string): Promise<GithubReport> {
   if (!parsed) throw new Error('Paste a GitHub repo URL like https://github.com/owner/repo');
   const base = `https://api.github.com/repos/${parsed.owner}/${parsed.repo}`;
   const res = await fetchText(base, 12000);
-  if (!res?.ok) throw new Error(`GitHub API could not read ${parsed.owner}/${parsed.repo} (private, not found, or rate-limited).`);
+  if (!res?.ok) throw new Error(`Could not read ${parsed.owner}/${parsed.repo} on GitHub (it may be private, missing, or busy — try again shortly).`);
   const data = JSON.parse(res.text) as Record<string, unknown>;
   let readme = '';
   const rm = await fetchText(`${base}/readme`, 12000);
@@ -368,12 +391,12 @@ export async function analyseGithub(input: string): Promise<GithubReport> {
 export const ANALYSER_EXPORT_COLUMNS = ['url', 'analysed_at', 'category', 'check', 'status', 'evidence', 'fix', 'effort'];
 export function analyserExportRows(report: SiteReport): Record<string, string>[] {
   const rows = report.checks.map((c) => ({
-    url: report.url, analysed_at: report.analysedAt, category: c.category, check: c.label,
+    url: report.url, analysed_at: formatDate(report.analysedAt), category: c.category, check: c.label,
     status: c.status, evidence: c.evidence, fix: c.fix, effort: c.effort,
   }));
   if (report.github) {
     for (const c of report.github.checks) rows.push({
-      url: report.github.url, analysed_at: report.analysedAt, category: c.category, check: c.label,
+      url: report.github.url, analysed_at: formatDate(report.analysedAt), category: c.category, check: c.label,
       status: c.status, evidence: c.evidence, fix: c.fix, effort: c.effort,
     });
   }

@@ -13,6 +13,7 @@ import DeepenPanel from '../components/DeepenPanel';
 import Partials2Panel from '../components/Partials2Panel';
 import SalesBoostPanel from '../components/SalesBoostPanel';
 import { parseDeadline } from '../lib/grants';
+import { formatDate } from '../lib/format';
 import {
   REMINDER_CHOICES, deadlineReminders, appStoreSearchUrl, appStoreReviewsUrl,
   parseAppStoreSearch, parseAppStoreReviews, wpPluginUrl, parseWpPlugin,
@@ -21,7 +22,8 @@ import {
 } from '../lib/specExtras';
 
 export default function ExtrasPage() {
-  const { current } = useWorkspace();
+  const { current, businesses } = useWorkspace();
+  const biz = businesses[0];
   const key = `lead-agent:watchlist:${current?.id ?? 'none'}`;
   const [watch, setWatch] = useState<WatchItem[]>(() => {
     try { return JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { return []; }
@@ -49,6 +51,8 @@ export default function ExtrasPage() {
   const [interestTerm, setInterestTerm] = useState('');
   const [interestOut, setInterestOut] = useState('');
   const [learnCtl, setLearnCtl] = useState(() => parseLearningControl(localStorage.getItem('lead-agent:learning-control')));
+  // Speed-check website prefilled from your business profile.
+  useEffect(() => { if (biz?.website_url) setSite((v) => v || biz.website_url!); }, [biz?.website_url]);
   useEffect(() => { localStorage.setItem(key, JSON.stringify(watch)); }, [watch, key]);
   useEffect(() => () => { speedAbort.current?.abort(); }, []);
   useEffect(() => {
@@ -144,7 +148,7 @@ export default function ExtrasPage() {
       const json: unknown = await r.json().catch(() => null);
       if (!r.ok) {
         const detail = (json as { error?: { message?: string } } | null)?.error?.message;
-        throw new Error(detail ? `Google said: ${detail}` : `Google answered with error ${r.status}.`);
+        throw new Error(detail ? `Google said: ${detail}` : 'Google could not check that page. Check the address and try again.');
       }
       const scores = parsePageSpeed(json);
       if (scores.performance === null && scores.seo === null && scores.accessibility === null) {
@@ -214,8 +218,8 @@ export default function ExtrasPage() {
         </p>
         <form className="mt-3 flex flex-wrap gap-3" onSubmit={(e) => { e.preventDefault(); void checkSpeed(); }}>
           <div className="min-w-56 flex-1">
-            <Field label="Website" hint="Example: staycai.lifestyle — you can leave out https://">
-              <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="staycai.lifestyle"
+            <Field label="Website" hint="Filled in from your business profile. You can leave out https://">
+              <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="Your website"
                 inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                 aria-invalid={speedState === 'error' && !speedUrlChecked} />
             </Field>
@@ -278,7 +282,7 @@ export default function ExtrasPage() {
           {watch.map((w) => (
             <li key={w.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-navy-700 px-3 py-2 text-sm">
               <strong>{cleanInline(w.value)}</strong><span className="text-mist-400 capitalize">{w.kind}</span>
-              <span className="text-xs text-mist-400">{w.lastChecked ? `Last checked ${w.lastChecked}` : 'Not checked yet'}</span>
+              <span className="text-xs text-mist-400">{w.lastChecked ? `Last checked ${formatDate(w.lastChecked)}` : 'Not checked yet'}</span>
               <Link className="ml-auto font-semibold text-teal-glow hover:underline"
                 to={`/searches?goal=${encodeURIComponent(watchSearchGoal(w))}&mode=emerging&autorun=1`}
                 onClick={() => setWatch(watch.map((x) => x.id === w.id ? { ...x, lastChecked: new Date().toISOString().slice(0, 10) } : x))}>
@@ -336,7 +340,7 @@ export default function ExtrasPage() {
             {reminders.map((r) => (
               <li key={r.name + r.deadline} className="flex flex-wrap gap-2">
                 <strong>{cleanInline(r.name)}</strong>
-                <span className="text-mist-300">deadline {r.deadline} — {r.daysLeft === 0 ? 'today' : `${r.daysLeft} day${r.daysLeft > 1 ? 's' : ''} left`}</span>
+                <span className="text-mist-300">deadline {formatDate(r.deadline)} — {r.daysLeft === 0 ? 'today' : `${r.daysLeft} day${r.daysLeft > 1 ? 's' : ''} left`}</span>
                 {r.url ? <a className="font-semibold text-teal-glow hover:underline" href={r.url} target="_blank" rel="noreferrer">Official page</a> : null}
               </li>
             ))}

@@ -1,5 +1,5 @@
 import RichText from '../components/RichText';
-import { formatDate, formatDateTime } from '../lib/format';
+import { formatDate } from '../lib/format';
 import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -22,6 +22,41 @@ const badge = (s: Check['status']) =>
   s === 'pass' ? 'bg-teal-900 text-teal-glow' : s === 'warn' ? 'bg-amber-950 text-amber-300'
   : s === 'fail' ? 'bg-red-950 text-red-300' : 'bg-navy-700 text-mist-300';
 
+/** Plain words for people: no page-code, error-code or server talk,
+ *  and no raw timestamps, in anything shown on this page. */
+function plainTech(text: unknown): string {
+  return cleanInline(String(text ?? ''))
+    .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z?/g, '')
+    .replace(/\b403\b/g, 'blocked')
+    .replace(/\bHTML-only\b/gi, 'page-detail')
+    .replace(/\bHTML\b/g, 'page')
+    .replace(/page source/gi, 'page text')
+    .replace(/server-side/gi, 'on our side')
+    .replace(/\bscrap\w*/gi, 'read')
+    .replace(/\bAPI\b/g, 'connection')
+    .replace(/meta description/gi, 'search description')
+    .replace(/\bmeta\b/gi, 'search')
+    .replace(/canonical URL/gi, 'main web address')
+    .replace(/Open Graph/gi, 'social sharing')
+    .replace(/SEO basics/gi, 'Being found on Google')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+/** Headline score that agrees with the checks shown: points earned
+ *  out of points possible across the checks that could be read. */
+function checksScore(report: SiteReport): number | null {
+  const earned = report.categories.reduce((sum, c) => sum + (c.earned ?? 0), 0);
+  const possible = report.categories.reduce((sum, c) => sum + (c.possible ?? 0), 0);
+  if (possible > 0) return Math.round((earned / possible) * 100);
+  const read = report.checks.filter((c) => c.status !== 'unknown');
+  if (!read.length) return null;
+  const points = read.reduce((sum, c) => sum + (c.status === 'pass' ? 1 : c.status === 'warn' ? 0.5 : 0), 0);
+  return Math.round((points / read.length) * 100);
+}
+const cleanKeywords = (keywords: string[]) => [...new Set(keywords
+  .map((k) => cleanInline(k).trim())
+  .filter((k) => k && k.length <= 40 && !/lead[- ]agent|pages\.dev|example\.com|https?:/i.test(k)))];
+
 function CheckList({ checks }: { checks: Check[] }) {
   return (
     <ul className="space-y-2">
@@ -29,11 +64,11 @@ function CheckList({ checks }: { checks: Check[] }) {
         <li key={c.id} className="rounded-lg border border-navy-700 p-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`rounded px-2 py-0.5 text-xs font-semibold uppercase ${badge(c.status)}`}>{cleanInline(String(c.status ?? ''))}</span>
-            <span className="font-semibold">{cleanInline(String(c.label ?? ''))}</span>
-            <span className="text-xs text-mist-400">{cleanInline(String(c.category ?? ''))} · effort: {c.effort}</span>
+            <span className="font-semibold">{plainTech(c.label)}</span>
+            <span className="text-xs text-mist-400">{plainTech(c.category)} · effort: {c.effort}</span>
           </div>
-          <div className="mt-1 text-mist-300">Evidence: <RichText text={c.evidence} className="inline-block align-top" /></div>
-          {c.status !== 'pass' && c.status !== 'unknown' ? <p className="mt-1">Fix: {cleanInline(c.fix)}</p> : null}
+          <div className="mt-1 text-mist-300">Evidence: <RichText text={plainTech(c.evidence)} className="inline-block align-top" /></div>
+          {c.status !== 'pass' && c.status !== 'unknown' ? <p className="mt-1">Fix: {plainTech(c.fix)}</p> : null}
         </li>
       ))}
     </ul>
@@ -68,7 +103,7 @@ function AiPlan({ report }: { report: SiteReport }) {
   const list = (title: string, items: string[]) => (
     <div className="rounded-xl border border-navy-700 p-3">
       <h4 className="text-sm font-semibold">{title}</h4>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-mist-300">{items.map((x) => <li key={x}>{cleanInline(x)}</li>)}</ul>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-mist-300">{items.map((x) => <li key={x}>{plainTech(x)}</li>)}</ul>
     </div>
   );
   return (
@@ -79,43 +114,45 @@ function AiPlan({ report }: { report: SiteReport }) {
       </p>
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         {list('Title suggestions', plan.titleSuggestions)}
-        {list('Meta description suggestions', plan.metaSuggestions)}
+        {list('Search description suggestions', plan.metaSuggestions)}
         {list('About, contact, one name everywhere', plan.entityChecklist)}
         {list('Content ideas worth citing', plan.contentBriefs)}
         {list('Comparison page outline', plan.comparisonOutline)}
         {list('Review and profile presence', plan.profileChecklist)}
       </div>
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
-        <CopyBlock title="AI guide file — save as /llms.txt" text={plan.llmsTxt} />
-        <CopyBlock title="FAQ code — only with visible FAQ" text={plan.faqSchema} />
-        <CopyBlock title="Structured data snippet" text={plan.jsonLd} />
-        <CopyBlock title="robots.txt — AI reader check" text={plan.robotsTxt} />
+        <CopyBlock title="AI guide file for your website" text={plan.llmsTxt} />
+        <CopyBlock title="Questions code — only with visible questions" text={plan.faqSchema} />
+        <CopyBlock title="Business details code" text={plan.jsonLd} />
+        <CopyBlock title="AI reader check file" text={plan.robotsTxt} />
       </div>
     </Card>
   );
 }
 
 function ReportView({ report, heading }: { report: SiteReport; heading: string }) {
+  const score = checksScore(report);
+  const keywords = cleanKeywords(report.keywords);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">{heading}</h2>
-          <p className="text-sm text-mist-300 break-all">{report.url} · analysed {formatDateTime(report.analysedAt)}</p>
-          <p className="mt-1 text-xs text-mist-400">{cleanInline(String(report.sourceNote ?? ''))}</p>
-          {report.title ? <p className="mt-1 text-sm">Title ({report.title.length} chars): “{cleanInline(report.title)}”</p> : null}
-          {report.metaDescription ? <p className="mt-1 text-sm text-mist-300">Meta description ({report.metaDescription.length} chars): “{cleanInline(report.metaDescription)}”</p> : null}
-          {report.keywords.length ? <p className="text-sm text-mist-300">Top terms: {report.keywords.join(', ')}</p> : null}
+          <p className="text-sm text-mist-300 break-all">{report.url} · checked {formatDate(report.analysedAt)}</p>
+          {plainTech(report.sourceNote) ? <p className="mt-1 text-xs text-mist-400">{plainTech(report.sourceNote)}</p> : null}
+          {report.title ? <p className="mt-1 text-sm">Title ({report.title.length} characters): “{cleanInline(report.title)}”</p> : null}
+          {report.metaDescription ? <p className="mt-1 text-sm text-mist-300">Search description ({report.metaDescription.length} characters): “{cleanInline(report.metaDescription)}”</p> : null}
+          {keywords.length ? <p className="text-sm text-mist-300">Top terms: {keywords.join(', ')}</p> : null}
         </div>
         <div className="text-center">
-          <p className="text-4xl font-bold text-teal-glow">{report.score ?? '—'}</p>
-          <p className="text-xs text-mist-400">checklist score /100<br />based on {report.checks.filter(c=>c.status!=='unknown').length} of {report.checks.length} checks</p>
+          <p className="text-4xl font-bold text-teal-glow">{score ?? '—'}</p>
+          <p className="text-xs text-mist-400">score out of 100<br />from {report.checks.filter(c=>c.status!=='unknown').length} of {report.checks.length} checks that could be read</p>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {report.categories.map((c) => (
           <Card key={c.category} className="p-4">
-            <p className="text-sm font-semibold">{cleanInline(String(c.category ?? ''))}</p>
+            <p className="text-sm font-semibold">{plainTech(c.category)}</p>
             <p className="mt-1 text-2xl font-bold">{c.score ?? '—'}<span className="text-sm text-mist-400">/100</span></p>
             <div className="mt-2 h-2 rounded bg-navy-700">
               <div className="h-2 rounded bg-teal-500" style={{ width: `${c.score ?? 0}%` }} />
@@ -129,12 +166,12 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
           {report.actions.length > 10 ? <p className="mt-1 text-xs text-mist-400">Showing the top 10 of {report.actions.length} fixes. Every check is listed below.</p> : null}
           <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm">
             {report.actions.slice(0, 10).map((a) => (
-              <li key={a.id}><strong>{cleanInline(String(a.label ?? ''))}</strong> ({a.effort}) — {cleanInline(a.fix)}<br />
-                <span className="text-mist-400">Evidence: {cleanInline(a.evidence)}</span></li>
+              <li key={a.id}><strong>{plainTech(a.label)}</strong> ({a.effort}) — {plainTech(a.fix)}<br />
+                <span className="text-mist-400">Evidence: {plainTech(a.evidence)}</span></li>
             ))}
           </ol>
         </Card>
-      ) : <Card className="border-teal-800"><p className="text-sm">{report.checks.some(c=>c.status==='unknown')?'No problems found in the checks that could be read — some checks are unknown. Paste page source for a full check.':'No problems found. Re-check after changes.'}</p></Card>}
+      ) : <Card className="border-teal-800"><p className="text-sm">{report.checks.some(c=>c.status==='unknown')?'No problems found in the checks that could be read — some checks could not be read. Paste the page text for a full check.':'No problems found. Re-check after changes.'}</p></Card>}
       <AiPlan report={report} />
       <details>
         <summary className="cursor-pointer text-sm font-semibold text-teal-glow">All checks ({report.checks.length})</summary>
@@ -142,7 +179,7 @@ function ReportView({ report, heading }: { report: SiteReport; heading: string }
       </details>
       {report.github ? (
         <Card>
-          <h3 className="font-semibold">GitHub page — {report.github.repo} · {report.github.score ?? '—'}/100</h3>
+          <h3 className="font-semibold">GitHub page — {report.github.repo} · {report.github.score ?? '—'} out of 100</h3>
           <p className="mt-1 text-sm text-mist-300">
             {cleanInline(report.github.description ?? '') || 'No description'} · {report.github.stars} stars · {report.github.forks} forks
             {report.github.topics.length ? ` · topics: ${report.github.topics.join(', ')}` : ''}
@@ -283,7 +320,7 @@ export default function AnalyserPage() {
             <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-company.com" inputMode="url" />
           </Field>
           <Field label="A competitor's website (optional — compare side by side)">
-            <input value={competitorUrl} onChange={(e) => setCompetitorUrl(e.target.value)} placeholder="https://competitor.example" inputMode="url" />
+            <input value={competitorUrl} onChange={(e) => setCompetitorUrl(e.target.value)} placeholder="Add a competitor website" inputMode="url" />
           </Field>
           <Field label="GitHub page link (optional — only if your product is on GitHub)">
             <input value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} placeholder="https://github.com/owner/repo" inputMode="url" />
@@ -297,11 +334,11 @@ export default function AnalyserPage() {
         </div>
         <button type="button" className="mt-3 text-sm font-semibold text-teal-glow hover:underline"
           onClick={() => setShowPaste((v) => !v)}>
-          {showPaste ? 'Hide paste box' : 'Site blocks reading? Paste its text instead'}
+          {showPaste ? 'Hide paste box' : 'Site will not open? Paste its text instead'}
         </button>
         {showPaste ? (
           <textarea className="mt-2 min-h-32" value={pasted} onChange={(e) => setPasted(e.target.value)}
-            placeholder="Paste the page code or its main text." />
+            placeholder="Paste the main text from the page." />
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => void run()} disabled={busy || !url.trim()}>
@@ -325,15 +362,15 @@ export default function AnalyserPage() {
         <Card className="border-teal-500/50">
           <h2 className="text-xl font-bold">Priority: keywords, sales and marketing searches</h2>
           <p className="mt-1 text-sm text-mist-300">Use these keywords to find buyers now. One tap runs the search.</p>
-          <div className="mt-3 flex flex-wrap gap-2">{report.keywords.length?report.keywords.map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm font-semibold text-teal-glow">{cleanInline(k)}</span>):<span className="text-sm">No clear keywords found. Add plain offer words to your homepage title and first heading.</span>}</div>
+          <div className="mt-3 flex flex-wrap gap-2">{cleanKeywords(report.keywords).length?cleanKeywords(report.keywords).map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm font-semibold text-teal-glow">{cleanInline(k)}</span>):<span className="text-sm">No clear keywords found. Add plain offer words to your homepage title and first heading.</span>}</div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {([
-              ['Sales — buyers now',`companies and people looking for ${report.keywords.slice(0,3).join(' ')||'our offer'} solutions`,'customers'],
-              ['Marketing — people researching',`people researching ${report.keywords.slice(0,3).join(' ')||'our offer'} asking recommendations`,'users'],
-              ['Companies to sell to',`companies that need ${report.keywords.slice(0,3).join(' ')||'our offer'}`,'partners'],
-              ['Students & research',`students researchers universities studying ${report.keywords.slice(0,3).join(' ')||'our topic'}`,'student_research'],
-              ['Grants & money',`grants funding ${report.keywords.slice(0,3).join(' ')||'our project'} projects`,'grants'],
-              ['Competitor switchers',`users unhappy switching alternatives ${report.keywords.slice(0,2).join(' ')||'competitors'}`,'competitor_reviews'],
+              ['Sales — buyers now',`companies and people looking for ${cleanKeywords(report.keywords).slice(0,3).join(' ')||'our offer'} solutions`,'customers'],
+              ['Marketing — people researching',`people researching ${cleanKeywords(report.keywords).slice(0,3).join(' ')||'our offer'} asking recommendations`,'users'],
+              ['Companies to sell to',`companies that need ${cleanKeywords(report.keywords).slice(0,3).join(' ')||'our offer'}`,'partners'],
+              ['Students & research',`students researchers universities studying ${cleanKeywords(report.keywords).slice(0,3).join(' ')||'our topic'}`,'student_research'],
+              ['Grants & money',`grants funding ${cleanKeywords(report.keywords).slice(0,3).join(' ')||'our project'} projects`,'grants'],
+              ['Competitor switchers',`users unhappy switching alternatives ${cleanKeywords(report.keywords).slice(0,2).join(' ')||'competitors'}`,'competitor_reviews'],
             ] as const).map(([label,goal,mode])=><div key={label} className="rounded-2xl border border-navy-700 p-4"><p className="font-bold">{label}</p><p className="mt-1 text-sm text-mist-300">{goal}</p><Link className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to={`/searches?goal=${encodeURIComponent(goal)}&mode=${mode}&autorun=1`}>Run this search</Link></div>)}
           </div>
         </Card>
@@ -351,11 +388,11 @@ export default function AnalyserPage() {
                 <thead><tr><th scope="col" className="py-1 pr-3">Category</th><th scope="col" className="py-1 pr-3">You</th><th scope="col" className="py-1">Competitor</th></tr></thead>
                 <tbody>
                   <tr className="border-t border-navy-700 font-semibold">
-                    <td className="py-1 pr-3">Overall</td><td className="py-1 pr-3">{report.score ?? '—'}</td><td className="py-1">{competitor.score ?? '—'}</td>
+                    <td className="py-1 pr-3">Overall</td><td className="py-1 pr-3">{checksScore(report) ?? '—'}</td><td className="py-1">{checksScore(competitor) ?? '—'}</td>
                   </tr>
                   {report.categories.map((c) => (
                     <tr key={c.category} className="border-t border-navy-700">
-                      <td className="py-1 pr-3">{cleanInline(String(c.category ?? ''))}</td>
+                      <td className="py-1 pr-3">{plainTech(c.category)}</td>
                       <td className="py-1 pr-3">{c.score ?? '—'}</td>
                       <td className="py-1">{competitor.categories.find((x) => x.category === c.category)?.score ?? '—'}</td>
                     </tr>
@@ -376,7 +413,7 @@ export default function AnalyserPage() {
           {watch.length ? (
             <ul className="mt-2 space-y-1 text-sm text-mist-300">
               {watch.map((w) => (
-                <li key={w.url}>{w.url} — score {w.score ?? '—'}/100 on {formatDate(w.at)}.
+                <li key={w.url}>{w.url} — score {w.score ?? '—'} out of 100 on {formatDate(w.at)}.
                   Re-check to compare.</li>
               ))}
             </ul>
@@ -386,14 +423,14 @@ export default function AnalyserPage() {
           <ul className="mt-2 space-y-1 text-sm text-mist-300">
             {[...new Set(saved.map((x) => x.url))].slice(0, 5).map((u) => {
               const rows = saved.filter((x) => x.url === u).slice().reverse();
-              return <li key={u} className="break-all">{u}: {rows.map((x) => `${formatDate(x.created_at)} — ${x.score ?? '—'}/100`).join(' → ')}</li>;
+              return <li key={u} className="break-all">{u}: {rows.map((x) => `${formatDate(x.created_at)} — ${x.score ?? '—'} out of 100`).join(' → ')}</li>;
             })}
           </ul>
           <h2 className="mt-4 font-semibold">Saved reports</h2>
           <ul className="mt-2 space-y-2 text-sm">
             {saved.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-navy-700 p-3">
-                <span className="break-all">{s.url} · score {s.score ?? '—'} · {formatDateTime(s.created_at)}</span>
+                <span className="break-all">{s.url} · score {s.score ?? '—'} · {formatDate(s.created_at)}</span>
                 <Button variant="ghost" onClick={() => { setReport(s.report); setCompetitor(null); }}>Open</Button>
               </li>
             ))}

@@ -4,23 +4,46 @@ import { peopleCampaign, suggestSearches, type BusinessLike, type SuggestedSearc
 import { Button } from './ui';
 import { cleanInline } from '../lib/markdown';
 
+/** No repeated word in a displayed/run query ("scholarship scholarship"). */
+const cleanQuery = (v: string): string => {
+  const out: string[] = [];
+  for (const w of cleanInline(v).split(/\s+/).filter(Boolean)) {
+    const stem = w.toLowerCase().replace(/s$/, '');
+    const prev = out[out.length - 1]?.toLowerCase().replace(/s$/, '');
+    if (stem && stem === prev) continue;
+    out.push(w);
+  }
+  return out.join(' ').replace(/\bbestieconnect\b/gi, 'BestieConnect');
+};
+
 /**
  * Recommended searches first: big, plain, one tap to run.
  * Extra ideas stay folded away so the page feels calm.
  */
 export default function SuggestedSearches({
-  business, onUse, onSave, onRun, busy,
+  business, onUse, onSave, onRun, busy, initialCategory,
 }: {
   business: BusinessLike | null | undefined;
   onUse?: (s: SuggestedSearch) => void;
   onSave?: (s: SuggestedSearch) => void;
   onRun?: (s: SuggestedSearch) => void;
   busy?: boolean;
+  initialCategory?: string;
 }) {
-  const suggestions = suggestSearches(business);
-  const [target, setTarget] = useState(500);
-  const campaign = peopleCampaign(business, target);
-  const [category, setCategory] = useState('Sales');
+  const seenGoals = new Set<string>();
+  const suggestions = suggestSearches(business)
+    .map((s) => ({ ...s, goal: cleanQuery(s.goal), why: cleanQuery(s.why) }))
+    .filter((s) => {
+      const k = `${s.mode}|${s.goal.toLowerCase()}`;
+      if (seenGoals.has(k)) return false;
+      seenGoals.add(k); return true;
+    });
+  // Targets are the user's to set — blank until they type one, never preset.
+  const [target, setTarget] = useState('');
+  const targetNumber = Number(target);
+  const campaignRelevant = peopleCampaign(business, 10) !== null;
+  const campaign = targetNumber >= 10 ? peopleCampaign(business, targetNumber) : null;
+  const [category, setCategory] = useState(initialCategory ?? 'Sales');
   if (suggestions.length === 0) return null;
   const CATEGORIES: [string, string[], string][] = [
     ['Sales', ['Customers'], 'People and companies who may buy now.'],
@@ -79,18 +102,22 @@ export default function SuggestedSearches({
       <p className="mt-1 text-sm text-mist-300">
         Pick a clean category. One tap runs the search. Results include proof, link and date.
       </p>
-      {campaign ? (
+      {campaignRelevant ? (
         <div className="mt-3 rounded-2xl border border-teal-500/50 bg-teal-500/5 p-4">
-          <h3 className="font-bold">Find {campaign.target} potential customers — mental health / burnout campaign</h3>
-          <p className="mt-1 text-sm text-mist-300">
-            Angles: {campaign.angles.join(' · ')}. Each run keeps up to {campaign.perRun} best people/companies,
-            duplicates merge, so plan about {campaign.runsNeeded} runs. Run one Sales search below today,
-            then save it as Daily. {campaign.note}
-          </p>
+          <h3 className="font-bold">{campaign ? `Find ${campaign.target} potential customers` : 'Find potential customers'} — mental health / burnout campaign</h3>
+          {campaign ? (
+            <p className="mt-1 text-sm text-mist-300">
+              Angles: {campaign.angles.join(' · ')}. Each run keeps up to {campaign.perRun} best people/companies,
+              duplicates merge, so plan about {campaign.runsNeeded} runs. Run one Sales search below today,
+              then save it as Daily. {campaign.note.replace(/scraping/gi, 'collecting')}
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-mist-300">Type your own people target and Lead Agent will work out how many runs it takes. No target is set for you.</p>
+          )}
           <label className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-            People target
-            <input type="number" min={10} max={5000} value={target}
-              onChange={(e) => setTarget(Number(e.target.value) || 500)} className="w-28" />
+            Your people target
+            <input type="number" min={10} max={5000} value={target} placeholder="e.g. 100"
+              onChange={(e) => setTarget(e.target.value)} className="w-28" />
           </label>
         </div>
       ) : null}
@@ -104,7 +131,7 @@ export default function SuggestedSearches({
           </button>;
         })}
       </div>
-      <p className="mt-2 text-sm text-mist-400">{CATEGORIES.find(c=>c[0]===category)?.[2]}</p>
+      <p className="mt-2 text-sm text-mist-400" role="status">Showing {shown.length} recommended {shown.length === 1 ? 'search' : 'searches'} in {category}. {CATEGORIES.find(c=>c[0]===category)?.[2]}</p>
       {shown.length===0 ? <p className="mt-3 text-sm text-mist-300">No recommended search in this category yet. Try Sales or Companies.</p> : null}
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">{top.map(card)}</ul>
       {rest.length ? (

@@ -190,18 +190,13 @@ export default function WorkspaceDetails() {
   return (
     <Card className="scroll-mt-24" >
       <div id="delete-workspace" className="scroll-mt-24">
-      <p className="text-sm text-mist-300">Duplicates are listed first with their counts. To delete a workspace, tap Delete on it below, then tap Yes, delete.</p>
+      <p className="text-sm text-mist-300">Duplicates are listed first with their counts.</p>
       <h2 className="mt-4 text-xl font-bold text-mist-100">All your workspaces ({allWorkspaces.length})</h2>
       <p className="mt-1 text-base text-mist-200">
         Duplicates with the same name are first. Check the leads/searches count, then delete the copy you do not want.
         {duplicateCount > 0 ? ` ${duplicateCount} workspaces share a name with another (marked Duplicate).` : ''}
       </p>
-      <ol className="mt-3 grid gap-2 text-sm font-semibold text-mist-100 sm:grid-cols-3">
-        <li className="rounded-lg border border-red-900/70 bg-red-950/30 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-sm text-white">1</span>Find the workspace below</li>
-        <li className="rounded-lg border border-red-900/70 bg-red-950/30 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-sm text-white">2</span>Tap its red Delete this workspace button</li>
-        <li className="rounded-lg border border-red-900/70 bg-red-950/30 px-3 py-2"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-sm text-white">3</span>Tap Yes, delete</li>
-      </ol>
-      <p className="mt-3 text-base text-mist-300">Made a mistake? Tap Undo delete, or Restore below within 7 days. After 7 days it is gone for good.</p>
+      <p className="mt-3 text-sm text-mist-300">To delete a workspace, tap Delete on it below, then tap Yes, delete. Made a mistake? Undo right after, or Restore below within 7 days. After 7 days it is gone for good.</p>
       </div>
       {notice ? (
         <p role="status" className="mb-3 mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100">
@@ -229,7 +224,7 @@ export default function WorkspaceDetails() {
             return (
               <li key={w.id} className={`rounded-xl border-2 p-4 text-sm ${dup ? 'border-amber-700/80 bg-amber-950/10' : 'border-navy-700'}`}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="break-words text-lg font-bold text-mist-100">{cleanInline(w.name)}</span>
+                  <span className="break-words text-lg font-bold text-mist-100">{cleanInline(w.name).replace(/bestieconnect/gi, 'BestieConnect')}</span>
                   {isCurrent ? <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">Open now</span> : null}
                   {isLastUsed ? <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs">Last used</span> : null}
                   {dup ? <span className="rounded-full bg-amber-950 px-2 py-0.5 text-xs font-semibold text-amber-200">Duplicate {dupNumber.get(w.id)} of {dupSizes.get(w.id)} with this name</span> : null}
@@ -248,7 +243,7 @@ export default function WorkspaceDetails() {
                   {deleteId !== w.id ? (
                     <Button variant="danger" disabled={!check.ok || busy} title={check.ok ? '' : check.reason}
                       aria-label={`Delete workspace ${w.name}${dup ? `, duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}`}
-                      className="min-h-11 w-full bg-red-600 px-4 py-2.5 text-base font-bold text-white hover:bg-red-500 sm:w-auto sm:min-w-56 sm:self-start"
+                      className="min-h-11 px-4 py-2.5 text-sm font-semibold sm:self-start"
                       onClick={() => { setDeleteId(w.id); setError(''); }}>
                       Delete this workspace
                     </Button>
@@ -264,14 +259,14 @@ export default function WorkspaceDetails() {
                 {!check.ok ? <p className="mt-2 text-xs text-mist-400">{cleanInline(check.reason)}</p> : null}
                 {deleteId === w.id ? (
                   <div className="mt-3 rounded-xl border border-red-900/70 bg-red-950/30 p-4">
-                    <p className="text-lg font-bold text-red-100">Delete “{cleanInline(w.name)}”{dup ? ` — Duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}?</p>
+                    <p className="text-lg font-bold text-red-100">Delete “{cleanInline(w.name).replace(/bestieconnect/gi, 'BestieConnect')}”{dup ? ` — Duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}?</p>
                     <p className="mt-1 text-mist-200">
                       Its {c ? `${plural(c.leads, 'lead')} and ${plural(c.searches, 'search', 'searches')}` : 'leads and searches'} will be hidden.
                       Your other workspaces stay. You can Undo right after, or Restore it below within 7 days. After 7 days it cannot be restored.
                     </p>
                     <div className="mt-4 flex flex-col gap-3">
                       <Button variant="danger" autoFocus disabled={busy} onClick={() => void doDelete(w.id, w.name)}
-                        className="min-h-11 w-full bg-red-600 px-4 py-2.5 text-base font-bold text-white hover:bg-red-500 sm:w-auto sm:min-w-56 sm:self-start">
+                        className="min-h-11 px-4 py-2.5 text-sm font-semibold sm:self-start">
                         {busy ? 'Deleting…' : 'Yes, delete'}
                       </Button>
                       <Button variant="ghost" disabled={busy} onClick={() => { setDeleteId(''); setError(''); }}
@@ -297,10 +292,10 @@ export default function WorkspaceDetails() {
           <ul className="mt-3 space-y-2">
             {deleted.map((w) => (
               <li key={w.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-navy-700 p-3 text-sm">
-                <span className="font-semibold">{cleanInline(w.name)}</span>
+                <span className="break-words font-semibold">{cleanInline(w.name).replace(/bestieconnect/gi, 'BestieConnect')}</span>
                 <span className="text-mist-400">Deleted {w.deleted_at ? formatDate(w.deleted_at) : ''} · Created {formatDate(w.created_at)}</span>
                 <span className="rounded-full bg-amber-950 px-2 py-0.5 text-xs font-semibold text-amber-200">
-                  {workspaceRestoreDaysLeft(w.deleted_at)} day{workspaceRestoreDaysLeft(w.deleted_at) === 1 ? '' : 's'} left to restore
+                  {`${plural(workspaceRestoreDaysLeft(w.deleted_at), 'day')} left to restore`}
                 </span>
                 <Button disabled={busy} onClick={() => void restoreWorkspace(w)} className="min-h-11">
                   {busy ? 'Restoring…' : 'Restore workspace'}

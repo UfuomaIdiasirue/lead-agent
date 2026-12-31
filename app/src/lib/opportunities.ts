@@ -4,6 +4,7 @@
  * All countries by default; unknown amounts/deadlines stay unknown.
  */
 import { parseDeadline, daysLeft, grantKey, isOpen as grantOpen, type Grant } from './grants';
+import { plainLabel } from './format';
 
 export type OppKind = 'investor' | 'accelerator' | 'grant_giver' | 'tender_portal' | 'scholarship' | 'embassy_grant';
 export interface Opportunity {
@@ -12,6 +13,39 @@ export interface Opportunity {
   status: string; fit: number; fit_notes: string; url: string; date_checked: string;
 }
 export const OPP_CHECKED = '2026-12-23';
+
+/** Plain label for a kind: embassy_grant -> "Embassy grant", never raw code. */
+export function oppKindLabel(kind: string | null | undefined): string {
+  const known: Record<string, string> = {
+    investor: 'Investor', accelerator: 'Accelerator', grant_giver: 'Grant giver',
+    tender_portal: 'Tender', tender: 'Tender', scholarship: 'Scholarship',
+    embassy_grant: 'Embassy grant', grant: 'Grant',
+  };
+  return known[String(kind ?? '')] ?? plainLabel(kind);
+}
+export const isTenderOpp = (o: Pick<Opportunity, 'kind' | 'name' | 'focus' | 'eligibility'>): boolean =>
+  o.kind === 'tender_portal'
+  || /\b(tenders?|request for proposals?|rfp|invitation to bid|procurement (notice|process|opportunit\w+|portal|deadline))\b/i
+    .test(`${o.name} ${o.focus} ${o.eligibility}`);
+/** Where an opportunity belongs: tenders/grants/scholarships/embassy grants
+ *  go to Grants, investors to Investors — none of them are sales leads. */
+export function oppRoute(o: Opportunity): { category: 'grants' | 'investors'; label: string; isTender: boolean } {
+  const tender = isTenderOpp(o);
+  if (tender) return { category: 'grants', label: 'Tender', isTender: true };
+  if (o.kind === 'investor' || o.kind === 'accelerator') {
+    return { category: 'investors', label: oppKindLabel(o.kind), isTender: false };
+  }
+  return { category: 'grants', label: oppKindLabel(o.kind), isTender: false };
+}
+/** Nigeria eligibility from stated places only: Nigeria/Africa/worldwide
+ *  stated = yes; EU-only and similar = no; unstated = check first. */
+export function oppNigeriaStatus(o: Pick<Opportunity, 'country' | 'eligibility'>): 'yes' | 'no' | 'check' {
+  const t = `${o.country} ${o.eligibility}`.toLowerCase();
+  if (/\b(nigeria|nigerian|africa|african|worldwide|global|any country|all countries)\b/.test(t)
+    && !/\bnigeria\b[^.]{0,30}\b(not|excluded|ineligible)\b/.test(t)) return 'yes';
+  if (/\b(eu|european union|southern mediterranean|asean|caribbean|latin america|united states|united kingdom|canada|australia|india|brazil|kenya|ghana|south africa)\b/.test(t)) return 'no';
+  return 'check';
+}
 export { parseDeadline, daysLeft };
 
 export const oppKey = (o: Opportunity) =>
@@ -107,5 +141,5 @@ export function buildCalendar(
 export const OPP_EXPORT_COLUMNS = ['kind', 'name', 'org', 'focus', 'stage', 'amount',
   'deadline', 'eligibility', 'country', 'status', 'fit', 'fit_notes', 'url', 'date_checked', 'tracked'];
 export function oppExportRows(list: Opportunity[], tracked: Set<string>) {
-  return list.map((o) => ({ ...o, tracked: tracked.has(oppKey(o)) ? 'yes' : 'no' }));
+  return list.map((o) => ({ ...o, kind_label: oppRoute(o).label, route: oppRoute(o).category, tracked: tracked.has(oppKey(o)) ? 'yes' : 'no' }));
 }

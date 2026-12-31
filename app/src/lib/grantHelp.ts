@@ -1,4 +1,5 @@
 import { cleanInline } from './markdown';
+import { daysLeftLabel, formatDate } from './format';
 import { daysLeft, grantTip, parseDeadline, whereLabel, type Grant } from './grants';
 
 /** Plain explainer shown before the user clicks through. */
@@ -9,12 +10,12 @@ export function grantExplainer(g: Grant, today = new Date()) {
     who: `${cleanInline(g.eligibility)} Individuals: ${cleanInline(g.individual_eligible)}.`,
     amount: cleanInline(g.amount) || 'Amount not stated — check official page.',
     deadline: d === null ? `${cleanInline(g.rolling_or_deadline)} (no fixed date found — verify)`
-      : d < 0 ? `${cleanInline(g.rolling_or_deadline)} — passed ${-d} day(s) ago, verify new round`
-      : `${cleanInline(g.rolling_or_deadline)} — ${d} day(s) left`,
+      : d < 0 ? `${cleanInline(g.rolling_or_deadline)} — deadline passed ${daysLeftLabel(d)}, verify new round`
+      : `${cleanInline(g.rolling_or_deadline)} — ${daysLeftLabel(d)}`,
     tip: cleanInline(grantTip(g)),
     country: whereLabel(g),
     effort: cleanInline(g.application_effort),
-    warning: 'Checked ' + g.date_checked + '. Always confirm amount, deadline and eligibility on the official page before applying. Never pay anyone promising a guaranteed grant.',
+    warning: 'Checked ' + formatDate(g.date_checked) + '. Always confirm amount, deadline and eligibility on the official page before applying. Never pay anyone promising a guaranteed grant.',
   };
 }
 

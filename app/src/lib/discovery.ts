@@ -562,10 +562,18 @@ export function isJunkCandidate(title: string, quote: string, url = ''): boolean
   return junkReason(title, quote, url) !== null;
 }
 
-const TITLE_STOPWORDS = new Set('a an the and or of to in for on with at by from is are was were be been this that it its as'.split(' '));
+const TITLE_STOPWORDS = new Set(('a an the and or of to in for on with at by from is are was were be been this that it its as '
+  // Source/boilerplate words: the same call listed by FundsforNGOs and by
+  // UNDP is one opportunity, not two.
+  + 'fundsforngos fundsforcompanies undp unicef unesco unwomen grant grants funding opportunity opportunities '
+  + 'call applications application apply deadline programme program project projects initiative support').split(' '));
+const TITLE_ALIASES: Record<string, string> = { women: 'woman', men: 'man', children: 'child', girls: 'girl', boys: 'boy', african: 'africa', nigerian: 'nigeria', kenyan: 'kenya', ghanaian: 'ghana', european: 'europe', american: 'america' };
 
 export function titleFingerprint(title: string): Set<string> {
-  return new Set(tokenize(title).map(stemWord).filter((w) => w.length > 2 && !TITLE_STOPWORDS.has(w)));
+  return new Set(tokenize(title)
+    .map((w) => TITLE_ALIASES[w] ?? w)
+    .map(stemWord)
+    .filter((w) => w.length > 2 && !TITLE_STOPWORDS.has(w) && !/^20\d\d$/.test(w)));
 }
 
 function jaccard(a: Set<string>, b: Set<string>): number {
@@ -604,8 +612,15 @@ export function isNearDuplicate(
   const hostA = hostOfUrl(a.url);
   const sameHost = hostA !== '' && hostA === hostOfUrl(b.url);
   const quoteSim = jaccard(stemSet(a.quote), stemSet(b.quote));
-  if (Math.min(fa.size, fb.size) <= 4) return sim === 1 && sameHost && quoteSim >= 0.5;
-  return sim >= 0.9 && (sameHost || quoteSim >= 0.5);
+  if (Math.min(fa.size, fb.size) <= 3) return sim === 1 && sameHost && quoteSim >= 0.5;
+  if (sim >= 0.9 && (sameHost || quoteSim >= 0.5)) return true;
+  // Syndicated variants: one title's meaningful words almost all appear in
+  // the other (extra source/org words aside), e.g. Women in STEM calls
+  // listed by both FundsforNGOs and UNDP.
+  let inter = 0;
+  for (const x of fa) if (fb.has(x)) inter += 1;
+  const containment = inter / Math.min(fa.size, fb.size);
+  return containment >= 0.85 && sim >= 0.55 && (quoteSim >= 0.25 || containment >= 0.95);
 }
 
 /** Drop near-duplicates from a best-first list, keeping the best copy. */
@@ -673,6 +688,9 @@ export interface BuyerQuality {
   signal: string;
 }
 export const BUYER_MODES = ['customers', 'conversations', 'competitor_reviews', 'campus_customers', 'local', 'users', 'sellers', 'data_market'];
+/** Tender/RFP/procurement wording (a lone "procurement manager" is a role, not a tender). */
+export const TENDER_RE = /\b(tenders?|request for proposals?|rfp|invitation to bid|bid deadline|submit (a |your )?bid|procurement (notice|process|opportunit\w+|portal|deadline|tender)|public procurement)\b/i;
+export function isTenderText(text: string): boolean { return TENDER_RE.test(text); }
 const AGGREGATOR_HOSTS = ['g2.com','capterra.com','trustpilot.com','softwareadvice.com','getapp.com','alternativeto.net','saashub.com','producthunt.com','sourceforge.net','slashdot.org','crozdesk.com','financesonline.com','clutch.co','goodfirms.co'];
 export function buyerQuality(
   c: { title: string; quote: string; url: string; name?: string; kind?: string; author?: string | null },
@@ -683,7 +701,7 @@ export function buyerQuality(
   try { const u = new URL(c.url); host = u.hostname.replace(/^www\./, '').toLowerCase(); path = u.pathname.toLowerCase(); } catch { /* ignore */ }
   // 1) Wants this now: a real person/company asking, seeking, buying.
   const wantsNow = /\b(i|we|our team|our company|my team|my company|our school|our organisation|our organization)\b[^.]{0,90}\b(looking for|need|want|seeking|searching for|recommend|buy|hire|vendor|provider|help with)\b/.test(text)
-    || /\b(any recommendations|can anyone recommend|what do you use|who can help|request for proposals|rfp|vendor selection|request a quote|looking to buy|need a vendor|need a provider|recommendations please)\b/.test(text);
+    || /\b(any recommendations|can anyone recommend|what do you use|who can help|vendor selection|request a quote|looking to buy|need a vendor|need a provider|recommendations please)\b/.test(text);
   // 2) Unhappy with current/competitor and seeking better.
   const reportedNeed = /\b(says|said|told us|according to|managers say|directors say)\b/.test(text);
   const unhappy = /\b(unhappy|frustrated|disappointed|terrible|awful|bad experience|is bad|was bad|so bad|poor service|not working|keeps failing|downtime|outage|cancel(led|ling)?|refund)\b/.test(text);
@@ -698,7 +716,7 @@ export function buyerQuality(
   const trigger = /\b(hiring|expanding|new office|raised|funding|new (ceo|head|director|manager|leader)|joined as|return to office|growing team|headcount|merger|acquisition|new contract|won a)\b/.test(text);
   const ownPain = /\b(we|i|our|my)\b[^.]{0,80}\b(burnout|overwhelmed|overload|struggling|frustrat|churn|turnover|complaint|backlog|short-staffed|absenteeism|sick leave|stress|anxiety)\b/.test(text) || /\b(burnout|turnover|absenteeism)\b[^.]{0,80}\b(we|our|my team|our team)\b/.test(text);
   const painTrigger = pain && trigger && ownPain;
-  const procurement = /\b(request for proposals|rfp|procurement|vendor selection|tender|invitation to bid)\b/.test(text);
+  const tender = isTenderText(text);
   // Already has a system / is the vendor: skip unless explicitly switching.
   const alreadyHas = /\b(we (use|used|built|created|launched|introduced|offer|provide|run|have)|our (platform|software|system|programme|program|solution|tool|service|eap|wellbeing programme|wellness program)|i (built|created|launched) (a|our|my)|we'?re happy with|happy with our|current provider is great|our team uses|currently using|currently with|contract runs|contract until)\b/.test(text);
   const vendor = /\b(book a demo|request a demo|start (your )?free trial|start free|get started|free trial|our platform|our software|our solution|our customers|case study|testimonial|we help companies|we help teams|pricing plans|get started free|sign up free|trusted by|customers include|platform for|software for|leading provider|best-in-class|all-in-one)\b/.test(text)
@@ -712,7 +730,7 @@ export function buyerQuality(
   let adjustment = 0;
   let signal = 'none';
   if (unhappySwitch) { signal = 'unhappy_switch'; adjustment += 26; reasons.push('Potential customer: unhappy with current option and seeking better — offer a simple switch'); }
-  else if (wantsNow || procurement) { signal = 'wants_now'; adjustment += 26; reasons.push('Potential customer: they say they want / are looking for this now'); }
+  else if (wantsNow && !tender) { signal = 'wants_now'; adjustment += 26; reasons.push('Potential customer: they say they want / are looking for this now'); }
   else if (noSystem) { signal = 'no_system'; adjustment += 22; reasons.push('Potential customer: no system yet / doing it manually — they need a first solution'); }
   else if (painTrigger) { signal = 'pain_trigger'; adjustment += 16; reasons.push('Potential customer: pain plus a change trigger (hiring/growth/new leader) — why now'); }
   if (decision && signal !== 'none') { adjustment += 6; reasons.push('Decision-maker role in public text'); }
@@ -726,12 +744,18 @@ export function buyerQuality(
   const jobSeeker = /\b(looking for|seeking|need|want)\b[^.]{0,40}\b(a job|work|a role|a position|remote (job|role|work)|employment)\b/.test(text) || /\bopen to work\b/.test(text);
   const jobPosting = /^hiring\b/.test(c.title.toLowerCase()) || (/\bapply now\b/.test(text) && /\b(salary|responsibilities|requirements|job description|full-time|part-time)\b/.test(text));
   if (negated || jobSeeker || jobPosting) { signal = 'none'; reasons.push('Skip: not a buyer — negated need, job seeker, or job posting'); }
+  if (tender && mode !== 'bids_tenders') {
+    // Kept so it can be routed to Grants as a tender — never a sales lead.
+    signal = 'tender'; adjustment = Math.min(adjustment, -10);
+    reasons.push('Tender or RFP — belongs in Grants, not Sales');
+  }
   const buyerSignal = ['wants_now', 'unhappy_switch', 'no_system', 'pain_trigger'].includes(signal);
   const gated = BUYER_MODES.includes(mode);
   const oppMode = ['grants','grant_givers','ngo_grants','embassy_grants','scholarships','credits','bids_tenders','jobs','freelance','signals','trending'].includes(mode);
   const hardSkip = !oppMode && (['vendor','content','aggregator','already_has'].includes(signal) || reportedNeed && signal==='wants_now');
-  const reject = hardSkip || (gated && !buyerSignal);
-  const label = signal === 'wants_now' ? 'Wants this now'
+  const reject = signal === 'tender' ? false : hardSkip || (gated && !buyerSignal);
+  const label = signal === 'tender' ? 'Tender — goes to Grants, not Sales'
+    : signal === 'wants_now' ? 'Wants this now'
     : signal === 'unhappy_switch' ? 'Unhappy — wants better'
     : signal === 'no_system' ? 'No system yet'
     : signal === 'pain_trigger' ? 'Pain + change trigger'
@@ -754,6 +778,12 @@ export function opportunityQuality(
   try { path = new URL(c.url).pathname.toLowerCase(); } catch { /* ignore */ }
   const article = /\b(blog|guide|how to|top \d+|best \d+|list of|news|announces?|launches?)\b/.test(`${c.title.toLowerCase()} ${path}`)
     || /\/(blog|guide|guides|resources|learn|articles?|news|insights|stories|press)(\/|$)/.test(path);
+  if (isTenderText(text) && mode !== 'bids_tenders'
+    && ['grants','grant_givers','ngo_grants','embassy_grants','scholarships','credits'].includes(mode)) {
+    if (/\b(deadline passed|closed|expired|awarded to|no longer accepting)\b/.test(text))
+      return { reject: true, label: 'Tender closed — skip', reasons: ['Skip: tender closed / deadline passed'] };
+    return { reject: false, label: 'Tender you can bid for', reasons: ['Tender/RFP words in proof — routed to Grants'] };
+  }
   if (['grants','grant_givers','ngo_grants','embassy_grants','scholarships','credits'].includes(mode)) {
     const pastDeadline = (() => { const m = text.match(/deadline[^0-9a-z]{0,12}(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(20\d\d)/) || text.match(/deadline[^0-9]{0,12}(20\d\d)-(\d{2})-(\d{2})/) || (()=>{const x=text.match(/deadline[^a-z]{0,12}(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2}),?\s+(20\d\d)/); return x?[x[0],x[2],x[1],x[3]]:null;})(); if (!m) return false; const months: Record<string, number> = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 }; const d = m[2] && months[m[2]] !== undefined ? new Date(Number(m[3]), months[m[2]], Number(m[1])) : new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])); return d.getTime() < Date.now() - 86400000; })();
     const closed = pastDeadline || /\b(applications closed|applications are now closed|call closed|closed for applications|deadline passed|deadline has passed|expired|no longer accepting|no longer open|round ended|paused|waitlist only)\b/.test(text);
@@ -844,8 +874,18 @@ export function scoreCandidate(
 
   const buyer = buyerQuality(candidate, plan.mode);
   reasons.push(...buyer.reasons);
-  const total = Math.max(0, Math.min(100,
+  let total = Math.max(0, Math.min(100,
     rel.points + intent + problem + recency + geography + authority + purchasing + buyer.adjustment));
+  // Sales gate: Hot-range scores need real intent evidence. Tenders and
+  // off-topic finds (crypto/recipe apps for a wellbeing search) stay low.
+  if (buyer.signal === 'tender') total = Math.min(total, 35);
+  const topicWords = plan.keywords.join(' ').toLowerCase();
+  if (/\b(crypto|bitcoin|ethereum|nft|token sale|recipe app|cooking app|meal planner|food recipes?)\b/.test(text)
+    && !/\b(crypto|bitcoin|recipe|cooking|food|meal)\b/.test(topicWords)) {
+    total = Math.min(total, 35);
+    reasons.push('Looks off-topic for this search — kept low');
+  }
+  if (BUYER_MODES.includes(plan.mode) && !buyer.buyerSignal) total = Math.min(total, 69);
   return {
     relevance: rel.points, intent, problem, recency, geography,
     authority, purchasing, total, reasons,
@@ -858,6 +898,7 @@ export type Classification =
   | 'grant' | 'investor' | 'job' | 'news';
 
 export function classify(candidate: Candidate, score: ScoreBreakdown, mode: string): Classification {
+  if (isTenderText(`${candidate.title} ${candidate.quote}`)) return 'grant';
   if (['grants','grant_givers','bids_tenders','scholarships','embassy_grants','credits','ngo_grants'].includes(mode)) return 'grant';
   if (['investors','accelerators'].includes(mode)) return 'investor';
   if (['jobs','freelance'].includes(mode)) return 'job';

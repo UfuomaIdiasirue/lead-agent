@@ -22,13 +22,13 @@ test('easy delete: owner/admin + another workspace, no typing or tick', () => {
   assert.equal(canDeleteWorkspace({ role: 'owner', totalWorkspaces: 1 }).ok, false);
 });
 
-test('delete workspace is obvious: red button first in Settings, linked from switcher/Home', async () => {
+test('delete workspace is calm and findable in Settings, not prominent in sidebar', async () => {
   const { readFileSync } = await import('node:fs');
   const details = readFileSync('src/components/WorkspaceDetails.tsx', 'utf8');
   assert.match(details, /id="delete-workspace"/);
   assert.match(details, /To delete a workspace/);
   assert.match(details, /To delete a workspace, tap Delete/);
-  assert.match(details, /min-h-11 w-full bg-red-600[^"]*text-base font-bold/);
+  assert.doesNotMatch(details, /w-full bg-red-600/);
   assert.doesNotMatch(details, /min-h-16|text-3xl font-black|big red/);
   assert.match(details, /Delete this workspace/);
   assert.match(details, /Yes, delete/);
@@ -42,8 +42,11 @@ test('delete workspace is obvious: red button first in Settings, linked from swi
   assert.ok(settings.indexOf('<WorkspaceDetails />') > settings.indexOf('About you'),
     'delete section must not be the most prominent thing in Settings');
   assert.doesNotMatch(settings, /if \(loading\) return/); // never hide delete behind profile loading
-  for (const f of ['src/components/AppShell.tsx', 'src/pages/Dashboard.tsx', 'src/pages/Onboarding.tsx']) {
-    assert.match(readFileSync(f, 'utf8'), /\/settings#delete-workspace/, f);
+  assert.doesNotMatch(readFileSync('src/components/AppShell.tsx', 'utf8'), /Delete workspace|delete-workspace/);
+  for (const f of ['src/pages/Dashboard.tsx', 'src/pages/Onboarding.tsx']) {
+    const src = readFileSync(f, 'utf8');
+    assert.match(src, /\/settings#delete-workspace/, f);
+    assert.doesNotMatch(src, /bg-red-600/, f);
   }
 });
 

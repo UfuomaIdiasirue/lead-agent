@@ -11,7 +11,7 @@ function download(name:string,content:string,type="text/html"){const a=document.
 export default function ToolsPage(){
  const {user}=useAuth(); const {businesses,current}=useWorkspace(); const biz=businesses[0];
  const [country,setCountry]=useState("");
- const [phone,setPhone]=useState("");const [name,setName]=useState("");const [offer,setOffer]=useState("");const [audience,setAudience]=useState("");const [evidence,setEvidence]=useState("");const [booking,setBooking]=useState("");const [tpl,setTpl]=useState(WA_TEMPLATES[0].id);
+ const [phone,setPhone]=useState("");const [copied,setCopied]=useState("");const [name,setName]=useState("");const [offer,setOffer]=useState("");const [audience,setAudience]=useState("");const [evidence,setEvidence]=useState("");const [booking,setBooking]=useState("");const [tpl,setTpl]=useState(WA_TEMPLATES[0].id);
  const msg=fillTemplate(WA_TEMPLATES.find(t=>t.id===tpl)!.text,{name,offer,audience,evidence,booking});
  const [lp,setLp]=useState({headline:"",sub:"",offer:"",cta:"Get started",ctaUrl:"",magnet:""});
  const [book,setBook]=useState({title:"",duration:"",url:"",tz:"",days:"",hours:""});
@@ -20,8 +20,8 @@ export default function ToolsPage(){
  useEffect(()=>{ if(biz?.description) setOffer(v=>v||biz.description!);
    if(biz?.icp?.who_uses) setAudience(v=>v||biz.icp.who_uses!);
    if(biz?.icp?.geographies) setCountry(v=>v||biz.icp.geographies!.split(/[,;/]/)[0].trim());
-   setLp(v=>({...v,headline:v.headline||biz?.name||current?.name||"",sub:v.sub||biz?.description||"",offer:v.offer||biz?.description||"",ctaUrl:v.ctaUrl||biz?.website_url||""}));
-   setBook(v=>({...v,title:v.title||(biz?.name?`Meeting with ${biz.name}`:""),url:v.url||biz?.website_url||""}));
+   setLp(v=>({...v,headline:v.headline||(biz?.name||current?.name||"").replace(/bestieconnect/gi,"BestieConnect"),sub:v.sub||biz?.description||"",offer:v.offer||biz?.description||"",ctaUrl:v.ctaUrl||biz?.website_url||""}));
+   setBook(v=>({...v,title:v.title||(biz?.name?`Meeting with ${biz.name.replace(/bestieconnect/gi,"BestieConnect")}`:""),url:v.url||biz?.website_url||""}));
    setInv(v=>({...v,item:v.item||biz?.description||""}));
  },[biz?.id,biz?.name,biz?.description,biz?.website_url,biz?.icp?.who_uses,biz?.icp?.geographies,current?.name]);
  useEffect(()=>{ if(!user) return; let live=true;
@@ -45,7 +45,7 @@ export default function ToolsPage(){
  <Button className="mt-4" onClick={()=>download("landing-page.html",landingHtml(lp))}>Download landing page</Button></Card>
  <Card><h2 className="font-semibold">Meeting booking</h2><div className="mt-4 grid gap-4 sm:grid-cols-3">
  {([["title","Meeting title"],["duration","Minutes"],["url","Booking link"],["tz","Timezone"],["days","Days"],["hours","Hours"]] as const).map(([k,l])=><Field key={k} label={l}><input value={book[k]} onChange={e=>setBook({...book,[k]:e.target.value})}/></Field>)}</div>
- <p className="mt-3 text-sm text-mist-300">{cleanInline(bookingText)}</p><Button className="mt-3" variant="ghost" onClick={()=>navigator.clipboard?.writeText(bookingText)}>Copy booking text</Button>
+ <p className="mt-3 text-sm text-mist-300">{cleanInline(bookingText)}</p><Button className="mt-3" variant="ghost" onClick={()=>{void navigator.clipboard?.writeText(bookingText).then(()=>setCopied("booking")).catch(()=>setCopied(""));}}>{copied==="booking"?"Copied ✓":"Copy booking text"}</Button>
  <p className="mt-2 text-xs text-mist-400">Calendar connection comes with setup.</p></Card>
  <Card><h2 className="font-semibold">Invoice and quotes</h2><div className="mt-4 grid gap-4 sm:grid-cols-4">
  <Field label="Type"><select value={inv.kind} onChange={e=>setInv({...inv,kind:e.target.value})}><option>Invoice</option><option>Quote</option></select></Field>

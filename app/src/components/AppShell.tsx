@@ -18,6 +18,7 @@ const MAIN_NAV = [
   { to: '/applied', label: 'Applied', end: false },
   { to: '/sell', label: 'Sell + pitch deck', end: false },
 ];
+const displayName = (name: string) => cleanInline(name).replace(/bestieconnect/gi, 'BestieConnect');
 const MORE_GROUPS: { heading: string; items: { to: string; label: string; end: boolean }[] }[] = [
   { heading: 'Money', items: [
     { to: '/grants', label: 'Grants', end: false },
@@ -83,16 +84,12 @@ export default function AppShell() {
             value={current?.id ?? ''}
             onChange={(e) => selectWorkspace(e.target.value)}
           >
-            {allWorkspaces.map((w) => { const dup=allWorkspaces.filter(x=>x.name===w.name).length>1; return <option key={w.id} value={w.id}>{cleanInline(w.name)}{dup?` (${allWorkspaces.filter(x=>x.name===w.name).indexOf(w)+1} of ${allWorkspaces.filter(x=>x.name===w.name).length})`:''}</option>; })}
+            {allWorkspaces.map((w) => { const dup=allWorkspaces.filter(x=>x.name===w.name).length>1; return <option key={w.id} value={w.id}>{displayName(w.name)}{dup?` (${allWorkspaces.filter(x=>x.name===w.name).indexOf(w)+1} of ${allWorkspaces.filter(x=>x.name===w.name).length})`:''}</option>; })}
           </select>
           <p className="mt-1 text-xs capitalize text-mist-400">
             {currentRole ? `Your role: ${currentRole}` : ''}
             {allWorkspaces.length > 1 ? ` · ${allWorkspaces.length} workspaces` : ''}
           </p>
-          <Link to="/settings#delete-workspace" onClick={() => setMenuOpen(false)}
-            className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl bg-red-600 px-3 py-2 text-center text-sm font-bold text-white hover:bg-red-500">
-            Delete a workspace
-          </Link>
           <button
             type="button"
             className="mt-2 min-h-11 w-full rounded-xl border border-navy-600 px-2 py-2 text-sm font-semibold text-teal-glow hover:bg-navy-800" aria-expanded={showNewWorkspace}
@@ -158,7 +155,7 @@ export default function AppShell() {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <button type="button" className="min-h-11 rounded-lg border border-navy-600 px-3 text-sm font-semibold" aria-expanded={menuOpen} aria-label="Open menu" onClick={()=>setMenuOpen(true)}>☰ Menu</button>
             <Link to="/" aria-label="Lead Agent Homepage (inside the app)" title="Homepage (inside the app)" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-glow"><Logo /></Link>
-            <span className="ml-auto hidden min-w-0 truncate text-sm text-mist-300 min-[640px]:block">{cleanInline(current?.name ?? '')}</span>
+            <span className="ml-auto hidden min-w-0 break-words text-right text-sm text-mist-300 min-[640px]:block">{displayName(current?.name ?? '')}</span>
           </div>
           <nav aria-label="Homepage links" className="mt-2 flex flex-wrap gap-2">
             <NavLink to="/" end aria-label="Homepage (inside the app)"
@@ -171,10 +168,6 @@ export default function AppShell() {
               className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold text-mist-200">
               Public homepage ↗
             </a>
-            <Link to="/settings#delete-workspace"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-500">
-              Delete a workspace
-            </Link>
           </nav>
         </header>
         <main id="main-content" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">

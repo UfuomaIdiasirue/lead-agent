@@ -1,6 +1,6 @@
 import { cleanInline } from './markdown';
 export interface DeckInput{client:string;problem:string;solution:string;price:string;proof:string;nextStep:string}
-export function proposalDeck(i:DeckInput){const c=cleanInline(i.client)||'Client';return [
+export function proposalDeck(i:DeckInput){const c=(cleanInline(i.client)&&!/^(you|there)$/i.test(cleanInline(i.client)))?cleanInline(i.client):'your client';return [
  {title:`Proposal for ${c}`,body:'Prepared with Lead Agent. Only true claims — edit before sending.'},
  {title:'The problem',body:cleanInline(i.problem)||'Describe the problem in their words.'},
  {title:'Our solution',body:cleanInline(i.solution)||'What you will do, plainly.'},
@@ -16,7 +16,7 @@ export const commission=(sales:number,rate:number)=>Math.round(sales*rate)/100;
 export function webinarPlan(topic:string,audience:string){return [`Pick date 7-14 days out; title: ${cleanInline(topic)||'Your topic'} for ${cleanInline(audience)||'your audience'}`,'Landing page + registration form (Tools builder)','Invite: leads, social calendar, partners, communities','Reminder day before + 1 hour before','Live: teach 30 min, offer 10 min, questions 10 min','Follow-up same day: replay + offer + deadline you set','Record signups, attendees, sales in Revenue']}
 export interface Tender{id:string;title:string;deadline:string;link:string}
 export function tenderAlerts(t:Tender[],now=new Date()){return t.map(x=>({...x,days:Math.ceil((new Date(x.deadline).getTime()-now.getTime())/86400000)})).filter(x=>x.days>=-1).sort((a,b)=>a.days-b.days)}
-export function winBackMessage(name:string,offer:string){return `Hi ${cleanInline(name)||'there'}, we miss you. ${cleanInline(offer)||'Here is a reason to come back.'} Reply if you want details. Reply STOP to opt out.`}
+export function winBackMessage(name:string,offer:string){const n=cleanInline(name);const greet=n&&!/^(you|there)$/i.test(n)?`Hi ${n},`:'Hi there,';const o=cleanInline(offer).replace(/\.+$/,'');return `${greet} we miss you. ${o?`${o}.`:'Here is a reason to come back.'} Reply if you want details. Reply STOP to opt out.`}
 export interface TeamScore{name:string;leads:number;meetings:number;sales:number;revenue:number}
 export const leaderboard=(t:TeamScore[])=>[...t].map(x=>({...x,points:x.leads+x.meetings*5+x.sales*20})).sort((a,b)=>b.points-a.points);
 export const FINDER_MODES=[

@@ -124,11 +124,24 @@ export function generateCalendar(o: CalendarOptions): CalendarPost[] {
   const fallbackTopic = fromDescription
     ? (fromDescription.length <= 70 ? fromDescription : fromDescription.split(/\s+/).slice(0, 6).join(' '))
     : (name0 || 'what you offer');
-  const topics = (o.keywords.filter((k) => k.trim()).length
-    ? o.keywords.filter((k) => k.trim()) : [fallbackTopic]).slice(0, 8);
-  const audience = o.audience?.trim() || 'busy teams';
-  const pain = o.pains?.trim() || 'wasting time on work that should be simple';
-  const name = o.businessName.trim() || 'Your business';
+  // Keyword guard: short plain phrases only — never keyword-stuffed
+  // lists, links, placeholders or another product's name in a post.
+  const usableTopic = (k: string) => {
+    const t = k.trim().replace(/\.+$/, '');
+    return t && t.length <= 40 && t.split(/\s+/).length <= 4
+      && !/https?:|www\.|\[|\]|lead[- ]agent|example\.com/i.test(t) ? t : '';
+  };
+  const topics = [...new Set(o.keywords.map(usableTopic).filter(Boolean))].slice(0, 8);
+  if (!topics.length) topics.push(usableTopic(fallbackTopic) || 'a fairer workload');
+  const plainPhrase = (v: string | undefined, fallback: string) => {
+    let out = (v ?? '').trim().replace(/\s+/g, ' ');
+    if ((out.match(/,/g) ?? []).length >= 2) out = out.split(',')[0].trim();
+    out = out.replace(/\[[^\]]*\]/g, '').replace(/\.+$/, '').trim();
+    return out && out.length <= 70 && !/lead[- ]agent/i.test(out) ? out : fallback;
+  };
+  const audience = plainPhrase(o.audience, 'busy teams');
+  const pain = plainPhrase(o.pains, 'too much work and not enough rest');
+  const name = (o.businessName.trim() || 'Your business').replace(/bestieconnect/gi, 'BestieConnect');
   const platforms = o.platforms.length ? o.platforms : ['LinkedIn'];
   const perWeek = Math.min(14, Math.max(1, o.postsPerWeek));
   // Spread posts across the week: choose weekday offsets evenly.
@@ -145,8 +158,9 @@ export function generateCalendar(o: CalendarOptions): CalendarPost[] {
       const type = TYPE_CYCLE[n % TYPE_CYCLE.length];
       const platform = platforms[n % platforms.length];
       const obs = OBSERVANCES.find((x) => x.date === date);
+      const obsLabel = obs && obs.name.endsWith(`(${obs.region})`) ? obs.name : obs ? `${obs.name} (${obs.region})` : '';
       const idea = obs
-        ? `${obs.name} (${obs.region}): ${obs.tieIn}. Connect it honestly to ${topic}.`
+        ? `${obsLabel}: ${obs.tieIn}. Connect it honestly to ${topic}.`
         : {
             tip: `One practical ${topic} tip for ${audience}.`,
             quote: `Short quote about ${topic}, in your own words.`,
@@ -175,7 +189,7 @@ export function generateCalendar(o: CalendarOptions): CalendarPost[] {
       posts.push({
         id: `${date}-${n}`, date, platform, type: obs ? 'observance' : type,
         idea, caption, pictureBrief, hashtags,
-        observance: obs ? `${obs.name} — ${obs.region}` : undefined, status: 'draft',
+        observance: obs ? (obs.name.endsWith(`(${obs.region})`) ? obs.name : `${obs.name} — ${obs.region}`) : undefined, status: 'draft',
       });
       n++;
     }

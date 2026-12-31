@@ -39,7 +39,7 @@ test('bare page fails honestly and actions prioritise quick fixes', () => {
 test('unknown probes excluded from score, not failed', () => {
   const r = analyseHtml('https://staycai.lifestyle/', GOOD, { llms: null, robots: null, sitemap: null }, 'test');
   assert.equal(r.checks.find((c) => c.id === 'llms')?.status, 'unknown');
-  assert.ok((r.score ?? 0) >= 85);
+  assert.ok((r.score ?? 0) < 100, 'headline score must match checks, unknowns earn nothing');
   assert.ok(!r.actions.some((a) => a.id === 'llms'));
 });
 

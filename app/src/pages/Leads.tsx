@@ -20,8 +20,19 @@ import {
 } from '../lib/s4';
 
 import { ApplyButtons } from '../components/Applied';
+import { displayName as libDisplayName } from '../lib/format';
 import { useApplications } from '../lib/useApplications';
 interface Breakdown { reasons?: string[] }
+
+/** Display casing only — saved names are never renamed. */
+const displayName = (v: string | null | undefined): string => libDisplayName(cleanInline(String(v ?? '')));
+/** Proof text reads in plain words: no raw | separators, no tech talk. */
+const plainProof = (v: string | null | undefined): string => displayName(v)
+  .replace(/\s*\|\s*/g, ' · ')
+  .replace(/\b(server-side|scraping|scrape[sd]?|403|HTML)\b/gi, 'web page')
+  .replace(/\bAPI\b/g, 'search');
+const TENDER_TEXT = /\b(tenders?|rfp|request for proposals?|invitation to bid|procurement notice|bid submission)\b/i;
+const INTENT_TEXT = /\b(looking for|need|needs|want|wants|seeking|recommend|unhappy|frustrated|switching|alternative|no system|manual|struggling|help with|tool for)\b/i;
 
 export default function LeadsPage() {
   const { current, businesses } = useWorkspace();
@@ -154,12 +165,12 @@ export default function LeadsPage() {
       .update({ metadata, stage: 'customer' }).eq('id', lead.id);
     if (upErr) { setError(friendlyError(upErr)); return; }
     setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, metadata, stage: 'customer' } : l)));
-    setNotice(`Recorded ${cleanInline(lead.name)} as a ${c.type} worth ${metadata.conversion.value} ${metadata.conversion.currency}.`);
+    setNotice(`Recorded ${displayName(lead.name)} as a ${c.type} worth ${metadata.conversion.value} ${metadata.conversion.currency}.`);
   }
 
   async function enrich(lead: Lead) {
     if (!lead.website_url) { setNotice('No public page listed for this lead.'); return; }
-    setNotice(`Reading public page for ${cleanInline(lead.name)}…`);
+    setNotice(`Reading public page for ${displayName(lead.name)}…`);
     try {
       let text = '';
       try {
@@ -177,7 +188,7 @@ export default function LeadsPage() {
         .update({ metadata }).eq('id', lead.id);
       if (upErr) throw upErr;
       setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, metadata } : l)));
-      setNotice(`From its public page: ${found.description || found.title || 'no description stated'}${found.emails.length ? ` · public email(s): ${found.emails.join(', ')}` : ' · no public email listed'}.`);
+      setNotice(`From its public page: ${found.description || found.title || 'no description stated'}${found.emails.length ? ` · public ${found.emails.length === 1 ? 'email' : 'emails'}: ${found.emails.join(', ')}` : ' · no public email listed'}.`);
     } catch (e) {
       setNotice(`Could not read that page: ${friendlyError(e)}.`);
     }
@@ -195,8 +206,8 @@ export default function LeadsPage() {
   }
 
   async function deleteLead(lead: Lead) {
-    if (!window.confirm(`Delete “${cleanInline(lead.name)}” from your leads? You can undo right after.`)) return;
-    await deleteLeads([lead.id], `“${cleanInline(lead.name)}”`);
+    if (!window.confirm(`Delete “${displayName(lead.name)}” from your leads? You can undo right after.`)) return;
+    await deleteLeads([lead.id], `“${displayName(lead.name)}”`);
   }
 
   async function bulkDelete() {
@@ -232,7 +243,7 @@ export default function LeadsPage() {
     const { error: fbErr } = await requireSupabase().from('feedback').insert({
       workspace_id: current.id, lead_id: lead.id, user_id: user.id, label,
     });
-    setNotice(fbErr ? `Could not save that: ${friendlyError(fbErr)}` : `Marked “${cleanInline(lead.name)}” as ${label.replaceAll('_', ' ')}.`);
+    setNotice(fbErr ? `Could not save that: ${friendlyError(fbErr)}` : `Marked “${displayName(lead.name)}” as ${label.replaceAll('_', ' ')}.`);
   }
 
   async function doNotContact(lead: Lead) {
@@ -244,7 +255,7 @@ export default function LeadsPage() {
     setNotice(
       dncErr
         ? `Could not add to do-not-contact: ${friendlyError(dncErr)}`
-        : `“${cleanInline(lead.name)}” added to do-not-contact. Future runs will skip this name.`,
+        : `“${displayName(lead.name)}” added to do-not-contact. Future runs will skip this name.`,
     );
   }
 
@@ -277,9 +288,29 @@ export default function LeadsPage() {
   const deduped = dedupeLeads(leads, evidence);
   const duplicatesHidden = leads.length - deduped.length;
   const views = new Map(deduped.map((l) => {
-    const view = salesView(l, evidence[l.id] ?? [], offer, new Date(), searchModes[leadSearch[l.id]]);
-    // Grants, credits, tenders and scholarships never sit in the Sales view.
-    return [l.id, isFundingOpportunity(l, evidence[l.id] ?? []) ? { ...view, category: 'grants' as LeadCategory } : view];
+    const ev = evidence[l.id] ?? [];
+    let view = salesView(l, ev, offer, new Date(), searchModes[leadSearch[l.id]]);
+    const text = `${l.name} ${l.classification ?? ''} ${String(l.metadata?.title ?? '')} ${ev.map((e) => e.quote).join(' ')}`;
+    // Grants, credits, tenders/RFPs and scholarships never sit in Sales.
+    if (isFundingOpportunity(l, ev) || TENDER_TEXT.test(text)
+      || ['tender', 'bids_tenders'].includes(String(l.metadata?.search_mode ?? ''))) {
+      view = { ...view, category: 'grants' as LeadCategory };
+    }
+    if (view.category === 'sales') {
+      const irrelevant = view.reasons.some((r) => /not a buyer|not the customer|already has|vendor selling|article\/guide|review\/directory/i.test(r));
+      const hasIntent = ['active_buyer', 'high_intent'].includes(l.classification ?? '')
+        || INTENT_TEXT.test(text)
+        || view.reasons.some((r) => /looking to buy|buying intent|wants this now|unhappy|no system|seeking better/i.test(r));
+      if (irrelevant && !hasIntent) {
+        // An article, vendor or review page is news, not a Hot sales lead.
+        view = { ...view, category: 'news' as LeadCategory, heat: 'Cold',
+          reasons: [...view.reasons, 'Not shown as a sales lead: no buying-intent proof'] };
+      } else if (view.heat === 'Hot' && !hasIntent) {
+        view = { ...view, heat: view.salesScore >= 45 ? 'Warm' : 'Cold',
+          reasons: [...view.reasons, 'Not Hot yet: no buying-intent proof shown'] };
+      }
+    }
+    return [l.id, view];
   }));
   const counts = categoryCounts([...views.values()]);
   const visible = deduped
@@ -291,9 +322,24 @@ export default function LeadsPage() {
         (!cutoff || !newestEvidence(l) || new Date(newestEvidence(l) as string) >= cutoff) &&
         (category === 'all' || views.get(l.id)?.category === category),
     );
+  const categoryRank: Record<LeadCategory, number> = {
+    sales: 0, company: 1, individual: 2, competitor: 3, news: 4, investors: 5, jobs: 6, grants: 7,
+  };
   const visibleSorted = sortBy === 'newest'
     ? [...visible].sort((a, b) => String(newestEvidence(b) ?? '').localeCompare(String(newestEvidence(a) ?? '')))
-    : sortByScoreDesc(visible.map((lead) => ({ lead, newest: newestEvidence(lead) }))).map((r) => r.lead);
+    : category === 'all'
+      // "All, sales first" means exactly that, whatever the raw scores say.
+      ? [...visible].sort((a, b) =>
+          categoryRank[views.get(a.id)!.category] - categoryRank[views.get(b.id)!.category]
+          || views.get(b.id)!.salesScore - views.get(a.id)!.salesScore
+          || (b.score ?? -1) - (a.score ?? -1)
+          || String(newestEvidence(b) ?? '').localeCompare(String(newestEvidence(a) ?? '')))
+      : sortByScoreDesc(visible.map((lead) => ({ lead, newest: newestEvidence(lead) }))).map((r) => r.lead);
+  // An expired grant is never presented as a fresh "New" lead.
+  const effectiveStage = (l: Lead): LeadStage =>
+    l.stage === 'new' && views.get(l.id)?.category === 'grants'
+      && grantCard(l, evidence[l.id] ?? []).status.startsWith('Expired')
+      ? 'not_interested' : l.stage;
   const rendered = visibleSorted.slice(0, showCount);
 
   return (
@@ -313,7 +359,7 @@ export default function LeadsPage() {
           <p className="mt-2 text-sm text-mist-300">{duplicatesHidden} duplicate card{duplicatesHidden === 1 ? '' : 's'} hidden — the same chance listed more than once is shown once, keeping the highest score.</p>
         ) : null}
         {loading && leads.length > 0 ? (
-          <p className="mt-2 text-sm text-mist-400" role="status" aria-live="polite">Refreshing leads for {cleanInline(current.name)}...</p>
+          <p className="mt-2 text-sm text-mist-400" role="status" aria-live="polite">Refreshing leads for {displayName(current.name)}...</p>
         ) : null}
       </header>
       <ErrorNote message={error} />
@@ -410,7 +456,7 @@ export default function LeadsPage() {
 
       {loading && leads.length === 0 ? (
         <div className="space-y-3" role="status" aria-live="polite">
-          <Spinner label={`Loading leads for ${cleanInline(current.name)}...`} />
+          <Spinner label={`Loading leads for ${displayName(current.name)}...`} />
           <div className="grid gap-3 md:grid-cols-3" aria-hidden="true">
             {[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-navy-800" />)}
           </div>
@@ -431,8 +477,8 @@ export default function LeadsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {LEAD_STAGES.map((stage) => {
-            const inStage = rendered.filter((l) => l.stage === stage.value);
-            const inStageTotal = visibleSorted.filter((l) => l.stage === stage.value).length;
+            const inStage = rendered.filter((l) => effectiveStage(l) === stage.value);
+            const inStageTotal = visibleSorted.filter((l) => effectiveStage(l) === stage.value).length;
             return (
               <section key={stage.value} className="rounded-2xl border border-navy-700 bg-navy-900/50 p-3">
                 <h2 className="mb-3 flex items-center justify-between px-1 text-sm font-semibold uppercase tracking-wide text-mist-300">
@@ -451,10 +497,10 @@ export default function LeadsPage() {
                         <li key={lead.id} className={`rounded-xl border border-navy-700 bg-navy-900 p-3 ${CATEGORY_FORMAT[views.get(lead.id)!.category].accent}`}>
                           <div className="flex items-start justify-between gap-2">
                             <label className="flex items-start gap-2">
-                              <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" aria-label={`Select ${cleanInline(lead.name)}`}
+                              <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" aria-label={`Select ${displayName(lead.name)}`}
                                 checked={selected.has(lead.id)}
                                 onChange={(e) => setSelected((prev) => { const next = new Set(prev); if (e.target.checked) next.add(lead.id); else next.delete(lead.id); return next; })} />
-                              <span className="font-medium">{cleanInline(lead.name)}</span>
+                              <span className="font-medium">{displayName(lead.name)}</span>
                             </label>
                             {lead.score !== null ? (
                               <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${CATEGORY_FORMAT[views.get(lead.id)!.category].badge}`}>
@@ -502,7 +548,7 @@ export default function LeadsPage() {
                                     {rows.map(([k, val]) => (
                                       <div key={k} className="flex gap-2">
                                         <dt className="w-32 shrink-0 font-semibold text-mist-400">{k}</dt>
-                                        <dd className="text-mist-200">{val}</dd>
+                                        <dd className="text-mist-200">{plainProof(val)}</dd>
                                       </div>
                                     ))}
                                   </dl>
@@ -523,9 +569,10 @@ export default function LeadsPage() {
                                     </span>
                                     <span className="text-mist-400"> · {plainLabel(v.category)}</span>
                                   </p>
-                                  <p className="mt-1 text-mist-300"><strong>Money angle:</strong> {v.moneyAngle}</p>
-                                  <p className="mt-1 text-mist-300"><strong>Next action:</strong> {v.nextAction}</p>
-                                  {v.reasons.length ? <p className="mt-1 text-mist-500">{v.reasons.join(' · ')}</p> : null}
+                                  {v.heat === 'Hot' ? <p className="mt-1 text-mist-300"><strong>Why Hot:</strong> {plainProof(v.reasons.find((r) => /looking|intent|wants|unhappy|no system|seeking/i.test(r)) ?? 'buying-intent proof in the quote below')}</p> : null}
+                                  <p className="mt-1 text-mist-300"><strong>Money angle:</strong> {plainProof(v.moneyAngle)}</p>
+                                  <p className="mt-1 text-mist-300"><strong>Next action:</strong> {plainProof(v.nextAction)}</p>
+                                  {v.reasons.length ? <p className="mt-1 text-mist-500">{plainProof(v.reasons.join(' · '))}</p> : null}
                                 </>
                               )}
                             </div> ); })()}
@@ -545,7 +592,7 @@ export default function LeadsPage() {
                             </p> ); })() : null}
                           {ev[0] ? (
                             <blockquote className="mt-2 border-l-2 border-teal-800 pl-2 text-xs text-mist-300">
-                              <RichText text={ev[0].quote} />
+                              <RichText text={plainProof(ev[0].quote)} />
                             </blockquote>
                           ) : null}
                           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -579,13 +626,13 @@ export default function LeadsPage() {
                                 <div>
                                   <p className="font-semibold text-mist-200">Why this score</p>
                                   <ul className="mt-1 list-disc space-y-0.5 pl-4 text-mist-400">
-                                    {reasons.map((r) => <li key={r}>{cleanInline(r)}</li>)}
+                                    {reasons.map((r) => <li key={r}>{plainProof(r)}</li>)}
                                   </ul>
                                 </div>
                               ) : null}
                               {ev.map((e) => (
                                 <div key={e.id} className="rounded-lg bg-navy-950/60 p-2">
-                                  <RichText text={e.quote} className="text-mist-300" />
+                                  <RichText text={plainProof(e.quote)} className="text-mist-300" />
                                   <p className="mt-1 text-mist-500">
                                     {SOURCES.find((s) => s.key === e.source_key)?.label ?? ({brave:'Brave Search',exa:'Exa',reddit:'Reddit'} as Record<string,string>)[e.source_key] ?? e.source_key}
                                     {' · '}

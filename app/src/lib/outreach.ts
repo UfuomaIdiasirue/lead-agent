@@ -25,6 +25,8 @@ export const STATUS_LABELS: Record<DraftStatus, string> = {
 
 export interface DraftInput {
   leadName: string;
+  /** Real person name for the greeting, when known. */
+  recipientName?: string | null;
   evidenceQuote?: string | null;
   evidenceUrl?: string | null;
   businessName?: string | null;
@@ -39,8 +41,10 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trim
 const clean = (s?: string | null) => cleanInline(s ?? '');
 
 export function generateDraft(input: DraftInput): { subject: string | null; body: string } {
-  const business = clean(input.businessName) || '[Your business]';
+  const business = (clean(input.businessName) || '[Your business]').replace(/bestieconnect/gi, 'BestieConnect');
   const sender = clean(input.senderName) || '[Your name]';
+  const recipient = clean(input.recipientName);
+  const greetName = recipient && !/^(you|there)$/i.test(recipient) ? recipient.split(/\s+/)[0] : '[Name]';
   const quote = clip(clean(input.evidenceQuote), 240);
   const desc = clip(clean(input.businessDescription), 220);
   const kws = (input.keywords ?? []).map(clean).filter(Boolean).slice(0, 4);
@@ -62,16 +66,16 @@ export function generateDraft(input: DraftInput): { subject: string | null; body
 
   let lines: string[];
   if (input.tone === 'short') {
-    lines = [`Hi [Name],`, '', saw, '', `${about} ${ask}`, '', optOut, '', `— ${sender}`];
+    lines = [`Hi ${greetName},`, '', saw, '', `${about} ${ask}`, '', optOut, '', `— ${sender}`];
   } else if (input.tone === 'professional') {
     lines = [
-      'Hello [Name],', '', saw, '', about, '',
+      `Hello ${greetName},`, '', saw, '', about, '',
       'I thought there may be a fit worth a brief conversation. ' + ask, '',
       optOut, '', 'Kind regards,', sender, business,
     ];
   } else {
     lines = [
-      'Hi [Name],', '', saw, '', about, '',
+      `Hi ${greetName},`, '', saw, '', about, '',
       'Thought it might be relevant to you. ' + ask, '',
       optOut, '', 'Thanks,', sender,
     ];
@@ -122,6 +126,11 @@ export function dailyCounts(drafts: DraftLike[], now = new Date()): {
 }
 
 /** Copy / mark-sent are gated on explicit approval. */
+/** Bracket placeholders still in a draft, e.g. [Name], [Your name]. */
+export function draftPlaceholders(body: string): string[] {
+  return [...new Set(body.match(/\[[^\]]{1,40}\]/g) ?? [])];
+}
+
 export const canCopy = (status: DraftStatus) => status === 'approved' || status === 'sent_manually';
 export const canMarkSent = (status: DraftStatus) => status === 'approved';
 

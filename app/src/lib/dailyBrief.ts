@@ -1,4 +1,5 @@
 import { cleanInline } from './markdown';
+import { daysLeftLabel, plural } from './format';
 import { confidence, salesActions, type Signal } from './predictions';
 import { areaOutlook } from './salesBoost';
 import { salesView } from './salesFocus';
@@ -28,15 +29,17 @@ export function buildDailyBrief(input: {
   const outlook = areaOutlook(input.signals).slice(0, 3);
   const deadlines = [...input.deadlines].filter((d) => d.days >= 0).sort((a, b) => a.days - b.days).slice(0, 5);
   const urgent = deadlines.filter((d) => d.days <= 7).length;
-  const headline = hot.length
-    ? `${hot.filter((h) => h.heat === 'Hot').length} hot lead(s) to work first${urgent ? `, ${urgent} deadline(s) within 7 days` : ''}.`
-    : urgent ? `${urgent} deadline(s) within 7 days — prepare those first.`
+  const hotCount = hot.filter((h) => h.heat === 'Hot').length;
+  const headline = hotCount
+    ? `${plural(hotCount, 'hot lead')} to work first${urgent ? `, ${plural(urgent, 'deadline')} within 7 days` : ''}.`
+    : hot.length ? `${plural(hot.length, 'lead')} to work first${urgent ? `, ${plural(urgent, 'deadline')} within 7 days` : ''}.`
+    : urgent ? `${plural(urgent, 'deadline')} within 7 days — prepare those first.`
     : 'Run a search to fill today with hot leads.';
   const checklist = [
     ...(hot[0] ? [`Approach ${hot[0].name} first — ${hot[0].nextAction}`] : ['Run Find customers with who + problem + where.']),
-    ...(input.dueSearches ? [`Run ${input.dueSearches} due saved search(es) for fresh leads.`] : []),
+    ...(input.dueSearches ? [`Run ${plural(input.dueSearches, 'due saved search', 'due saved searches')} for fresh leads.`] : []),
     ...salesActions(input.signals).slice(0, 2),
-    ...(deadlines[0] ? [`Prepare ${deadlines[0].label} — ${deadlines[0].days} day(s) left.`] : []),
+    ...(deadlines[0] ? [`Prepare ${deadlines[0].label} — ${daysLeftLabel(deadlines[0].days)}.`] : []),
     'Approve every message yourself before sending. Nothing sends by itself.',
   ].slice(0, 5);
   const topic = cleanInline(input.topic ?? '') || 'your market';
@@ -49,10 +52,10 @@ export function buildDailyBrief(input: {
     `Daily brief — ${date}`, headline, '',
     'Hot leads first:',
     ...(hot.length ? hot.map((h, i) => `${i + 1}. ${h.name} — ${h.heat} ${h.score}/100. ${h.nextAction}`) : ['None yet — run a search.']),
-    '', `Predictions (${topic}): confidence ${conf.label} ${conf.score}/100 from ${input.signals.length} signal(s). Not financial advice, no guarantees.`,
+    '', `Predictions (${topic}): confidence ${conf.label} ${conf.score}/100 from ${plural(input.signals.length, 'signal')}. Not financial advice, no guarantees.`,
     ...(prediction.topAreas.length ? prediction.topAreas : ['No signals yet — open Predictions and refresh today.']),
     '', 'Deadlines:',
-    ...(deadlines.length ? deadlines.map((d) => `- ${d.label} (${d.kind}) — ${d.days} day(s) left`) : ['None closing soon found.']),
+    ...(deadlines.length ? deadlines.map((d) => `- ${d.label} (${d.kind}) — ${daysLeftLabel(d.days)}`) : ['None closing soon found.']),
     '', 'Do today:', ...checklist.map((c, i) => `${i + 1}. ${c}`),
   ].join('\n');
   return { date, headline, hot, prediction, deadlines, checklist, copyText };

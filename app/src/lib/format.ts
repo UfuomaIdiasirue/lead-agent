@@ -28,6 +28,65 @@ export function plainLabel(value: string | null | undefined): string {
   return words ? words[0].toUpperCase() + words.slice(1) : '';
 }
 
+/** "1 day left", "2 days left", "closes today", "1 day ago" — never "day(s)". */
+export function daysLeftLabel(days: number | null | undefined): string {
+  if (days === null || days === undefined || Number.isNaN(days)) return 'Deadline not stated';
+  if (days < 0) return `${plural(-days, 'day')} ago`;
+  if (days === 0) return 'closes today';
+  return `${plural(days, 'day')} left`;
+}
+
+const KNOWN_NAMES: Record<string, string> = {
+  bestieconnect: 'BestieConnect', estieconnect: 'BestieConnect',
+  leadagent: 'Lead Agent', staycai: 'Staycai',
+  preachingnuggets: 'Preaching Nuggets', valuepaddy: 'Value Paddy',
+  fundsforngos: 'FundsforNGOs', fundsforcompanies: 'FundsforCompanies',
+};
+
+/** Company name from a website address: bestieconnect.com.ng -> BestieConnect,
+ *  lead-agent.pages.dev -> Lead Agent. '' when no usable domain is given. */
+export function companyNameFromDomain(value: string | null | undefined): string {
+  const host = String(value ?? '').trim().toLowerCase()
+    .replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0].split('@').pop() ?? '';
+  const parts = host.split('.').filter(Boolean);
+  if (parts.length < 2) return '';
+  const secondLevel = new Set(['com', 'co', 'org', 'net', 'ac', 'gov', 'edu', 'sch']);
+  const hosting = ['pages.dev', 'github.io', 'vercel.app', 'netlify.app', 'web.app',
+    'firebaseapp.com', 'herokuapp.com', 'onrender.com', 'workers.dev', 'gitlab.io'];
+  const hosted = hosting.find((suffix) => host.endsWith(`.${suffix}`));
+  const label = hosted
+    ? parts[parts.length - hosted.split('.').length - 1]
+    : parts.length >= 3 && parts[parts.length - 1].length === 2 && secondLevel.has(parts[parts.length - 2])
+      ? parts[parts.length - 3]
+      : parts[parts.length - 2];
+  if (!label || ['example', 'localhost'].includes(label)) return '';
+  return displayName(label.replace(/[-_]+/g, ' '));
+}
+
+/** Display casing only (stored data is never changed):
+ *  Bestieconnect / bestieconnect / estieConnect -> BestieConnect. */
+export function displayName(value: string | null | undefined): string {
+  let name = String(value ?? '')
+    .replace(/^\s*(title|url|source|website|company)\s*:\s*/i, '')
+    .replace(/\s+/g, ' ').trim();
+  if (!name) return '';
+  if (!name.includes(' ') && name.includes('.')) {
+    const fromDomain = companyNameFromDomain(name);
+    if (fromDomain) return fromDomain;
+  }
+  const squashed = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (KNOWN_NAMES[squashed]) return KNOWN_NAMES[squashed];
+  return name.split(' ').map((word) => {
+    const known = KNOWN_NAMES[word.toLowerCase().replace(/[^a-z0-9]/g, '')];
+    if (known) return known;
+    // Only fix words typed all-lower or all-upper; mixed case was chosen.
+    if (word === word.toLowerCase() || (word === word.toUpperCase() && word.length > 4)) {
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    }
+    return word;
+  }).join(' ');
+}
+
 export interface CountryFormat { locale: string; currency: string; timeZone: string }
 
 /** Country name or ISO code -> locale, currency and timezone. Unknown

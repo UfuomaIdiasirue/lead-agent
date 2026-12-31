@@ -1,6 +1,6 @@
 import { cleanInline } from '../lib/markdown';
 import { friendlyError } from '../lib/friendlyError';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, NoWorkspace } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -26,6 +26,59 @@ import type { Applyable } from '../lib/applications';
 import type { FindKind } from '../lib/dailyFinds';
 import { grantExplainer } from '../lib/grantHelp';
 import { applicantTypeLabel, dedupeCards } from '../lib/cardFormats';
+import { plural } from '../lib/format';
+
+/** Fix lib text like "3 day(s)" / "0day(s)" at display time. */
+const plainCounts = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
+  .replace(/(\d[\d,]*)\s*([A-Za-z]+)\(s\)/g, (_m, n: string, w: string) =>
+    plural(Number(n.replace(/,/g, '')), w))
+  .replace(/(\d)(days?|grants?|programmes?)\b/gi, '$1 $2')
+  .replace(/\s*\|\s*/g, ' · ')
+  .replace(/\bbestieconnect\b/gi, 'BestieConnect');
+/**
+ * Country status for display/filtering. The lib status is trusted when it
+ * knows; when country rules are unstated in the structured data, clear
+ * restrictive wording ("EU-supported, European dimension", "South
+ * Mediterranean", "Caribbean member countries only", "ASEAN") still rules
+ * a country out — it must not sit in that country's view as "check first".
+ * Truly unstated stays "check", in its own labelled section.
+ */
+const RESTRICTIVE: [RegExp, string[]][] = [
+  [/\b(eu[- ]supported|european dimension|horizon europe|eu only|europe only|european union|one european|invisible life)\b/i,
+    ['Austria','Belgium','Bulgaria','Croatia','Cyprus','Czechia','Denmark','Estonia','Finland','France','Germany','Greece','Hungary','Ireland','Italy','Latvia','Lithuania','Luxembourg','Malta','Netherlands','Poland','Portugal','Romania','Slovakia','Slovenia','Spain','Sweden']],
+  [/\b(south(ern)? mediterranean|mediterranean region)\b/i,
+    ['Algeria','Egypt','Israel','Jordan','Lebanon','Libya','Morocco','Palestine','Syria','Tunisia','Turkey']],
+  [/\b(asean|southeast asia|south-east asia)\b/i,
+    ['Brunei','Cambodia','Indonesia','Laos','Malaysia','Myanmar','Philippines','Singapore','Thailand','Vietnam']],
+  [/\b(caribbean)\b/i,
+    ['Antigua and Barbuda','Bahamas','Barbados','Belize','Cuba','Dominica','Dominican Republic','Grenada','Guyana','Haiti','Jamaica','Saint Kitts and Nevis','Saint Lucia','Saint Vincent and the Grenadines','Suriname','Trinidad and Tobago']],
+  [/\b(latin america)\b/i,
+    ['Argentina','Bolivia','Brazil','Chile','Colombia','Costa Rica','Cuba','Dominican Republic','Ecuador','El Salvador','Guatemala','Haiti','Honduras','Mexico','Nicaragua','Panama','Paraguay','Peru','Uruguay','Venezuela']],
+  [/\b(invisible europe|europe(an)? (artists|filmmakers|residents|citizens|organisations|organizations) only)\b/i,
+    ['Austria','Belgium','Bulgaria','Croatia','Cyprus','Czechia','Denmark','Estonia','Finland','France','Germany','Greece','Hungary','Ireland','Italy','Latvia','Lithuania','Luxembourg','Malta','Netherlands','Poland','Portugal','Romania','Slovakia','Slovenia','Spain','Sweden','United Kingdom','Norway','Switzerland']],
+];
+const pageCountryStatus = (g: Grant, country: string): 'yes' | 'no' | 'check' => {
+  const lib = countryStatus(g, country);
+  if (lib !== 'check') return lib;
+  const text = `${g.program} ${g.funder} ${g.eligibility} ${g.nigeria_eligible} ${g.focus}`;
+  if (country === 'Nigeria' && /^no\b/i.test(g.nigeria_eligible.trim())) return 'no';
+  if (new RegExp(`\\b${country}\\b[^.]{0,40}\\b(not|excluded|ineligible)\\b`, 'i').test(text)) return 'no';
+  if (new RegExp(`\\b${country} only\\b`, 'i').test(text)) return 'yes';
+  for (const [re, members] of RESTRICTIVE) {
+    if (re.test(text) && !members.includes(country)
+      && !/\b(worldwide|global|any country|all countries|nigeria)\b/i.test(text)) return 'no';
+  }
+  return 'check';
+};
+/** Eligible-countries label: "X only" only when that is truly stated. */
+const eligibleLabel = (g: Grant, picked: string | null): string => {
+  const where = (g.where ?? []).filter(Boolean);
+  if (where.length) return whereLabel(g);
+  const text = `${g.eligibility} ${g.nigeria_eligible}`;
+  if (picked && new RegExp(`\\b${picked} only\\b`, 'i').test(text)) return `${picked} only`;
+  if (/\b(worldwide|global|any country|all countries)\b/i.test(text)) return 'Worldwide';
+  return 'Country rules not stated — check the official page';
+};
 
 const asItem = (g: Grant): Applyable => ({ kind: 'grant', itemKey: grantKey(g), title: g.program, funder: g.funder, url: g.url });
 const DAILY_KINDS: FindKind[] = ['grant', 'credits'];
@@ -85,13 +138,17 @@ export default function GrantsPage() {
   useEffect(() => { void loadTracked(); }, [loadTracked]);
   useEffect(() => { setShowCount(30); }, [query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, sort]);
 
-  const visible = useMemo(
-    () => sortGrants(
+  const visible = useMemo(() => {
+    const base = sortGrants(
       filterGrants(pool, { query, topic, openOnly, country, fastOnly, minAmount, trackedOnly }, tracked),
       sort,
-    ),
-    [pool, query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, sort],
-  );
+    ).filter((g) => !picked || pageCountryStatus(g, picked) !== 'no');
+    // Confirmed for the chosen country first; truly unstated after, labelled.
+    return picked
+      ? [...base.filter((g) => pageCountryStatus(g, picked) === 'yes'),
+         ...base.filter((g) => pageCountryStatus(g, picked) === 'check')]
+      : base;
+  }, [pool, query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, tracked, sort, picked]);
   // Matches the "Open now" box is hiding, so a known funder never looks missing.
   const hiddenNotOpen = useMemo(
     () => (openOnly && (query.trim() || topic !== 'all')
@@ -103,11 +160,11 @@ export default function GrantsPage() {
   const urgent = useMemo(
     () => pool.filter((g) => {
       const d = daysLeft(parseDeadline(g.rolling_or_deadline));
-      return isOpen(g) && (topic === 'all' || grantTopics(g).includes(topic)) && countryMatches(g, country) && d !== null && d >= 0 && d <= 21;
+      return isOpen(g) && (topic === 'all' || grantTopics(g).includes(topic)) && countryMatches(g, country) && (!picked || pageCountryStatus(g, picked) !== 'no') && d !== null && d >= 0 && d <= 21;
     }).sort((a, b) =>
       (daysLeft(parseDeadline(a.rolling_or_deadline)) ?? 999) -
       (daysLeft(parseDeadline(b.rolling_or_deadline)) ?? 999)),
-    [pool, topic, country],
+    [pool, topic, country, picked],
   );
 
   if (!current) return <NoWorkspace />;
@@ -205,7 +262,7 @@ export default function GrantsPage() {
       <header>
         <h1>Grants</h1>
         <p className="mt-1 text-sm text-mist-300">
-{grants.filter((g)=>isOpen(g)).length} open now of {grants.length} grants and free credits, for people in every country. List last updated {lastChecked(grants)}. Confirm details on the official page before applying.
+{plural(grants.filter((g)=>isOpen(g)).length, 'grant')} open now of {plural(grants.length, 'grant')} and free credits, for people in every country. List last updated {lastChecked(grants)}. Confirm details on the official page before applying.
         </p>
       </header>
 
@@ -282,13 +339,13 @@ export default function GrantsPage() {
           ))}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="text-xs text-mist-400">Showing {Math.min(showCount, visible.length)} of {visible.length} matching programmes ({grants.filter((g)=>isOpen(g)).length} open now of {grants.length} tracked) · {tracked.size} tracked by you.</p>
+          <p className="text-xs text-mist-400">Showing {Math.min(showCount, visible.length)} of {plural(visible.length, 'matching programme')} ({plural(grants.filter((g)=>isOpen(g)).length, 'grant')} open now of {plural(grants.length, 'tracked grant')}) · {tracked.size} tracked by you.</p>
           <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('csv')}>Export tracked CSV</Button>
           <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('json')}>Export tracked JSON</Button>
         </div>
       </Card>
 
-      {picked ? <p className="text-sm text-mist-300">{visible.filter((g) => countryStatus(g, picked) === 'yes').length} confirmed for {picked}{visible.some((g) => countryStatus(g, picked) === 'check') ? `, and ${visible.filter((g) => countryStatus(g, picked) === 'check').length} do not state their country rules, so check those before applying` : ''}. Grants confirmed for other countries only are not shown here.</p> : null}
+      {picked ? <p className="text-sm text-mist-300">{plural(visible.filter((g) => pageCountryStatus(g, picked) === 'yes').length, 'grant')} confirmed for {picked}{visible.some((g) => pageCountryStatus(g, picked) === 'check') ? `, and ${plural(visible.filter((g) => pageCountryStatus(g, picked) === 'check').length, 'grant')} in the separate Check first section below do not state their country rules, so check those before applying` : ''}. Grants for other countries or regions only are not shown in the {picked} view.</p> : null}
 
       <DailyFinds kinds={topic === 'credits' ? ['credits'] : DAILY_KINDS} checkedUrls={checkedUrls} query={query} country={picked} apps={apps} />
 
@@ -304,12 +361,21 @@ export default function GrantsPage() {
           body="Try All countries or clear a filter." />
       ) : (
         <ul className="space-y-3">
-          {visible.slice(0, showCount).map((g) => {
+          {visible.slice(0, showCount).map((g, idx, shownList) => {
             const key = grantKey(g);
+            const statusHere = picked ? pageCountryStatus(g, picked) : null;
+            const prevStatus = picked && idx > 0 ? pageCountryStatus(shownList[idx - 1], picked) : null;
+            const sectionHead = !picked || statusHere === prevStatus ? null
+              : statusHere === 'yes'
+                ? <li className="pt-2"><h2 className="font-semibold">Confirmed for {picked}</h2></li>
+                : <li className="pt-4"><h2 className="font-semibold text-amber-300">Check first — country rules not stated</h2>
+                    <p className="mt-1 text-sm text-mist-300">These do not state whether {picked} can apply. Check the official page before spending time on them. Grants confirmed for other countries or regions only are not shown here.</p></li>;
             const d = daysLeft(parseDeadline(g.rolling_or_deadline));
             const isTracked = tracked.has(key);
             return (
-              <li key={key}>
+              <Fragment key={key}>
+              {sectionHead}
+              <li>
                 <Card className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
@@ -318,36 +384,36 @@ export default function GrantsPage() {
                     </div>
                     <div className="flex gap-2 text-xs">
                       <span className={`rounded-full px-2 py-0.5 ${grantStatus(g) === 'expired' ? 'bg-red-950 font-semibold text-red-200' : grantStatus(g) === 'open' ? 'bg-teal-900 text-teal-100' : 'bg-navy-700'}`}>{grantStatusLabel(g)}</span>
-                      {picked ? <span className={`rounded-full px-2 py-0.5 ${countryStatus(g, picked) === 'yes' ? 'bg-teal-900 text-teal-100' : 'bg-navy-700'}`}>{picked}: {STATUS_TEXT[countryStatus(g, picked)]}</span> : isWorldwide(g) ? <span className="rounded-full bg-navy-700 px-2 py-0.5">Worldwide</span> : null}
+                      {picked ? <span className={`rounded-full px-2 py-0.5 ${pageCountryStatus(g, picked) === 'yes' ? 'bg-teal-900 text-teal-100' : 'bg-navy-700'}`}>{picked}: {STATUS_TEXT[pageCountryStatus(g, picked)]}</span> : isWorldwide(g) ? <span className="rounded-full bg-navy-700 px-2 py-0.5">Worldwide</span> : null}
                       {isTracked ? <span className="rounded-full bg-teal-900 px-2 py-0.5">Tracked</span> : null}
                     </div>
                   </div>
                   <dl className="mt-3 grid gap-2 rounded-xl border-l-4 border-l-emerald-400 bg-navy-950/60 p-3 text-sm sm:grid-cols-2">
                     <div><dt className="font-semibold text-mist-400">Amount</dt>
-                      <dd className="text-mist-100">{cleanInline(g.amount) || 'Not stated — check the official page'}</dd></div>
+                      <dd className="text-mist-100">{plainCounts(g.amount) || 'Not stated — check the official page'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Deadline</dt>
                       <dd className="text-mist-100">{cleanInline(String(g.rolling_or_deadline ?? '')) || 'Not stated — check the official page'}
                         {d !== null ? ` — ${daysLeftLabel(d)}${d < 0 ? ' (verify new round)' : ''}` : ''}
                         {' · '}Decision: {cleanInline(String(g.decision_timeline ?? '')) || 'not stated'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Eligible countries</dt>
-                      <dd className="text-mist-100">{whereLabel(g)}</dd></div>
+                      <dd className="text-mist-100">{eligibleLabel(g, picked)}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Who can apply</dt>
-                      <dd className="text-mist-100">{cleanInline(g.eligibility)} · Individuals: {cleanInline(String(g.individual_eligible ?? '')) || 'unknown — verify'}</dd></div>
+                      <dd className="text-mist-100">{plainCounts(g.eligibility)} · Individuals: {cleanInline(String(g.individual_eligible ?? '')) || 'unknown — verify'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Applicant type</dt>
                       <dd className="text-mist-100">{applicantTypeLabel(g.eligibility, g.individual_eligible, g.focus)}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Requirements / focus</dt>
-                      <dd className="text-mist-100">{cleanInline(g.focus)} · Effort: {cleanInline(String(g.application_effort ?? '')) || 'not stated'}</dd></div>
+                      <dd className="text-mist-100">{plainCounts(g.focus)} · Effort: {cleanInline(String(g.application_effort ?? '')) || 'not stated'}</dd></div>
                     {grantTip(g) ? <div><dt className="font-semibold text-mist-400">Good to know</dt>
-                      <dd className="text-mist-100">{cleanInline(grantTip(g))}</dd></div> : null}
+                      <dd className="text-mist-100">{plainCounts(grantTip(g))}</dd></div> : null}
                   </dl>
                   {(() => { const ex = grantExplainer(g); return (
                     <div className="mt-3 rounded-xl bg-navy-800 p-4 text-sm text-mist-200">
                       <p className="font-semibold">Summary</p>
-                      <p className="mt-2"><strong>What:</strong> {cleanInline(ex.what)}</p>
-                      <p><strong>Who can apply:</strong> {cleanInline(ex.who)}</p>
-                      <p><strong>Amount:</strong> {cleanInline(ex.amount)} · <strong>Deadline:</strong> {cleanInline(ex.deadline)}</p>
-                      <p><strong>Country:</strong> {cleanInline(ex.country)} · <strong>Effort:</strong> {cleanInline(ex.effort)}</p>
-                      <p className="mt-1 text-amber-300">{cleanInline(ex.warning)}</p>
+                      <p className="mt-2"><strong>What:</strong> {plainCounts(ex.what)}</p>
+                      <p><strong>Who can apply:</strong> {plainCounts(ex.who)}</p>
+                      <p><strong>Amount:</strong> {plainCounts(ex.amount)} · <strong>Deadline:</strong> {plainCounts(ex.deadline)}</p>
+                      <p><strong>Country:</strong> {eligibleLabel(g, picked)} · <strong>Effort:</strong> {plainCounts(ex.effort)}</p>
+                      <p className="mt-1 text-amber-300">{plainCounts(ex.warning)}</p>
                     </div> ); })()}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button variant="ghost" onClick={() => setExpanded(expanded === key ? null : key)}>
@@ -362,19 +428,20 @@ export default function GrantsPage() {
                   {expanded === key ? (
                     <div className="mt-4 space-y-2 text-sm text-mist-200">
                       <p><strong>Effort:</strong> {cleanInline(String(g.application_effort ?? ''))} · <strong>Checked:</strong> {cleanInline(String(g.date_checked ?? ''))}</p>
-                      <p className="text-teal-glow"><strong>Next action:</strong> {cleanInline(nextAction(g))}</p>
-                      {picked && countryStatus(g, picked) === 'check' ? <p className="text-amber-300">{picked} is not confirmed. Check the official page first.</p> : null}
+                      <p className="text-teal-glow"><strong>Next action:</strong> {plainCounts(nextAction(g))}</p>
+                      {picked && pageCountryStatus(g, picked) === 'check' ? <p className="text-amber-300">{picked} is not confirmed. Check the official page first.</p> : null}
                     </div>
                   ) : null}
                 </Card>
               </li>
+              </Fragment>
             );
           })}
         </ul>
       )}
       {visible.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-mist-300" role="status">Showing {Math.min(showCount, visible.length)} of {visible.length} matching programmes.</p>
+          <p className="text-sm text-mist-300" role="status">Showing {Math.min(showCount, visible.length)} of {plural(visible.length, 'matching programme')}.</p>
           {showCount < visible.length ? (
             <Button variant="ghost" onClick={() => setShowCount((n) => n + 30)}>Show more ({visible.length - showCount} more)</Button>
           ) : null}

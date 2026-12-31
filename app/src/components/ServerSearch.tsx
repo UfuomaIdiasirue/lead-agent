@@ -1,5 +1,14 @@
 import { useState } from 'react';
 import { cleanInline } from '../lib/markdown';
+
+/** Normal UI wording: no API/server/scrape tech talk. Setup key names stay
+ *  only in the advanced checklist, where they are needed to do the setup. */
+const plainSource = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
+  .replace(/\bBrave API runs server-side[^.]*\.?/gi, 'Wider web search after one-time setup.')
+  .replace(/EXA_API_KEY/g, 'your Exa key')
+  .replace(/\b(server-side|server side|scraping|scrape[sd]?|403|HTML)\b/gi, 'web search')
+  .replace(/\b(API|MCP)\b/g, 'search')
+  .replace(/\s+/g, ' ').trim();
 import { Button } from './ui';
 import {
   SERVER_SOURCE_INFO, checkServerStatus,
@@ -26,7 +35,7 @@ export function ServerSearchPanel(props: {
   }
 
   const ready = status?.deployed
-    ? SERVER_SOURCE_INFO.filter((s) => status.connectors[s.key]).map((s) => s.label)
+    ? SERVER_SOURCE_INFO.filter((s) => status.connectors[s.key]).map((s) => plainSource(s.label))
     : [];
 
   return (
@@ -75,7 +84,7 @@ export function ServerSearchPanel(props: {
                     ? [...props.sources, s.key]
                     : props.sources.filter((k) => k !== s.key),
                 )} />
-              <span>{cleanInline(String(s.label ?? ''))} <span className="text-mist-400">— {cleanInline(String(s.note ?? ''))}</span></span>
+              <span>{plainSource(s.label)} <span className="text-mist-400">— {plainSource(s.note)}</span></span>
             </label>
           ))}
         </div>
@@ -93,12 +102,12 @@ export function ServerSetupChecklist() {
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-mist-300">
         <li>Supabase dashboard → your <strong>lead-agent</strong> project → <strong>Edge Functions</strong> → Deploy a new function named exactly <strong>discover</strong>, using the code in the repo folder <strong>supabase/functions/discover</strong> (index.ts + lib.ts). Or with the Supabase CLI: <strong>supabase functions deploy discover</strong>.</li>
         <li>Edge Functions → <strong>Secrets</strong> → add only the keys you have: <strong>BRAVE_API_KEY</strong> and/or <strong>EXA_API_KEY</strong>. (Brave/Exa free tiers exist; keys stay in Supabase, never in this app or chat.)</li>
-        <li>Reddit (optional, needs approval): create a Reddit app, then add <strong>REDDIT_CLIENT_ID</strong>, <strong>REDDIT_CLIENT_SECRET</strong>, <strong>REDDIT_USER_AGENT</strong> (and username/password for a script app) as secrets. Official API only — no scraping.</li>
-        <li>Back here, press <strong>Check server status</strong>. It should say which sources are ready (it never shows key values).</li>
-        <li>Exa MCP needs no key to try: tick <strong>Exa MCP</strong> for hosted web search at Exa's free rate limit. Adding <strong>EXA_API_KEY</strong> lifts it to your plan. Advanced Exa search is opt-in and not enabled here.</li>
-        <li>Choose <strong>Server search</strong>, tick Brave/Exa/Exa MCP/Reddit, run a search. Leads save to this workspace with evidence, same as browser runs.</li>
+        <li>Reddit (optional, needs approval): create a Reddit app, then add <strong>REDDIT_CLIENT_ID</strong>, <strong>REDDIT_CLIENT_SECRET</strong>, <strong>REDDIT_USER_AGENT</strong> (and username/password for a script app) as secrets. Use only the official connection Reddit approves.</li>
+        <li>Back here, press <strong>Check wider search</strong>. It should say which sources are ready (it never shows key values).</li>
+        <li>Exa search needs no key to try: tick <strong>Exa search</strong> for hosted web search at Exa's free rate limit. Adding <strong>EXA_API_KEY</strong> lifts it to your plan. Advanced Exa search is opt-in and not enabled here.</li>
+        <li>Choose <strong>Wider web search</strong>, tick Brave, Exa or Reddit, run a search. Leads save to this workspace with evidence, same as free-source runs.</li>
         <li>Scheduled daily runs (optional): add a <strong>CRON_SECRET</strong> secret (any long random text you invent), then follow the pg_cron steps in <strong>supabase/functions/discover/README.md</strong>. Until then, daily/weekly searches only flag as due in-app — nothing auto-runs.</li>
-        <li>Craigslist is not included: its terms restrict automated access, so Lead Agent does not scrape it.</li>
+        <li>Craigslist is not included: its terms restrict automated access, so Lead Agent does not collect it automatically.</li>
       </ol>
     </details>
   );

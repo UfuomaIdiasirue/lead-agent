@@ -11,6 +11,14 @@ import { Button, Card, ErrorNote } from './ui';
 import { dedupeCards, plainLabel } from '../lib/cardFormats';
 
 const FIRST = 6;
+/** Plain display text: no tech talk, no raw separators. */
+const plainText = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
+  .replace(/\s*\|\s*/g, ' · ')
+  .replace(/\b(server-side|scraping|scrape[sd]?|403|HTML)\b/gi, 'web page')
+  .replace(/\bAPI\b/g, 'search')
+  .replace(/\bbestieconnect\b/gi, 'BestieConnect');
+/** A find naming only another region does not belong in this country's view. */
+const OTHER_REGION = /\b(eu only|europe only|european dimension|horizon europe|south(ern)? mediterranean|asean|southeast asia|caribbean( member| countries)? only|latin america only)\b/i;
 const asItem = (f: DailyFind): Applyable => ({
   kind: f.kind === 'investor' || f.kind === 'accelerator' ? 'investor' : 'grant', itemKey: `find:${f.url}`, title: f.title, funder: f.site, url: f.url,
 });
@@ -46,9 +54,16 @@ export function DailyFinds({ kinds, checkedUrls, query = '', country = null, app
   const { find } = apps;
   const list = useMemo(
     () => dedupeCards(
-      visibleFinds(finds ?? [], { query, country, checkedUrls }).filter((f) => find(asItem(f))?.status !== 'applied'),
+      visibleFinds(finds ?? [], { query, country, checkedUrls })
+        .filter((f) => find(asItem(f))?.status !== 'applied')
+        .filter((f) => !country || !OTHER_REGION.test(`${f.title} ${f.summary}`)
+          || new RegExp(`\\b(${country}|africa|worldwide|global)\\b`, 'i').test(`${f.title} ${f.summary}`)),
       (f) => f.title, (f) => f.url),
     [finds, query, country, checkedUrls, find]);
+  // Bids/tenders are their own section, never mixed into grants or sales.
+  const mainList = list.filter((f) => f.kind !== 'tender');
+  const tenderList = list.filter((f) => f.kind === 'tender');
+  const ordered = [...mainList, ...tenderList];
   useEffect(() => { setShowCount(FIRST); }, [query, country, wanted]);
 
   if (error) return <ErrorNote message={`Could not load newly found opportunities. ${error}`} />;
@@ -58,14 +73,20 @@ export function DailyFinds({ kinds, checkedUrls, query = '', country = null, app
       <h2 className="text-lg font-semibold">Newly found, not checked yet ({list.length})</h2>
       <p className="mt-1 text-sm text-mist-300">Found by the site's own daily search. Amounts and deadlines are copied from each page, so confirm everything there before you apply.</p>
       <ul className="mt-4 divide-y divide-navy-700/60">
-        {list.slice(0, showCount).map((f) => (
+        {ordered.slice(0, showCount).map((f, idx) => (
           <li key={f.id} className="py-4 first:pt-0 last:pb-0">
-            <a className="break-words font-semibold text-teal-glow hover:underline" href={f.url} target="_blank" rel="noopener noreferrer">{cleanInline(f.title)} ↗</a>
+            {f.kind === 'tender' && (idx === 0 || ordered[idx - 1].kind !== 'tender') ? (
+              <div className="mb-2 rounded-xl border border-amber-900 bg-amber-950/30 p-3">
+                <h3 className="font-semibold text-amber-200">Bids and tenders — separate section</h3>
+                <p className="text-sm text-mist-300">These are contracts to bid for, not grants and not sales leads. Check the official notice before spending time.</p>
+              </div>
+            ) : null}
+            <a className="break-words font-semibold text-teal-glow hover:underline" href={f.url} target="_blank" rel="noopener noreferrer">{plainText(f.title)} ↗</a>
             <p className="mt-1 text-sm text-mist-300">{plainLabel(FIND_LABEL[f.kind])} · {f.site} · Found {formatDate(f.first_seen_at)}</p>
             <p className="mt-1 text-sm text-mist-100">
-              Deadline: {f.deadline ? formatDate(`${f.deadline}T12:00:00`) : f.rolling ? 'Rolling' : 'not found'} · Amount: {f.amount ?? 'not found'}
+              Deadline: {f.deadline ? formatDate(`${f.deadline}T12:00:00`) : f.rolling ? 'Rolling' : 'not stated'} · Amount: {plainText(f.amount) || 'not stated'}
             </p>
-            {f.summary ? <p className="mt-1 line-clamp-3 break-words text-sm text-mist-300">{cleanInline(f.summary)}</p> : null}
+            {f.summary ? <p className="mt-1 line-clamp-3 break-words text-sm text-mist-300">{plainText(f.summary)}</p> : null}
             <div className="mt-2 flex flex-wrap gap-2"><ApplyButtons item={asItem(f)} apps={apps} label={asItem(f).kind === 'investor' ? 'Pitch on their page' : 'Apply on their page'} /></div>
           </li>
         ))}

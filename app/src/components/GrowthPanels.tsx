@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { formatDate } from '../lib/format';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from './ui';
 import { DIRECTORY_CATEGORIES, directoryMatches } from '../lib/directories';
@@ -7,8 +9,20 @@ import { evolveScore, evolveSuggestions, type EvolveInput } from '../lib/evolve'
 import { useSyncedState } from '../lib/useSyncedState';
 import { runSearchHref } from '../lib/searchRun';
 
+function useProfilePrefill(setTopic: (fn: (v: string) => string) => void, setCountry?: (fn: (v: string) => string) => void) {
+  const { businesses } = useWorkspace();
+  const biz = businesses[0];
+  useEffect(() => {
+    const topic = biz?.description?.split(/[.!?]/)[0].slice(0, 80) || biz?.keywords?.slice(0, 3).join(' ') || '';
+    if (topic) setTopic((v) => v || topic);
+    const country = biz?.icp?.geographies?.split(/[,;/]/)[0].trim();
+    if (country && setCountry) setCountry((v) => v || country);
+  }, [biz?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export function DirectoriesPanel() {
   const [topic, setTopic] = useState('');
+  useProfilePrefill(setTopic);
   const [cat, setCat] = useState('All');
   const rows = useMemo(() => directoryMatches(topic, cat), [topic, cat]);
   return (
@@ -43,6 +57,7 @@ export function DirectoriesPanel() {
 export function DeepGrantsPanel() {
   const [topic, setTopic] = useState('');
   const [country, setCountry] = useState('');
+  useProfilePrefill(setTopic, setCountry);
   const [cat, setCat] = useState('All categories');
   const [question, setQuestion] = useState('');
   const [facts, setFacts] = useState({ project: '', who: '', evidence: '', budget: '', timeline: '' });
@@ -213,6 +228,7 @@ import { worldPack } from '../lib/worldPacks';
 export function WorldPacksPanel() {
   const [topic, setTopic] = useState('');
   const [country, setCountry] = useState('');
+  useProfilePrefill(setTopic, setCountry);
   const rows = useMemo(() => worldPack(topic, country), [topic, country]);
   const groups = [...new Set(rows.map((r) => r.group))];
   return (
@@ -258,9 +274,9 @@ export function DailyUpdatePanel({ leads, signals, dueSearches, closingSoon, pre
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold">Daily update — {update.today}</h2>
+          <h2 className="font-semibold">Daily update — {formatDate(update.today)}</h2>
           <p className="mt-1 text-sm text-mist-300">{update.headline}</p>
-          <p className="mt-1 text-xs text-mist-400">Last checked: {lastChecked || 'not yet'} · {status}</p>
+          <p className="mt-1 text-xs text-mist-400">Last checked: {lastChecked ? formatDate(lastChecked) : 'not yet'} · {status}</p>
         </div>
         <Button variant="ghost" onClick={() => setLastChecked(update.today)}>
           {lastChecked === update.today ? 'Checked today ✓' : 'Mark checked today'}

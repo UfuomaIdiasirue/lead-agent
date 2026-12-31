@@ -8,7 +8,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
 import {
   DRAFT_EXPORT_COLUMNS, STATUS_LABELS, canCopy, canMarkSent, dailyCounts, draftExportRows,
-  generateDraft, liveDraftsForLead,
+  draftPlaceholders, generateDraft, liveDraftsForLead,
   type DraftChannel, type DraftStatus, type Tone,
 } from '../lib/outreach';
 import {
@@ -47,6 +47,7 @@ export default function OutreachPage() {
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [leadSearch, setLeadSearch] = useState('');
   const [edits, setEdits] = useState<Record<string, { subject: string; body: string }>>({});
   const [generatedFor, setGeneratedFor] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -105,14 +106,35 @@ export default function OutreachPage() {
     if (id) prevWorkspaceRef.current = id;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id]);
+  // Sales leads only in the picker: grants, news, jobs and investors
+  // belong on their own pages, not in a sales message.
+  const salesLeads = useMemo(() => leads.filter((l) => {
+    const cls = String(l.classification ?? '').toLowerCase();
+    const mode = String((l.metadata as Record<string, unknown> | null)?.mode ?? '').toLowerCase();
+    return !['grant', 'news', 'job', 'investor'].includes(cls)
+      && !['grants', 'grant_givers', 'embassy_grants', 'ngo_grants', 'signals', 'emerging', 'trending', 'jobs', 'freelance', 'investors'].includes(mode);
+  }), [leads]);
+  const shownLeads = useMemo(() => {
+    const q = leadSearch.trim().toLowerCase();
+    const matched = q ? salesLeads.filter((l) => l.name.toLowerCase().includes(q)) : salesLeads;
+    const capped = matched.slice(0, 50);
+    const selected = salesLeads.find((l) => l.id === leadId);
+    return selected && !capped.some((l) => l.id === selected.id) ? [selected, ...capped] : capped;
+  }, [salesLeads, leadSearch, leadId]);
   useEffect(() => {
+    // Default to a sales lead (buyers first), never a grant/news item.
+    if (salesLeads.length && !salesLeads.some((l) => l.id === leadId)) {
+      const rank = (l: Lead) => ['active_buyer', 'buyer', 'high_intent', 'decision_maker', 'potential'].indexOf(String(l.classification ?? ''));
+      const best = [...salesLeads].sort((a, b) => (rank(a) < 0 ? 9 : rank(a)) - (rank(b) < 0 ? 9 : rank(b)) || (b.score ?? 0) - (a.score ?? 0))[0];
+      setLeadId(best.id);
+    }
     // A lead/business id from another workspace must not stick.
-    if (leads.length && !leads.some((l) => l.id === leadId)) setLeadId(leads[0].id);
+    if (leads.length && !leads.some((l) => l.id === leadId) && !salesLeads.length) setLeadId(leads[0].id);
     if (businesses.length && businessId && !businesses.some((b) => b.id === businessId)) setBusinessId(businesses[0].id);
     if (!businessId && businesses.length) setBusinessId(businesses[0].id);
-  }, [leads, businesses, leadId, businessId]);
+  }, [leads, salesLeads, businesses, leadId, businessId]);
 
-  const lead = leads.find((l) => l.id === leadId);
+  const lead = salesLeads.find((l) => l.id === leadId) ?? leads.find((l) => l.id === leadId);
   const business = businesses.find((b) => b.id === businessId)
     ?? businesses.find((b) => b.id === lead?.business_id);
   const blocked = lead ? isDoNotContact(lead, dnc) : false;
@@ -130,14 +152,16 @@ export default function OutreachPage() {
     if (!lead || blocked) return;
     const ev = evidence[lead.id]?.[0];
     const d = generateDraft({
-      leadName: lead.name, evidenceQuote: ev?.quote, evidenceUrl: ev?.url,
+      leadName: lead.name,
+      recipientName: lead.kind === 'person' && lead.name.trim().split(/\s+/).length <= 4 ? lead.name : null,
+      evidenceQuote: ev?.quote, evidenceUrl: ev?.url,
       businessName: business?.name, businessDescription: business?.description,
       keywords: business?.keywords, senderName, tone, channel,
     });
     setSubject(d.subject ?? '');
     setBody(d.body);
     setGeneratedFor(draftFingerprint);
-    setNotice('Draft ready. Edit it, replace [Name], then save. Nothing sent.');
+    setNotice(draftPlaceholders(d.body).length ? `Draft ready. Fill ${draftPlaceholders(d.body).join(', ')} before approving. Nothing sent.` : 'Draft ready. Edit it, then save. Nothing sent.');
   }
 
   async function saveDraft() {
@@ -258,7 +282,7 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
       <ListEmailSender workspaceId={current?.id ?? null} businessName={businesses[0]?.name} senderName={senderName}
         doNotContact={dnc.map((d) => d.value)} />
       <p className="text-xs text-mist-400">
-        Today: {counts.createdToday} drafts created · {counts.approvedToday} approved.
+        {`Today: ${counts.createdToday} ${counts.createdToday === 1 ? 'draft' : 'drafts'} created · ${counts.approvedToday} approved.`}
       </p>
 
       {loading ? <Spinner label="Loading outreach…" /> : leads.length === 0 ? (
@@ -269,10 +293,19 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
           <section className="space-y-3 rounded-2xl border border-navy-700 bg-navy-900/50 p-4">
             <h2 className="font-semibold">New draft</h2>
             <div className="flex flex-wrap gap-3">
+              <label className="text-sm">Find a sales lead
+                <input value={leadSearch} onChange={(e) => setLeadSearch(e.target.value)}
+                  placeholder="Type a name to search" className="block max-w-xs" />
+              </label>
               <label className="text-sm">Lead
                 <select value={leadId} onChange={(e) => setLeadId(e.target.value)} className="block max-w-xs">
-                  {leads.map((l) => <option key={l.id} value={l.id}>{cleanInline(String(l.name ?? ''))}</option>)}
+                  {shownLeads.map((l) => <option key={l.id} value={l.id}>{cleanInline(String(l.name ?? ''))}</option>)}
                 </select>
+                <span className="mt-1 block text-xs text-mist-400">
+                  {salesLeads.length
+                    ? `Showing ${shownLeads.length} of ${salesLeads.length} sales leads. Grants and news are not listed here.`
+                    : 'No sales leads yet — grants and news are not listed here.'}
+                </span>
               </label>
               <label className="text-sm">Business
                 <select value={business?.id ?? ''} onChange={(e) => setBusinessId(e.target.value)} className="block">
@@ -307,7 +340,7 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
             ) : null}
             {!blocked && duplicates.length > 0 ? (
               <p className="text-sm text-amber-200">
-                ⚠️ {duplicates.length} draft(s) already exist for this lead.
+                ⚠️ {duplicates.length} {duplicates.length === 1 ? 'draft already exists' : 'drafts already exist'} for this lead.
               </p>
             ) : null}
             <Button disabled={blocked || !lead} onClick={generate}>Generate draft</Button>
@@ -350,6 +383,16 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
               const dirty = e.body !== draft.body || e.subject !== (draft.subject ?? '');
               const draftLead = leads.find((l) => l.id === draft.lead_id);
               const draftBlocked = draftLead ? isDoNotContact(draftLead, dnc) : false;
+              const placeholders = draftPlaceholders(e.body);
+              const fillPlaceholders = () => {
+                let next = e.body;
+                if (senderName.trim()) next = next.replaceAll('[Your name]', senderName.trim());
+                const bizName = (businesses.find((b) => b.id === draftLead?.business_id)?.name ?? businesses[0]?.name ?? '').replace(/bestieconnect/gi, 'BestieConnect');
+                if (bizName) next = next.replaceAll('[Your business]', bizName);
+                if (draftLead?.kind === 'person' && draftLead.name.trim().split(/\s+/).length <= 4)
+                  next = next.replaceAll('[Name]', draftLead.name.trim().split(/\s+/)[0]);
+                setEdits({ ...edits, [draft.id]: { ...e, body: next } });
+              };
               const rowBusy = busyId !== null;
               return (
                 <article key={draft.id} className="space-y-2 rounded-2xl border border-navy-700 bg-navy-900/50 p-4">
@@ -369,12 +412,20 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
                   ) : null}
                   <textarea value={e.body} rows={7} className="w-full" aria-label="Draft body"
                     onChange={(ev) => setEdits({ ...edits, [draft.id]: { ...e, body: ev.target.value } })} />
+                  {placeholders.length ? (
+                    <p className="text-sm text-amber-200">
+                      Still to fill: {placeholders.join(', ')}. Fill these before approving — a message with brackets must not be sent.
+                      {' '}<button type="button" className="font-semibold underline" onClick={fillPlaceholders}>Fill from my profile</button>
+                    </p>
+                  ) : null}
                   {dirty ? <p className="text-sm text-amber-200">Unsaved edit — save it first. Approve and Copy use the saved words only.</p> : null}
                   {draftBlocked ? <p className="text-sm text-red-200">This lead is on the do-not-contact list — approving, copying and sending are blocked.</p> : null}
                   <div className="flex flex-wrap gap-2">
                     <Button variant="ghost" disabled={!dirty || rowBusy} onClick={() => void saveEdit(draft)}>Save edit</Button>
                     {draft.status === 'draft' ? (
-                      <Button disabled={dirty || draftBlocked || rowBusy} onClick={() => void updateDraft(draft, {
+                      <Button disabled={dirty || draftBlocked || rowBusy || placeholders.length > 0}
+                        title={placeholders.length ? `Fill ${placeholders.join(', ')} first` : ''}
+                        onClick={() => void updateDraft(draft, {
                         status: 'approved', approved_by: user?.id ?? null,
                         approved_at: new Date().toISOString(),
                       }, 'Approved. Copy it and send it yourself.')}>Approve</Button>

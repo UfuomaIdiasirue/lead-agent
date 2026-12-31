@@ -4,7 +4,7 @@
  * Honest by design: unknown stays unknown, stale data is labelled.
  */
 
-import { countryStatus, splitCountry, whereLabel } from './grantCountries';
+import { countryStatus, isNigeriaEligible, nigeriaLabel, nigeriaStatus, splitByNigeria, splitCountry, whereLabel } from './grantCountries';
 
 export interface Grant {
   rank: string; tier: string; program: string; funder: string;
@@ -87,7 +87,13 @@ export const grantStatusLabel = (g: Grant, today = new Date()): string => {
 };
 export const isOpen = (g: Grant, today = new Date()) => grantStatus(g, today) === 'open';
 const NEGATED = /\b(not eligible|not open to|excluded|excludes|ineligible|no longer eligible)\b/i;
-export const nigeriaOk = (g: Grant) => /^yes/i.test(g.nigeria_eligible.trim()) && !NEGATED.test(`${g.eligibility} ${g.nigeria_eligible}`) && !/nigeria[^.]{0,40}\b(not|excluded|ineligible)\b/i.test(`${g.eligibility} ${g.nigeria_eligible}`);
+export const nigeriaOk = (g: Grant) => isNigeriaEligible(g)
+  && !NEGATED.test(`${g.eligibility} ${g.nigeria_eligible}`)
+  && !/nigeria[^.]{0,40}\b(not|excluded|ineligible)\b/i.test(`${g.eligibility} ${g.nigeria_eligible}`);
+/** Country status for any country, from confirmed places or explicit
+ *  eligibility words only: 'yes' | 'no' | 'check' (not stated). */
+export const grantCountryStatus = countryStatus;
+export { isNigeriaEligible, nigeriaLabel, nigeriaStatus, splitByNigeria };
 /**
  * Country eligibility is for every country, not Nigeria only.
  * 'all' (default) = no country filter at all. 'worldwide' = the research
@@ -118,6 +124,8 @@ export const isFast = (g: Grant) =>
 /** Public tip. Notes on older entries were written for one person, so they are not shown. */
 export const grantTip = (g: Grant): string => (g.topics?.length ? g.fit_notes : '');
 export { countryStatus, whereLabel };
+/** Plain country label for cards; unstated stays "not stated". */
+export const countryLabel = whereLabel;
 /** Rough max amount in USD for sorting/filtering; null if unstated. */
 export function amountUsd(g: Grant): number | null {
   const m = g.amount.replace(/,/g, '').match(/\$\s?([\d.]+)\s*(k|m)?/i);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { fetchWebsiteDraft, draftFromPastedText, draftFromManual, parseManualKeywords, type IcpDraft } from '../lib/icpExtract';
 import { requireSupabase } from '../lib/supabase';
@@ -6,6 +6,21 @@ import { errorMessage } from '../lib/errors';
 import { cleanInline } from '../lib/markdown';
 import { Button, Card, Field } from './ui';
 import SuggestedSearches from './SuggestedSearches';
+import { displayName as libDisplayName } from '../lib/format';
+
+/** Display casing only — the saved name is never renamed. */
+const displayName = (v: string | null | undefined): string => libDisplayName(cleanInline(String(v ?? '')));
+/** Analyse results must read like plain words, never raw page labels
+ *  ("Title: …", "URL: …", "Source: …") copied from the fetched page. */
+const cleanAnalyseText = (v: string | null | undefined): string => displayName(
+  String(v ?? '')
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*(title|url|source|published( time)?|markdown content|warning)\s*:/i.test(line))
+    .join(' ')
+    .replace(/\b(title|url|source)\s*:\s*\S+/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim(),
+);
 
 export default function StartWithWebsite() {
   const { current, businesses, addBusiness, refresh } = useWorkspace();
@@ -21,6 +36,17 @@ export default function StartWithWebsite() {
   const [manual, setManual] = useState({ name: '', what: '', keywords: '', who: '' });
   const manualCount = parseManualKeywords(manual.keywords).length;
   useEffect(()=>{ if(biz?.website_url && !url) setUrl(biz.website_url); },[biz?.website_url]); // eslint-disable-line
+  // Prefill the manual form from the saved profile so saved keywords are
+  // there to edit, not a blank box. Once per business; user edits win.
+  const prefilledFor = useRef<string>('');
+  useEffect(()=>{
+    if(!biz || prefilledFor.current===biz.id) return;
+    prefilledFor.current=biz.id;
+    setManual((m)=> (m.name||m.what||m.keywords||m.who) ? m : {
+      name: biz.name ?? '', what: biz.description ?? '',
+      keywords: (biz.keywords ?? []).join('\n'), who: biz.icp?.who_uses ?? '',
+    });
+  },[biz]);
   async function analyse(){
     if(!url.trim()){setNote('Type your company website first, for example your-company.com');return;}
     setBusy(true);setNote('Reading your website now… finding what you do, who it is for, and keywords.');
@@ -50,6 +76,7 @@ export default function StartWithWebsite() {
     {showPaste?<div className="mt-3 space-y-2"><textarea rows={5} value={paste} onChange={e=>setPaste(e.target.value)} placeholder="Paste main text from your website…" aria-label="Paste website text"/><Button variant="ghost" disabled={paste.trim().length<80} onClick={()=>{setDraft(draftFromPastedText(paste,url));setNote('Done from pasted text. Check it, save setup, then run a recommended search.');}}>Analyse pasted text</Button></div>:null}
     <div className="mt-4 rounded-2xl border border-navy-700 p-4">
       <h3 className="font-bold">No website, or analyse was poor? Type it yourself</h3>
+      {biz?.keywords?.length ? <p className="mt-1 text-sm text-teal-glow">Your saved keywords are already filled in below — edit them if needed.</p> : null}
       <p className="mt-1 text-sm text-mist-300">Type 10–15 keywords or features your company does — one per line. Example: employee burnout, staff wellbeing, workload tracking, HR dashboard… Lead Agent turns them into sales, company, people, grant and competitor searches.</p>
       {!showManual?<Button variant="ghost" className="mt-3" onClick={()=>setShowManual(true)}>Type my 10–15 keywords / features</Button>:
       <div className="mt-3 space-y-3">
@@ -68,12 +95,12 @@ export default function StartWithWebsite() {
     </div>
     {shown?<div className="mt-4 rounded-2xl border border-navy-700 p-4">
       <h3 className="font-bold">What Lead Agent found</h3>
-      <p className="mt-2 text-sm"><strong>Company:</strong> {cleanInline(shown.name||'Not found')}</p>
-      <p className="mt-1 text-sm"><strong>What you do:</strong> {cleanInline(shown.description||'Not clear from website — add one plain sentence in Settings.')}</p>
-      {shown.whoUses?<p className="mt-1 text-sm"><strong>Who it is for:</strong> {cleanInline(shown.whoUses)}</p>:null}
-      {shown.pains?<p className="mt-1 text-sm"><strong>Problems you solve:</strong> {cleanInline(shown.pains)}</p>:null}
+      <p className="mt-2 text-sm"><strong>Company:</strong> {cleanAnalyseText(shown.name)||'Not found'}</p>
+      <p className="mt-1 text-sm"><strong>What you do:</strong> {cleanAnalyseText(shown.description)||'Not clear from website — add one plain sentence in Settings.'}</p>
+      {cleanAnalyseText(shown.whoUses)?<p className="mt-1 text-sm"><strong>Who it is for:</strong> {cleanAnalyseText(shown.whoUses)}</p>:null}
+      {cleanAnalyseText(shown.pains)?<p className="mt-1 text-sm"><strong>Problems you solve:</strong> {cleanAnalyseText(shown.pains)}</p>:null}
       <p className="mt-3 text-sm font-semibold">Keywords ({shown.keywords.length}){draft?' — tap × to remove a wrong one':''}</p>
-      <div className="mt-1 flex flex-wrap gap-2">{shown.keywords.length?shown.keywords.map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm text-teal-glow">{cleanInline(k)}{draft?<button type="button" aria-label={`Remove keyword ${k}`} className="ml-1 font-bold" onClick={()=>setDraft({...draft,keywords:draft.keywords.filter(x=>x!==k)})}>×</button>:null}</span>):<span className="text-sm text-mist-400">No clear keywords found yet.</span>}</div>
+      <div className="mt-1 flex flex-wrap gap-2">{shown.keywords.length?[...new Map(shown.keywords.map(k=>[k.trim().toLowerCase(),k] as const)).values()].map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm text-teal-glow">{cleanAnalyseText(k)}{draft?<button type="button" aria-label={`Remove keyword ${k}`} className="ml-1 font-bold" onClick={()=>setDraft({...draft,keywords:draft.keywords.filter(x=>x!==k)})}>×</button>:null}</span>):<span className="text-sm text-mist-400">No clear keywords found yet.</span>}</div>
       {draft?<Button className="mt-4" disabled={saving} onClick={save}>{saving?'Saving setup…':'Save this setup'}</Button>:null}
     </div>:null}
     {shown?<div className="mt-5"><SuggestedSearches business={{name:shown.name,description:shown.description,keywords:shown.keywords,competitors:shown.competitors,icp:{who_uses:shown.whoUses,who_pays:shown.whoPays,who_decides:shown.whoDecides,pains:shown.pains,geographies:shown.geographies}}} /></div>:null}

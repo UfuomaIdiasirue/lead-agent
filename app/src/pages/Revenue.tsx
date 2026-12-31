@@ -16,6 +16,27 @@ import {
 import { FREE_AD_CHANNELS, adDraft, adStats, postingPlan, utmLink } from '../lib/freeAds';
 import { requireSupabase } from '../lib/supabase';
 import type { Business, Lead } from '../lib/types';
+import { plainSourceName } from '../lib/growth';
+
+/** Clean a generated/saved draft for display and copying: proper
+ *  tracking tags, no double full stops, no repeated sentence. */
+function cleanDraftText(text: string): string {
+  let out = cleanInline(text)
+    .replace(/bestieconnect/gi, 'BestieConnect')
+    .replace(/utm[ _]source\s*=\s*lead[ -]agent/gi, 'utm_source=lead-agent')
+    .replace(/utm[ _]medium\s*=\s*free[ -]ad/gi, 'utm_medium=free-ad')
+    .replace(/utm[ _]campaign\s*=\s*/gi, 'utm_campaign=')
+    .replace(/\.{2,}(?!\.)/g, '.');
+  const sentences = out.split(/(?<=[.!?])\s+/);
+  const seen = new Set<string>();
+  out = sentences.filter((sentence) => {
+    const key = sentence.trim().toLowerCase();
+    if (key.length > 25 && seen.has(key)) return false;
+    seen.add(key); return true;
+  }).join(' ');
+  return out;
+}
+const noDot = (v: unknown) => cleanDraftText(String(v ?? '')).replace(/\.+$/, '');
 
 const num = (v: string) => Math.max(0, Number(v) || 0);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -166,7 +187,7 @@ export default function RevenuePage() {
         <Card><h2 className="font-semibold">Hot leads ({hot0.length} of {plural(leads.length, 'lead')})</h2>
         {hot0.length===0?<p className="mt-2 text-sm text-mist-400">No hot leads yet. <Link className="text-teal-glow hover:underline" to="/searches">Find customers</Link></p>:<ul className="mt-2 space-y-1 text-sm">{hot0.slice(0,10).map(h=><li key={h.lead.id}>{cleanInline(h.lead.name)}</li>)}</ul>}
         <p className="mt-2 text-sm">Recorded from leads: {money(conversionRevenue(leads))} · Drafts waiting: {plural(drafts.length, 'draft')}</p>
-        {roi0.length?<p className="mt-1 text-sm text-mist-300">Sources: {roi0.map(r=>`${r.source} ${r.leads}`).join(' · ')}</p>:null}</Card>
+        {roi0.length?<p className="mt-1 text-sm text-mist-300">Sources: {roi0.map(r=>`${plainSourceName(r.source)} ${r.leads}`).join(' · ')}. One lead can count under more than one source.</p>:null}</Card>
       </div>
     );
   }
@@ -198,7 +219,7 @@ export default function RevenuePage() {
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Business">
           <select value={biz.id} onChange={(e) => setBizId(e.target.value)} className="block">
-            {businesses.map((b) => <option key={b.id} value={b.id}>{cleanInline(String(b.name ?? ''))}</option>)}
+            {businesses.map((b) => <option key={b.id} value={b.id}>{cleanInline(String(b.name ?? '')).replace(/bestieconnect/gi, 'BestieConnect')}</option>)}
           </select>
         </Field>
         {loading ? <span className="text-sm text-mist-400">Loading leads…</span> : null}
@@ -221,13 +242,13 @@ export default function RevenuePage() {
       </div>
       <p className="text-sm text-mist-300">
         Recorded from leads: {money(conversionRevenue(bizLeads))}.
-        {daily.bySource.length ? ` Log by source: ${daily.bySource.map((s) => `${s.source} ${money(s.amount)}`).join(' · ')}` : ''}
+        {daily.bySource.length ? ` Log by source: ${daily.bySource.map((s) => `${cleanInline(s.source)} ${money(s.amount)}`).join(' · ')}` : ''}
       </p>
 
       <Card>
         <h2 className="font-semibold">Log revenue received</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
-          <Field label="Date"><input type="date" className="w-full" value={entry.date} onChange={(e) => setEntry({ ...entry, date: e.target.value })} /></Field>
+          <Field label="Date" hint={entry.date ? day(entry.date) : undefined}><input type="date" className="w-full" value={entry.date} onChange={(e) => setEntry({ ...entry, date: e.target.value })} /></Field>
           <Field label={`Amount${currency ? ` (${currency})` : ''}`}><input type="number" min="0" className="w-full" value={entry.amount} placeholder="You enter this" onChange={(e) => setEntry({ ...entry, amount: e.target.value })} /></Field>
           <Field label="Source"><input className="w-full" value={entry.source} placeholder="Paystack / partner / outreach…" onChange={(e) => setEntry({ ...entry, source: e.target.value })} /></Field>
           <Field label="Note"><input className="w-full" value={entry.note} onChange={(e) => setEntry({ ...entry, note: e.target.value })} /></Field>
@@ -280,9 +301,10 @@ export default function RevenuePage() {
         </div>
         <p className="mt-3 text-sm">{cleanInline(math.verdict)}</p>
         <p className="mt-1 text-sm text-mist-300">
-          Monthly target: {money(math.monthlyTarget)}. Price options:
-          {' '}{priceLadder(state.dailyTarget).map((r) => `${money(r.price)} → ${plural(r.salesPerDay, 'sale')}/day`).join(' · ')}.
-          Higher price means fewer buyers needed.
+          Monthly target: {money(math.monthlyTarget)}.
+          {priceLadder(state.dailyTarget).length
+            ? <> Price options: {priceLadder(state.dailyTarget).map((r) => `${money(r.price)} → ${plural(r.salesPerDay, 'sale')} a day`).join(' · ')}. Higher price means fewer buyers needed.</>
+            : ' Set a daily target to see price options.'}
         </p>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{REVENUE_LEVERS.map((x) => <li key={x}>{cleanInline(x)}</li>)}</ul>
       </Card>
@@ -321,7 +343,7 @@ export default function RevenuePage() {
           <h3 className="mt-4 font-semibold">Best sources</h3>
           {roi.length === 0 ? <p className="text-sm">No recorded conversions yet.</p> : (
             <ul className="mt-1 space-y-1 text-sm">
-              {roi.slice(0, 8).map((r) => <li key={r.source}>{cleanInline(String(r.source ?? ''))}: {plural(r.leads, 'lead')}, {plural(r.customers, 'customer')}, {money(r.revenue)} recorded</li>)}
+              {roi.slice(0, 8).map((r) => <li key={r.source}>{plainSourceName(r.source)}: {plural(r.leads, 'lead')}, {plural(r.customers, 'customer')}, {money(r.revenue)} recorded</li>)}
             </ul>
           )}
         </Card>
@@ -351,12 +373,12 @@ export default function RevenuePage() {
         {links.some((l) => !l.valid) && <p className="mt-2 text-sm text-red-300">Fix invalid checkout links before sharing.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button onClick={() => save((prev) => ({ ...prev, offer: state.offer }), 'Offer saved.')}>Save offer</Button>
-          <Button variant="ghost" onClick={() => { void navigator.clipboard.writeText(offerSummary(state.offer, biz.name)); setNotice('Offer summary copied.'); }}>Copy offer summary</Button>
+          <Button variant="ghost" onClick={() => { void navigator.clipboard.writeText(cleanDraftText(offerSummary({ ...state.offer, currency: state.offer.currency || currency }, biz.name))); setNotice('Offer summary copied.'); }}>Copy offer summary</Button>
           {links.filter((l) => l.valid).map((l) => (
             <a key={l.provider} href={l.url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-navy-600 px-4 py-2 text-sm hover:border-teal-glow">Test {l.provider} link</a>
           ))}
         </div>
-        <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-navy-800 p-3 text-sm">{offerSummary(state.offer, biz.name)}</pre>
+        <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-navy-800 p-3 text-sm">{cleanDraftText(offerSummary({ ...state.offer, currency: state.offer.currency || currency }, biz.name))}</pre>
       </Card>
 
       {/* Affiliates + experiment */}
@@ -482,7 +504,7 @@ export default function RevenuePage() {
             const utm = utmLink(adLink, c.key, 'free-ad', biz.name);
             const draft = adDraft(c, {
               bizName: biz.name, product: state.offer.product || biz.description || '',
-              audience: adAudience, priceLine: state.offer.price > 0 ? `Price: ${state.offer.currency ? `${state.offer.currency} ${formatNumber(state.offer.price)}` : money(state.offer.price)}.` : '',
+              audience: adAudience, priceLine: state.offer.price > 0 ? `Price: ${(state.offer.currency || currency) ? `${state.offer.currency || currency} ${formatNumber(state.offer.price)}` : money(state.offer.price)}.` : '',
               link: utm, proof: adProof,
             });
             const approved = state.approvedAds.includes(c.key);
@@ -493,12 +515,12 @@ export default function RevenuePage() {
                   <a href={c.url} target="_blank" rel="noreferrer" className="text-teal-glow hover:underline">{cleanInline(String(c.name ?? ''))}</a>
                   <span className="font-normal text-mist-400"> · {cleanInline(String(c.category ?? ''))} · {cleanInline(String(c.cost ?? ''))}</span>
                 </p>
-                <p className="text-mist-300">Audience: {cleanInline(String(c.audience ?? ''))}. Best for: {cleanInline(String(c.bestFor ?? ''))}.</p>
-                <p className="text-mist-400">Rules: {cleanInline(String(c.rules ?? ''))}</p>
+                <p className="text-mist-300">Audience: {noDot(c.audience)}. Best for: {noDot(c.bestFor)}.</p>
+                <p className="text-mist-400">Rules: {cleanDraftText(String(c.rules ?? ''))}</p>
                 {adKey === c.key && (
                   <div className="mt-2 rounded-lg bg-navy-800 p-3">
-                    <p className="font-semibold">{cleanInline(String(draft.title ?? ''))}</p>
-                    <p className="mt-1 whitespace-pre-line">{cleanInline(draft.body)}</p>
+                    <p className="font-semibold">{cleanDraftText(String(draft.title ?? ''))}</p>
+                    <p className="mt-1 whitespace-pre-line">{cleanDraftText(draft.body)}</p>
                     {utm ? <p className="mt-1 break-all text-xs text-mist-400">Tracked link: {utm}</p> : <p className="mt-1 text-xs text-mist-400">Add your link above for a tracked link.</p>}
                   </div>
                 )}
@@ -508,7 +530,7 @@ export default function RevenuePage() {
                     {approved ? 'Approved ✓ (undo)' : 'Approve draft'}
                   </Button>
                   <Button variant="ghost" disabled={!approved} title={approved ? '' : 'Approve first'}
-                    onClick={() => { void navigator.clipboard.writeText(`${draft.title}\n\n${draft.body}`); setNotice('Ad copied. Post it yourself.'); }}>
+                    onClick={() => { void navigator.clipboard.writeText(`${cleanDraftText(draft.title)}\n\n${cleanDraftText(draft.body)}`); setNotice('Ad copied. Post it yourself.'); }}>
                     {approved ? 'Copy ad' : 'Copy (approve first)'}
                   </Button>
                   {!post && (

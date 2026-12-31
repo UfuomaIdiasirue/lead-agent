@@ -25,6 +25,29 @@ const BUYING = /\b(looking for|need|needs|want|wants|buy|buying|purchase|price|p
 const NEWSY = /\b(launch|launched|announc|funding|raised|acqui|partnership|partner with|new feature|released|expanding|opening|hiring|appointed|award|wins?|growth|revenue|customers?)\b/i;
 const COMPETITOR = /\b(unhappy|switching from|alternative to|bad review|complaint|frustrated with|cancel|refund|downtime|outage)\b/i;
 
+/** Tender / RFP / procurement wording. A lone "procurement manager" role
+ *  is not a tender; a procurement notice/process/deadline is. */
+export const TENDER_RE = /\b(tenders?|request for proposals?|rfp|invitation to bid|bid deadline|submit (a |your )?bid|procurement (notice|process|opportunit\w+|portal|deadline|tender)|public procurement)\b/i;
+export function isTenderText(text: string): boolean { return TENDER_RE.test(text); }
+
+export interface SalesIntent { hasIntent: boolean; kinds: string[] }
+/** Real buying intent only: wants now, unhappy seeking better, no system
+ *  yet, or pain plus a change trigger. Tender/RFP wording is not sales
+ *  intent, and neither is job seeking or a negated need. */
+export function salesIntent(text: string): SalesIntent {
+  const kinds: string[] = [];
+  const negated = /\b(do not|don't|does not|not|never|no longer)\b[^.]{0,30}\b(need|want|looking|seeking|interested)\b/i.test(text);
+  const jobSeeking = /\b(looking for|seeking|need|want)\b[^.]{0,40}\b(a job|work|a role|a position|remote (job|role|work)|employment)\b/i.test(text);
+  if (!negated && !jobSeeking
+    && /\b(looking for|recommendations for|can anyone recommend|any recommendations|we need|i need|seeking|request a quote|vendor selection|looking to buy|what do you use)\b/i.test(text)) kinds.push('wants_now');
+  if (/\b(unhappy|frustrated|bad experience|terrible|switching from|alternative to)\b/i.test(text)
+    && /\b(better|alternative|recommend|looking for|switching|instead|replace)\b/i.test(text)) kinds.push('unhappy_switch');
+  if (/\b(no system|don't have|do not have|nothing in place|doing it manually|manual process|spreadsheet|starting from scratch|no tool|no process)\b/i.test(text)) kinds.push('no_system');
+  if (/\b(burnout|struggling|overload|turnover|churn|complaint|manual|stress|backlog|overwhelmed|absenteeism)\b/i.test(text)
+    && /\b(hiring|funding|raised|expanding|new head|new director|return to office|growing team|new office|merger)\b/i.test(text)) kinds.push('pain_trigger');
+  return { hasIntent: kinds.length > 0, kinds };
+}
+
 function textOf(lead: Lead, evidence: Evidence[]): string {
   return [
     lead.name, lead.classification ?? '', lead.industry ?? '',
@@ -47,6 +70,9 @@ export function categoryForMode(mode?: string | null): LeadCategory | null {
 }
 
 export function leadCategory(lead: Lead, evidence: Evidence[] = [], searchMode?: string | null): LeadCategory {
+  // Tenders/RFPs/procurement always belong in Grants, never Sales — even
+  // when a sales search found them.
+  if (lead.classification === 'tender' || isTenderText(textOf(lead, evidence))) return 'grants';
   const routed = categoryForMode(searchMode) ?? categoryForMode(String(lead.metadata?.search_mode ?? ''));
   if (routed) return routed;
   const cls0 = lead.classification ?? '';
@@ -83,6 +109,8 @@ export interface SalesView {
 export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now = new Date(), searchMode?: string | null): SalesView {
   const category = leadCategory(lead, evidence, searchMode);
   const text = textOf(lead, evidence);
+  const tender = category === 'grants' && isTenderText(text);
+  const intent = salesIntent(text);
   const reasons: string[] = [];
   let score = Math.round((lead.score ?? 40) * 0.45);
   if (lead.classification === 'active_buyer') { score += 25; reasons.push('Actively looking to buy'); }
@@ -124,7 +152,7 @@ export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now
   if (/\b(founder|ceo|head of|hr manager|hr director|people ops|operations manager|director|owner)\b/i.test(text)) {
     score += 8; reasons.push('Decision-maker role in proof');
   }
-  if (/\b(request for proposals|procurement|vendor selection)\b/i.test(text)) {
+  if (/\b(vendor selection|request a quote)\b/i.test(text)) {
     score += 12; reasons.push('Why now: they are choosing a vendor now');
   } else if (/\b(hiring|funding|raised|expanding|new head|return to office)\b/i.test(text)
       && /\b(burnout|struggling|overload|turnover|churn|complaint|manual|stress|backlog)\b/i.test(text)) {
@@ -137,11 +165,26 @@ export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now
   if (lead.stage === 'not_interested') score = Math.min(score, 20);
   const vendorLike = /\b(book a demo|start (your )?free trial|our platform|our software|our solution|we help companies|we help teams|trusted by|pricing plans)\b/i.test(text);
   if ((vendorLike || alreadyHas) && !unhappyBetter && !wantsNow && lead.stage !== 'customer') score = Math.min(score, 25);
+  // Tender/RFP/procurement: routed to Grants, never a hot sales lead.
+  if (tender) { score = Math.min(score, 30); reasons.push('Tender or RFP — belongs in Grants, not Sales'); }
+  // Off-topic finds (crypto, recipe apps) stay low unless that is the offer.
+  const offTopic = /\b(crypto|bitcoin|ethereum|nft|token sale|recipe app|cooking app|meal planner|food recipes?)\b/i.test(text)
+    && !/\b(crypto|bitcoin|recipe|cooking|food|meal)\b/i.test(offer);
+  if (offTopic && category !== 'grants') { score = Math.min(score, 35); reasons.push('Looks off-topic for this offer — kept low'); }
+  // Hot (and any score near 100) needs real intent evidence in the words,
+  // or a reply/interested stage. A high stored score alone is not intent.
+  const repliedIntent = lead.stage === 'replied' || lead.stage === 'interested';
+  if (!intent.hasIntent && !repliedIntent) {
+    if (score >= 70) reasons.push('No clear buying intent in the proof yet — not Hot');
+    score = Math.min(score, 69);
+  }
+  if (lead.stage === 'not_interested') score = Math.min(score, 20);
   score = Math.max(0, Math.min(100, score));
   const heat: SalesView['heat'] = score >= 70 ? 'Hot' : score >= 45 ? 'Warm' : 'Cold';
   const offerText = offer.trim() ? `your ${offer.trim()}` : 'what you sell';
   const moneyAngle =
-    category === 'grants' ? 'Funding opportunity — check eligibility and deadline, then apply on the official page.'
+    tender ? 'Tender opportunity — check the deadline and bid rules, then bid on the official page. Not a sales lead.'
+    : category === 'grants' ? 'Funding opportunity — check eligibility and deadline, then apply on the official page.'
     : category === 'investors' ? 'Investor or accelerator — check fit and stage before pitching.'
     : category === 'jobs' ? 'Job opportunity — check the role and apply on the official page.'
     : category === 'competitor'
@@ -157,6 +200,7 @@ export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now
     lead.stage === 'customer' ? 'Ask for a referral or a bigger plan.'
     : lead.stage === 'replied' || lead.stage === 'interested' ? 'Reply today with price and a simple next step.'
     : lead.stage === 'sent' ? 'Follow up once, short and helpful.'
+    : tender ? 'Open the tender notice, check the deadline and eligibility, then prepare a bid if it fits.'
     : category === 'competitor' ? 'Open proof, find the unhappy person/company (not the review site), then send a switch-help draft.'
     : heat === 'Hot' ? 'Open Approach plan and send the draft today (you approve first).'
     : heat === 'Warm' ? 'Read the proof, then send the approach draft this week.'

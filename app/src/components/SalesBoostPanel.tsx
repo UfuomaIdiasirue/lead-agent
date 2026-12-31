@@ -12,7 +12,7 @@ const MODES = [
   ['seo', 'Search Console CSV — quick wins'],
   ['diff', 'Competitor / website change check'],
   ['learning', 'Anonymised learning safety'],
-  ['mcp', 'MCP / agency readiness'],
+  ['mcp', 'AI tools / agency readiness'],
   ['sources', 'YouTube, Quora, Discord, OLX pack'],
   ['delete', 'Delete your data plan'],
 ] as const;
@@ -20,11 +20,11 @@ type Mode = typeof MODES[number][0];
 
 const HINT: Record<Mode, string> = {
   portals: 'Paste one opportunity per line with its deadline (F6S, EU, Devex, Wellfound…). Get urgency order + calendar file.',
-  seo: 'Paste Search Console CSV: Query, Clicks, Impressions, CTR, Position.',
+  seo: 'Paste your Search Console table: search words, clicks, times shown, click rate, position.',
   diff: 'Paste the old page text, then a line with --- then the new page text.',
   learning: 'Type: workspaces, relevant, not relevant, wrong audience. Example: 3, 20, 5, 2',
-  mcp: 'Paste the tool list from the MCP tester.',
-  sources: 'Type a topic. Get ready searches for public pages only — private/logged-in never scraped.',
+  mcp: 'Paste the tool list from your AI-tools tester.',
+  sources: 'Type a topic. Get ready searches for public pages only — private or logged-in pages are never read.',
   delete: 'Type: leads, searches, synced groups. Example: 120, 8, 5',
 };
 
@@ -33,9 +33,10 @@ export default function SalesBoostPanel() {
   const [text, setText] = useState('');
   const [out, setOut] = useState<string[]>([]);
   const [ics, setIcs] = useState('');
+  const [copied, setCopied] = useState(false);
 
   function run() {
-    setIcs('');
+    setIcs(''); setCopied(false);
     if (mode === 'portals') { const r = portalDeadlinePlan(text); setOut(r.lines); setIcs(r.ics); }
     else if (mode === 'seo') setOut(seoOpportunities(text));
     else if (mode === 'diff') {
@@ -87,7 +88,7 @@ export default function SalesBoostPanel() {
       ) : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {ics ? <Button variant="ghost" onClick={downloadIcs}>Download calendar (.ics)</Button> : null}
-        {out.length ? <Button variant="ghost" onClick={() => navigator.clipboard?.writeText(out.join('\n'))}>Copy result</Button> : null}
+        {out.length ? <Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(out.join('\n')).then(() => setCopied(true)).catch(() => setCopied(false)); }}>{copied ? 'Copied ✓' : 'Copy result'}</Button> : null}
       </div>
     </Card>
   );

@@ -6,6 +6,7 @@
  * no auto-post/send anywhere — drafts need approval, user posts themselves.
  */
 import type { Lead, LeadStage } from './types';
+import { plural } from './format';
 
 export interface GrowthTarget {
   users: number; companies: number; revenue: number; currency: string;
@@ -79,12 +80,28 @@ export function funnelCounts(leads: Lead[]): { stage: LeadStage; count: number }
   return stages.map((stage) => ({ stage, count: leads.filter((l) => l.stage === stage).length }));
 }
 
+/** Internal source keys in plain words for people. */
+export function plainSourceName(source: string): string {
+  const known: Record<string, string> = {
+    hn_algolia: 'Hacker News', hn: 'Hacker News', exa: 'Web search', brave: 'Web search',
+    devhunt: 'DevHunt', devto: 'Dev.to', github: 'GitHub', gitlab: 'GitLab',
+    bluesky: 'Bluesky', lemmy: 'Lemmy', mastodon: 'Mastodon', remote_ok: 'Remote OK',
+    remotive: 'Remotive', arbeitnow: 'Arbeitnow', jobicy: 'Jobicy',
+    stack_exchange: 'Stack Exchange', weworkremotely: 'We Work Remotely',
+    unknown: 'Source not stated', manual: 'Added by you', import: 'Imported by you',
+  };
+  const key = source.trim().toLowerCase();
+  if (known[key]) return known[key];
+  const words = key.replace(/[_-]+/g, ' ').trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : 'Source not stated';
+}
+
 export interface SourceRoi { source: string; leads: number; customers: number; revenue: number }
 export function sourceRoi(leads: Lead[]): SourceRoi[] {
   const map = new Map<string, SourceRoi>();
   for (const lead of leads) {
     const conv = leadConversion(lead);
-    for (const key of lead.source_keys.length ? lead.source_keys : ['unknown']) {
+    for (const key of [...new Set(lead.source_keys.length ? lead.source_keys : ['unknown'])]) {
       const row = map.get(key) ?? { source: key, leads: 0, customers: 0, revenue: 0 };
       row.leads += 1;
       if (lead.stage === 'customer' || conv) row.customers += 1;
@@ -106,7 +123,7 @@ export interface LaunchChannel {
  *  paid launch week was $49 per its guide — verify before paying. */
 export const LAUNCH_CHANNELS: LaunchChannel[] = [
   { key: 'devhunt', label: 'DevHunt', url: 'https://devhunt.org', audience: 'Developers / dev tools', cost: 'Free listing (long queue); paid launch week — verify current price', status: 'live-search',
-    note: 'Search live here via its public tools sitemap. Launching is manual: sign in with GitHub/Google, Submit, paste website, pick a Tuesday launch week, maker comment pinned.',
+    note: 'Search live here from its public list. Launching is manual: sign in with GitHub/Google, Submit, paste website, pick a Tuesday launch week, maker comment pinned.',
     searchGoal: 'developer tools launching on DevHunt in my category' },
   { key: 'product_hunt', label: 'Product Hunt', url: 'https://www.producthunt.com', audience: 'Makers, early adopters', cost: 'Free launch', status: 'key-needed',
     note: 'Launching is manual: schedule, tagline, gallery, maker comment, reply all day. Never buy votes.',
@@ -148,7 +165,7 @@ export function launchChecklist(channelKey: string): { id: string; label: string
     devhunt: [
       { id: 'devhunt-signin', label: 'Sign in on DevHunt with GitHub/Google and open Submit' },
       { id: 'devhunt-week', label: 'Pick a Tuesday launch week (free queue is long; paid week price verified before paying)' },
-      { id: 'devhunt-devtool', label: 'Confirm it counts as a developer tool (API, CLI, MCP, AI agent, open source…)' },
+      { id: 'devhunt-devtool', label: 'Confirm it counts as a developer tool (software, AI agent, open source…)' },
     ],
     product_hunt: [
       { id: 'ph-schedule', label: 'Schedule launch (12:01am PT), hunter/maker roles set' },
@@ -169,8 +186,8 @@ export function dailyActions(p: Progress, funnel: { stage: LeadStage; count: num
     actions.push(`Pace check: you need about ${p.usersPerDay} new users per day to hit your target by the deadline.`);
   }
   actions.push('Approve and send outreach drafts to your highest-score new leads (you send them yourself; you choose how many).');
-  if (get('replied') > 0) actions.push(`Reply to ${get('replied')} lead(s) who already replied — warmest path to users.`);
-  if (get('interested') > 0) actions.push(`Close ${get('interested')} interested lead(s): offer a trial, pilot or call today.`);
+  if (get('replied') > 0) actions.push(`Reply to ${plural(get('replied'), 'lead')} who already replied — warmest path to users.`);
+  if (get('interested') > 0) actions.push(`Close ${plural(get('interested'), 'interested lead')}: offer a trial, pilot or call today.`);
   actions.push('Post once where your users gather (community, Dev.to, or launch site) — draft below, approve before posting.');
   actions.push('Ask partners/communities for a share, integration or pilot.');
   actions.push('Run one competitor-reviews search and approach unhappy competitor users.');
@@ -179,19 +196,20 @@ export function dailyActions(p: Progress, funnel: { stage: LeadStage; count: num
 }
 
 export function postDrafts(biz: { name: string; description?: string | null; website_url?: string | null; keywords?: string[] }): { id: string; channel: string; title: string; body: string }[] {
-  const name = biz.name || 'Our product';
-  const desc = (biz.description ?? '').trim() || 'a tool we built for a problem we kept hitting';
-  const link = biz.website_url ?? '[your link]';
-  const kw = (biz.keywords ?? []).slice(0, 3).join(', ');
+  const name = (biz.name || 'Our product').replace(/bestieconnect/gi, 'BestieConnect');
+  const desc = ((biz.description ?? '').trim() || 'a tool we built for a problem we kept hitting').replace(/\.+$/, '');
+  const link = biz.website_url?.trim() ? ` ${biz.website_url.trim()}` : '';
+  const usable = (biz.keywords ?? []).map((k) => k.trim()).filter((k) => k && k.length <= 40 && k.split(/\s+/).length <= 4 && !/lead[- ]agent/i.test(k));
+  const kw = usable.slice(0, 2).join(' and ');
   return [
     { id: 'launch-post', channel: 'DevHunt / Product Hunt maker comment', title: `${name} — maker comment`,
-      body: `Hi, I built ${name}: ${desc}. It is for people who deal with ${kw || 'this problem'} every week. I would love honest feedback: what is confusing, what is missing, and would you use it again next week? Try it here: ${link}` },
+      body: `Hi, I built ${name}: ${desc}. It is for people who deal with ${kw || 'this problem'} every week. I would love honest feedback: what is confusing, what is missing, and would you use it again next week? Try it here:${link || ' add your link before posting.'}` },
     { id: 'show-hn', channel: 'Hacker News — Show HN', title: `Show HN: ${name}`,
-      body: `${name}: ${desc}. Built it because existing options did not fit. Happy to answer technical questions and hear where it breaks. ${link}` },
+      body: `${name}: ${desc}. Built it because existing options did not fit. Happy to answer technical questions and hear where it breaks.${link}` },
     { id: 'community', channel: 'Community post (Reddit / forum / Discord)', title: `I built ${name} for ${kw || 'this problem'} — feedback wanted`,
-      body: `I kept struggling with this, so I built ${name}: ${desc}. Not selling anything here — I want to know if it actually helps. What would make it useful for you? ${link}` },
+      body: `I kept struggling with this, so I built ${name}: ${desc}. Not selling anything here — I want to know if it actually helps. What would make it useful for you?${link}` },
     { id: 'devto', channel: 'Dev.to build story', title: `How I built ${name} and what I learned`,
-      body: `The problem, the first version, what users said, and what changed. ${desc}. Full story and demo: ${link}` },
+      body: `The problem, the first version, what users said, and what changed. ${desc}. Full story and demo:${link || ' add your link before posting.'}` },
   ];
 }
 
@@ -205,18 +223,18 @@ export function nextBestActions(input: {
   const get = (s: LeadStage) => input.funnel.find((f) => f.stage === s)?.count ?? 0;
   if (!input.hasBusiness) out.push({ title: 'Add your business profile', detail: 'Growth targets, suggested searches and launch drafts all come from it.', href: '/settings', priority: 100 });
   if (input.hasBusiness && !input.hasTarget) out.push({ title: 'Set a user, company and money target', detail: 'A number with a deadline turns searching into a daily pace you can hit.', href: '/growth', priority: 95 });
-  if (get('interested') > 0) out.push({ title: `Close ${get('interested')} interested lead(s)`, detail: 'Interested leads are the shortest path to users and revenue. Offer a trial or call today.', href: '/leads', priority: 90 });
-  if (get('replied') > 0) out.push({ title: `Reply to ${get('replied')} lead(s) who replied`, detail: 'Warm conversations beat cold outreach. Reply today.', href: '/leads', priority: 85 });
+  if (get('interested') > 0) out.push({ title: `Close ${plural(get('interested'), 'interested lead')}`, detail: 'Interested leads are the shortest path to users and revenue. Offer a trial or call today.', href: '/leads', priority: 90 });
+  if (get('replied') > 0) out.push({ title: `Reply to ${plural(get('replied'), 'lead')} who replied`, detail: 'Warm conversations beat cold outreach. Reply today.', href: '/leads', priority: 85 });
   for (const c of input.closingSoon.slice(0, 2)) {
-    out.push({ title: `${c.label} closes in ${c.days} day(s)`, detail: 'Deadline money/opportunity — check eligibility and decide now, not later.', href: '/opportunities', priority: 80 - c.days });
+    out.push({ title: `${c.label} closes in ${plural(c.days, 'day')}`, detail: 'Deadline money/opportunity — check eligibility and decide now, not later.', href: '/opportunities', priority: 80 - c.days });
   }
   if (input.progress && input.progress.userGap > 0 && input.progress.usersPerDay !== null) {
     out.push({ title: `You need about ${input.progress.usersPerDay} users/day`, detail: `${input.progress.userGap} users to go${input.progress.daysLeft !== null ? ` in ${input.progress.daysLeft} days` : ''}. Launch channels + daily outreach close the gap.`, href: '/growth', priority: 75 });
   }
   const best = input.roi.find((r) => r.customers > 0);
-  if (best) out.push({ title: `Double down on ${best.source}`, detail: `It brought ${best.customers} customer(s)${best.revenue ? ` and ${best.revenue} recorded revenue` : ''}. Run more searches there.`, href: '/searches', priority: 70 });
+  if (best) out.push({ title: `Double down on ${plainSourceName(best.source)}`, detail: `It brought ${plural(best.customers, 'customer')}${best.revenue ? ` and ${best.revenue} recorded revenue` : ''}. Run more searches there.`, href: '/searches', priority: 70 });
   if (get('new') >= 10) out.push({ title: `Work your ${get('new')} new leads`, detail: 'Approve outreach drafts for the highest scores first.', href: '/outreach', priority: 65 });
-  if (input.dueSearches > 0) out.push({ title: `Run ${input.dueSearches} due saved search(es)`, detail: 'Fresh leads keep the funnel full.', href: '/searches', priority: 60 });
+  if (input.dueSearches > 0) out.push({ title: `Run ${plural(input.dueSearches, 'due saved search', 'due saved searches')}`, detail: 'Fresh leads keep the funnel full.', href: '/searches', priority: 60 });
   out.push({ title: 'Launch where your users already are', detail: 'DevHunt, Product Hunt, Show HN, Dev.to — checklist and drafts are ready on Growth.', href: '/growth', priority: 50 });
   return out.sort((a, b) => b.priority - a.priority).slice(0, 6);
 }

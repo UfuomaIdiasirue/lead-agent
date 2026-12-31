@@ -18,6 +18,16 @@ import { buildAlerts, isDue, searchName, type AlertItem, type SearchRunRow } fro
 import type { Lead, Search } from '../lib/types';
 import { funnelCounts, growthProgress, nextBestActions, readGrowth, sourceRoi } from '../lib/growth';
 import { masterTotals, type WorkspaceTotals } from '../lib/specExtras';
+import { plural, plainLabel, displayName as libDisplayName } from '../lib/format';
+
+/** Display casing only — saved workspace/business names are never renamed. */
+const displayName = (v: string | null | undefined): string => libDisplayName(cleanInline(String(v ?? '')));
+/** Fix lib text like "2 lead(s)", "0day(s)" at display time. */
+const plainCounts = (v: string): string => cleanInline(v)
+  .replace(/(\d[\d,]*)\s*([A-Za-z]+)\(s\)/g, (_m, n: string, w: string) =>
+    plural(Number(n.replace(/,/g, '')), w))
+  .replace(/(\d)(days?|leads?|deadlines?|searches|alerts?)\b/gi, '$1 $2')
+  .replace(/\bbestieconnect\b/gi, 'BestieConnect');
 
 interface Counts {
   leads: number;
@@ -184,16 +194,16 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1>{cleanInline(current.name)}</h1>
+        <h1>{displayName(current.name)}</h1>
         <p className="mt-1 text-sm text-mist-300">This is your home page for this workspace. What would you like to do today?</p>
         {hiddenDuplicates > 0 ? (
           <div className="mt-3 flex flex-col gap-3 rounded-xl border-2 border-amber-700 bg-amber-950/40 px-4 py-3 text-sm text-amber-100 sm:flex-row sm:items-center">
             <p className="flex-1">
-              <strong>You have {hiddenDuplicates} extra duplicate workspace{hiddenDuplicates === 1 ? '' : 's'} with the same name.</strong>{' '}
+              <strong>You have {plural(hiddenDuplicates, 'extra duplicate workspace')} with the same name.</strong>{' '}
               See every copy with its leads/searches count, then delete the ones you do not want. Nothing was deleted automatically.
             </p>
             <Link to="/settings#delete-workspace"
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-500">
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-red-400/50 px-4 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/10">
               Delete a workspace
             </Link>
           </div>
@@ -223,7 +233,7 @@ export default function DashboardPage() {
           <h2 className="font-semibold text-amber-200">No business added yet in this workspace</h2>
           <p className="mt-1 text-sm text-mist-300">
             The leads, searches and deadlines below are saved data for the
-            {' '}{cleanInline(current.name)} workspace — they are not a business profile,
+            {' '}{displayName(current.name)} workspace — they are not a business profile,
             and the daily brief is not personalised yet. Add what you sell below
             (analyse your website or type your keywords) so searches, messages
             and predictions use your true offer.
@@ -252,11 +262,11 @@ export default function DashboardPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-xl font-bold">Daily brief — {brief.date}</h2>
-                <p className="mt-1 text-sm text-mist-300">{brief.headline}</p>
+                <p className="mt-1 text-sm text-mist-300">{plainCounts(brief.headline)}</p>
               </div>
               <Button variant="ghost" onClick={() => {
                 if (!navigator.clipboard?.writeText) { setNotice('Copy is not available in this browser. Open the brief and copy the words by hand.'); return; }
-                void navigator.clipboard.writeText(brief.copyText)
+                void navigator.clipboard.writeText(plainCounts(brief.copyText))
                   .then(() => { setBriefCopied(true); setNotice(null); })
                   .catch(() => { setBriefCopied(false); setNotice('Copy failed. Your browser blocked it. Copy the brief words by hand.'); });
               }}>
@@ -266,19 +276,19 @@ export default function DashboardPage() {
             <div className="mt-4 grid gap-4 lg:grid-cols-3">
               <div className="rounded-xl border border-navy-700 p-4">
                 <h3 className="font-semibold">Hot leads first</h3>
-                {brief.hot.length === 0 ? <p className="mt-2 text-sm text-mist-400">{(counts?.leads ?? 0) > 0 ? `${counts!.leads} leads saved — none are hot yet. Work the warm ones in Leads.` : 'No leads yet.'} <Link className="text-teal-glow hover:underline" to="/searches">Run Find customers</Link>.</p> : (
+                {brief.hot.length === 0 ? <p className="mt-2 text-sm text-mist-400">{(counts?.leads ?? 0) > 0 ? `${plural(counts!.leads, 'lead')} saved — none are hot yet. Work the warm ones in Leads.` : 'No leads yet.'} <Link className="text-teal-glow hover:underline" to="/searches">Run Find customers</Link>.</p> : (
                   <ol className="mt-2 space-y-2 text-sm">
                     {brief.hot.map((h) => (
-                      <li key={h.id}><Link className="font-semibold text-teal-glow hover:underline" to="/leads">{h.name}</Link>
+                      <li key={h.id}><Link className="font-semibold text-teal-glow hover:underline" to="/leads">{displayName(h.name)}</Link>
                         <span className="text-mist-400"> · {h.heat} {h.score}/100</span>
-                        <p className="text-mist-300">{h.nextAction}</p></li>
+                        <p className="text-mist-300">{plainCounts(h.nextAction)}</p></li>
                     ))}
                   </ol>
                 )}
               </div>
               <div className="rounded-xl border border-navy-700 p-4">
                 <h3 className="font-semibold">Predictions</h3>
-                <p className="mt-2 text-sm text-mist-300">{brief.prediction.topic}: {brief.prediction.confidenceLabel} confidence ({brief.prediction.confidenceScore}/100), {brief.prediction.signalCount} news items.</p>
+                <p className="mt-2 text-sm text-mist-300">{displayName(brief.prediction.topic)}: {brief.prediction.confidenceLabel} confidence ({brief.prediction.confidenceScore}/100), {plural(brief.prediction.signalCount, 'news item')}.</p>
                 {brief.prediction.topAreas.length ? (
                   <ul className="mt-2 space-y-1 text-sm">{brief.prediction.topAreas.map((a) => <li key={a}>{a}</li>)}</ul>
                 ) : <p className="mt-2 text-sm text-mist-400">No news yet today.</p>}
@@ -291,7 +301,7 @@ export default function DashboardPage() {
                   <ul className="mt-2 space-y-2 text-sm">
                     {brief.deadlines.map((d) => (
                       <li key={d.label}><Link className="font-semibold text-teal-glow hover:underline" to={d.href}>{cleanInline(d.label)}</Link>
-                        <span className={d.days <= 7 ? 'font-bold text-amber-300' : 'text-mist-400'}> · {d.days} day(s) left</span></li>
+                        <span className={d.days <= 7 ? 'font-bold text-amber-300' : 'text-mist-400'}> · {plural(d.days, 'day')} left</span></li>
                     ))}
                   </ul>
                 )}
@@ -299,7 +309,7 @@ export default function DashboardPage() {
             </div>
             <h3 className="mt-4 font-semibold">Do today</h3>
             <ol className="mt-2 space-y-1 text-sm">
-              {brief.checklist.map((c, i) => <li key={c}><span className="mr-2 font-bold text-teal-glow">{i + 1}.</span>{c}</li>)}
+              {brief.checklist.map((c, i) => <li key={c}><span className="mr-2 font-bold text-teal-glow">{i + 1}.</span>{plainCounts(c)}</li>)}
             </ol>
           </Card>
         );
@@ -337,14 +347,14 @@ export default function DashboardPage() {
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold">All your workspaces (tap a name to open it)</h2>
-              <Link to="/settings#delete-workspace" className="inline-flex min-h-11 items-center rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-500">Delete a workspace</Link>
+              <Link to="/settings#delete-workspace" className="inline-flex min-h-11 items-center rounded-xl border border-red-400/50 px-4 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/10">Delete a workspace</Link>
             </div>
-            <p className="mt-1 text-sm text-mist-300">{totals.workspaces} workspaces · {totals.leads} leads · {totals.searches} searches in total.</p>
+            <p className="mt-1 text-sm text-mist-300">{plural(totals.workspaces, 'workspace')} · {plural(totals.leads, 'lead')} · {plural(totals.searches, 'search', 'searches')} in total.</p>
             <ul className="mt-3 space-y-1 text-sm">
               {totals.rows.map((r) => (
                 <li key={r.workspaceId} className="flex flex-wrap items-center gap-2">
-                  <button type="button" className="font-semibold text-teal-glow hover:underline" onClick={() => selectWorkspace(r.workspaceId)}>{cleanInline(r.name)}</button>
-                  <span className="text-mist-400">{r.leads} leads · {r.searches} searches{r.workspaceId === current.id ? ' · open now' : ''}</span>
+                  <button type="button" className="font-semibold text-teal-glow hover:underline" onClick={() => selectWorkspace(r.workspaceId)}>{displayName(r.name)}</button>
+                  <span className="text-mist-400">{plural(r.leads, 'lead')} · {plural(r.searches, 'search', 'searches')}{r.workspaceId === current.id ? ' · open now' : ''}</span>
                 </li>
               ))}
             </ul>
@@ -375,8 +385,8 @@ export default function DashboardPage() {
               {acts.slice(0, 3).map((a, i) => (
                 <li key={a.title} className="rounded-xl border border-navy-700 p-3 text-sm">
                   <span className="mr-2 font-bold text-teal-glow">{i + 1}.</span>
-                  <Link to={a.href} className="font-semibold text-teal-glow hover:underline">{cleanInline(a.title)}</Link>
-                  <p className="mt-1 text-mist-300">{cleanInline(a.detail)}</p>
+                  <Link to={a.href} className="font-semibold text-teal-glow hover:underline">{plainCounts(a.title)}</Link>
+                  <p className="mt-1 text-mist-300">{plainCounts(a.detail)}</p>
                 </li>
               ))}
             </ol>
@@ -393,9 +403,9 @@ export default function DashboardPage() {
             <p className="mt-2 text-sm text-mist-400">Nothing due right now.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
-              {dueSearches.length > 5 ? <li className="text-xs text-mist-400">Showing first 5 of {dueSearches.length}.</li> : null}
+              {dueSearches.length > 5 ? <li className="text-xs text-mist-400">Showing first 5 of {plural(dueSearches.length, 'saved search', 'saved searches')}.</li> : null}
               {dueSearches.slice(0, 5).map((x) => (
-                <li key={x.id}><Link className="text-teal-glow hover:underline" to="/searches">{cleanInline(searchName(x))}</Link>
+                <li key={x.id}><Link className="text-teal-glow hover:underline" to="/searches">{plainCounts(searchName(x))}</Link>
                   <span className="text-mist-400"> · {x.schedule}</span></li>
               ))}
             </ul>
@@ -414,7 +424,7 @@ export default function DashboardPage() {
               ) : null}
               {closingSoon.map((c) => (
                 <li key={c.key}><Link className="text-teal-glow hover:underline" to={c.href}>{cleanInline(c.label)}</Link>
-                  <span className={c.days <= 7 ? 'font-bold text-amber-300' : 'text-mist-400'}> · {cleanInline(c.kind)} · {c.days} day{c.days === 1 ? '' : 's'} left</span></li>
+                  <span className={c.days <= 7 ? 'font-bold text-amber-300' : 'text-mist-400'}> · {plainLabel(c.kind)} · {plural(c.days, 'day')} left</span></li>
               ))}
             </ul>
           )}
@@ -427,9 +437,9 @@ export default function DashboardPage() {
             <p className="mt-2 text-sm text-mist-400">No new leads this week.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
-              {(counts?.leads ?? 0) > 100 ? <li className="text-xs text-mist-400">Home checks your newest 100 leads. Open Leads to see all {counts?.leads}.</li> : null}
+              {(counts?.leads ?? 0) > 100 ? <li className="text-xs text-mist-400">Home checks your newest 100 leads. Open Leads to see all {plural(counts?.leads ?? 0, 'lead')}.</li> : null}
               {newLeads.map((l) => (
-                <li key={l.id}><Link className="text-teal-glow hover:underline" to="/leads">{cleanInline(l.name)}</Link>
+                <li key={l.id}><Link className="text-teal-glow hover:underline" to="/leads">{displayName(l.name)}</Link>
                   <span className="text-mist-400"> · {l.score ?? '–'}/100</span></li>
               ))}
             </ul>
@@ -446,16 +456,16 @@ export default function DashboardPage() {
           <p className="mt-3 text-sm text-mist-400">Nothing needs attention right now.</p>
         ) : (
           <ul className="mt-3 space-y-2">
-            {alerts.length > 10 ? <li className="text-xs text-mist-400">Showing first 10 of {alerts.length} alerts.</li> : null}
+            {alerts.length > 10 ? <li className="text-xs text-mist-400">Showing first 10 of {plural(alerts.length, 'alert')}.</li> : null}
             {alerts.slice(0, 10).map((a) => (
               <li key={a.id} className="rounded-xl border border-navy-700 p-3 text-sm">
                 <span className={`mr-2 rounded-full px-2 py-0.5 text-xs ${
                   a.severity === 'urgent' ? 'bg-red-950 text-red-200'
                   : a.severity === 'warn' ? 'bg-amber-900 text-amber-100' : 'bg-navy-700'}`}>
-                  {a.severity}
+                  {plainLabel(a.severity)}
                 </span>
-                <Link className="font-medium text-teal-glow hover:underline" to={a.href}>{cleanInline(a.title)}</Link>
-                <p className="mt-1 text-mist-300">{cleanInline(a.detail)}</p>
+                <Link className="font-medium text-teal-glow hover:underline" to={a.href}>{plainCounts(a.title)}</Link>
+                <p className="mt-1 text-mist-300">{plainCounts(a.detail)}</p>
               </li>
             ))}
           </ul>
@@ -485,8 +495,8 @@ export default function DashboardPage() {
           <ul className="space-y-3">
             {businesses.map((b) => (
               <li key={b.id} className="rounded-xl border border-navy-700 p-3">
-                <p className="font-medium">{cleanInline(b.name)}</p>
-                {b.description ? <p className="text-sm text-mist-300">{cleanInline(b.description)}</p> : null}
+                <p className="font-medium">{displayName(b.name)}</p>
+                {b.description ? <p className="text-sm text-mist-300">{plainCounts(b.description)}</p> : null}
                 {b.keywords.length > 0 ? (
                   <p className="mt-1 text-xs text-mist-400">{cleanInline(b.keywords.join(' · '))}</p>
                 ) : null}

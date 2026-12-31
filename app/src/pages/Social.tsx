@@ -17,6 +17,13 @@ const GOALS: { value: SocialGoal; label: string }[] = [
   { value: 'trust', label: 'Build trust' },
 ];
 
+/** Saved posts from earlier versions: fix casing and repeated (UN). */
+const cleanPost = (s: string) => cleanInline(s)
+  .replace(/bestieconnect/gi, 'BestieConnect')
+  .replace(/\(UN\)\s*\(UN\)/g, '(UN)')
+  .replace(/\s+—\s+UN$/, '');
+const cleanTag = (s: string) => s.replace(/#bestieconnect/i, '#BestieConnect');
+
 function download(name: string, content: string, type: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], { type }));
@@ -81,7 +88,7 @@ export default function SocialPage() {
           <Field label="True proof (optional)"><input value={proof} onChange={e=>setProof(e.target.value)} placeholder="Only if true" /></Field>
         </div>
         {([['Hooks',pack.hooks],['Captions',pack.captions],['Headlines',pack.headlines],['Call to action',pack.ctas]] as const).map(([label,items])=>(
-          <div key={label} className="mt-4"><h3 className="text-sm font-semibold">{label}</h3><ul className="mt-2 space-y-2">{items.map(s=><li key={s} className="flex items-start justify-between gap-3 rounded-xl border border-navy-700 px-3 py-2 text-sm"><span>{s}</span><button className="shrink-0 font-semibold text-teal-glow" onClick={()=>copyText(s)}>Copy</button></li>)}</ul></div>
+          <div key={label} className="mt-4"><h3 className="text-sm font-semibold">{label}</h3><ul className="mt-2 space-y-2">{items.map(s=><li key={s} className="flex items-start justify-between gap-3 rounded-xl border border-navy-700 px-3 py-2 text-sm"><span>{cleanPost(s)}</span><button className="shrink-0 font-semibold text-teal-glow" onClick={()=>copyText(cleanPost(s))}>Copy</button></li>)}</ul></div>
         ))}
         <p className="mt-3 text-sm text-mist-300">{pack.hashtags.join(' ')}</p>
         {copied?<p className="mt-2 text-sm text-teal-glow">Copied: {copied}…</p>:null}
@@ -106,7 +113,7 @@ export default function SocialPage() {
             </select>
           </Field>
           <Field label="Business used">
-            <input readOnly value={biz?.name ?? current?.name ?? 'Add a business in Settings'} aria-label="Business used" />
+            <input readOnly value={(biz?.name ?? current?.name ?? 'Add a business in Settings').replace(/bestieconnect/gi, 'BestieConnect')} aria-label="Business used" />
           </Field>
         </div>
         <fieldset className="mt-5">
@@ -131,7 +138,7 @@ export default function SocialPage() {
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {upcoming.map((o) => (
             <li key={`${o.date}-${o.name}`} className="rounded-xl border border-navy-700 px-3 py-2 text-sm">
-              <strong>{formatDate(o.date)}</strong> · {cleanInline(o.name)} <span className="text-mist-400">({cleanInline(o.region)})</span>
+              <strong>{formatDate(o.date)}</strong> · {cleanPost(o.name)} {o.name.endsWith(`(${o.region})`) ? null : <span className="text-mist-400">({cleanInline(o.region)})</span>}
               <span className="block text-mist-300">{cleanInline(o.tieIn)}</span>
             </li>
           ))}
@@ -157,24 +164,28 @@ export default function SocialPage() {
               <article key={p.id} className="rounded-xl border border-navy-700 p-4">
                 <p className="text-sm">
                   <strong>{formatDate(p.date)}</strong> · {p.platform} · {plainLabel(p.type)}
-                  {isPastDated(p, todayISO) ? <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300">{pastDatedLabel(p, todayISO)}</span> : null}
-                  {p.observance ? <span className="ml-2 rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">{cleanInline(p.observance)}</span> : null}
+                  {isPastDated(p, todayISO) ? <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300">{pastDatedLabel(p, todayISO)} — check the words still fit before posting</span> : null}
+                  {p.observance ? <span className="ml-2 rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">{cleanPost(p.observance)}</span> : null}
                   <span className="ml-2 text-xs uppercase tracking-wide text-mist-400">{plainLabel(p.status)}</span>
                 </p>
-                <p className="mt-2 text-sm font-medium">{cleanInline(p.idea)}</p>
-                <p className="mt-1 text-sm text-mist-300">{cleanInline(p.caption)}</p>
-                <p className="mt-1 text-sm text-mist-400">Picture: {cleanInline(p.pictureBrief)}</p>
-                <p className="mt-1 text-sm text-teal-glow">{p.hashtags.join(' ')}</p>
+                <p className="mt-2 text-sm font-medium">{cleanPost(p.idea)}</p>
+                <p className="mt-1 text-sm text-mist-300">{cleanPost(p.caption)}</p>
+                <p className="mt-1 text-sm text-mist-400">Picture: {cleanPost(p.pictureBrief)}</p>
+                <p className="mt-1 text-sm text-teal-glow">{p.hashtags.map(cleanTag).join(' ')}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {p.status === 'draft' ? (
                     <Button onClick={() => setPosts(posts.map((x) => x.id === p.id ? { ...x, status: 'approved' } : x))}>Approve</Button>
                   ) : null}
                   <Button variant="ghost" disabled={p.status === 'draft'}
-                    onClick={() => { navigator.clipboard?.writeText(`${p.caption}\n${p.hashtags.join(' ')}`); setCopied(p.id); }}>
+                    onClick={() => { navigator.clipboard?.writeText(`${cleanPost(p.caption)}\n${p.hashtags.map(cleanTag).join(' ')}`); setCopied(p.id); }}>
                     {copied === p.id ? 'Copied' : 'Copy caption'}
                   </Button>
                   {p.status === 'approved' ? (
-                    <Button variant="ghost" onClick={() => setPosts(posts.map((x) => x.id === p.id ? { ...x, status: 'posted' } : x))}>Mark posted</Button>
+                    <Button variant="ghost" onClick={() => {
+                      if (isPastDated(p, todayISO)
+                        && !window.confirm(`This post was for ${formatDate(p.date)}, which has passed. Only mark it posted if you really posted it. Continue?`)) return;
+                      setPosts(posts.map((x) => x.id === p.id ? { ...x, status: 'posted' } : x));
+                    }}>{isPastDated(p, todayISO) ? 'Mark posted (old date)' : 'Mark posted'}</Button>
                   ) : null}
                   <Button variant="danger" onClick={() => setPosts(posts.filter((x) => x.id !== p.id))}>Delete</Button>
                 </div>

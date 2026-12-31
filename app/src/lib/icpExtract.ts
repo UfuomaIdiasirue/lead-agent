@@ -4,6 +4,9 @@
 // in the form. Fetching is client-side: direct fetch where CORS allows,
 // then a public readable-text endpoint, then manual paste as final fallback.
 
+import { companyNameFromDomain, displayName } from './format';
+export { companyNameFromDomain };
+
 export interface IcpDraft {
   name: string;
   website: string;
@@ -28,7 +31,7 @@ const STOP = new Set(
     'been being were was is it its in on of to a an at by or as be do does ' +
     'if so up down here there now today tomorrow get started learn read view ' +
     'click sign login log join try see check find take give keep let set open ' +
-    'home page site website www com https http menu contact privacy terms cookies copyright reserved rights policy about blog news careers faq support help centre center product products services service solution solutions platform features feature pricing plans plan book demo request submit email phone address follow share subscribe newsletter supports supported remote fresh rates rate vibe postcard flyers frequent every anything something everything someone anyone view views check checks start starts started getting making using used user users customer customers people person thing things stuff lot lots bit way ways kind sort type types part parts area areas level levels point points case cases fact facts result results')
+    'home page site website www com https http menu contact privacy terms cookies copyright reserved rights policy about blog news careers faq support help centre center product products services service solution solutions platform features feature pricing plans plan book demo request submit email phone address follow share subscribe newsletter supports supported fresh rates rate vibe postcard flyers frequent every anything something everything someone anyone view views check checks start starts started getting making using used user users customer customers people person thing things stuff lot lots bit way ways kind sort type types part parts area areas level levels point points case cases fact facts result results never early private public always often really very much many first second third title url source markdown content published author webpage homepage welcome untitled found')
     .split(' '),
 );
 
@@ -66,16 +69,36 @@ export function decodeEntities(s: string): string {
 
 export interface ParsedPage { title: string; metaDescription: string; headings: string[]; text: string }
 
+/** Remove readable-text labels ("Title:", "URL:", "Source:") so they never
+ *  become the company name, description or keywords. */
+export function stripSourceLabels(text: string): string {
+  return String(text ?? '')
+    .replace(/^\s*(url source|url|source|published(?: at)?|author|markdown content)\s*:.*$/gim, ' ')
+    .replace(/\b(url source|url|source)\s*:\s*https?:\/\/\S+/gi, ' ')
+    .replace(/\b(title|markdown content)\s*:\s*/gi, '')
+    .replace(/\s+/g, ' ').trim();
+}
+
+const GENERIC_NAMES = new Set(['not found', 'company not found', 'home', 'homepage', 'welcome',
+  'untitled', 'title', 'website', 'page not found', '404', 'error', 'loading', 'index']);
+/** Clean company name for display; falls back to the domain when the title
+ *  says nothing usable ("Company Not found" + bestieconnect.com.ng). */
+export function cleanCompanyName(name: string | null | undefined, website = ''): string {
+  const cleaned = String(name ?? '').replace(/^\s*(title|company|name)\s*:\s*/i, '').replace(/\s+/g, ' ').trim();
+  if (!cleaned || GENERIC_NAMES.has(cleaned.toLowerCase())) return companyNameFromDomain(website);
+  return displayName(cleaned);
+}
+
 export function parseHtml(html: string): ParsedPage {
   const pick = (re: RegExp) => decodeEntities((html.match(re)?.[1] ?? '').trim());
-  const title = pick(/<title[^>]*>([^<]*)<\/title>/i);
+  const title = pick(/<title[^>]*>([^<]*)<\/title>/i).replace(/^\s*title\s*:\s*/i, '');
   const metaDescription =
     pick(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) ||
     pick(/<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i) ||
     pick(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']*)["']/i);
   const headings = [...html.matchAll(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/gi)]
     .map((m) => decodeEntities(m[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim())
-    .filter((h) => h.length > 2).slice(0, 30);
+    .map((h) => stripSourceLabels(h)).filter((h) => h.length > 2).slice(0, 30);
   const text = decodeEntities(
     html
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -86,7 +109,8 @@ export function parseHtml(html: string): ParsedPage {
       .replace(/<[^>]+>/g, ' '),
   ).replace(/https?:\/\/\S+/gi, ' ').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, ' ')
     .replace(/\s+/g, ' ').trim();
-  return { title, metaDescription, headings, text };
+  const cleanText = stripSourceLabels(text);
+  return { title, metaDescription: stripSourceLabels(metaDescription), headings, text: cleanText };
 }
 
 function sentences(text: string): string[] {
@@ -94,22 +118,45 @@ function sentences(text: string): string[] {
     .filter((s) => s.length >= 25 && s.length <= 300);
 }
 
-export function extractKeywords(text: string, headings: string[] = []): string[] {
+const JUNK_KEYWORDS = new Set(['lead', 'agent', 'agents', 'never', 'early', 'private',
+  'public', 'always', 'often', 'really', 'title', 'url', 'source', 'markdown', 'content']);
+const SHORT_OK = new Set(['ai', 'hr', 'mcp', 'crm', 'seo']);
+
+/** Sales-weighted keywords from real page words. Generic filler
+ *  (never/early/private) and bare lead/agent never become keywords;
+ *  "lead agent" only counts when analysing Lead Agent itself (pass its
+ *  website or name as context). */
+export function extractKeywords(text: string, headings: string[] = [], context = ''): string[] {
   const counts = new Map<string, number>();
-  const clean = text.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, ' ');
-  const words = (headings.join(' ') + ' ' + headings.join(' ') + ' ' + clean)
+  const clean = stripSourceLabels(text)
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ');
+  const raw = (headings.join(' ') + ' ' + headings.join(' ') + ' ' + clean)
     .toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/)
-    .filter((w) => w.length >= 3 && !STOP.has(w) && !/^\d+$/.test(w));
-  for (let i = 0; i < words.length; i++) {
-    counts.set(words[i], (counts.get(words[i]) ?? 0) + 1);
-    if (i + 1 < words.length) {
-      const bi = `${words[i]} ${words[i + 1]}`;
+    .map((w) => w.replace(/^-+|-+$/g, '')).filter(Boolean);
+  const usable = (w: string) => (w.length >= 3 || SHORT_OK.has(w)) && !STOP.has(w) && !/^\d+$/.test(w);
+  for (let i = 0; i < raw.length; i++) {
+    const w = raw[i];
+    if (usable(w) && !JUNK_KEYWORDS.has(w)) counts.set(w, (counts.get(w) ?? 0) + 1);
+    const next = raw[i + 1];
+    if (next && usable(w) && usable(next)
+      && !(JUNK_KEYWORDS.has(w) && JUNK_KEYWORDS.has(next))
+      && !['never', 'early', 'private'].includes(w) && !['never', 'early', 'private'].includes(next)) {
+      const bi = `${w} ${next}`;
       counts.set(bi, (counts.get(bi) ?? 0) + 2);
     }
   }
-  const SALES_BOOST = ['burnout','wellbeing','wellness','hiring','recruitment','sales','marketing','leads','customers','revenue','support','automation','analytics','security','compliance','training','booking','payments','delivery','inventory','crm','hr','employee','staff','team','remote','productivity','engagement','retention','turnover','workload','mental','health','agent','mcp','api','dashboard','reporting','scheduling','onboarding'];
-  const ranked = [...counts.entries()].filter(([w, c]) => c >= 2 && (SALES_BOOST.some((b) => w.split(' ').includes(b)) || c >= 4))
-    .map(([w, c]) => [w, c + (SALES_BOOST.some((b) => w.split(' ').includes(b)) ? 4 : 0) + (w.includes(' ') ? 2 : 0)] as [string, number])
+  const SALES_BOOST = ['burnout','wellbeing','wellness','hiring','recruitment','sales','marketing','leads','revenue','support','automation','analytics','security','compliance','training','booking','payments','delivery','inventory','crm','hr','employee','staff','team','teams','remote','productivity','engagement','retention','turnover','workload','mental','health','mcp','dashboard','reporting','scheduling','onboarding','customers','checkpoint','secrets'];
+  const allowLeadAgent = /lead[- ]agent/i.test(context);
+  const ranked = [...counts.entries()]
+    .filter(([w, c]) => {
+      if (JUNK_KEYWORDS.has(w)) return false;
+      if (w === 'lead agent' && !allowLeadAgent) return false;
+      if (w.split(' ').some((x) => ['never', 'early', 'private', 'title', 'url', 'source'].includes(x))) return false;
+      const sales = SALES_BOOST.some((b) => w.split(' ').includes(b));
+      return c >= 2 && (sales || c >= 4) && (w.includes(' ') || sales || c >= 5);
+    })
+    .map(([w, c]) => [w, c + (SALES_BOOST.some((b) => w.split(' ').includes(b)) ? 4 : 0) + (w.includes(' ') ? 3 : 0)] as [string, number])
     .sort((a, b) => b[1] - a[1]).map(([w]) => w);
   const out: string[] = [];
   for (const w of ranked) {
@@ -122,18 +169,25 @@ export function extractKeywords(text: string, headings: string[] = []): string[]
 
 export function draftFromPage(page: ParsedPage, website: string, sourceNote: string): IcpDraft {
   const evidence: { field: string; quote: string }[] = [];
-  const sents = sentences(page.text);
-  const lower = page.text.toLowerCase();
+  const cleanText = stripSourceLabels(page.text);
+  const sents = sentences(cleanText);
+  const lower = cleanText.toLowerCase();
 
-  const namePart = page.title.split(/[|–—·-]/)[0]?.trim() ?? '';
-  const name = namePart.length >= 2 && namePart.length <= 60 ? namePart : '';
-  if (name) evidence.push({ field: 'Name', quote: page.title });
+  const cleanTitle = page.title.replace(/^\s*title\s*:\s*/i, '').trim();
+  const parts = cleanTitle.split(/[|–—·]/).map((x) => x.trim()).filter(Boolean);
+  const shortPart = parts.find((x) => x.split(/\s+/).length <= 4 && x.length <= 60
+    && !GENERIC_NAMES.has(x.toLowerCase()));
+  const firstPart = (parts[0] ?? cleanTitle.split(/\s+-\s+/)[0] ?? '').trim();
+  const candidate = firstPart.split(/\s+/).length <= 4 ? firstPart : (shortPart ?? '');
+  const name = cleanCompanyName(
+    candidate.length >= 2 && candidate.length <= 60 ? candidate : '', website);
+  if (name) evidence.push({ field: 'Name', quote: cleanTitle || name });
 
-  const description = page.metaDescription ||
+  const description = stripSourceLabels(page.metaDescription) ||
     sents.find((s) => s.length >= 50) || '';
   if (description) evidence.push({ field: 'Description', quote: description });
 
-  const keywords = extractKeywords(page.text, page.headings)
+  const keywords = extractKeywords(cleanText, page.headings, `${website} ${name}`)
     .filter((k) => !name || !k.split(' ').includes(name.toLowerCase()));
   if (keywords.length) evidence.push({ field: 'Keywords', quote: `Most repeated terms on the page: ${keywords.join(', ')}` });
 
@@ -148,7 +202,7 @@ export function draftFromPage(page: ParsedPage, website: string, sourceNote: str
   const pains = painSents.join(' ');
   painSents.forEach((q) => evidence.push({ field: 'Pains', quote: q }));
 
-  const geos = GEO_WORDS.filter((g) => new RegExp(`\\b${g.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(page.text));
+  const geos = GEO_WORDS.filter((g) => new RegExp(`\\b${g.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(cleanText));
   const geographies = [...new Set(geos)].slice(0, 4).join(', ');
   if (geographies) {
     const q = sents.find((s) => geos.some((g) => s.toLowerCase().includes(g.toLowerCase())));
@@ -156,7 +210,7 @@ export function draftFromPage(page: ParsedPage, website: string, sourceNote: str
   }
 
   const competitors = new Set<string>();
-  for (const m of page.text.matchAll(/(?:alternative to|switch(?:ing)? from|migrat\w+ from|unlike|instead of)\s+([A-Z][A-Za-z0-9.]{2,30})/gi)) {
+  for (const m of cleanText.matchAll(/(?:alternative to|switch(?:ing)? from|migrat\w+ from|unlike|instead of)\s+([A-Z][A-Za-z0-9.]{2,30})/gi)) {
     if (m[1].toLowerCase() !== name.toLowerCase()) competitors.add(m[1]);
   }
   if (competitors.size) evidence.push({ field: 'Competitors', quote: `Named on page as alternative/switch-from: ${[...competitors].join(', ')}` });
@@ -181,10 +235,12 @@ export function draftFromPage(page: ParsedPage, website: string, sourceNote: str
 }
 
 export function draftFromPastedText(text: string, website = ''): IcpDraft {
-  const clean = text.replace(/\s+/g, ' ').trim();
-  const firstLine = text.split('\n').map((l) => l.trim()).find((l) => l.length >= 3) ?? '';
+  const titleLine = text.match(/^\s*title\s*:\s*(.+)$/im)?.[1]?.trim() ?? '';
+  const clean = stripSourceLabels(text);
+  const firstLine = text.split('\n').map((l) => l.trim())
+    .find((l) => l.length >= 3 && !/^(title|url source|url|source|markdown content)\s*:/i.test(l)) ?? '';
   return draftFromPage(
-    { title: firstLine.slice(0, 80), metaDescription: '', headings: [], text: clean },
+    { title: (titleLine || firstLine).slice(0, 80), metaDescription: '', headings: [], text: clean },
     website, 'Drafted from text you pasted. Check every field before saving.',
   );
 }
@@ -216,7 +272,7 @@ export async function fetchWebsiteDraft(input: string): Promise<IcpDraft> {
   // robots.txt best-effort: only blocks when we can actually read a blanket disallow.
   const robots = await tryFetch(`${origin}/robots.txt`, 6000);
   if (robots && /user-agent:\s*\*[\s\S]{0,200}?disallow:\s*\/\s*$/im.test(robots)) {
-    throw new Error('This site\'s robots.txt asks automated tools not to read it. Paste the page text manually below instead.');
+    throw new Error('This site asks automated tools not to read it. Paste the page text manually below instead.');
   }
 
   let page: ParsedPage | null = null;
@@ -229,7 +285,7 @@ export async function fetchWebsiteDraft(input: string): Promise<IcpDraft> {
     const readable = await tryFetch(`https://r.jina.ai/${url}`, 20000);
     if (readable && readable.length > 200) {
       const title = readable.match(/^Title:\s*(.+)$/m)?.[1]?.trim() ?? '';
-      page = { title, metaDescription: '', headings: [], text: readable.replace(/\s+/g, ' ') };
+      page = { title, metaDescription: '', headings: [], text: stripSourceLabels(readable) };
       note = `Read via a public readable-text service (the site blocks direct browser reads). Draft only — edit before saving.`;
     }
   }
@@ -241,7 +297,7 @@ export async function fetchWebsiteDraft(input: string): Promise<IcpDraft> {
   for (const path of ['/about', '/pricing']) {
     const extra = await tryFetch(`https://r.jina.ai/${origin}${path}`, 15000);
     if (extra && extra.length > 300 && !/404|not found/i.test(extra.slice(0, 300))) {
-      page.text += ' ' + extra.replace(/\s+/g, ' ');
+      page.text += ' ' + stripSourceLabels(extra);
       note += ` Also read ${path}.`;
     }
   }
@@ -265,7 +321,7 @@ export function draftFromManual(input: {
 }): IcpDraft {
   const keywords = parseManualKeywords(input.keywordsText);
   return {
-    name: input.name.trim(), website: input.website?.trim() ?? '',
+    name: cleanCompanyName(input.name, input.website ?? ''), website: input.website?.trim() ?? '',
     description: input.whatYouDo.trim(), keywords, competitors: [],
     whoUses: input.whoFor.trim(), whoPays: '', whoDecides: '',
     pains: keywords.filter((k) => PAIN_WORDS.some((p) => k.includes(p))).join(', '),

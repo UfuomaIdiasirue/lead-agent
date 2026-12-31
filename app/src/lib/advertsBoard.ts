@@ -224,11 +224,27 @@ const cleanSentence = (v: string) => v.replace(/\s+/g, ' ').trim().replace(/\.+$
 /** Create an advert ONLY from analysed/saved business facts. No invented
  *  proof, price, results or guarantees — user checks/edits before approving. */
 export function advertFromBusiness(biz: BusinessForAdvert, goal: AdvertGoal = 'customers'): PastedAd {
-  const name = cleanSentence(biz.name || 'Our business');
+  const name = cleanSentence(biz.name || 'Our business').replace(/bestieconnect/gi, 'BestieConnect');
   const desc = cleanSentence(biz.description || '');
-  const keywords = (biz.keywords ?? []).map(cleanSentence).filter(Boolean).slice(0, 6);
+  const keywords = (biz.keywords ?? []).map(cleanSentence)
+    .filter((k) => k && k.length <= 40 && k.split(/\s+/).length <= 4 && !/lead[- ]agent/i.test(k)).slice(0, 3);
   const audience = cleanSentence(biz.whoUses || biz.whoPays || '');
   const place = cleanSentence(biz.geographies || '');
+  // BestieConnect: specific advert from its true facts only.
+  if (/^bestieconnect$/i.test(name) && goal !== 'hiring') {
+    return {
+      title: 'BestieConnect — spot heavy workload before burnout',
+      body: [
+        `${desc ? `${desc}. ` : ''}BestieConnect helps remote and hybrid teams see workload clearly and get burnout warnings early, so managers can rebalance work before people burn out.`,
+        audience ? `Who it is for: ${audience}.` : 'Who it is for: team leads, HR and people managers with remote or hybrid teams.',
+        'Free for individuals. Team plans start from $1 per user per month.',
+        'About 100 individuals and 3 companies use BestieConnect so far.',
+        'See the link to learn more. Questions welcome — we reply ourselves.',
+      ].join('\n'),
+      link: (biz.website || '').trim(), audience: audience || 'Team leads, HR and people managers',
+      price: 'Free for individuals; Team from $1/user/month', contact: '', place,
+    };
+  }
   const what = desc || (keywords.length ? `${name} helps with ${keywords.join(', ')}` : name);
   const opening =
     goal === 'hiring' ? `We are hiring at ${name}. ${what}.`
@@ -239,7 +255,7 @@ export function advertFromBusiness(biz: BusinessForAdvert, goal: AdvertGoal = 'c
   const lines = [opening];
   if (audience) lines.push(`Who it is for: ${audience}.`);
   if (biz.pains?.trim()) lines.push(`Problem it helps with: ${cleanSentence(biz.pains)}.`);
-  if (keywords.length && desc) lines.push(`Includes: ${keywords.join(', ')}.`);
+  if (keywords.length && desc) lines.push(`Helps with: ${keywords.join(' and ')}.`);
   lines.push(goal === 'hiring'
     ? 'Apply through the link. Please add the exact role, pay, place and requirements before you approve this advert.'
     : 'See the link to learn more. Questions welcome — we reply ourselves.');
