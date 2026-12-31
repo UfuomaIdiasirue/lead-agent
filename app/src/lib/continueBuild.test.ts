@@ -73,6 +73,6 @@ test('re-click: host rewrite, saved report guard, keywords, dates, grant timing,
   assert.deepEqual(strongKeywords(['load busy', 'remote workload', 'team load', 'burnout prevention']), ['remote workload', 'burnout prevention']);
   assert.equal(plainDatesInText('on 2026-10-19T00:00:00.000Z'), 'on 19 Oct 2026');
   assert.match(grantTimingLabel('Opens 4 January, closes 31 January 2027', new Date('2026-12-31T00:00:00Z')), /Opens soon/);
-  assert.equal(plainSearchLabel('USERS COMMUNITIES site:reddit.com'), 'people groups');
+  assert.equal(plainSearchLabel('USERS COMMUNITIES site:reddit.com'), 'People groups');
   assert.equal(sameEntityStory('Callosum raises funding for AI chips', 'Callosum secures funding for AI chip startup'), true);
 });

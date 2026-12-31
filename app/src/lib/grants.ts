@@ -88,7 +88,7 @@ export const grantStatusLabel = (g: Grant, today = new Date()): string => {
   if (status === 'closed') return 'Closed';
   return 'Status unknown — verify';
 };
-export const isOpen = (g: Grant, today = new Date()) => grantStatus(g, today) === 'open';
+export const isOpen = (g: Grant, today = new Date()) => grantStatus(g, today) === 'open' && !grantTimingLabel(g.rolling_or_deadline, today);
 const NEGATED = /\b(not eligible|not open to|excluded|excludes|ineligible|no longer eligible)\b/i;
 export const nigeriaOk = (g: Grant) => isNigeriaEligible(g)
   && !NEGATED.test(`${g.eligibility} ${g.nigeria_eligible}`)

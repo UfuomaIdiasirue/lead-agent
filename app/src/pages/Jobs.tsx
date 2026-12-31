@@ -193,7 +193,7 @@ export default function JobsPage() {
         <ul className="mt-4 space-y-2 text-sm">
           {queries.map(q => (
             <li key={q.label} className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{q.label}:</span><span className="text-mist-300">{plainSearchName(q.query)}</span>
+              <span className="font-medium">{q.label}:</span><span className="text-mist-400">Fresh remote roles, newest first.</span>
               <Link className="font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}&mode=jobs&autorun=1`}>Run search</Link>
             </li>
           ))}

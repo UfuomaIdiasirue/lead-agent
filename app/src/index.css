@@ -247,3 +247,15 @@ main li button { margin-top: 0.25rem; }
   .check-row { display: flex; width: 100%; }
   main li .flex { flex-wrap: wrap; }
 }
+
+/* Polish phone audit: cards, queue actions, long labels stay in screen */
+@media (max-width: 480px) {
+  main { padding-left: 0.75rem; padding-right: 0.75rem; }
+  main section, main li { min-width: 0; }
+  main .flex { flex-wrap: wrap; }
+  main dl > div { flex-wrap: wrap; }
+  main dt { width: auto !important; }
+  main button, main a[href] { overflow-wrap: anywhere; text-align: center; }
+  main input, main select, main textarea { font-size: 16px; }
+  main table { min-width: 0 !important; }
+}

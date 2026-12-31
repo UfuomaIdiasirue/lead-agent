@@ -13,7 +13,7 @@ import {
 import {
   COMMUNITY_SETUP_CHECKLIST, HOSTED_DEPLOY_CHECKLIST, SOCIAL_APPROVAL_CHECKLIST, bestieStatusReturn,
   bestieTestTask, checkoutEnabled, dedupeAlerts, generateDeadlineReminders, hostedHealth,
-  importOpportunities, mailboxHealth, ownEmailTestDraft, socialOAuthState, transitionSocial,
+  importOpportunities, mailboxHealth, ownEmailTestDraft, removeSocialQueueItem, socialOAuthState, transitionSocial,
   type SocialStatus,
 } from '../lib/continueBuild';
 
@@ -144,7 +144,7 @@ export default function SetupCentrePage() {
     </Card>
 
     <Card><h2>Opportunity sources</h2>
-      <p className="mt-1 text-sm text-mist-300">Open the official source, then paste the listing here to extract deadline, countries and who can apply. No logged-in scraping.</p>
+      <p className="mt-1 text-sm text-mist-300">Open the official source, then paste the listing here to extract deadline, countries and who can apply. Public pages only.</p>
       <div className="mt-2 flex flex-wrap gap-2">{OPPORTUNITY_SOURCES.map(([name,url])=><a key={name} className="rounded-lg border border-navy-600 px-3 py-2 text-sm" href={url} target="_blank" rel="noreferrer">{name} ↗</a>)}</div>
       <Field label="Paste opportunity listing"><textarea rows={4} value={oppText} onChange={(e)=>setOppText(e.target.value)} /></Field>
       <Button className="mt-2" onClick={() => oppText && patch({ opportunities: [...s.opportunities, parseOpportunityPaste(oppText)] })}>Extract details</Button>
@@ -169,7 +169,7 @@ export default function SetupCentrePage() {
         <Button variant="ghost" onClick={async()=>setMsg(await copyText(item.text)?'Post copied. Paste it on the platform yourself.':'Copy failed.')}>Copy post</Button>
         <Button variant="ghost" onClick={() => { const next = transitionSocial((item.status.toLowerCase() as SocialStatus) || 'draft', 'queue', { connected: false, approved: item.approved });
           patch({ social: s.social.map((x,j)=>j===i?{...x,status:next.status}:x) }); setMsg(next.note); }}>Queue post</Button>
-        <span className="ml-2 text-mist-400">Status: {item.status}</span></li>)}</ul>
+        <Button variant="danger" onClick={() => { patch({ social: removeSocialQueueItem(s.social, i) }); setMsg('Removed from queue. Nothing was posted.'); }}>Remove from queue</Button><span className="ml-2 text-mist-400">Status: {item.status}</span></li>)}</ul>
     </Card>
 
     <Card><h2>Billing setup</h2><p className="mt-1 text-sm text-mist-300">{bill.note} {planLimit('Early access', 0, null).note}</p>
@@ -202,16 +202,16 @@ export default function SetupCentrePage() {
     <Card><h2>Next build slices: what is ready, what needs setup</h2>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-mist-300">
         <li>Hosted other-agent package: {hosted.note}</li>
-        <li>Alerts worker preview: {alertPreview.length ? alertPreview.map((a) => `${a.title} (${a.channel}, ${a.status})`).join('; ') : 'no reminder due today. Queue table is migration 0015, setup-needed until run.'}</li>
-        <li>Social adapters: {['LinkedIn', 'X', 'Facebook'].map((p) => socialOAuthState(p, { appApproved: false, accountConnected: false }).note).join(' ')}</li>
-        <li>Billing: {checkout.note} Webhook checks are ready server-side; no charge can happen while prices are blank.</li>
+        <li>Reminders preview: {alertPreview.length ? alertPreview.map((a) => `${a.title} (${a.channel}, ${a.status})`).join('; ') : 'no reminder due today. Reminder queue setup is still needed before email reminders can run by themselves.'}</li>
+        <li>Social posting connections: {['LinkedIn', 'X', 'Facebook'].map((p) => socialOAuthState(p, { appApproved: false, accountConnected: false }).note).join(' ')}</li>
+        <li>Billing: {checkout.note} Payment checks are ready in secure setup; no charge can happen while prices are blank.</li>
         <li>Imports: opportunity, review and Analytics CSV/paste parsers dedupe rows and label unstated facts. Imported here so far: {importOpportunities('Setup centre', oppText || 'Title\n').length && oppText ? 'preview ready above' : 'paste a listing above'}.</li>
-        <li>Community intake: allowlisted channels only, buyer-intent gate, alerts inbox. No message is sent.</li>
+        <li>Community intake: approved public channels only, buyer-intent check, alerts inbox. No message is sent.</li>
         <li>Email verification: {mailbox.note} Test draft: {ownEmailTestDraft(user?.email ?? '').subject} to your own email only.</li>
         <li>BestieConnect test harness: {bestieStatusReturn(bestieTestTask('sample lead'), 'done').note}</li>
-        <li>Account deletion: export completeness, shared-workspace guard and typed DELETE are checked before deletion. Migration 0014 still needs one run in Supabase.</li>
+        <li>Account deletion: export, shared-workspace check and typed DELETE are checked before deletion. One owner setup step is still needed before deletion works live.</li>
       </ul>
-      <details className="mt-3 text-sm"><summary>Deploy and approval checklists</summary>
+      <details className="mt-3 text-sm"><summary>Setup and approval checklists</summary>
         <p className="mt-2"><strong>Hosted access:</strong> {HOSTED_DEPLOY_CHECKLIST.join(' ')}</p>
         <p className="mt-2"><strong>Social posting:</strong> {SOCIAL_APPROVAL_CHECKLIST.join(' ')}</p>
         <p className="mt-2"><strong>Community intake:</strong> {COMMUNITY_SETUP_CHECKLIST.join(' ')}</p>

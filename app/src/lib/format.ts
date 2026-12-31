@@ -146,6 +146,7 @@ export function plainSearchName(value: string | null | undefined): string {
     .replace(/\b(API|MCP)\b/g, 'search')
     .replace(/["()]/g, ' ')
     .replace(/\bOR\b/g, 'or')
+    .replace(/\busers\b/gi, 'people').replace(/\bcommunities\b/gi, 'groups')
     .replace(/\b[be]stieconnect\b/gi, 'BestieConnect')
     .replace(/\s+/g, ' ').trim();
   const out: string[] = [];

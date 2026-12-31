@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { hostedHealth, isWeakerReport, pickStrongestSavedReport, plainGroupLabel, plainSearchLabel, removeSocialQueueItem, shouldSaveReport } from './continueBuild';
+import { isOpen, type Grant } from './grants';
+
+const report = (passed: number, readable: number) => ({
+  score: passed * 10,
+  checks: Array.from({ length: 24 }, (_, i) => ({ status: i < passed ? 'pass' : i < readable ? 'warn' : 'unknown' })),
+});
+
+test('strongest saved analyser report stays default over newer fragmented report', () => {
+  const strong = { url: 'https://bestieconnect.com.ng', score: 50, created_at: '2026-12-30', report: report(5, 5) };
+  const weak = { url: 'https://bestieconnect.com.ng', score: 10, created_at: '2026-12-31', report: report(1, 2) };
+  assert.equal(pickStrongestSavedReport([weak, strong]), strong);
+  assert.equal(isWeakerReport(weak.report, strong.report), true);
+  assert.equal(shouldSaveReport({ readableChecks: 2, totalChecks: 24, existingSameUrl: false, fromSavedSetupText: false, existingReadableChecks: 5 }).save, false);
+});
+
+test('recommended labels are plain everywhere', () => {
+  assert.equal(plainGroupLabel('Users'), 'People asking');
+  assert.equal(plainGroupLabel('Communities'), 'Groups');
+  assert.equal(plainSearchLabel('site:reddit.com USERS COMMUNITIES "scholarship scholarship" OR help'), 'People groups scholarship or help');
+  assert.doesNotMatch(plainSearchLabel('public indexed users'), /indexed|users/i);
+});
+
+test('finish setup notes use plain words', () => {
+  assert.doesNotMatch(hostedHealth({ tokenHashSet: false, workspaces: 0, scopes: [] }).note, /token hash|allowlist|scopes|server secrets/i);
+  const setup = readFileSync('src/pages/SetupCentre.tsx', 'utf8');
+  assert.doesNotMatch(setup, /migration 001|Supabase|token hash|allowlisted|Webhook checks|Social adapters/);
+  assert.match(setup, /Remove from queue/);
+});
+
+test('social queue item can be removed', () => {
+  assert.deepEqual(removeSocialQueueItem(['test', 'keep'], 0), ['keep']);
+});
+
+test('grants open now excludes opens soon', () => {
+  const base = { rank: '', tier: '', program: 'Awesome', funder: '', focus: '', amount: '$1,000', decision_timeline: '', eligibility: 'Worldwide', nigeria_eligible: 'yes', individual_eligible: 'yes', application_effort: '', fit_for_ufuoma: '', fit_notes: '', url: 'https://example.org', date_checked: '2026-12-31', status_open_closed_unknown: 'open' } as Grant;
+  assert.equal(isOpen({ ...base, rolling_or_deadline: 'Opens 1 Jan, closes 10 Jan 2027' }, new Date('2026-12-31T00:00:00Z')), false);
+  assert.equal(isOpen({ ...base, rolling_or_deadline: 'Opens 1 Jan, closes 10 Jan 2027' }, new Date('2027-01-01T00:00:00Z')), true);
+});
+
+test('normal UI tech talk and counts are consistent in source', () => {
+  const leads = readFileSync('src/pages/Leads.tsx', 'utf8');
+  const jobs = readFileSync('src/pages/Jobs.tsx', 'utf8');
+  const revenue = readFileSync('src/pages/Revenue.tsx', 'utf8');
+  const css = readFileSync('src/index.css', 'utf8');
+  assert.match(leads, /Matches your offer/);
+  assert.doesNotMatch(jobs, /\{plainSearchName\(q\.query\)\}/);
+  assert.match(revenue, /Outreach to approve \(\{approvableDrafts\.length\}\)/);
+  assert.match(css, /Polish phone audit/);
+});

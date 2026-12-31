@@ -45,7 +45,7 @@ async function invokeDiscover(body: Record<string, unknown>): Promise<unknown> {
     }
     if (kind === 'unreachable') {
       throw new ServerUnavailableError(
-        'Server search could not be reached — using browser sources instead.',
+        'Wider search could not be reached — using browser sources instead.',
         'unreachable',
       );
     }
@@ -96,6 +96,6 @@ export async function runServerDiscovery(input: {
 }): Promise<RunSummary> {
   const data = await invokeDiscover({ action: 'run', ...input });
   const summary = parseRunSummary(data);
-  if (!summary) throw new Error('Server search returned an unreadable summary.');
+  if (!summary) throw new Error('Wider search returned an unreadable summary.');
   return summary;
 }

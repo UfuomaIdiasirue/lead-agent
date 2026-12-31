@@ -1,6 +1,6 @@
 import RichText from '../components/RichText';
 import { displayKeyword, displayName, formatDate, plural } from '../lib/format';
-import { dedupeSavedReports, rewriteHostIdempotent, shouldSaveReport, strongKeywords } from '../lib/continueBuild';
+import { dedupeSavedReports, isWeakerReport, pickStrongestSavedReport, rewriteHostIdempotent, shouldSaveReport, strongKeywords } from '../lib/continueBuild';
 import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -267,7 +267,7 @@ export default function AnalyserPage() {
     setUrl((prev) => prev || list[0]?.website_url || '');
     const savedRows = dedupeSavedReports(((analyses.data ?? []) as Saved[]).filter((a) => a.report?.checks));
     setSaved(savedRows);
-    setReport((prev) => prev ?? savedRows[0]?.report ?? null);
+    setReport((prev) => prev ?? pickStrongestSavedReport(savedRows)?.report ?? null);
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current]);
@@ -293,6 +293,8 @@ export default function AnalyserPage() {
     try {
       const main = await analyseWebsite(url, pasted);
       if (githubUrl.trim()) { try { main.github = await analyseGithub(githubUrl); } catch (e) { setNotice(`Website report ready. GitHub could not be read: ${errorMessage(e, 'blocked')}`); } }
+      const strongest = pickStrongestSavedReport(saved)?.report ?? null;
+      if (isWeakerReport(main, strongest)) { setReport(strongest); setNotice('Strongest saved report kept. This check could read less, so it did not replace your saved report. Paste fresh website text for a fuller check.'); setShowPaste(true); return; }
       setReport(main);
       if (competitorUrl.trim()) {
         try { setCompetitor(await analyseWebsite(competitorUrl)); }
@@ -300,7 +302,7 @@ export default function AnalyserPage() {
       }
       const readable = main.checks.filter((c) => c.status !== 'unknown').length;
       const saveGate = shouldSaveReport({ readableChecks: readable, totalChecks: main.checks.length,
-        existingSameUrl: saved.some((x) => x.url === main.url), fromSavedSetupText: Boolean(pasted.trim()) });
+        existingSameUrl: saved.some((x) => x.url === main.url), fromSavedSetupText: Boolean(pasted.trim()), existingReadableChecks: strongest?.checks.filter((c) => c.status !== 'unknown').length ?? 0 });
       if (!saveGate.save) { setNotice(saveGate.note); return; }
       const db = requireSupabase();
       const { error: saveErr } = await db.from('site_analyses').insert({
@@ -312,7 +314,7 @@ export default function AnalyserPage() {
     } catch (e) {
       const savedBiz = businesses.find((b) => profileMatchesWebsite(
         { name: b.name, website: b.website_url }, url));
-      const savedReport = saved.find((x) => x.report?.checks)?.report;
+      const savedReport = pickStrongestSavedReport(saved)?.report;
       if (savedReport) setReport(savedReport);
       if (savedBiz && !pasted.trim()) {
         setPasted([savedBiz.name, savedBiz.description ?? '',

@@ -14,14 +14,14 @@ export function rateLimitCheck(hitsMs: number[], nowMs: number, limit: number) {
 }
 export function hostedHealth(input: { tokenHashSet: boolean; workspaces: number; scopes: string[] }) {
   const ready = input.tokenHashSet && input.workspaces > 0 && input.scopes.length > 0;
-  return { ok: true, ready, note: ready ? 'Server package configured. Verify the public health address after deploy.'
-    : 'Setup needed: set the token hash, workspace allowlist and scopes in server secrets, then deploy behind a secure address.' };
+  return { ok: true, ready, note: ready ? 'Other-agent access is ready to verify at its public health address.'
+    : 'Setup needed: save the secret copy, allowed workspaces and permissions in secure setup, then put it behind a secure address.' };
 }
 export const HOSTED_DEPLOY_CHECKLIST = [
   'Create a workspace token in Finish setup and copy it once.',
-  'Hash the token with SHA-256 and save only the hash in server secrets.',
-  'Set the workspace allowlist and smallest scopes needed.',
-  'Deploy behind a secure address and open the health check.',
+  'Save only the secret copy in secure setup. Never share the token in chat.',
+  'Choose allowed workspaces and the smallest permissions needed.',
+  'Put it behind a secure address and open the health check.',
   'Test one read request, one blocked workspace and the rate limit.',
   'Revoke and replace the token if it is ever shared.',
 ];
@@ -218,7 +218,28 @@ export function dedupeSavedReports<T extends { url: string; score: number | null
   return rows.filter((r) => { const key = `${r.url.toLowerCase()}|${r.score}|${r.created_at.slice(0, 10)}`;
     return seen.has(key) ? false : (seen.add(key), true); });
 }
-export function shouldSaveReport(input: { readableChecks: number; totalChecks: number; existingSameUrl: boolean; fromSavedSetupText: boolean }) {
+export interface ReportLike { checks?: { status: string }[]; score?: number | null }
+export function reportStrength(report: ReportLike | null | undefined) {
+  const checks = report?.checks ?? [];
+  const readable = checks.filter((c) => c.status !== 'unknown').length;
+  const passed = checks.filter((c) => c.status === 'pass').length;
+  return { readable, passed, total: checks.length, score: report?.score ?? 0,
+    value: readable * 1000 + passed * 10 + (report?.score ?? 0) };
+}
+export function pickStrongestSavedReport<T extends { report?: ReportLike | null; score: number | null; created_at: string }>(rows: T[]): T | null {
+  if (!rows.length) return null;
+  return [...rows].sort((a, b) => {
+    const diff = reportStrength(b.report).value - reportStrength(a.report).value;
+    return diff || b.created_at.localeCompare(a.created_at);
+  })[0];
+}
+export function isWeakerReport(next: ReportLike, strongest: ReportLike | null | undefined) {
+  if (!strongest?.checks?.length) return false;
+  const a = reportStrength(next); const b = reportStrength(strongest);
+  return a.readable < b.readable || (a.readable === b.readable && a.passed < b.passed);
+}
+export function shouldSaveReport(input: { readableChecks: number; totalChecks: number; existingSameUrl: boolean; fromSavedSetupText: boolean; existingReadableChecks?: number }) {
+  if ((input.existingReadableChecks ?? 0) > input.readableChecks) return { save: false, note: 'Strongest saved report kept. This check could read less, so it did not replace your saved report.' };
   if (input.existingSameUrl && input.fromSavedSetupText) return { save: false, note: 'Saved report kept. This check used your saved setup text, so no duplicate low report was saved.' };
   if (input.existingSameUrl && input.readableChecks <= 2 && input.totalChecks > 5) return { save: false, note: 'Saved report kept. This check could read too little to replace it.' };
   return { save: true, note: 'Report saved.' };
@@ -252,10 +273,40 @@ export function grantTimingLabel(deadlineText: string, today = new Date()) {
   return '';
 }
 export function plainSearchLabel(text: string) {
-  return text.replace(/\(?\s*site:\S+\)?/gi, ' ')
-    .replace(/\bUSERS\b/g, 'people').replace(/\bCOMMUNITIES\b/g, 'groups')
+  const cleaned = String(text ?? '')
+    .replace(/\(?\s*-?site:\S+\)?/gi, ' ')
+    .replace(/["()]/g, ' ')
+    .replace(/\bOR\b/g, 'or')
     .replace(/\busers\b/gi, 'people').replace(/\bcommunities\b/gi, 'groups')
-    .replace(/\bpublic indexed\b/gi, 'public').replace(/\s{2,}/g, ' ').trim();
+    .replace(/\bpublic[- ]indexed( pages| posts)?\b/gi, 'public pages')
+    .replace(/\bno logged-in (scraping|search|access)\b/gi, 'public pages only')
+    .replace(/\b(server-side|scraping|scrape[sd]?|403|CORS)\b/gi, 'web search')
+    .replace(/\s{2,}/g, ' ').trim();
+  const out: string[] = [];
+  for (const w of cleaned.split(/\s+/).filter(Boolean)) {
+    const stem = w.toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
+    const prev = out[out.length - 1]?.toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
+    if (stem.length > 2 && stem === prev) continue;
+    out.push(w);
+  }
+  const joined = out.join(' ');
+  return joined ? joined[0].toUpperCase() + joined.slice(1) : '';
+}
+export function plainGroupLabel(group: string) {
+  const known: Record<string, string> = {
+    Users: 'People asking', Communities: 'Groups', Customers: 'Customers',
+    Partners: 'Partners', Grants: 'Grants', Investors: 'Investors',
+    Scholarships: 'Scholarships', Campus: 'Campus',
+    'Competitor reviews': 'Competitor reviews', 'Grant-givers': 'Grant givers',
+    'Bids & Tenders': 'Bids and tenders', 'Universities & Schools': 'Universities and schools',
+    'Student research': 'Student research', 'University boards': 'University boards',
+    'Embassy grants': 'Embassy grants', 'Data market': 'Data market',
+    Partnerships: 'Partnerships', Launch: 'Launch',
+  };
+  return known[group] ?? plainSearchLabel(group);
+}
+export function removeSocialQueueItem<T>(items: T[], index: number): T[] {
+  return items.filter((_, i) => i !== index);
 }
 export function sameEntityStory(aTitle: string, bTitle: string) {
   const entity = (t: string) => [...new Set((t.match(/\b[A-Z][A-Za-z0-9.]{2,}\b/g) ?? []).map((x) => x.toLowerCase()))];

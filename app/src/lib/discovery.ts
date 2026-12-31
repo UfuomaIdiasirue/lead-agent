@@ -836,7 +836,7 @@ export function scoreCandidate(
   const rel = relevancePoints(candidate.title, candidate.quote, plan.keywords);
   if (rel.matched.length) {
     reasons.push(
-      `Relevance +${rel.points}: matches ${rel.matched.join(', ')}` +
+      `Matches your offer: ${rel.matched.join(', ')}` +
       (rel.titleMatched.length ? ` (in title: ${rel.titleMatched.join(', ')})` : ' (in text only)'),
     );
   }

@@ -27,6 +27,8 @@ interface Breakdown { reasons?: string[] }
 const displayName = (v: string | null | undefined): string => libDisplayName(cleanInline(String(v ?? '')));
 /** Proof text reads in plain words: no raw | separators, no tech talk. */
 const plainProof = (v: string | null | undefined): string => sentenceCase(cleanInline(String(v ?? ''))
+  .replace(/Relevance \+\d+:\s*/gi, 'Matches your offer: ')
+  .replace(/\bserver search\b/gi, 'wider search')
   .replace(/\s*\|\s*/g, ' · ')
   .replace(/\b(server-side|scraping|scrape[sd]?|403|HTML|CORS)\b/gi, 'web page')
   .replace(/\b(exa[-_ ]?mcp|exa)\b/gi, 'web search')

@@ -45,7 +45,7 @@ export function dailyDigest(d: DigestInput): string[] {
 }
 export const CRON_STEPS = [
   'In advanced setup, add a cron secret (a long random value you create — never share it in chat).',
-  'Deploy the latest server search function.',
+  'Finish the wider search setup.',
   'Turn on the scheduled job (daily) pointing at that function with the secret.',
   'Keep Verify JWT on for user calls; the scheduled path uses the cron secret instead.',
   'Test: save a daily search, wait for the next run, check new leads appear with a New badge.',

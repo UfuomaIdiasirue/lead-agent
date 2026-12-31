@@ -207,6 +207,8 @@ export default function RevenuePage() {
 
   const math = revenueMath(state.dailyTarget, state.calc.price || state.offer.price, state.calc.replyRatePct, state.calc.closeRatePct);
   const daily = dailyRevenue(state.log, state.dailyTarget);
+  const approvableDrafts = drafts.filter((d) => draftPlaceholders(d.body).length === 0);
+  const needsFilling = drafts.length - approvableDrafts.length;
   const hot = hotLeads(bizLeads, new Date(), 10, (biz.keywords ?? []).slice(0, 3).join(' '), evidence);
   const roi = sourceRoi(bizLeads);
   const links = checkoutLinks(state.offer);
@@ -339,8 +341,8 @@ export default function RevenuePage() {
           )}
         </Card>
         <Card>
-          <h2 className="font-semibold">Outreach to approve ({drafts.length})</h2>
-          <p className="text-sm text-mist-300">Approve here, then send it yourself.</p>
+          <h2 className="font-semibold">Outreach to approve ({approvableDrafts.length})</h2>
+          <p className="text-sm text-mist-300">Approve here, then send it yourself.{needsFilling ? ' ' + plural(needsFilling, 'more draft') + ' still need filling first and are not counted above.' : ''}</p>
           {drafts.length === 0 ? <p className="mt-2 text-sm">No drafts waiting.</p> : (
             <ul className="mt-2 space-y-2 text-sm">
               {drafts.map((d) => (

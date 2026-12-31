@@ -133,7 +133,7 @@ export default function SettingsPage() {
     setDeleting(true); setError(null);
     const { error: rpcErr } = await requireSupabase().rpc('delete_my_account', { p_delete_shared: deleteShared });
     setDeleting(false);
-    if (rpcErr) { setError(`Account not deleted. ${friendlyError(rpcErr)} If this says the function is missing, the owner must run migration 0014 once in Supabase.`); return; }
+    if (rpcErr) { setError(`Account not deleted. ${friendlyError(rpcErr)} If this says the function is missing, the owner must finish the one account-deletion setup step first.`); return; }
     await signOut(); navigate('/login');
   }
   return (
