@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { friendlyError } from '../lib/friendlyError';
+import { plainDatesInText } from '../lib/continueBuild';
+import { draftPlaceholders } from '../lib/outreach';
 import { Link } from 'react-router-dom';
 import { approachPlan } from '../lib/approach';
 import { cleanInline } from '../lib/markdown';
@@ -96,7 +98,7 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
   return (
     <div ref={rootRef} className="scroll-mt-24 rounded-2xl border border-teal-900 bg-navy-950/50 p-4 text-sm">
       <h3 className="text-base font-bold text-teal-glow">Approach plan</h3>
-      <p className="mt-2"><strong>Who:</strong> {cleanInline(plan.who)}</p>
+      <p className="mt-2"><strong>Who:</strong> {plainDatesInText(cleanInline(plan.who))}</p>
       <p className="mt-2 font-semibold">Why relevant</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-mist-300">
         {plan.whyRelevant.map((r) => <li key={r}>{cleanInline(r)}</li>)}
@@ -122,7 +124,8 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
         {plan.steps.map((s) => <li key={s}>{cleanInline(s)}</li>)}
       </ol>
       <p className="mt-3 font-semibold">Draft message</p>
-      <p className="mt-1 whitespace-pre-line rounded-xl bg-navy-900 p-3 text-mist-200">{plan.draft}</p>
+      <p className="mt-1 whitespace-pre-line rounded-xl bg-navy-900 p-3 text-mist-200">{plainDatesInText(plan.draft)}</p>
+      {draftPlaceholders(plan.draft).length ? <p className="mt-1 text-sm text-amber-200">Still to fill: {draftPlaceholders(plan.draft).join(', ')}. Fill these before approving or sending.</p> : null}
       {emails.length ? (
         <div className="mt-4 rounded-xl border border-teal-800 bg-navy-900/70 p-3">
           <p className="font-semibold text-teal-glow">Public email found — do you want me to send this for you?</p>

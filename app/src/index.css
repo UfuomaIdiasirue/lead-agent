@@ -229,3 +229,21 @@ main tr:last-child td { border-bottom: 0; }
   main table { display: block; overflow-x: auto; }
   header nav { flex-wrap: wrap; }
 }
+
+/* Phone polish: long links, checklists and queue cards stay inside the screen */
+@media (max-width: 480px) {
+  main { overflow-x: hidden; }
+  main p, main li, main summary { overflow-wrap: anywhere; }
+  main details, main ul { max-width: 100%; }
+  main button { min-height: 44px; }
+  main input, main select, main textarea { max-width: 100%; }
+}
+
+/* Overlap fixes: queue copy buttons and delete checkbox labels wrap cleanly */
+.check-row { flex-wrap: wrap; align-items: flex-start; }
+.check-row input[type="checkbox"], .check-row input[type="radio"] { flex: none; margin-top: 0.2rem; }
+main li button { margin-top: 0.25rem; }
+@media (max-width: 480px) {
+  .check-row { display: flex; width: 100%; }
+  main li .flex { flex-wrap: wrap; }
+}

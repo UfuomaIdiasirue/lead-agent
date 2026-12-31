@@ -1,3 +1,4 @@
+import { grantTimingLabel } from './continueBuild';
 /**
  * S3 Grant Radar v1 logic: curated seed data (checked 2026-12-22),
  * deadline parsing, filters, sorting. Pure functions, unit-tested.
@@ -81,6 +82,8 @@ export function grantStatus(g: Grant, today = new Date()): GrantStatus {
 export const grantStatusLabel = (g: Grant, today = new Date()): string => {
   const status = grantStatus(g, today);
   if (status === 'expired') return 'Expired — deadline passed, verify new round';
+  const timing = grantTimingLabel(g.rolling_or_deadline, today);
+  if (timing) return timing;
   if (status === 'open') return 'Open';
   if (status === 'closed') return 'Closed';
   return 'Status unknown — verify';

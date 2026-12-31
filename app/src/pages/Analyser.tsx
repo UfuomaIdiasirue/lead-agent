@@ -1,5 +1,6 @@
 import RichText from '../components/RichText';
 import { displayKeyword, displayName, formatDate, plural } from '../lib/format';
+import { dedupeSavedReports, rewriteHostIdempotent, shouldSaveReport, strongKeywords } from '../lib/continueBuild';
 import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -51,10 +52,8 @@ function plainTech(text: unknown): string {
     .trim();
 }
 const JUNK_TERMS = /^(count|counts|towards|toward|daily|load|loads|loading|busy|connect|connects|connected|google)$/i;
-const cleanKeywords = (keywords: string[]) => [...new Set(keywords
-  .map((k) => cleanInline(k).trim().toLowerCase())
-  .filter((k) => k && k.length <= 40 && !/lead[- ]agent|pages\.dev|example\.com|https?:/i.test(k)
-    && !k.split(' ').some((w) => JUNK_TERMS.test(w))))];
+const cleanKeywords = (keywords: string[]) => strongKeywords(keywords.map((k) => cleanInline(k)))
+  .filter((k) => !k.split(' ').some((w) => JUNK_TERMS.test(w)));
 /** Plain category basis: never "100/100" when some checks could not be read. */
 function categoryBasis(report: SiteReport, category: string): { label: string; pct: number } {
   const checks = report.checks.filter((c) => c.category === category);
@@ -118,7 +117,7 @@ function AiPlan({ report, displayUrl }: { report: SiteReport; displayUrl?: strin
     try {
       const from = new URL(report.url); const to = new URL(displayUrl);
       if (from.hostname === to.hostname) return text;
-      return text.split(from.hostname).join(to.hostname);
+      return rewriteHostIdempotent(text, from.hostname, to.hostname);
     } catch { return text; }
   };
   const plan = {
@@ -266,7 +265,9 @@ export default function AnalyserPage() {
     const list = (biz.data ?? []) as Business[];
     setBusinesses(list); setBusinessId((prev) => prev || list[0]?.id || '');
     setUrl((prev) => prev || list[0]?.website_url || '');
-    setSaved(((analyses.data ?? []) as Saved[]).filter((a) => a.report?.checks));
+    const savedRows = dedupeSavedReports(((analyses.data ?? []) as Saved[]).filter((a) => a.report?.checks));
+    setSaved(savedRows);
+    setReport((prev) => prev ?? savedRows[0]?.report ?? null);
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current]);
@@ -297,6 +298,10 @@ export default function AnalyserPage() {
         try { setCompetitor(await analyseWebsite(competitorUrl)); }
         catch (e) { setNotice(`Your report is ready. Competitor could not be read: ${errorMessage(e, 'blocked')}`); }
       }
+      const readable = main.checks.filter((c) => c.status !== 'unknown').length;
+      const saveGate = shouldSaveReport({ readableChecks: readable, totalChecks: main.checks.length,
+        existingSameUrl: saved.some((x) => x.url === main.url), fromSavedSetupText: Boolean(pasted.trim()) });
+      if (!saveGate.save) { setNotice(saveGate.note); return; }
       const db = requireSupabase();
       const { error: saveErr } = await db.from('site_analyses').insert({
         workspace_id: current.id, business_id: businessId || null,
@@ -307,11 +312,13 @@ export default function AnalyserPage() {
     } catch (e) {
       const savedBiz = businesses.find((b) => profileMatchesWebsite(
         { name: b.name, website: b.website_url }, url));
+      const savedReport = saved.find((x) => x.report?.checks)?.report;
+      if (savedReport) setReport(savedReport);
       if (savedBiz && !pasted.trim()) {
         setPasted([savedBiz.name, savedBiz.description ?? '',
           (savedBiz.keywords ?? []).join(', '), savedBiz.icp?.who_uses ?? '']
           .filter(Boolean).join('\n'));
-        setError('Could not read that website just now. Your saved setup is filled in below — press Check my website again to check that text, or paste fresh website text.');
+        setError('Could not read that website just now. Your saved report and saved setup are shown — no duplicate report was saved. Press Check my website again to check the saved text, or paste fresh website text.');
       } else {
         setError(errorMessage(e, 'Could not read that website just now. Paste its main text below and try again.'));
       }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { friendlyError } from '../lib/friendlyError';
+import { plainSearchLabel } from '../lib/continueBuild';
 import { DirectoriesPanel, IndustryPacksPanel, WorldPacksPanel } from '../components/GrowthPanels';
 import { formatDateTime, plainLabel, plainSearchName, plural, searchDedupeKey } from '../lib/format';
 import { errorMessage } from '../lib/errors';
@@ -25,7 +26,8 @@ import { AD_AND_NEWS_SOURCES, ANGLE_GUARDRAILS, REVIEW_PLATFORMS, adNewsQueries,
 import { splitNigeriaSearches } from '../lib/grantCountries';
 
 /** Plain display text: no tech talk, no repeated word ("scholarship scholarship"). */
-const plainText = (v: string | null | undefined): string => {
+const plainText = (v: string | null | undefined): string => plainSearchLabel(plainTextRaw(v));
+const plainTextRaw = (v: string | null | undefined): string => {
   const cleaned = cleanInline(String(v ?? ''))
     .replace(/\bBrave API runs server-side[^.]*\.?/gi, 'Wider web search is available after one-time setup in Settings.')
     // Query syntax and tech talk never show in the normal UI; the raw

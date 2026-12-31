@@ -1,3 +1,4 @@
+import { sameEntityStory } from './continueBuild';
 /** News tracker logic: build news queries from the workspace profile,
  *  classify results, and suggest partnerships. Evidence only — every item
  *  keeps its source link and date; nothing is invented. */
@@ -192,6 +193,7 @@ function sameNewsStory(a: NewsItem, b: NewsItem): boolean {
     || (sourceKey(a) && sourceKey(a) === sourceKey(b)));
   if (sameSource && sharedEntity && inter >= 2) return true;
   if (sharedEntity && inter >= 2 && containment >= 0.6) return true;
+  if (sameEntityStory(a.title, b.title)) return true;
   return false;
 }
 

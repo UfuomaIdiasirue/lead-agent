@@ -349,7 +349,7 @@ export default function LeadsPage() {
         </p>
         {leads.length >= 300 ? (
           <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
-            Loaded your first 300 saved leads. Duplicate cards are hidden below, so the board can show fewer than 300. Use the group tabs, search and filters to narrow them down.
+            Loaded your first 300 saved leads. Counts below come from this loaded set after duplicates are hidden, so totals can differ from Settings or News. Use the group tabs, search and filters to narrow them down.
           </p>
         ) : null}
         {duplicatesHidden > 0 ? (
@@ -377,7 +377,7 @@ export default function LeadsPage() {
           <button key={c.value} type="button" role="tab" aria-selected={category === c.value} title={c.hint}
             onClick={() => setCategory(c.value)}
             className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${category === c.value ? 'border-teal-400 bg-teal-950 text-teal-glow' : 'border-navy-600 text-mist-200'}`}>
-            {c.label}{c.value !== 'all' ? ` (${counts[c.value]})` : ` (${deduped.length})`}
+            {c.label} ({loading && leads.length === 0 ? 'Loading…' : c.value !== 'all' ? counts[c.value] : deduped.length})
           </button>
         ))}
       </div>

@@ -403,7 +403,7 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
                 aria-label="Filter by status">
                 <option value="">All statuses</option>
                 {(Object.keys(STATUS_LABELS) as DraftStatus[]).map((s) => (
-                  <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+                  <option key={s} value={s}>{STATUS_LABELS[s]} ({drafts.filter((d) => effectiveStatus(d) === s).length})</option>
                 ))}
               </select>
               <Button variant="ghost" disabled={visibleDrafts.length === 0} onClick={exportDrafts}>
@@ -451,7 +451,7 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
                       {placeholders.length
                         ? 'Draft — fill placeholders first'
                         : draftNotSales ? 'Draft — not a sales lead, cannot approve'
-                        : STATUS_LABELS[draftStatus]}
+                        : draftStatus === 'approved' ? 'Approved earlier' : STATUS_LABELS[draftStatus]}
                     </span>
                     <span className="text-xs text-mist-400">
                       {CHANNEL_LABELS[draft.channel] ?? draft.channel} · {formatDateTime(draft.created_at)}
@@ -493,10 +493,10 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
                       onClick={() => void copyDraft(draft)}>
                       {canCopy(draftStatus) && !placeholders.length ? 'Copy' : 'Copy (approve first)'}
                     </Button>
-                    {draft.status === 'approved' && hasPlaceholders(draft.body) ? (
+                    {draftStatus === 'approved' ? (
                       <Button variant="ghost" disabled={rowBusy} onClick={() => void updateDraft(draft,
                         { status: 'draft', approved_by: null, approved_at: null },
-                        'Sent back to draft. Fill the placeholders, then approve again.')}>
+                        'Sent back to draft. Approve again when ready.')}>
                         Send back to draft
                       </Button>
                     ) : null}

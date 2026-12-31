@@ -10,6 +10,12 @@ import {
   parseOpportunityPaste, parseSeoCsv, planLimit, reminderDue, reviewLabel, socialQueueGate,
   type AiVisibilityRecord, type GithubSnapshot, type SocialQueueItem,
 } from '../lib/fixAll';
+import {
+  COMMUNITY_SETUP_CHECKLIST, HOSTED_DEPLOY_CHECKLIST, SOCIAL_APPROVAL_CHECKLIST, bestieStatusReturn,
+  bestieTestTask, checkoutEnabled, dedupeAlerts, generateDeadlineReminders, hostedHealth,
+  importOpportunities, mailboxHealth, ownEmailTestDraft, socialOAuthState, transitionSocial,
+  type SocialStatus,
+} from '../lib/continueBuild';
 
 interface State {
   alerts: { email: boolean; browser: boolean; competitor: boolean };
@@ -42,6 +48,12 @@ export default function SetupCentrePage() {
   const trend = useMemo(() => aiVisibilityTrend(s.aiRows), [s.aiRows]);
   const learn = learningPreview({ ...s.learning, categories: ['sales leads', 'grants', 'jobs'] });
   const bill = billingReadiness(s.billing); const bestie = bestieHealth(s.bestie);
+  const alertPreview = dedupeAlerts(generateDeadlineReminders(s.deadlines, new Date(),
+    { email: s.alerts.email, browser: s.alerts.browser, mailboxConnected: s.email.mailboxConnected }));
+  const checkout = checkoutEnabled({ ...s.billing, ownerTurnedOn: false });
+  const mailbox = mailboxHealth({ connected: s.email.mailboxConnected, lastTestOk: s.email.sent,
+    replySeen: s.email.replySeen, optOutSeen: s.email.optOutSeen });
+  const hosted = hostedHealth({ tokenHashSet: Boolean(s.mcp && !s.mcp.revoked), workspaces: current ? 1 : 0, scopes: s.mcp?.scopes ?? [] });
 
   async function checkGithub() {
     const clean = repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
@@ -154,7 +166,10 @@ export default function SetupCentrePage() {
       <ul className="mt-3 space-y-3 text-sm">{s.social.map((item,i)=><li key={i} className="rounded-xl border border-navy-700 p-3"><strong>{item.platform}</strong>: {item.text}
         <p className="mt-1 text-mist-400">{socialQueueGate(item, false)}</p>
         <label className="check-row"><input type="checkbox" checked={item.approved} onChange={(e)=>patch({social:s.social.map((x,j)=>j===i?{...x,approved:e.target.checked,status:e.target.checked?'Approved':'Draft'}:x)})} />I approve this exact post</label>
-        <Button variant="ghost" onClick={async()=>setMsg(await copyText(item.text)?'Post copied. Paste it on the platform yourself.':'Copy failed.')}>Copy post</Button></li>)}</ul>
+        <Button variant="ghost" onClick={async()=>setMsg(await copyText(item.text)?'Post copied. Paste it on the platform yourself.':'Copy failed.')}>Copy post</Button>
+        <Button variant="ghost" onClick={() => { const next = transitionSocial((item.status.toLowerCase() as SocialStatus) || 'draft', 'queue', { connected: false, approved: item.approved });
+          patch({ social: s.social.map((x,j)=>j===i?{...x,status:next.status}:x) }); setMsg(next.note); }}>Queue post</Button>
+        <span className="ml-2 text-mist-400">Status: {item.status}</span></li>)}</ul>
     </Card>
 
     <Card><h2>Billing setup</h2><p className="mt-1 text-sm text-mist-300">{bill.note} {planLimit('Early access', 0, null).note}</p>
@@ -182,6 +197,25 @@ export default function SetupCentrePage() {
       <div className="mt-2 grid gap-1 sm:grid-cols-2">{([['privacyApproved','Privacy approval done'],['addressConfirmed','Live BestieConnect address confirmed'],['apiReady','Tasks connection ready in BestieConnect'],['testTaskDone','One labelled test task returned status']] as const).map(([k,label]) =>
         <label key={k} className="check-row"><input type="checkbox" checked={s.bestie[k]} onChange={(e)=>patch({bestie:{...s.bestie,[k]:e.target.checked}})} />{label}</label>)}</div>
       <p className="text-sm"><Link className="text-teal-glow underline" to="/bestieconnect">Open BestieConnect</Link></p>
+    </Card>
+
+    <Card><h2>Next build slices: what is ready, what needs setup</h2>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-mist-300">
+        <li>Hosted other-agent package: {hosted.note}</li>
+        <li>Alerts worker preview: {alertPreview.length ? alertPreview.map((a) => `${a.title} (${a.channel}, ${a.status})`).join('; ') : 'no reminder due today. Queue table is migration 0015, setup-needed until run.'}</li>
+        <li>Social adapters: {['LinkedIn', 'X', 'Facebook'].map((p) => socialOAuthState(p, { appApproved: false, accountConnected: false }).note).join(' ')}</li>
+        <li>Billing: {checkout.note} Webhook checks are ready server-side; no charge can happen while prices are blank.</li>
+        <li>Imports: opportunity, review and Analytics CSV/paste parsers dedupe rows and label unstated facts. Imported here so far: {importOpportunities('Setup centre', oppText || 'Title\n').length && oppText ? 'preview ready above' : 'paste a listing above'}.</li>
+        <li>Community intake: allowlisted channels only, buyer-intent gate, alerts inbox. No message is sent.</li>
+        <li>Email verification: {mailbox.note} Test draft: {ownEmailTestDraft(user?.email ?? '').subject} to your own email only.</li>
+        <li>BestieConnect test harness: {bestieStatusReturn(bestieTestTask('sample lead'), 'done').note}</li>
+        <li>Account deletion: export completeness, shared-workspace guard and typed DELETE are checked before deletion. Migration 0014 still needs one run in Supabase.</li>
+      </ul>
+      <details className="mt-3 text-sm"><summary>Deploy and approval checklists</summary>
+        <p className="mt-2"><strong>Hosted access:</strong> {HOSTED_DEPLOY_CHECKLIST.join(' ')}</p>
+        <p className="mt-2"><strong>Social posting:</strong> {SOCIAL_APPROVAL_CHECKLIST.join(' ')}</p>
+        <p className="mt-2"><strong>Community intake:</strong> {COMMUNITY_SETUP_CHECKLIST.join(' ')}</p>
+      </details>
     </Card>
 
     <Card><h2>Account and phone</h2>

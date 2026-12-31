@@ -6,6 +6,9 @@ returns void language plpgsql security definer set search_path = public, auth as
 declare v_user uuid := auth.uid(); v_shared integer;
 begin
   if v_user is null then raise exception 'You must be signed in'; end if;
+  -- One deletion at a time for this user; export completeness and typed
+  -- DELETE are checked in the app before this function is called.
+  perform pg_advisory_xact_lock(hashtext('delete_my_account:' || v_user::text));
   select count(*) into v_shared from public.workspaces w
    where w.owner_id = v_user and exists (
      select 1 from public.workspace_members m
