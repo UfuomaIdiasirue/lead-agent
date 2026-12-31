@@ -45,6 +45,7 @@ const MORE_GROUPS: { heading: string; items: { to: string; label: string; end: b
     { to: '/bestieconnect', label: 'BestieConnect', end: false },
     { to: '/pricing', label: 'Pricing', end: false },
     { to: '/extras', label: 'Setup and extras', end: false },
+    { to: '/setup-centre', label: 'Finish setup', end: false },
     { to: '/settings', label: 'Settings', end: false },
   ]},
 ];
@@ -144,8 +145,8 @@ export default function AppShell() {
             Log out
           </Button>
           <p className="mt-2 flex gap-4 text-xs">
-            <a className="inline-flex min-h-11 items-center text-mist-400 underline" href={`${PUBLIC_HOMEPAGE_URL}privacy.html`} target="_blank" rel="noreferrer">Privacy</a>
-            <a className="inline-flex min-h-11 items-center text-mist-400 underline" href={`${PUBLIC_HOMEPAGE_URL}terms.html`} target="_blank" rel="noreferrer">Terms</a>
+            <a className="inline-flex min-h-11 items-center text-mist-400 underline" href="/privacy">Privacy</a>
+            <a className="inline-flex min-h-11 items-center text-mist-400 underline" href="/terms">Terms</a>
           </p>
         </div>
       </aside>

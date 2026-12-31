@@ -6,6 +6,7 @@ import { useAuth } from './context/AuthContext';
 import { useWorkspace } from './context/WorkspaceContext';
 import { isSupabaseConfigured } from './lib/supabase';
 import { LoginPage, NotFoundPage, SetupNeededPage, SignupPage } from './pages/AuthPages';
+import { PrivacyPage, TermsPage } from './pages/Legal';
 /** Lazy page load with one retry: after a new deploy an old tab can ask
  *  for a chunk that no longer exists — retry, then the error boundary
  *  shows a plain Reload message instead of a blank page. */
@@ -61,6 +62,7 @@ const loadApplied=()=>import('./pages/Applied'); const AppliedPage=lazyWithRetry
 const loadPredictions=()=>import('./pages/Predictions'); const PredictionsPage=lazyWithRetry(loadPredictions);
 const GuidePage = lazyWithRetry(loadGuide);
 const loadAdverts = () => import('./pages/Adverts');
+const loadSetupCentre = () => import('./pages/SetupCentre'); const SetupCentrePage = lazyWithRetry(loadSetupCentre);
 const AdvertsPage = lazyWithRetry(loadAdverts);
 
 const PRELOAD: Record<string, () => Promise<unknown>> = {
@@ -71,7 +73,7 @@ const PRELOAD: Record<string, () => Promise<unknown>> = {
   '/pricing': loadPricing, '/integrations': loadIntegrations, '/revenue': loadRevenue,
   '/spec': loadSpec, '/copilot': loadCopilot, '/bestieconnect': loadBestie,
   '/tools': loadTools, '/social': loadSocial, '/news': loadNews, '/extras': loadExtras,
-  '/sell': loadSell, '/sprint': loadSprint, '/jobs': loadJobs, '/applied': loadApplied, '/predictions': loadPredictions,
+  '/sell': loadSell, '/sprint': loadSprint, '/jobs': loadJobs, '/applied': loadApplied, '/predictions': loadPredictions, '/setup-centre': loadSetupCentre,
 };
 function preloadPath(path: string) {
   const load = PRELOAD[path];
@@ -127,7 +129,7 @@ const TITLES: Record<string, string> = {
   '/': 'Home — find customers and follow up', '/leads': 'Leads — people and chances to follow up', '/searches': 'Searches', '/grants': 'Grant Radar', '/applied': 'Applied',
   '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
   '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/sprint': '7-Day Customer Sprint', '/jobs': 'Job Finder', '/predictions': 'Predictions', '/spec': 'Feature ideas from competitors', '/settings': 'Settings', '/guide': 'How Lead Agent works', '/adverts': 'Adverts Board — post your advert free', '/login': 'Log in', '/signup': 'Create your account',
-  '/onboarding': 'Your workspaces', '/onboarding/business': 'Add your business',
+  '/onboarding': 'Your workspaces', '/onboarding/business': 'Add your business', '/setup-centre': 'Finish setup', '/privacy': 'Privacy Policy', '/terms': 'Terms and Conditions',
 };
 export default function App() {
   const { pathname } = useLocation();
@@ -162,6 +164,8 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
       <Route
         path="/onboarding"
         element={
@@ -219,6 +223,7 @@ export default function App() {
         <Route path="/guide" element={<Suspense fallback={<PageSkeleton />}><GuidePage /></Suspense>} />
         <Route path="/adverts" element={<Suspense fallback={<PageSkeleton />}><AdvertsPage /></Suspense>} />
         <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}><SettingsPage /></Suspense>} />
+        <Route path="/setup-centre" element={<Suspense fallback={<PageSkeleton />}><SetupCentrePage /></Suspense>} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

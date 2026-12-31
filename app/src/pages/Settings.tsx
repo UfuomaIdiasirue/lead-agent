@@ -12,10 +12,12 @@ import {
 } from '../lib/types';
 import { ServerSetupChecklist } from '../components/ServerSearch';
 import RichText from '../components/RichText';
+import { accountDeletionGuard } from '../lib/fixAll';
+import { useNavigate } from 'react-router-dom';
 import WorkspaceDetails from '../components/WorkspaceDetails';
 
 export default function SettingsPage() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth(); const navigate = useNavigate();
   const { current, businesses, businessesLoading, hiddenDuplicates, refresh, addBusiness } = useWorkspace();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
@@ -24,6 +26,9 @@ export default function SettingsPage() {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showAddBusiness, setShowAddBusiness] = useState(false);
+  const [exported, setExported] = useState(false); const [deleteTyped, setDeleteTyped] = useState('');
+  const [deleteShared, setDeleteShared] = useState(false); const [deleting, setDeleting] = useState(false);
+  const [sharedOwned, setSharedOwned] = useState(0);
 
   const load = useCallback(async () => {
     if (!user || !current) { setLoading(false); return; }
@@ -62,6 +67,9 @@ export default function SettingsPage() {
       }
       setMembers(rows);
     }
+    try { const { data: owned } = await db.from('workspaces').select('id').eq('owner_id', user.id);
+      let shared = 0; for (const w of owned ?? []) { const { count } = await db.from('workspace_members').select('id',{count:'exact',head:true}).eq('workspace_id', w.id).neq('user_id', user.id); if ((count ?? 0) > 0) shared++; }
+      setSharedOwned(shared); } catch { /* deletion guard rechecks on server */ }
     setLoading(false);
   }, [user, current]);
 
@@ -109,6 +117,25 @@ export default function SettingsPage() {
     }
   }
 
+  async function exportData() {
+    if (!user) return; const db = requireSupabase();
+    const [prof, mem, owned] = await Promise.all([
+      db.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+      db.from('workspace_members').select('*').eq('user_id', user.id),
+      db.from('workspaces').select('*').eq('owner_id', user.id)]);
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), profile: prof.data, memberships: mem.data, ownedWorkspaces: owned.data }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lead-agent-my-data.json'; a.click(); URL.revokeObjectURL(a.href);
+    setExported(true);
+  }
+  async function deleteAccount() {
+    const guard = accountDeletionGuard({ exported, typed: deleteTyped, sharedOwned, deleteShared });
+    if (guard) { setError(guard); return; }
+    setDeleting(true); setError(null);
+    const { error: rpcErr } = await requireSupabase().rpc('delete_my_account', { p_delete_shared: deleteShared });
+    setDeleting(false);
+    if (rpcErr) { setError(`Account not deleted. ${friendlyError(rpcErr)} If this says the function is missing, the owner must run migration 0014 once in Supabase.`); return; }
+    await signOut(); navigate('/login');
+  }
   return (
     <div className="space-y-6">
       <header>
@@ -281,7 +308,22 @@ Free in early access. No charging yet.
 
       {/* Workspaces and delete live below the workspace info and actions:
           clear when needed, never the most prominent thing on the page. */}
+      <Card>
+        <h2 className="font-semibold">Finish setup</h2>
+        <p className="mt-1 text-sm text-mist-300">Alerts, GitHub monitoring, AI visibility, social queue, billing setup, email test and BestieConnect readiness.</p>
+        <a className="mt-2 inline-block text-sm font-semibold text-teal-glow underline" href="/setup-centre">Open Finish setup</a>
+      </Card>
       <WorkspaceDetails />
+      <Card>
+        <h2 className="font-semibold">Delete my account</h2>
+        <p className="mt-1 text-sm text-mist-300">Export first. Deleting removes your login, profile, memberships and workspaces you own. Shared workspaces you own block deletion unless you tick delete them too. A small audit record that deletion happened may remain, without lead or message content.</p>
+        {sharedOwned > 0 ? <p className="mt-2 text-sm text-amber-signal">You own {sharedOwned} shared workspace(s) with other people.</p> : null}
+        <div className="mt-3 flex flex-wrap gap-2"><Button variant="ghost" onClick={exportData}>Export my data</Button></div>
+        <label className="check-row mt-2"><input type="checkbox" checked={exported} onChange={(e)=>setExported(e.target.checked)} />I exported, or I do not need an export</label>
+        <label className="check-row"><input type="checkbox" checked={deleteShared} onChange={(e)=>setDeleteShared(e.target.checked)} />Delete shared workspaces I own too</label>
+        <Field label="Type DELETE to confirm"><input value={deleteTyped} onChange={(e)=>setDeleteTyped(e.target.value)} autoComplete="off" /></Field>
+        <Button variant="danger" className="mt-3" disabled={deleting} onClick={deleteAccount}>{deleting ? 'Deleting…' : 'Delete my account'}</Button>
+      </Card>
 
       <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-2">
         <summary>Advanced setup</summary>

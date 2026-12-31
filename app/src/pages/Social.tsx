@@ -87,7 +87,7 @@ export default function SocialPage() {
       </header>
 
       <Card>
-        <h2 className="font-semibold">Copywriting studio</h2>
+        <p className="mb-3 text-sm text-mist-300">Direct posting queue: approve exact posts in <a className="text-teal-glow underline" href="/setup-centre">Finish setup</a>. Platform approval is still needed, so copy-post remains the fallback.</p><h2 className="font-semibold">Copywriting studio</h2>
         <p className="mt-1 text-sm text-mist-300">Filled in from your business profile where we have it — edit anything that is not right. Empty boxes mean it is not in your profile yet; type it here. Edit the copy before posting, and approve before you post.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="What do you offer?" hint={biz?.description ? 'From your business profile — edit if needed.' : 'Not in your profile yet — type it here.'}><input value={offer} onChange={e=>setOffer(e.target.value)} placeholder="What you offer, in plain words" /></Field>

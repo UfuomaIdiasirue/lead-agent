@@ -207,7 +207,7 @@ export default function IntegrationsPage() {
         </div>
       </Card>
       <Card>
-        <h2 className="font-semibold">Post to social — you approve, you post</h2>
+        <p className="mb-3 text-sm text-mist-300">Email test, social queue, search data and other-agent access are in <a className="text-teal-glow underline" href="/setup-centre">Finish setup</a>.</p><h2 className="font-semibold">Post to social — you approve, you post</h2>
         <p className="mt-1 text-sm text-mist-300">Write once, open the platform with your words ready. Nothing posts by itself.</p>
         <Field label="Your post"><textarea rows={3} value={post} onChange={(e)=>setPost(e.target.value)} placeholder="Write your approved post…" /></Field>
         <div className="mt-3 flex flex-wrap gap-2">

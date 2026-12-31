@@ -44,7 +44,7 @@ export default function PricingPage() {
       <header>
         <h1>Pricing</h1>
         <p className="mt-1 max-w-2xl text-sm text-mist-300">
-          Free in early access. Nothing charged today.
+          Free in early access. Nothing charged today. Owner billing setup is in Finish setup; prices stay blank until the owner sets them.
         </p>
       </header>
       <div className="grid gap-4 md:grid-cols-3">
@@ -60,6 +60,7 @@ export default function PricingPage() {
           </Card>
         ))}
       </div>
+      <Card><h2 className="font-semibold">Billing setup</h2><p className="mt-1 text-sm text-mist-300">Plan limits and Flutterwave or Stripe checkout stay off until prices and payment keys are set by the owner.</p><a className="mt-2 inline-block text-sm font-semibold text-teal-glow underline" href="/setup-centre">Open billing setup</a></Card>
       <Card>
         <h2 className="font-semibold">Join the waitlist</h2>
         <p className="mt-1 text-sm text-mist-300">

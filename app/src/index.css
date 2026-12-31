@@ -219,3 +219,13 @@ main tr:last-child td { border-bottom: 0; }
   body:has(.print-area) .print-area, body:has(.print-area) .print-area * { visibility: visible; }
   .print-area { position: absolute; inset: 0; }
 }
+
+/* 390px phone width: one column, no sideways page scroll */
+@media (max-width: 480px) {
+  main { padding-left: 0.875rem; padding-right: 0.875rem; }
+  main section { padding-left: 1rem; padding-right: 1rem; }
+  main .grid { grid-template-columns: minmax(0, 1fr) !important; }
+  main button, main a[href] { max-width: 100%; white-space: normal; }
+  main table { display: block; overflow-x: auto; }
+  header nav { flex-wrap: wrap; }
+}
