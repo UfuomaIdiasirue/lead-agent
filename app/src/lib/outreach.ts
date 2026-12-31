@@ -134,6 +134,19 @@ export function draftPlaceholders(body: string): string[] {
 export const canCopy = (status: DraftStatus) => status === 'approved' || status === 'sent_manually';
 export const canMarkSent = (status: DraftStatus) => status === 'approved';
 
+/** Legacy draft rows normalise to Draft + Approve. Only an exact stored
+ *  "approved" (with no placeholders) is Approved; pending_approval,
+ *  awaiting approval, ready, new and unknown values are Draft, and a
+ *  placeholder draft can never show Approved or Sent. */
+export function normalizeDraftStatus(raw: unknown, body = ''): DraftStatus {
+  const value = String(raw ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const placeholders = draftPlaceholders(body).length > 0;
+  if (value === 'sent_manually' || value === 'sent') return placeholders ? 'draft' : 'sent_manually';
+  if (value === 'discarded' || value === 'rejected') return 'discarded';
+  if (value === 'approved') return placeholders ? 'draft' : 'approved';
+  return 'draft';
+}
+
 // ---------------------------------------------------------------- export
 
 export interface DraftExportRow {

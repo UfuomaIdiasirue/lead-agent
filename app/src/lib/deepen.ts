@@ -14,7 +14,7 @@ export interface SetupWizard {
 export const SETUP_WIZARDS: SetupWizard[] = [
   {
     id: 'reddit-craigslist-telegram', title: 'Reddit, Craigslist and Telegram public channels',
-    why: 'Search these places directly instead of only public indexed pages.',
+    why: 'Search these places directly instead of only public pages.',
     officialUrl: 'https://www.reddit.com/prefs/apps', officialLabel: 'Reddit app page',
     steps: ['Create a Reddit app and ask Reddit for approval (they review each app)', 'Craigslist blocks automation — use the paste-import below for listings you open yourself; never scrape it', 'For Telegram, create a bot with BotFather and add only public channels you may read', 'Save the secret names below in advanced setup — never paste secret values in chat', 'Run one test search and check the results are public posts only'],
     secretNames: ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET', 'TELEGRAM_BOT_TOKEN'],

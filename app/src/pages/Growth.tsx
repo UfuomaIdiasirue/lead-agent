@@ -15,6 +15,7 @@ import {
   type Campaign, type GrowthState,
 } from '../lib/growth';
 import { requireSupabase } from '../lib/supabase';
+import { dedupeLeads } from '../lib/cardFormats';
 import { LEAD_STAGES, type Business, type Lead } from '../lib/types';
 
 const num = (v: string) => Math.max(0, Number(v) || 0);
@@ -85,8 +86,10 @@ export default function GrowthPage() {
   }, [current]);
   useEffect(() => { void load(); }, [load]);
 
+  // Same deduped dataset for total, funnel and source counts, so
+  // 300 in total can never sit beside source counts adding to 299.
   const bizLeads = useMemo(
-    () => (biz ? leads.filter((l) => !l.business_id || l.business_id === biz.id) : leads),
+    () => dedupeLeads(biz ? leads.filter((l) => !l.business_id || l.business_id === biz.id) : leads),
     [leads, biz],
   );
   const savedGrowth = biz ? readGrowth(biz.icp) : null;

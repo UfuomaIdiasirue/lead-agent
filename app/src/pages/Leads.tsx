@@ -86,7 +86,7 @@ export default function LeadsPage() {
       .eq('workspace_id', wsId)
       .is('deleted_at', null)
       .order('score', { ascending: false, nullsFirst: false })
-      .limit(200);
+      .limit(300);
     if (seq !== loadSeq.current) return;
     if (qErr) {
       setError(`Could not load leads: ${friendlyError(qErr)}`);
@@ -347,9 +347,9 @@ export default function LeadsPage() {
           1. Pick a group below. 2. Open a Hot lead and read why it fits. 3. Approve a message before anything sends.
           Grants, investors and jobs stay in their own groups, with eligibility and the official apply link. Nobody is contacted automatically.
         </p>
-        {leads.length >= 200 ? (
+        {leads.length >= 300 ? (
           <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
-            Loaded your first 200 saved leads. Duplicate cards are hidden below, so the board can show fewer than 200. Use the group tabs, search and filters to narrow them down.
+            Loaded your first 300 saved leads. Duplicate cards are hidden below, so the board can show fewer than 300. Use the group tabs, search and filters to narrow them down.
           </p>
         ) : null}
         {duplicatesHidden > 0 ? (
@@ -560,7 +560,7 @@ export default function LeadsPage() {
                                 <>
                                   <p className="mt-1 font-semibold">
                                     <span className={v.heat === 'Hot' ? 'text-red-300' : v.heat === 'Warm' ? 'text-amber-200' : 'text-mist-300'}>
-                                      {v.heat} · sales score {v.salesScore}/100
+                                      {v.heat}
                                     </span>
                                     <span className="text-mist-400"> · {plainLabel(v.category)}</span>
                                   </p>

@@ -123,7 +123,7 @@ test('social offer long description not placeholder, outreach status guard', () 
   });
   assert.doesNotMatch(JSON.stringify(pack), /what we offer/);
   const outreach = readFileSync('src/pages/Outreach.tsx', 'utf8');
-  assert.match(outreach, /KNOWN_STATUSES/);
+  assert.match(outreach, /normalizeDraftStatus/);
   assert.match(outreach, /Approve is blocked until you fill/);
-  assert.match(outreach, /effectiveStatus\(draft\) === 'approved'/);
+  assert.match(outreach, /draftStatus === 'approved' && !draftNotSales/);
 });

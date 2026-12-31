@@ -80,11 +80,26 @@ function baseFinds(finds: DailyFind[], v: FindView): DailyFind[] {
   const today = v.today ?? new Date().toISOString().slice(0, 10);
   const checked = new Set(v.checkedUrls.map(urlKey));
   const checkedTitles = new Set((v.checkedTitles ?? []).map(normalizeFindTitle).filter(Boolean));
+  const checkedTokenSets = [...checkedTitles].map((t) => new Set(t.split(' ').filter(Boolean)));
+  const matchesChecked = (title: string): boolean => {
+    const key = normalizeFindTitle(title);
+    if (!key) return false;
+    if (checkedTitles.has(key)) return true;
+    const tokens = new Set(key.split(' ').filter(Boolean));
+    // Mohamed bin Zayed repeats: same distinctive words, different
+    // suffix/word order/url — containment either way is one grant.
+    return checkedTokenSets.some((checked) => {
+      if (checked.size < 3 || tokens.size < 3) return false;
+      let inter = 0;
+      for (const x of tokens) if (checked.has(x)) inter += 1;
+      return inter >= 3 && inter / Math.min(tokens.size, checked.size) >= 0.7;
+    });
+  };
   const words = (v.query ?? '').toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)?.filter((w) => !['grant', 'grants', 'for', 'the', 'and'].includes(w)) ?? [];
   const text = (f: DailyFind) => `${f.title} ${f.summary} ${f.site} ${FIND_LABEL[f.kind]}`.toLowerCase();
   return finds
     .filter((f) => /^https?:\/\//.test(f.url) && !checked.has(urlKey(f.url))
-      && !checkedTitles.has(normalizeFindTitle(f.title)))
+      && !matchesChecked(f.title))
     .filter((f) => !f.deadline || f.deadline >= today)
     .filter((f) => words.every((w) => text(f).includes(w)));
 }

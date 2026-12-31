@@ -64,7 +64,7 @@ export const COMPANY_GRANT_WATCH: { label: string; domains: string[] }[] = [
   { label: 'Big-company foundations', domains: ['google.org', 'about.meta.com', 'apple.com', 'aboutamazon.com', 'samsung.com', 'cisco.com', 'ibm.com', 'oracle.com', 'salesforce.com'] },
   { label: 'Africa company programmes', domains: ['flutterwave.com', 'paystack.com', 'mtn.com', 'safaricom.co.ke', 'vc4a.com', 'africatechsummit.com'] },
 ];
-/** Deep/hidden grant + investor search pack. Public indexed pages only. */
+/** Deep/hidden grant + investor search pack. Public pages only. */
 export function deepGrantQueries(topic: string, country = ''): DeepGrantQuery[] {
   const t = cleanInline(topic) || 'your project';
   const c = cleanInline(country);
@@ -134,7 +134,7 @@ export function deepGrantQueries(topic: string, country = ''): DeepGrantQuery[] 
     q('X and social — public posts', 'Grant announcements on X', `site:x.com ${t} grant OR credits OR funding apply`),
     q('X and social — public posts', 'Company pages announcing grants', `site:linkedin.com/company ${t} grant OR credits applications open`),
     q('Embassies — all countries', 'Embassy small grants', `"embassy" small grants call for proposals ${t}${where} ${new Date().getFullYear()}`),
-    q('Embassies — all countries', 'US Embassy grants', `site:ng.usembassy.gov grants ${t} OR site:state.gov grants ${t}`),
+    q('Embassies — Nigeria', 'US Embassy Nigeria grants', `site:ng.usembassy.gov grants ${t}`),
     q('Embassies — all countries', 'EU / Germany / France / Japan embassies', `(site:eeas.europa.eu OR site:daad.de OR site:campusfrance.org OR site:studyinjapan.go.jp) grants scholarship ${t}`),
     q('UN and agencies', 'UNDP / UNICEF / UNESCO / UN Women', `(site:undp.org OR site:unicef.org OR site:unesco.org OR site:unwomen.org) grant call proposals ${t}${where}`),
     q('UN and agencies', 'World Bank / IFC programmes', `(site:worldbank.org OR site:ifc.org) grant programme ${t}${where} applications open`),

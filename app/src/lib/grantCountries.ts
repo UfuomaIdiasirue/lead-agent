@@ -181,8 +181,9 @@ export function isNigeriaRelevantSearch(text: string): boolean {
   // Other-region label/query wins over a trailing "Nigeria" search suffix:
   // "Middle East and North Africa ... Nigeria" and generic embassy-small-
   // grants searches are not Nigeria saved searches.
-  if (/\b(middle east|mena|europe|european|eu|latin america|caribbean|asia|asean|pacific|mediterranean)\b/i.test(t)
-    && !/\b(nigeria|africa|worldwide)\b[^.]{0,25}\b(embassy|embassies|grants?)\b/i.test(t)) return false;
+  if (/\b(crypto\w*|bitcoin|ethereum|nft|opensea|\w+coin)\b/i.test(t)) return false;
+  if (/\b(middle east|mena|europe|european|eu|latin america|caribbean|asia|asean|pacific|mediterranean)\b/i.test(t)) return false;
+  if (/us embassy/i.test(t) && !/ng\.usembassy\.gov|us embassy nigeria/i.test(t)) return false;
   if (/embassy small grants|embassies — all countries/i.test(t)
     && !/ng\.usembassy\.gov|nigeria\.diplo\.de|embassy of japan in nigeria|us embassy nigeria/i.test(t)) return false;
   if (SEARCH_NIGERIA_OK.test(t)) return true;

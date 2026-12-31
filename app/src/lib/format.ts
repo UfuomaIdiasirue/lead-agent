@@ -161,7 +161,7 @@ export function plainSearchName(value: string | null | undefined): string {
  *  users/user, query syntax, punctuation or word order are one search. */
 export function searchDedupeKey(value: string | null | undefined): string {
   return [...new Set(plainSearchName(value).toLowerCase()
-    .replace(/\b(20\d\d|users?|customers?|people|looking|for|recommendations?|advice|solutions?|tools?)\b/g, ' ')
+    .replace(/\b(20\d\d|users?|customers?|people|looking|for|in|the|and|managers?|recommendations?|advice|solutions?|tools?)\b/g, ' ')
     .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean)
     .map((w) => w.replace(/s$/, '')))].sort().join(' ');
 }

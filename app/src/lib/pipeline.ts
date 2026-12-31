@@ -5,7 +5,7 @@
  * no guessed emails, no logged-in scraping, no auto-spam. Deals live in
  * leads.metadata.deal (no migration). Sequences are approve-before-send.
  */
-import type { Business, Lead, LeadStage } from './types';
+import type { Business, Evidence, Lead, LeadStage } from './types';
 import { leadConversion } from './growth';
 import { salesGate } from './salesFocus';
 
@@ -50,8 +50,8 @@ export function isOverdue(lead: Lead, now = new Date()): boolean {
     && new Date(`${d.nextStepDate}T23:59:59`) < now;
 }
 /** Intent signal from evidence classification — labelled, never invented. */
-export function intentSignal(lead: Lead, offer = ''): string {
-  const gate = salesGate(lead, [], offer);
+export function intentSignal(lead: Lead, offer = '', evidence: Evidence[] = []): string {
+  const gate = salesGate(lead, evidence, offer);
   if (!gate.eligible) return gate.reasons[0] ?? 'Not a sales lead for this offer';
   if (lead.stage === 'replied' || lead.stage === 'interested') return 'Replied or interested — follow up today';
   if (gate.hot) return 'High intent — buying signal in the proof';
@@ -292,9 +292,9 @@ export function dealCurrencies(leads: Lead[]): string[] {
  * Card score: the lead's own score when there is one. The rough fit guess
  * (which lands on 20 for almost everybody) is only a fallback, labelled so.
  */
-export function pipelineScore(lead: Lead, keywords: string[]): { score: number; label: string; reasons: string[] } {
+export function pipelineScore(lead: Lead, keywords: string[], evidence: Evidence[] = []): { score: number; label: string; reasons: string[] } {
   // One gated score everywhere: Pipeline, Leads, Home and Outreach agree.
-  const gate = salesGate(lead, [], keywords.slice(0, 3).join(' '));
+  const gate = salesGate(lead, evidence, keywords.slice(0, 3).join(' '));
   return { score: gate.view.salesScore, label: `${gate.view.heat} sales score`, reasons: gate.view.reasons };
 }
 

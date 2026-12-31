@@ -109,8 +109,29 @@ function CopyBlock({ title, text }: { title: string; text: string }) {
     </div>
   );
 }
-function AiPlan({ report }: { report: SiteReport }) {
-  const plan = buildAiVisibilityPlan(report);
+function AiPlan({ report, displayUrl }: { report: SiteReport; displayUrl?: string }) {
+  const rawPlan = buildAiVisibilityPlan(displayUrl ? { ...report, url: displayUrl } : report);
+  // Internal links follow the saved profile address (.ng), never the
+  // older .com copy a saved report was checked from.
+  const fixLinks = (text: string): string => {
+    if (!displayUrl) return text;
+    try {
+      const from = new URL(report.url); const to = new URL(displayUrl);
+      if (from.hostname === to.hostname) return text;
+      return text.split(from.hostname).join(to.hostname);
+    } catch { return text; }
+  };
+  const plan = {
+    ...rawPlan,
+    titleSuggestions: rawPlan.titleSuggestions.map(fixLinks),
+    metaSuggestions: rawPlan.metaSuggestions.map(fixLinks),
+    entityChecklist: rawPlan.entityChecklist.map(fixLinks),
+    contentBriefs: rawPlan.contentBriefs.map(fixLinks),
+    comparisonOutline: rawPlan.comparisonOutline.map(fixLinks),
+    profileChecklist: rawPlan.profileChecklist.map(fixLinks),
+    llmsTxt: fixLinks(rawPlan.llmsTxt), faqSchema: fixLinks(rawPlan.faqSchema),
+    jsonLd: fixLinks(rawPlan.jsonLd), robotsTxt: fixLinks(rawPlan.robotsTxt),
+  };
   const list = (title: string, items: string[]) => (
     <div className="rounded-xl border border-navy-700 p-3">
       <h4 className="text-sm font-semibold">{title}</h4>
@@ -191,7 +212,7 @@ function ReportView({ report, heading, businesses = [] }: { report: SiteReport; 
           </ol>
         </Card>
       ) : <Card className="border-teal-800"><p className="text-sm">{report.checks.some(c=>c.status==='unknown')?'No problems found in the checks that could be read — some checks could not be read. Paste the page text for a full check.':'No problems found. Re-check after changes.'}</p></Card>}
-      <AiPlan report={report} />
+      <AiPlan report={report} displayUrl={displayUrl} />
       <details>
         <summary className="cursor-pointer text-sm font-semibold text-teal-glow">All checks ({report.checks.length})</summary>
         <div className="mt-3"><CheckList checks={report.checks} /></div>
@@ -449,8 +470,8 @@ export default function AnalyserPage() {
           <h2 className="mt-4 font-semibold">Score history</h2>
           {new Set(saved.map((x) => x.url)).size > 5 ? <p className="mt-1 text-xs text-mist-400">Showing score history for your 5 most recent websites. All saved reports are below.</p> : null}
           <ul className="mt-2 space-y-1 text-sm text-mist-300">
-            {[...new Set(saved.map((x) => x.url))].slice(0, 5).map((u) => {
-              const rows = saved.filter((x) => x.url === u).slice().reverse();
+            {[...new Set(saved.map((x) => businesses.find((b) => profileMatchesWebsite({ name: b.name, website: b.website_url }, x.url))?.website_url || x.url))].slice(0, 5).map((u) => {
+              const rows = saved.filter((x) => (businesses.find((b) => profileMatchesWebsite({ name: b.name, website: b.website_url }, x.url))?.website_url || x.url) === u).slice().reverse();
               return <li key={u} className="break-all">{u}: {rows.map((x) => `${formatDate(x.created_at)} — ${x.report?.checks ? scoreHeadline(x.report.checks).label : 'basis not saved'}`).join(' → ')}</li>;
             })}
           </ul>

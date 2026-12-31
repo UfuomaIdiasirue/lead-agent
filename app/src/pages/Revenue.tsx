@@ -16,7 +16,7 @@ import {
 import { FREE_AD_CHANNELS, adDraft, adStats, postingPlan, utmLink } from '../lib/freeAds';
 import { requireSupabase } from '../lib/supabase';
 import type { Business, Evidence, Lead } from '../lib/types';
-import { draftPlaceholders } from '../lib/outreach';
+import { draftPlaceholders, normalizeDraftStatus } from '../lib/outreach';
 
 /** Clean a generated/saved draft for display and copying: proper
  *  tracking tags, no double full stops, no repeated sentence. */
@@ -102,7 +102,7 @@ export default function RevenuePage() {
     const [leadRes, draftRes] = await Promise.all([
       db.from('leads').select('*').eq('workspace_id', ws).is('deleted_at', null).limit(500),
       db.from('outreach_drafts').select('id,lead_id,subject,body,status,created_at')
-        .eq('workspace_id', ws).eq('status', 'draft')
+        .eq('workspace_id', ws)
         .order('created_at', { ascending: false }).limit(20),
     ]);
     if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
@@ -119,7 +119,7 @@ export default function RevenuePage() {
         setEvidence(grouped);
       } else setEvidence({});
     }
-    setDrafts((draftRes.data ?? []) as DraftRow[]);
+    setDrafts(((draftRes.data ?? []) as DraftRow[]).filter((d) => normalizeDraftStatus(d.status, d.body) === 'draft'));
     setLoading(false);
   }, [current]);
   useEffect(() => { void load(); }, [load]);
@@ -176,7 +176,7 @@ export default function RevenuePage() {
     try {
     const { data, error: upErr } = await requireSupabase().from('outreach_drafts')
       .update({ status: 'approved', approved_by: user?.id ?? null, approved_at: new Date().toISOString() })
-      .eq('id', d.id).eq('workspace_id', current.id).eq('status', 'draft').select('id');
+      .eq('id', d.id).eq('workspace_id', current.id).select('id');
     if (upErr) { setError(errorMessage(upErr, 'Could not approve draft.')); return; }
     if (!data?.length) {
       setError('That draft already changed — reloading the list. Check it in Messages to approve before sending.');

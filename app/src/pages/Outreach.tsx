@@ -9,7 +9,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
 import {
   DRAFT_EXPORT_COLUMNS, STATUS_LABELS, canCopy, canMarkSent, dailyCounts, draftExportRows,
-  draftPlaceholders, generateDraft, liveDraftsForLead,
+  draftPlaceholders, generateDraft, liveDraftsForLead, normalizeDraftStatus,
   type DraftChannel, type DraftStatus, type Tone,
 } from '../lib/outreach';
 import {
@@ -18,6 +18,7 @@ import {
 import { requireSupabase } from '../lib/supabase';
 import type { Business, Evidence, Lead } from '../lib/types';
 import ListEmailSender from '../components/ListEmailSender';
+import { plainDatesInText } from '../lib/grantCountries';
 
 interface Draft {
   id: string; workspace_id: string; lead_id: string; channel: DraftChannel;
@@ -29,17 +30,7 @@ interface Draft {
 /** A saved draft with [placeholders] can never show as Approved, be
  *  copied or be marked sent, whatever status was stored. */
 const hasPlaceholders = (body: string) => draftPlaceholders(body).length > 0;
-const KNOWN_STATUSES: DraftStatus[] = ['draft', 'approved', 'sent_manually', 'discarded'];
-const effectiveStatus = (d: Draft): DraftStatus => {
-  const raw = String(d.status ?? '').trim().toLowerCase();
-  const normalised: DraftStatus = KNOWN_STATUSES.includes(raw as DraftStatus)
-    ? raw as DraftStatus
-    : /sent/.test(raw) ? 'sent_manually'
-    : /reject|discard/.test(raw) ? 'discarded'
-    : /approv/.test(raw) && !hasPlaceholders(d.body) ? 'approved' : 'draft';
-  return hasPlaceholders(d.body) && (normalised === 'approved' || normalised === 'sent_manually')
-    ? 'draft' : normalised;
-};
+const effectiveStatus = (d: Draft): DraftStatus => normalizeDraftStatus(d.status, d.body);
 /** No repeated linkedin.com in names or draft text. */
 const dedupeLinkedIn = (text: string): string => String(text ?? '')
   .replace(/(https?:\/\/(?:www\.)?linkedin\.com[^\s]*)(?:[\s·|,-]+\1)+/gi, '$1')
@@ -69,7 +60,18 @@ export default function OutreachPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [leadId, setLeadId] = useState(params.get('lead') ?? '');
   const leadParam = params.get('lead');
+  const [paramLead, setParamLead] = useState<Lead | null>(null);
   useEffect(() => { if (leadParam) setLeadId(leadParam); }, [leadParam]);
+  // Open in Messages preselects that lead (Chariti), even when she is
+  // outside the first page of leads or not sales-eligible.
+  useEffect(() => {
+    if (!leadParam || !current || leads.some((l) => l.id === leadParam)) return;
+    let live = true;
+    void requireSupabase().from('leads').select('*')
+      .eq('workspace_id', current.id).eq('id', leadParam).maybeSingle()
+      .then(({ data }) => { if (live && data) setParamLead(data as Lead); }, () => {});
+    return () => { live = false; };
+  }, [leadParam, current, leads]);
   const [businessId, setBusinessId] = useState('');
   const [tone, setTone] = useState<Tone>('friendly');
   const [channel, setChannel] = useState<DraftChannel>('email');
@@ -151,20 +153,22 @@ export default function OutreachPage() {
     const q = leadSearch.trim().toLowerCase();
     const matched = q ? salesLeads.filter((l) => l.name.toLowerCase().includes(q)) : salesLeads;
     const capped = matched.slice(0, 50);
-    const selected = salesLeads.find((l) => l.id === leadId);
+    const selected = salesLeads.find((l) => l.id === leadId)
+      ?? (paramLead?.id === leadId ? paramLead : leads.find((l) => l.id === leadId));
     return selected && !capped.some((l) => l.id === selected.id) ? [selected, ...capped] : capped;
-  }, [salesLeads, leadSearch, leadId]);
+  }, [salesLeads, leadSearch, leadId, paramLead, leads]);
   useEffect(() => {
     // Default to a sales lead (buyers first), never a grant/news item.
-    if (salesLeads.length && !salesLeads.some((l) => l.id === leadId)) {
+    // A linked lead (?lead=) is never overwritten by the default.
+    if (!leadParam && salesLeads.length && !salesLeads.some((l) => l.id === leadId)) {
       setLeadId(salesLeads[0].id);
     }
-    if (!salesLeads.length && leadId) setLeadId('');
+    if (!leadParam && !salesLeads.length && leadId) setLeadId('');
     if (businesses.length && businessId && !businesses.some((b) => b.id === businessId)) setBusinessId(businesses[0].id);
     if (!businessId && businesses.length) setBusinessId(businesses[0].id);
-  }, [leads, salesLeads, businesses, leadId, businessId]);
+  }, [leads, salesLeads, businesses, leadId, businessId, leadParam]);
 
-  const lead = salesLeads.find((l) => l.id === leadId);
+  const lead = salesLeads.find((l) => l.id === leadId) ?? (paramLead?.id === leadId ? paramLead : undefined);
   const business = businesses.find((b) => b.id === businessId)
     ?? businesses.find((b) => b.id === lead?.business_id);
   const blocked = lead ? isDoNotContact(lead, dnc) : false;
@@ -419,9 +423,14 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
                 <p className="text-sm text-mist-400">No drafts yet. Generate one above.</p>
               )
             ) : visibleDrafts.map((draft) => {
-              const e = edits[draft.id] ?? { subject: draft.subject ?? '', body: draft.body };
+              const e = edits[draft.id] ?? { subject: plainDatesInText(draft.subject ?? ''), body: plainDatesInText(draft.body) };
               const dirty = e.body !== draft.body || e.subject !== (draft.subject ?? '');
-              const draftLead = leads.find((l) => l.id === draft.lead_id);
+              const draftLead = leads.find((l) => l.id === draft.lead_id)
+                ?? (paramLead?.id === draft.lead_id ? paramLead : undefined);
+              const draftGate = draftLead ? salesGate(draftLead, evidence[draftLead.id] ?? [], offer) : null;
+              const draftNotSales = Boolean(draftGate && !draftGate.eligible);
+              const draftStatus: DraftStatus = draftNotSales && effectiveStatus(draft) !== 'discarded'
+                ? 'draft' : effectiveStatus(draft);
               const draftBlocked = draftLead ? isDoNotContact(draftLead, dnc) : false;
               const placeholders = draftPlaceholders(e.body);
               const fillPlaceholders = () => {
@@ -439,9 +448,10 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <strong>{leadNames[draft.lead_id] ?? 'Lead'}</strong>
                     <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs">
-                      {hasPlaceholders(draft.body) && draft.status !== 'draft'
+                      {placeholders.length
                         ? 'Draft — fill placeholders first'
-                        : STATUS_LABELS[effectiveStatus(draft)]}
+                        : draftNotSales ? 'Draft — not a sales lead, cannot approve'
+                        : STATUS_LABELS[draftStatus]}
                     </span>
                     <span className="text-xs text-mist-400">
                       {CHANNEL_LABELS[draft.channel] ?? draft.channel} · {formatDateTime(draft.created_at)}
@@ -462,10 +472,11 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
                   ) : null}
                   {dirty ? <p className="text-sm text-amber-200">Unsaved edit — save it first. Approve and Copy use the saved words only.</p> : null}
                   {draftBlocked ? <p className="text-sm text-red-200">This lead is on the do-not-contact list — approving, copying and sending are blocked.</p> : null}
+                  {draftNotSales ? <p className="text-sm text-amber-200">Not a sales lead for this offer ({draftGate?.reasons[0] ?? 'kept out of Sales'}). This draft cannot be approved or marked sent.</p> : null}
                   <div className="flex flex-wrap gap-2">
                     <Button variant="ghost" disabled={!dirty || rowBusy} onClick={() => void saveEdit(draft)}>Save edit</Button>
-                    {effectiveStatus(draft) === 'draft' ? (<>
-                      <Button disabled={dirty || draftBlocked || rowBusy || placeholders.length > 0}
+                    {draftStatus === 'draft' ? (<>
+                      <Button disabled={dirty || draftBlocked || draftNotSales || rowBusy || placeholders.length > 0}
                         title={placeholders.length ? `Fill ${placeholders.join(', ')} first` : ''}
                         onClick={() => void updateDraft(draft, {
                         status: 'approved', approved_by: user?.id ?? null,
@@ -473,14 +484,14 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
                       }, 'Approved. Copy it and send it yourself.')}>Approve</Button>
                       {placeholders.length ? <span className="text-sm text-amber-200">Approve is blocked until you fill {placeholders.join(', ')}.</span> : null}
                     </>) : null}
-                    {effectiveStatus(draft) !== 'discarded' && effectiveStatus(draft) !== 'sent_manually' ? (
+                    {draftStatus !== 'discarded' && draftStatus !== 'sent_manually' ? (
                       <Button variant="danger" disabled={dirty || rowBusy} onClick={() => void updateDraft(draft,
                         { status: 'discarded' }, 'Draft rejected.')}>Reject</Button>
                     ) : null}
-                    <Button variant="ghost" disabled={!canCopy(effectiveStatus(draft)) || dirty || draftBlocked || placeholders.length > 0}
-                      title={dirty ? 'Save your edit first' : placeholders.length ? 'Fill placeholders first' : canCopy(effectiveStatus(draft)) ? '' : 'Approve first'}
+                    <Button variant="ghost" disabled={!canCopy(draftStatus) || dirty || draftBlocked || draftNotSales || placeholders.length > 0}
+                      title={dirty ? 'Save your edit first' : placeholders.length ? 'Fill placeholders first' : canCopy(draftStatus) ? '' : 'Approve first'}
                       onClick={() => void copyDraft(draft)}>
-                      {canCopy(effectiveStatus(draft)) && !placeholders.length ? 'Copy' : 'Copy (approve first)'}
+                      {canCopy(draftStatus) && !placeholders.length ? 'Copy' : 'Copy (approve first)'}
                     </Button>
                     {draft.status === 'approved' && hasPlaceholders(draft.body) ? (
                       <Button variant="ghost" disabled={rowBusy} onClick={() => void updateDraft(draft,
@@ -489,7 +500,7 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
                         Send back to draft
                       </Button>
                     ) : null}
-                    {effectiveStatus(draft) === 'approved' ? (
+                    {draftStatus === 'approved' && !draftNotSales ? (
                       <Button variant="ghost" disabled={dirty || draftBlocked || rowBusy} onClick={() => void markSent(draft)}>
                         Mark sent manually
                       </Button>

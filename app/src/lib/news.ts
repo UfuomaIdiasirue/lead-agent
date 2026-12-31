@@ -187,7 +187,11 @@ function sameNewsStory(a: NewsItem, b: NewsItem): boolean {
     .map((x) => x.toLowerCase()).filter((x) => !NEWS_STOP.has(x));
   const sharedEntity = entity(a.title).some((x) => entity(b.title).includes(x));
   if (sharedEntity && inter >= 3 && containment >= 0.5) return true;
-  if (host(a.url) && host(a.url) === host(b.url) && sharedEntity && inter >= 3) return true;
+  const sourceKey = (x: NewsItem) => (x.source ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const sameSource = Boolean((host(a.url) && host(a.url) === host(b.url))
+    || (sourceKey(a) && sourceKey(a) === sourceKey(b)));
+  if (sameSource && sharedEntity && inter >= 2) return true;
+  if (sharedEntity && inter >= 2 && containment >= 0.6) return true;
   return false;
 }
 

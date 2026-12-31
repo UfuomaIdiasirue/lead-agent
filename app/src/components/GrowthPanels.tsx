@@ -5,6 +5,8 @@ import { Link } from 'react-router-dom';
 import { Button, Card, Field } from './ui';
 import { DIRECTORY_CATEGORIES, directoryMatches } from '../lib/directories';
 import { deepGrantQueries, grantAnswerHelp, GRANT_SOURCES } from '../lib/grantHelp';
+import { splitNigeriaSearches } from '../lib/grantCountries';
+import { plural } from '../lib/format';
 import { evolveScore, evolveSuggestions, type EvolveInput } from '../lib/evolve';
 import { useSyncedState } from '../lib/useSyncedState';
 import { runSearchHref } from '../lib/searchRun';
@@ -28,7 +30,7 @@ export function DirectoriesPanel() {
   return (
     <Card>
       <h2 className="font-semibold">Search everywhere</h2>
-      <p className="mt-1 text-sm text-mist-300">Every normal search already checks all of these: Wellfound, YC, Fortune 500, Reddit, X, Facebook and all social media, universities, all countries and embassies, directories, job/company pages and the whole web (Google/Brave index). Public pages only. Or pick one place below and search only there.</p>
+      <p className="mt-1 text-sm text-mist-300">Every normal search already checks all of these: Wellfound, YC, Fortune 500, Reddit, X, Facebook and all social media, universities, all countries and embassies, directories, job and company pages and the whole web. Public pages only. Or pick one place below and search only there.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Who or what are you looking for?"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. HR software companies Nigeria" /></Field>
         <Field label="Directory type">
@@ -63,7 +65,11 @@ export function DeepGrantsPanel() {
   const [facts, setFacts] = useState({ project: '', who: '', evidence: '', budget: '', timeline: '' });
   const [approved, setApproved] = useState(false);
   const [copied, setCopied] = useState(false);
-  const queries = useMemo(() => deepGrantQueries(topic, country), [topic, country]);
+  const allQueries = useMemo(() => deepGrantQueries(topic, country), [topic, country]);
+  const nigeriaSplit = useMemo(() => /nigeria/i.test(country)
+    ? splitNigeriaSearches(allQueries, (q) => `${q.group} ${q.label} ${q.query}`)
+    : { shown: allQueries, hidden: [] as typeof allQueries }, [allQueries, country]);
+  const queries = nigeriaSplit.shown;
   const help = useMemo(() => grantAnswerHelp(question, facts), [question, facts]);
   const groups = [...new Set(queries.map((q) => q.group))];
   const shown = cat === 'All categories' ? groups : groups.filter((g) => g === cat);
@@ -75,6 +81,7 @@ export function DeepGrantsPanel() {
         <Field label="Your project / topic"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. staff wellbeing, AI safety, education" /></Field>
         <Field label="Country (blank = all countries)"><input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="All countries" /></Field>
       </div>
+      {nigeriaSplit.hidden.length ? <p className="mt-2 text-sm text-mist-300">{plural(nigeriaSplit.hidden.length, 'search suggestion')} for other regions or crypto {nigeriaSplit.hidden.length === 1 ? 'is' : 'are'} hidden in the Nigeria view.</p> : null}
       <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Grant categories">
         {['All categories', ...groups].map((g) => (
           <button key={g} type="button" onClick={() => setCat(g)}

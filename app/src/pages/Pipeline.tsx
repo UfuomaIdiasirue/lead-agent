@@ -17,7 +17,8 @@ import { requireSupabase } from '../lib/supabase';
 import type { Evidence, Lead, LeadStage } from '../lib/types';
 import { currencyForCountry, displayName as libDisplayName, formatDateForCountry, plainLabel, plural } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
-import { salesGate } from '../lib/salesFocus';
+import { gatedSalesLeads } from '../lib/salesFocus';
+import { dedupeLeads } from '../lib/cardFormats';
 
 const PAGE_SIZE = 10;
 /** Display casing only — saved names are never renamed. */
@@ -47,14 +48,13 @@ const plainText = (v: string | null | undefined): string => cleanInline(String(v
   .replace(/(\d+)\s+(\w+)\(s\)/g, (_m, n: string, w: string) => plural(Number(n), w))
   .replace(/\bcloses in 0 days\b/gi, 'closes today')
   .replace(/\b[be]stieconnect\b/gi, 'BestieConnect');
-/** Obvious non-buyers kept out of the Sales tab (still in All cards). */
-const isNotSalesName = (l: Lead): boolean => !salesGate(l).eligible;
 
 export default function PipelinePage() {
   const { current, businesses } = useWorkspace();
   const { user } = useAuth();
   const [country, setCountry] = useState('');
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [evidence, setEvidence] = useState<Record<string, Evidence[]>>({});
   const [totalLeads, setTotalLeads] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -82,8 +82,18 @@ export default function PipelinePage() {
         .from('leads').select('*', { count: 'exact' }).eq('workspace_id', current.id).is('deleted_at', null)
         .order('score', { ascending: false, nullsFirst: false }).limit(LOAD_CAP);
       if (qErr) throw qErr;
-      setLeads((data ?? []) as Lead[]);
-      setTotalLeads(count ?? (data ?? []).length);
+      const list = (data ?? []) as Lead[];
+      // Same gated dataset as Leads: proof loaded, duplicates hidden,
+      // Sales = category Sales + eligible. Counts must agree.
+      let grouped: Record<string, Evidence[]> = {};
+      if (list.length) {
+        const { data: ev } = await requireSupabase().from('evidence').select('*')
+          .eq('workspace_id', current.id).in('lead_id', list.map((l) => l.id));
+        for (const row of (ev ?? []) as Evidence[]) (grouped[row.lead_id] ??= []).push(row);
+      }
+      setEvidence(grouped);
+      setLeads(dedupeLeads(list, grouped));
+      setTotalLeads(count ?? list.length);
     } catch (e) {
       setLoadError(errorMessage(e, 'Could not load your sales list. Check your connection and try again.'));
     } finally {
@@ -107,11 +117,12 @@ export default function PipelinePage() {
   const prefillCurrency = currencyForCountry(country);
   const plainDate = (v: string) => formatDateForCountry(v, country);
 
+  const offer = (businesses[0]?.keywords ?? []).slice(0, 3).join(' ');
   const fundingLeads = useMemo(() => leads.filter(isFundingLead), [leads]);
-  const notSalesLeads = useMemo(
-    () => leads.filter((l) => !isFundingLead(l) && isNotSalesName(l)), [leads]);
   const salesLeads = useMemo(
-    () => leads.filter((l) => !isFundingLead(l) && !isNotSalesName(l)), [leads]);
+    () => gatedSalesLeads(leads, evidence, offer), [leads, evidence, offer]);
+  const notSalesLeads = useMemo(
+    () => leads.filter((l) => !isFundingLead(l) && !salesLeads.some((s) => s.id === l.id)), [leads, salesLeads]);
   const shownLeads = pipelineView === 'sales' ? salesLeads
     : pipelineView === 'funding' ? fundingLeads : leads;
   const f = useMemo(() => forecast(shownLeads), [shownLeads]);
@@ -134,8 +145,8 @@ export default function PipelinePage() {
   const matching = [...(needle
     ? shownLeads.filter((l) => displayName(l.name).toLowerCase().includes(needle))
     : shownLeads)].sort((a, b) =>
-      pipelineScore(b, businessForLead(b, businesses)?.keywords ?? []).score
-      - pipelineScore(a, businessForLead(a, businesses)?.keywords ?? []).score);
+      pipelineScore(b, businessForLead(b, businesses)?.keywords ?? [], evidence[b.id] ?? []).score
+      - pipelineScore(a, businessForLead(a, businesses)?.keywords ?? [], evidence[a.id] ?? []).score);
 
   useEffect(() => {
     if (!selected || !current) { setSelEvidence([]); setEvidenceState('idle'); return; }
@@ -464,7 +475,7 @@ export default function PipelinePage() {
                 {shown.map((lead) => {
                   const deal = edit[lead.id] ?? leadDeal(lead);
                   const business = businessForLead(lead, businesses);
-                  const fit = pipelineScore(lead, business?.keywords ?? []);
+                  const fit = pipelineScore(lead, business?.keywords ?? [], evidence[lead.id] ?? []);
                   const problems = cardProblems[lead.id] ?? [];
                   const dirty = Boolean(edit[lead.id]);
                   const set = (patch: Partial<Deal>) => setEdit((p) => ({ ...p, [lead.id]: { ...deal, ...patch } }));
@@ -472,7 +483,7 @@ export default function PipelinePage() {
                     <Card key={lead.id} className="p-4">
                       <h3 className="break-words font-semibold">{displayName(lead.name)}</h3>
                       <p className="mt-1 text-xs text-mist-400">
-                        {plainText(intentSignal(lead))} · {plainText(fit.label)}: {fit.score}/100
+                        {plainText(intentSignal(lead, offer, evidence[lead.id] ?? []))} · {plainText(fit.label)}: {fit.score}/100
                         {business ? ` · Selling as ${displayName(business.name)}` : ''}
                       </p>
                       <Button className="mt-3 w-full" onClick={() => choose(lead)}>

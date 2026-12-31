@@ -15,11 +15,12 @@ import { useApplications } from '../lib/useApplications';
 import { grantKey, parseDeadline, daysLeft, isOpen, type Grant } from '../lib/grants';
 import { closingSoonOpps, oppKey, type Opportunity } from '../lib/opportunities';
 import { buildAlerts, isDue, searchName, type AlertItem, type SearchRunRow } from '../lib/s4';
-import type { Lead, Search } from '../lib/types';
+import type { Evidence, Lead, Search } from '../lib/types';
 import { funnelCounts, growthProgress, nextBestActions, readGrowth, sourceRoi } from '../lib/growth';
 import { masterTotals, type WorkspaceTotals } from '../lib/specExtras';
 import { daysLeftLabel, displayKeyword, plural, plainLabel, displayName as libDisplayName } from '../lib/format';
-import { salesGate } from '../lib/salesFocus';
+import { gatedSalesLeads, salesGate } from '../lib/salesFocus';
+import { dedupeLeads } from '../lib/cardFormats';
 
 /** Display casing only — saved workspace/business names are never renamed. */
 const displayName = (v: string | null | undefined): string => libDisplayName(cleanInline(String(v ?? '')));
@@ -50,6 +51,7 @@ export default function DashboardPage() {
   const [alertInputs, setAlertInputs] = useState<{searches: Search[]; runs: SearchRunRow[]; leads: Lead[]; tracked: Set<string>} | null>(null);
   const [dueSearches, setDueSearches] = useState<Search[]>([]);
   const [newLeads, setNewLeads] = useState<Lead[]>([]);
+  const [newEvidence, setNewEvidence] = useState<Record<string, Evidence[]>>({});
   const [allGrants, setGrants] = useState<Grant[]>([]);
   const { find: findApplied } = useApplications(current?.id ?? null);
   // No reminders for grants already applied for.
@@ -107,8 +109,20 @@ export default function DashboardPage() {
           const tracked = new Set(leadList.filter((l) => l.classification === 'grant')
             .map((l) => l.dedup_key).filter(Boolean) as string[]);
           setDueSearches(searchList.filter((x) => isDue(x)));
-          setNewLeads(leadList.filter((l) => l.classification !== 'grant' &&
-            Date.now() - new Date(l.first_seen_at).getTime() <= 7 * 86_400_000).slice(0, 5));
+          const fresh = leadList.filter((l) => l.classification !== 'grant' &&
+            Date.now() - new Date(l.first_seen_at).getTime() <= 7 * 86_400_000);
+          // Proof first, then the same gate as Leads/Pipeline: a blocked
+          // recipe/crypto row never appears as a new sales lead on Home.
+          void db.from('evidence').select('*').eq('workspace_id', current.id)
+            .in('lead_id', fresh.map((l) => l.id))
+            .then(({ data: ev }) => {
+              if (cancelled) return;
+              const grouped: Record<string, Evidence[]> = {};
+              for (const row of (ev ?? []) as Evidence[]) (grouped[row.lead_id] ??= []).push(row);
+              setNewEvidence(grouped);
+              const offer = (businesses[0]?.keywords ?? []).slice(0, 3).join(' ');
+              setNewLeads(gatedSalesLeads(dedupeLeads(fresh, grouped), grouped, offer).slice(0, 5));
+            }, () => { if (!cancelled) setNewLeads([]); });
           setAlertInputs({
             searches: searchList, runs: (runRows.data ?? []) as SearchRunRow[],
             leads: leadList, tracked,
@@ -444,7 +458,7 @@ export default function DashboardPage() {
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
               {(counts?.leads ?? 0) > 100 ? <li className="text-xs text-mist-400">Home checks your newest 100 leads. Open Leads to see all {plural(counts?.leads ?? 0, 'lead')}.</li> : null}
-              {newLeads.map((l) => { const gate = salesGate(l, [], (businesses[0]?.keywords ?? []).slice(0, 3).join(' ')); if (!gate.eligible) return null; const v = gate.view; return (
+              {newLeads.map((l) => { const gate = salesGate(l, newEvidence[l.id] ?? [], (businesses[0]?.keywords ?? []).slice(0, 3).join(' ')); if (!gate.eligible || gate.category !== 'sales') return null; const v = gate.view; return (
                 <li key={l.id}><Link className="text-teal-glow hover:underline" to="/leads">{displayName(l.name)}</Link>
                   <span className="text-mist-400"> · {v.heat} · sales score {v.salesScore}/100</span></li>
               ); })}

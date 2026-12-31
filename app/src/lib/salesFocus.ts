@@ -69,20 +69,22 @@ function textOf(lead: Lead, evidence: Evidence[]): string {
  *  Sales, Hot or outreach. Only the words on the lead/proof decide. */
 export type SalesBlocker = 'tender' | 'crypto' | 'vendor' | 'already_has' | 'article' | 'off_topic' | 'not_sales';
 
-const CRYPTO_RE = /\b(crypto\w*|bitcoin|ethereum|blockchain|stablecoins?|nfts?|token sale|coins?|coin exchange|crypto exchange|bitget|binance|coinbase|kraken|fireblocks|web3|defi|pi network|pi coin)\b/i;
+const CRYPTO_RE = /(crypto\w*|bitcoin|ethereum|blockchain|stablecoins?|nfts?|token sale|coins?|coin exchange|crypto exchange|bitget|binance|coinbase|kraken|fireblocks|web3|defi|pi network|pi coin|opensea|nft marketplace|\w+coin)\b/i;
 const EXCHANGE_RE = /\b(bitget|binance|coinbase|kraken|crypto exchange|coin exchange|trading exchange)\b/i;
 const VENDOR_STRONG_RE = /\b(book a demo|start (your )?free trial|our (platform|software|solution|tool|service|product)|we help (companies|teams|businesses)|trusted by|pricing plans|sign up for (our|the)|get started with (our|the)|leading (provider|platform|software)|bidscope|tender (platform|software|portal)|procurement (platform|software)|bid (platform|software|management (platform|software)))\b/i;
 const VENDOR_WEAK_RE = /\b((software|platform|solution|tool) for (teams|companies|businesses|hr|managers)|helps (companies|teams|businesses)|designed for (teams|companies|businesses)|all-in-one (platform|software|solution))\b/i;
 const ALREADY_HAS_RE = /\b(we (use|built|created|launched|introduced|offer|provide|run|have)|our (platform|software|system|programme|program|solution|tool|service))\b/i;
 const ARTICLE_RE = /\b(top \d+|best \d+|ultimate guide|complete guide|how to|checklist|tutorial)\b/i;
 const REVIEW_RE = /g2\.com|capterra\.com|trustpilot\.com|softwareadvice\.com|getapp\.com|alternativeto\.net|saashub\.com/i;
-const RECIPE_RE = /\b(recipes?|cooking|chef|meal planner|food blog|food recipes?|recipe finder|restaurant menu|entertainment|celebrity|movie|music video|gaming|esports)\b/i;
+const RECIPE_RE = /\b(recipes?|cooking|chef|meal planner|food blog|food recipes?|recipe finder|restaurant menu|entertainment|celebrity|movies?|music video|gaming|esports|foodie|cuisine|kitchen tips|dinner ideas)\b/i;
 /** Generic page headings / categories are not a person or company. */
 export function isJunkLeadName(name: string | null | undefined): boolean {
   const n = String(name ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
   if (!n || n.length < 3) return true;
   if (/^(january|february|march|april|may|june|july|august|september|october|november|december|linkedin(\.com)?|subjects? of interest|overalls?|aprons?|select ?software ?reviews?|software reviews?|home|homepage|welcome|untitled|not found|page not found|company not found|overview|about us|contact us|pricing|features|solutions|products|services|blog|news|resources|careers|jobs|sign in|log in|get started|book a demo)$/.test(n)) return true;
   if (/\b(subjects? of interest|software reviews?|review site|directory listing)\b/.test(n)) return true;
+  // Clothing/product category headings, e.g. "Overalls Aprons".
+  if (/^(overalls?|aprons?|uniforms?|workwear|clothing|shoes|boots|gloves|hats|caps)(\s+(overalls?|aprons?|uniforms?|workwear|clothing|shoes|boots|gloves|hats|caps))*$/.test(n)) return true;
   return false;
 }
 
@@ -350,6 +352,19 @@ export function gatedSalesScore(
   lead: Lead, evidence: Evidence[] = [], offer = '', now = new Date(), searchMode?: string | null,
 ): number {
   return salesView(lead, evidence, offer, now, searchMode).salesScore;
+}
+
+/** The one gated Sales dataset: category Sales + eligible, with proof.
+ *  Home, Leads, Pipeline, Outreach and Growth counts must agree, so a
+ *  blocked recipe/crypto/vendor row is out everywhere, not just Cold. */
+export function gatedSalesLeads(
+  leads: Lead[], evidence: Record<string, Evidence[]> = {}, offer = '',
+  searchModes: Record<string, string | null | undefined> = {},
+): Lead[] {
+  return leads.filter((l) => {
+    const gate = salesGate(l, evidence[l.id] ?? [], offer, new Date(), searchModes[l.id]);
+    return gate.eligible && gate.category === 'sales';
+  });
 }
 
 /** Sales-first ordering: heat/score, then newest proof. */

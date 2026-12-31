@@ -22,6 +22,7 @@ import { cleanInline } from '../lib/markdown';
 import { parseBudget, budgetCheck, recordSearchUse } from '../lib/partials';
 import { parseRunParams, autoRunKey, groupForMode, emptyRunMessage, enqueueRun, dequeueRun, searchStatusLabel, GUIDED_CHOICES, EXAMPLE_SEARCHES, type QueuedRun, type RunParams, type SearchGroup } from '../lib/searchRun';
 import { AD_AND_NEWS_SOURCES, ANGLE_GUARDRAILS, REVIEW_PLATFORMS, adNewsQueries, angleQueries, reviewQueries, type AngleKind } from '../lib/discoveryAngles';
+import { splitNigeriaSearches } from '../lib/grantCountries';
 
 /** Plain display text: no tech talk, no repeated word ("scholarship scholarship"). */
 const plainText = (v: string | null | undefined): string => {
@@ -522,6 +523,11 @@ export default function SearchesPage() {
     return true;
   });
   const duplicateSearchesHidden = searches.length - shownSearches.length;
+  const nigeriaContext = /nigeria/i.test(`${geography} ${business?.icp?.geographies ?? ''}`);
+  const nigeriaSaved = nigeriaContext
+    ? splitNigeriaSearches(shownSearches, (x) => `${searchName(x)} ${x.goal_text} ${x.mode}`)
+    : { shown: shownSearches, hidden: [] as typeof shownSearches };
+  const visibleSavedSearches = nigeriaSaved.shown;
   const suggestedCategory = searchGroup === 'company' ? 'Companies'
     : searchGroup === 'individual' ? 'People'
     : searchGroup === 'grants' || searchGroup === 'investors' ? 'Grants & money'
@@ -1007,12 +1013,13 @@ export default function SearchesPage() {
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-semibold">Saved searches ({shownSearches.length})</h2>
+            <h2 className="font-semibold">Saved searches ({visibleSavedSearches.length})</h2>
             {duplicateSearchesHidden > 0 ? <span className="text-sm text-mist-400">{plural(duplicateSearchesHidden, 'duplicate')} hidden — same name and search shown once. Nothing was deleted.</span> : null}
+            {nigeriaSaved.hidden.length > 0 ? <span className="text-sm text-mist-400">{plural(nigeriaSaved.hidden.length, 'saved search', 'saved searches')} for other regions or crypto hidden in the Nigeria view. Nothing was deleted.</span> : null}
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" className="h-5 w-5"
-                checked={shownSearches.length > 0 && shownSearches.every((x) => selectedSearches.has(x.id))}
-                onChange={(e) => setSelectedSearches(e.target.checked ? new Set(shownSearches.map((x) => x.id)) : new Set())} />
+                checked={visibleSavedSearches.length > 0 && visibleSavedSearches.every((x) => selectedSearches.has(x.id))}
+                onChange={(e) => setSelectedSearches(e.target.checked ? new Set(visibleSavedSearches.map((x) => x.id)) : new Set())} />
               Select all
             </label>
             <span className="text-sm text-mist-400">{selectedSearches.size} selected</span>
@@ -1020,7 +1027,7 @@ export default function SearchesPage() {
             <Button variant="danger" disabled={selectedSearches.size === 0} onClick={() => void bulkDeleteSearches(true)}>Delete selected + their leads</Button>
           </div>
           <ul className="space-y-3">
-          {shownSearches.map((s) => {
+          {visibleSavedSearches.map((s) => {
             const savedPlan = s.plan as unknown as SearchPlan;
             const due = nextDue(s);
             const dueNow = isDue(s);
