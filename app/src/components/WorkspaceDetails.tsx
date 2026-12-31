@@ -6,7 +6,8 @@ import { cleanInline } from '../lib/markdown';
 import { displayName, formatDate, plural } from '../lib/format';
 import { requireSupabase } from '../lib/supabase';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { BUSINESS_MODELS, type Workspace } from '../lib/types';
+import { BUSINESS_MODELS, type Evidence, type Lead, type Workspace } from '../lib/types';
+import { dedupedLeadCount } from '../lib/leadDataset';
 import { canDeleteWorkspace, duplicateGroupSizes, isWorkspaceRestorable, workspaceRestoreDaysLeft, WORKSPACE_RESTORE_DAYS, type WorkspaceCounts } from '../lib/workspaceDetails';
 
 /** Every workspace, including same-name duplicates hidden from lists.
@@ -111,13 +112,23 @@ export default function WorkspaceDetails() {
       await Promise.all(allWorkspaces.map(async (w) => {
         const [b, l, s, m] = await Promise.all([
           db.from('businesses').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id),
-          db.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id).is('deleted_at', null),
+          // Same loaded set as Leads/Home, deduped — Settings never shows
+          // the raw row count (300 rows can be 277 real chances).
+          db.from('leads').select('id, name, website_url, domain, score').eq('workspace_id', w.id)
+            .is('deleted_at', null).order('score', { ascending: false, nullsFirst: false }).limit(300),
           db.from('searches').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id),
           db.from('workspace_members').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id),
         ]);
         const failed = [b, l, s, m].find((x) => x.error);
         if (failed?.error) throw failed.error;
-        next[w.id] = { businesses: b.count ?? 0, leads: l.count ?? 0, searches: s.count ?? 0, members: m.count ?? 0 };
+        const rows = (l.data ?? []) as Lead[];
+        const grouped: Record<string, Evidence[]> = {};
+        if (rows.length) {
+          const { data: ev } = await db.from('evidence').select('id, lead_id, url')
+            .eq('workspace_id', w.id).in('lead_id', rows.map((r) => r.id));
+          for (const row of (ev ?? []) as Evidence[]) (grouped[row.lead_id] ??= []).push(row);
+        }
+        next[w.id] = { businesses: b.count ?? 0, leads: dedupedLeadCount(rows, grouped), searches: s.count ?? 0, members: m.count ?? 0 };
       }));
       setCounts(next);
     } catch (e) {

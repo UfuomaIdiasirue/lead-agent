@@ -263,7 +263,12 @@ export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now
   }
   const stack = signalStack(text);
   if (stack.layers.length) { score += Math.round(stack.stackScore * 0.6); reasons.push(stack.whyNow); }
-  if (lead.stage === 'replied' || lead.stage === 'interested') { score += 12; reasons.push('Already replied / interested'); }
+  if (lead.stage === 'replied' || lead.stage === 'interested') {
+    score += 12; reasons.push('Already replied / interested');
+    // A reply is real intent: Hot everywhere (Leads badge, Home brief,
+    // Revenue), one hot rule — unless the row is blocked as not a buyer.
+    if (!blocked) score = Math.max(score, 70);
+  }
   if (lead.stage === 'customer' && !blocked) { score = Math.max(score, 90); reasons.push('Already a customer — upsell / referral'); }
   if (lead.stage === 'not_interested') score = Math.min(score, 20);
   // Display gate caps, whatever the stored score/classification/mode:

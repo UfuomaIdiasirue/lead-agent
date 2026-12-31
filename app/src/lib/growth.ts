@@ -6,7 +6,7 @@
  * no auto-post/send anywhere — drafts need approval, user posts themselves.
  */
 import type { Lead, LeadStage } from './types';
-import { plural } from './format';
+import { plainSourceLabel, plural } from './format';
 
 export interface GrowthTarget {
   users: number; companies: number; revenue: number; currency: string;
@@ -80,20 +80,18 @@ export function funnelCounts(leads: Lead[]): { stage: LeadStage; count: number }
   return stages.map((stage) => ({ stage, count: leads.filter((l) => l.stage === stage).length }));
 }
 
-/** Internal source keys in plain words for people. */
+/** Internal source keys in plain words for people. One canonical label
+ *  per source: exa, exa_mcp and brave are all "Web search", hn and
+ *  hn_algolia are both "Hacker News" — never two rows with one name. */
 export function plainSourceName(source: string): string {
-  const known: Record<string, string> = {
-    hn_algolia: 'Hacker News', hn: 'Hacker News', exa: 'Web search', brave: 'Web search',
-    devhunt: 'DevHunt', devto: 'Dev.to', github: 'GitHub', gitlab: 'GitLab',
-    bluesky: 'Bluesky', lemmy: 'Lemmy', mastodon: 'Mastodon', remote_ok: 'Remote OK',
-    remotive: 'Remotive', arbeitnow: 'Arbeitnow', jobicy: 'Jobicy',
-    stack_exchange: 'Stack Exchange', weworkremotely: 'We Work Remotely',
-    unknown: 'Source not stated', manual: 'Added by you', import: 'Imported by you',
+  const extra: Record<string, string> = {
+    devhunt: 'DevHunt', devto: 'Dev.to', bluesky: 'Bluesky', lemmy: 'Lemmy',
+    mastodon: 'Mastodon', remote_ok: 'Remote OK', remotive: 'Remotive',
+    arbeitnow: 'Arbeitnow', jobicy: 'Jobicy', stack_exchange: 'Stack Exchange',
+    weworkremotely: 'We Work Remotely',
   };
-  const key = source.trim().toLowerCase();
-  if (known[key]) return known[key];
-  const words = key.replace(/[_-]+/g, ' ').trim();
-  return words ? words[0].toUpperCase() + words.slice(1) : 'Source not stated';
+  const key = source.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return extra[key] ?? plainSourceLabel(source);
 }
 
 export interface SourceRoi { source: string; leads: number; customers: number; revenue: number }
@@ -101,12 +99,17 @@ export function sourceRoi(leads: Lead[]): SourceRoi[] {
   const map = new Map<string, SourceRoi>();
   for (const lead of leads) {
     const conv = leadConversion(lead);
-    for (const key of [...new Set(lead.source_keys.length ? lead.source_keys : ['unknown'])]) {
-      const row = map.get(key) ?? { source: key, leads: 0, customers: 0, revenue: 0 };
+    // Merge aliases first, then count this lead once per merged source:
+    // a lead found by both exa and brave is one Web search lead, and its
+    // recorded revenue is counted once under Web search.
+    const sources = [...new Set((lead.source_keys.length ? lead.source_keys : ['unknown'])
+      .map((key) => plainSourceName(key)))];
+    for (const source of sources) {
+      const row = map.get(source) ?? { source, leads: 0, customers: 0, revenue: 0 };
       row.leads += 1;
       if (lead.stage === 'customer' || conv) row.customers += 1;
       if (conv) row.revenue += Number(conv.value) || 0;
-      map.set(key, row);
+      map.set(source, row);
     }
   }
   return [...map.values()].sort((a, b) => b.revenue - a.revenue || b.customers - a.customers || b.leads - a.leads);

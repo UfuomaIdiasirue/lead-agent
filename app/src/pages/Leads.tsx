@@ -12,8 +12,9 @@ import { RECENCY_OPTIONS, SOURCES, dateLabel, recencyCutoff, type RecencyWindow 
 import { requireSupabase } from '../lib/supabase';
 import { LEAD_STAGES, type Evidence, type Lead, type LeadStage } from '../lib/types';
 import { leadConversion } from '../lib/growth';
-import { LEAD_CATEGORIES, categoryCounts, salesGate, salesView, type LeadCategory } from '../lib/salesFocus';
-import { CATEGORY_FORMAT, dedupeLeads, grantCard, investorCard, isFundingOpportunity, jobCard, plainLabel, stageLabel } from '../lib/cardFormats';
+import { LEAD_CATEGORIES, type LeadCategory } from '../lib/salesFocus';
+import { buildLeadDataset } from '../lib/leadDataset';
+import { CATEGORY_FORMAT, grantCard, investorCard, jobCard, plainLabel, stageLabel } from '../lib/cardFormats';
 import {
   LEAD_EXPORT_COLUMNS, downloadText, exportFilename, leadExportRows, toCsv, type DncRow,
 } from '../lib/s4';
@@ -291,24 +292,16 @@ export default function LeadsPage() {
     );
   const cutoff = recencyCutoff(dateFilter);
   const offer = businesses[0]?.keywords?.slice(0, 3).join(' ') ?? '';
-  const deduped = dedupeLeads(leads, evidence);
-  const duplicatesHidden = leads.length - deduped.length;
-  const views = new Map(deduped.map((l) => {
-    const ev = evidence[l.id] ?? [];
-    // Display-time sales gate (salesFocus): vendor/tender/crypto/coin/
-    // exchange/article rows leave Sales and Hot whatever their stored
-    // score, classification or search mode says.
-    let view = salesView(l, ev, offer, new Date(), searchModes[leadSearch[l.id]]);
-    if (isFundingOpportunity(l, ev) && view.category !== 'grants') {
-      view = { ...view, category: 'grants' as LeadCategory, heat: 'Cold',
-        salesScore: Math.min(view.salesScore, 25),
-        reasons: [...view.reasons, 'Funding opportunity — belongs in Grants, not Sales'] };
-    }
-    return [l.id, view];
-  }));
-  const gates = new Map(deduped.map((l) => [l.id,
-    salesGate(l, evidence[l.id] ?? [], offer, new Date(), searchModes[leadSearch[l.id]])]));
-  const counts = categoryCounts([...views.values()]);
+  // One deduped dataset: Home, Revenue and the daily brief count the
+  // same leads and the same hot leads as this page.
+  const searchModeByLead = Object.fromEntries(
+    leads.map((l) => [l.id, searchModes[leadSearch[l.id]]]));
+  const dataset = buildLeadDataset(leads, evidence, offer, searchModeByLead);
+  const deduped = dataset.leads;
+  const duplicatesHidden = dataset.duplicatesHidden;
+  const views = dataset.views;
+  const gates = dataset.gates;
+  const counts = dataset.categories;
   const visible = deduped
     .filter(
       (l) =>
@@ -351,7 +344,7 @@ export default function LeadsPage() {
         </p>
         {leads.length >= 300 ? (
           <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
-            Loaded your first 300 saved leads. Counts below come from this loaded set after duplicates are hidden, so totals can differ from Settings or News. Use the group tabs, search and filters to narrow them down.
+            Loaded your first 300 saved leads. Counts below and on Home come from this same set after duplicates are hidden. Use the group tabs, search and filters to narrow them down.
           </p>
         ) : null}
         {duplicatesHidden > 0 ? (

@@ -5,6 +5,8 @@ export interface EvolveInput {
   leads: Lead[]; signals: Signal[];
   feedback: { relevant: number; notRelevant: number; wrongAudience: number };
   searchesRun?: number;
+  /** Canonical hot count from the shared lead dataset. */
+  hotCount?: number;
 }
 export interface EvolveSuggestion { id: string; title: string; why: string; action: string; href: string }
 
@@ -13,12 +15,12 @@ export interface EvolveSuggestion { id: string; title: string; why: string; acti
 export function evolveSuggestions(input: EvolveInput): EvolveSuggestion[] {
   const out: EvolveSuggestion[] = [];
   const stages = (s: string) => input.leads.filter((l) => l.stage === s).length;
-  const hot = input.leads.filter((l) => (l.score ?? 0) >= 70 && l.stage === 'new').length;
+  const hot = input.hotCount ?? input.leads.filter((l) => (l.score ?? 0) >= 70 && l.stage === 'new').length;
   const replied = stages('replied') + stages('interested');
   const customers = stages('customer');
   const fb = input.feedback;
   const fbTotal = fb.relevant + fb.notRelevant + fb.wrongAudience;
-  if (hot >= 3) out.push({ id: 'hot-queue', title: `Work ${hot} hot new leads before searching more`, why: 'Hot leads cool fast; searching more while hot ones wait loses sales.', action: 'Open Leads, sales-first, approach top 3 today.', href: '/leads' });
+  if (hot >= 3) out.push({ id: 'hot-queue', title: `Work ${hot} hot leads before searching more`, why: 'Hot leads cool fast; searching more while hot ones wait loses sales.', action: 'Open Leads, sales-first, approach top 3 today.', href: '/leads' });
   if (replied > 0 && customers === 0) out.push({ id: 'close-replies', title: 'Replies are not closing yet', why: `${replied} lead(s) replied/interested but no customer recorded.`, action: 'Reply with price, proof and one simple next step; use Closing templates.', href: '/sell' });
   if (customers > 0) out.push({ id: 'referral', title: 'Ask customers for referrals and proof', why: `${customers} customer(s) recorded — happiest source of new sales.`, action: 'Use referral and testimonial templates; permission first.', href: '/sell' });
   if (fbTotal >= 5 && fb.wrongAudience / fbTotal > 0.3) out.push({ id: 'tighten-audience', title: 'Tighten who you search for', why: 'Many leads marked wrong audience — search words are too broad.', action: 'Add who + problem + where; drop broad terms; save as daily search.', href: '/searches' });

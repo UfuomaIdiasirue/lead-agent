@@ -44,7 +44,7 @@ test('funnel + source ROI', () => {
   ];
   assert.equal(funnelCounts(leads).find((f) => f.stage === 'interested')?.count, 1);
   const roi = sourceRoi(leads);
-  assert.equal(roi[0].source, 'hn_algolia'); assert.equal(roi[0].revenue, 20);
+  assert.equal(roi[0].source, 'Hacker News'); assert.equal(roi[0].revenue, 20);
 });
 
 test('launch channels honest + checklist + drafts no auto-post language', () => {

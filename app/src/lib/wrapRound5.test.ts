@@ -46,7 +46,7 @@ test('blocked recipe/crypto out of gated Sales everywhere, counts agree', () => 
   assert.match(pipeline, /gatedSalesLeads\(leads, evidence, offer\)/);
   assert.match(pipeline, /dedupeLeads\(list, grouped\)/);
   const home = readFileSync('src/pages/Dashboard.tsx', 'utf8');
-  assert.match(home, /gatedSalesLeads\(dedupeLeads\(fresh, grouped\), grouped, offer\)/);
+  assert.match(home, /buildLeadDataset\(rawLeads, evidence, offer, searchModeByLead\)/);
 });
 
 test('legacy drafts normalise to Draft, placeholder never approved', () => {

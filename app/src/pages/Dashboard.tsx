@@ -19,8 +19,7 @@ import type { Evidence, Lead, Search } from '../lib/types';
 import { funnelCounts, growthProgress, nextBestActions, readGrowth, sourceRoi } from '../lib/growth';
 import { masterTotals, type WorkspaceTotals } from '../lib/specExtras';
 import { daysLeftLabel, displayKeyword, plural, plainLabel, displayName as libDisplayName } from '../lib/format';
-import { gatedSalesLeads, salesGate } from '../lib/salesFocus';
-import { dedupeLeads } from '../lib/cardFormats';
+import { buildLeadDataset, dedupedLeadCount } from '../lib/leadDataset';
 
 /** Display casing only — saved workspace/business names are never renamed. */
 const displayName = (v: string | null | undefined): string => libDisplayName(cleanInline(String(v ?? '')));
@@ -48,10 +47,14 @@ export default function DashboardPage() {
   const [master, setMaster] = useState<WorkspaceTotals[]>([]);
   const [countError, setCountError] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
-  const [alertInputs, setAlertInputs] = useState<{searches: Search[]; runs: SearchRunRow[]; leads: Lead[]; tracked: Set<string>} | null>(null);
+  const [alertInputs, setAlertInputs] = useState<{searches: Search[]; runs: SearchRunRow[]; tracked: Set<string>} | null>(null);
   const [dueSearches, setDueSearches] = useState<Search[]>([]);
-  const [newLeads, setNewLeads] = useState<Lead[]>([]);
-  const [newEvidence, setNewEvidence] = useState<Record<string, Evidence[]>>({});
+  // The same loaded set Leads uses (first 300 by score, with proof and
+  // search modes), deduped once — every Home count comes from it.
+  const [rawLeads, setRawLeads] = useState<Lead[]>([]);
+  const [evidence, setEvidence] = useState<Record<string, Evidence[]>>({});
+  const [searchModeByLead, setSearchModeByLead] = useState<Record<string, string | undefined>>({});
+  const [websiteChecked, setWebsiteChecked] = useState(false);
   const [allGrants, setGrants] = useState<Grant[]>([]);
   const { find: findApplied } = useApplications(current?.id ?? null);
   // No reminders for grants already applied for.
@@ -61,6 +64,14 @@ export default function DashboardPage() {
   const predSignals = Array.isArray(rawPredSignals) ? rawPredSignals : [];
   const [rawPredMeta] = useSyncedState<PredictionMeta>('la-prediction-meta', 'predictionMeta', DEFAULT_PREDICTION_META);
   const predMeta: PredictionMeta = { ...DEFAULT_PREDICTION_META, ...(rawPredMeta && typeof rawPredMeta === 'object' ? rawPredMeta : {}) };
+  const offer = (businesses[0]?.keywords ?? []).slice(0, 3).join(' ');
+  const dataset = useMemo(
+    () => buildLeadDataset(rawLeads, evidence, offer, searchModeByLead),
+    [rawLeads, evidence, offer, searchModeByLead]);
+  const newLeads = useMemo(() => dataset.leads.filter((l) =>
+    Date.now() - new Date(l.first_seen_at).getTime() <= 7 * 86_400_000
+    && dataset.gates.get(l.id)?.eligible && dataset.gates.get(l.id)?.category === 'sales').slice(0, 5),
+  [dataset]);
   const [briefCopied, setBriefCopied] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [countsLoading, setCountsLoading] = useState(true);
@@ -81,60 +92,73 @@ export default function DashboardPage() {
   useEffect(() => {
     // Workspace switch: clear the old workspace's numbers at once.
     setCounts(null); setAlerts([]); setAlertInputs(null); setDueSearches([]);
-    setNewLeads([]); setMaster([]); setCountError(null); setBriefCopied(false);
+    setRawLeads([]); setEvidence({}); setSearchModeByLead({}); setWebsiteChecked(false);
+    setMaster([]); setCountError(null); setBriefCopied(false);
     setDetailsResolved(false);
     if (!current) { setCountsLoading(false); return; }
     setCountsLoading(true);
     let cancelled = false;
     const db = requireSupabase();
-    const count = (table: string) => table === 'leads'
-      ? db.from(table).select('id', { count: 'exact', head: true }).eq('workspace_id', current.id).is('deleted_at', null)
-      : db.from(table).select('id', { count: 'exact', head: true }).eq('workspace_id', current.id);
+    const count = (table: string) =>
+      db.from(table).select('id', { count: 'exact', head: true }).eq('workspace_id', current.id);
     Promise.all([
-      count('leads'), count('searches'), count('workspace_members'),
+      count('searches'), count('workspace_members'),
       db.from('searches').select('*').eq('workspace_id', current.id),
       db.from('search_runs').select('*').eq('workspace_id', current.id)
         .order('created_at', { ascending: false }).limit(30),
-      db.from('leads').select('id, name, classification, dedup_key, score, first_seen_at, stage, source_keys, metadata, business_id, kind, workspace_id, website_url, domain, country, industry, score_breakdown, last_seen_at, created_at, updated_at').eq('workspace_id', current.id).is('deleted_at', null)
-        .order('first_seen_at', { ascending: false }).limit(100),
+      // Exactly the Leads page load: first 300 by score. Home counts the
+      // deduped set, so Home and Leads can never show different totals.
+      db.from('leads').select('*').eq('workspace_id', current.id).is('deleted_at', null)
+        .order('score', { ascending: false, nullsFirst: false }).limit(300),
+      db.from('lead_searches').select('lead_id, search_id').eq('workspace_id', current.id).limit(1000),
+      db.from('site_analyses').select('id', { count: 'exact', head: true }).eq('workspace_id', current.id),
     ])
-      .then(([leads, searches, members, searchRows, runRows, leadRows]) => {
+      .then(async ([searches, members, searchRows, runRows, leadRows, lsRows, analyses]) => {
         const detailError = searchRows.error ?? runRows.error ?? leadRows.error;
         if (!cancelled && detailError) {
           setCountError(`Some Home details could not load: ${friendlyError(detailError)}`);
         }
+        if (!cancelled) setWebsiteChecked((analyses.count ?? 0) > 0);
         if (!cancelled && !searchRows.error && !leadRows.error) {
           const searchList = (searchRows.data ?? []) as Search[];
           const leadList = (leadRows.data ?? []) as Lead[];
           const tracked = new Set(leadList.filter((l) => l.classification === 'grant')
             .map((l) => l.dedup_key).filter(Boolean) as string[]);
           setDueSearches(searchList.filter((x) => isDue(x)));
-          const fresh = leadList.filter((l) => l.classification !== 'grant' &&
-            Date.now() - new Date(l.first_seen_at).getTime() <= 7 * 86_400_000);
-          // Proof first, then the same gate as Leads/Pipeline: a blocked
-          // recipe/crypto row never appears as a new sales lead on Home.
-          void db.from('evidence').select('*').eq('workspace_id', current.id)
-            .in('lead_id', fresh.map((l) => l.id))
-            .then(({ data: ev }) => {
-              if (cancelled) return;
+          const modes: Record<string, string> = {};
+          for (const r of searchList) {
+            const plan = (r as Search & { plan?: { mode?: string } }).plan;
+            modes[r.id] = plan?.mode || r.mode;
+          }
+          const byLead: Record<string, string | undefined> = {};
+          for (const r of (lsRows.data ?? []) as { lead_id: string; search_id: string }[]) {
+            byLead[r.lead_id] = modes[r.search_id];
+          }
+          setSearchModeByLead(byLead);
+          setRawLeads(leadList);
+          setAlertInputs({
+            searches: searchList, runs: (runRows.data ?? []) as SearchRunRow[], tracked,
+          });
+          if (leadList.length) {
+            const { data: ev } = await db.from('evidence').select('*')
+              .eq('workspace_id', current.id).in('lead_id', leadList.map((l) => l.id))
+              .order('published_at', { ascending: false, nullsFirst: false });
+            if (!cancelled) {
               const grouped: Record<string, Evidence[]> = {};
               for (const row of (ev ?? []) as Evidence[]) (grouped[row.lead_id] ??= []).push(row);
-              setNewEvidence(grouped);
-              const offer = (businesses[0]?.keywords ?? []).slice(0, 3).join(' ');
-              setNewLeads(gatedSalesLeads(dedupeLeads(fresh, grouped), grouped, offer).slice(0, 5));
-            }, () => { if (!cancelled) setNewLeads([]); });
-          setAlertInputs({
-            searches: searchList, runs: (runRows.data ?? []) as SearchRunRow[],
-            leads: leadList, tracked,
-          });
+              setEvidence(grouped);
+            }
+          }
         }
         if (cancelled) return;
         setCountsLoading(false); setDetailsResolved(true);
-        const firstError = leads.error ?? searches.error ?? members.error;
+        const firstError = searches.error ?? members.error;
         if (firstError) setCountError(friendlyError(firstError));
         else {
           setCounts({
-            leads: leads.count ?? 0,
+            // Filled from the deduped dataset below; raw row count is
+            // never shown (300 saved rows can be 277 real chances).
+            leads: 0,
             searches: searches.count ?? 0,
             members: members.count ?? 0,
           });
@@ -158,12 +182,20 @@ export default function DashboardPage() {
     let cancelled = false;
     const db = requireSupabase();
     void Promise.all(allWorkspaces.map(async (w) => {
-      const [leads, searches] = await Promise.all([
-        db.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id).is('deleted_at', null),
+      const [leadRows, searches] = await Promise.all([
+        db.from('leads').select('id, name, website_url, domain, score').eq('workspace_id', w.id)
+          .is('deleted_at', null).order('score', { ascending: false, nullsFirst: false }).limit(300),
         db.from('searches').select('id', { count: 'exact', head: true }).eq('workspace_id', w.id),
       ]);
-      if (leads.error || searches.error) throw leads.error ?? searches.error;
-      return { workspaceId: w.id, name: w.name, leads: leads.count ?? 0, searches: searches.count ?? 0 };
+      if (leadRows.error || searches.error) throw leadRows.error ?? searches.error;
+      const rows = (leadRows.data ?? []) as Lead[];
+      let grouped: Record<string, Evidence[]> = {};
+      if (rows.length) {
+        const { data: ev } = await db.from('evidence').select('id, lead_id, url')
+          .eq('workspace_id', w.id).in('lead_id', rows.map((l) => l.id));
+        for (const row of (ev ?? []) as Evidence[]) (grouped[row.lead_id] ??= []).push(row);
+      }
+      return { workspaceId: w.id, name: w.name, leads: dedupedLeadCount(rows, grouped), searches: searches.count ?? 0 };
     })).then((rows) => { if (!cancelled) setMaster(rows); })
       .catch(() => { if (!cancelled) setNotice('Totals for all your workspaces could not load. This workspace still works.'); })
       .finally(() => { if (!cancelled) setMasterLoading(false); });
@@ -174,10 +206,10 @@ export default function DashboardPage() {
     if (alertInputs) {
       setAlerts(buildAlerts({
         searches: alertInputs.searches, runs: alertInputs.runs,
-        leads: alertInputs.leads, grants, trackedGrantKeys: alertInputs.tracked,
+        leads: dataset.leads, grants, trackedGrantKeys: alertInputs.tracked,
       }));
     }
-  }, [alertInputs, grants]);
+  }, [alertInputs, grants, dataset]);
 
   if (!current) return (
     <div className="space-y-3" role="status" aria-live="polite">
@@ -207,7 +239,7 @@ export default function DashboardPage() {
   const stats = [
     { label: 'What you sell (businesses)', value: businessesLoading ? undefined : businesses.length, to: '/settings' },
     { label: 'Searches you ran', value: counts?.searches, to: '/searches' },
-    { label: 'People and chances found', value: counts?.leads, to: '/leads' },
+    { label: 'People and chances found', value: counts ? dataset.total : undefined, to: '/leads' },
     { label: 'People on your team', value: counts?.members, to: '/settings' },
   ];
 
@@ -272,9 +304,9 @@ export default function DashboardPage() {
       ) : (() => {
         const briefTopic = predMeta.topic || businesses[0]?.name || '';
         const brief = buildDailyBrief({
-          leads: alertInputs?.leads ?? [], signals: relevantSignals(briefTopic, predSignals),
+          leads: dataset.leads, evidence, searchModes: searchModeByLead, signals: relevantSignals(briefTopic, predSignals),
           topic: briefTopic,
-          dueSearches: dueSearches.length, offer: businesses[0]?.name ?? '',
+          dueSearches: dueSearches.length, offer,
           deadlines: closingSoon.map((c) => ({ label: c.label, days: c.days, href: c.href, kind: c.kind })),
         });
         return (
@@ -296,13 +328,14 @@ export default function DashboardPage() {
             <div className="mt-4 grid gap-4 lg:grid-cols-3">
               <div className="rounded-xl border border-navy-700 p-4">
                 <h3 className="font-semibold">Hot leads first</h3>
-                {brief.hot.length === 0 ? <p className="mt-2 text-sm text-mist-400">{(counts?.leads ?? 0) > 0 ? `${plural(counts!.leads, 'lead')} saved — none are hot yet. Work the warm ones in Leads.` : 'No leads yet.'} <Link className="text-teal-glow hover:underline" to="/searches">Run Find customers</Link>.</p> : (
+                {brief.hot.length === 0 ? <p className="mt-2 text-sm text-mist-400">{dataset.total > 0 ? `${plural(dataset.total, 'lead')} saved — none are hot yet. Work the warm ones in Leads.` : 'No leads yet.'} <Link className="text-teal-glow hover:underline" to="/searches">Run Find customers</Link>.</p> : (
                   <ol className="mt-2 space-y-2 text-sm">
                     {brief.hot.map((h) => (
                       <li key={h.id}><Link className="font-semibold text-teal-glow hover:underline" to="/leads">{displayName(h.name)}</Link>
                         <span className="text-mist-400"> · {h.heat} {h.score}/100</span>
                         <p className="text-mist-300">{plainCounts(h.nextAction)}</p></li>
                     ))}
+                    {brief.hotTotal > brief.hot.length ? <li className="text-xs text-mist-400">Showing first {brief.hot.length} of {plural(brief.hotTotal, 'hot lead')}.</li> : null}
                   </ol>
                 )}
               </div>
@@ -338,12 +371,12 @@ export default function DashboardPage() {
       <ErrorNote message={error ?? countError} />
 
       {!homeLoading ? <>
-      <DailyUpdatePanel leads={alertInputs?.leads ?? []} signals={relevantSignals(predMeta.topic || businesses[0]?.name || '', predSignals)} dueSearches={dueSearches.length}
+      <DailyUpdatePanel leads={dataset.leads} signals={relevantSignals(predMeta.topic || businesses[0]?.name || '', predSignals)} dueSearches={dueSearches.length}
         closingSoon={closingAll.length} predictionLastRefresh={predMeta.lastAutoDate} />
 
-      <EvolvePanel input={{ leads: alertInputs?.leads ?? [], signals: relevantSignals(predMeta.topic || businesses[0]?.name || '', predSignals), searchesRun: counts?.searches ?? 0, feedback: {
-        relevant: (alertInputs?.leads ?? []).filter((l) => l.stage === 'interested').length,
-        notRelevant: (alertInputs?.leads ?? []).filter((l) => l.stage === 'not_interested').length,
+      <EvolvePanel input={{ leads: dataset.leads, hotCount: dataset.hotCount, signals: relevantSignals(predMeta.topic || businesses[0]?.name || '', predSignals), searchesRun: counts?.searches ?? 0, feedback: {
+        relevant: dataset.leads.filter((l) => l.stage === 'interested').length,
+        notRelevant: dataset.leads.filter((l) => l.stage === 'not_interested').length,
         wrongAudience: 0,
       } }} />
       </> : null}
@@ -385,7 +418,7 @@ export default function DashboardPage() {
       {(() => {
         const biz = businesses[0];
         const state = biz ? readGrowth(biz.icp) : null;
-        const allLeads = alertInputs?.leads ?? [];
+        const allLeads = dataset.leads;
         const acts = nextBestActions({
           progress: state ? growthProgress(state, allLeads) : null,
           funnel: funnelCounts(allLeads), roi: sourceRoi(allLeads),
@@ -457,8 +490,8 @@ export default function DashboardPage() {
             <p className="mt-2 text-sm text-mist-400">No new leads this week.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
-              {(counts?.leads ?? 0) > 100 ? <li className="text-xs text-mist-400">Home checks your newest 100 leads. Open Leads to see all {plural(counts?.leads ?? 0, 'lead')}.</li> : null}
-              {newLeads.map((l) => { const gate = salesGate(l, newEvidence[l.id] ?? [], (businesses[0]?.keywords ?? []).slice(0, 3).join(' ')); if (!gate.eligible || gate.category !== 'sales') return null; const v = gate.view; return (
+              {rawLeads.length >= 300 ? <li className="text-xs text-mist-400">Counts come from your first 300 saved leads, duplicates hidden — the same set as Leads ({plural(dataset.total, 'lead')}).</li> : null}
+              {newLeads.map((l) => { const v = dataset.views.get(l.id)!; return (
                 <li key={l.id}><Link className="text-teal-glow hover:underline" to="/leads">{displayName(l.name)}</Link>
                   <span className="text-mist-400"> · {v.heat} · sales score {v.salesScore}/100</span></li>
               ); })}
@@ -532,9 +565,9 @@ export default function DashboardPage() {
           {[
             { done: businesses.length > 0, label: 'Add your business and ideal customer', to: '/settings' },
             { done: (counts?.searches ?? 0) > 0, label: 'Run your first search', to: '/searches' },
-            { done: (counts?.leads ?? 0) > 0, label: 'Look at your leads', to: '/leads' },
-            { done: false, label: 'Set your user, company and money target', to: '/growth' },
-            { done: false, label: 'Check your website', to: '/analyser' },
+            { done: dataset.total > 0, label: 'Look at your leads', to: '/leads' },
+            { done: businesses.length > 0 && (() => { const t = readGrowth(businesses[0].icp).target; return t.users > 0 || t.companies > 0 || t.revenue > 0; })(), label: 'Set your user, company and money target', to: '/growth' },
+            { done: websiteChecked, label: 'Check your website', to: '/analyser' },
             { done: (counts?.members ?? 0) > 1, label: 'Invite a teammate', to: '/settings' },
           ].map((step) => (
             <li key={step.label} className="flex items-center gap-3 rounded-lg border border-navy-700 px-3 py-2">
@@ -544,7 +577,7 @@ export default function DashboardPage() {
             </li>
           ))}
         </ol>
-        {!homeLoading && counts?.leads === 0 ? (
+        {!homeLoading && dataset.total === 0 ? (
           <div className="mt-4">
             <EmptyState title="No leads yet"
               body="Run a search to find real leads with proof. The sample below is only a preview." />

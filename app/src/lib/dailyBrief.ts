@@ -2,13 +2,15 @@ import { cleanInline } from './markdown';
 import { daysLeftLabel, formatDate, plural } from './format';
 import { confidence, salesActions, type Signal } from './predictions';
 import { areaOutlook } from './salesBoost';
-import { salesGate } from './salesFocus';
-import type { Lead } from './types';
+import { buildLeadDataset } from './leadDataset';
+import type { Evidence, Lead } from './types';
 
 export interface BriefDeadline { label: string; days: number; href: string; kind: string }
 export interface DailyBrief {
   date: string; headline: string;
   hot: { id: string; name: string; score: number; heat: string; nextAction: string; moneyAngle: string }[];
+  /** Every canonical hot lead, not just the five listed. */
+  hotTotal: number;
   prediction: { topic: string; confidenceLabel: string; confidenceScore: number; topAreas: string[]; actions: string[]; signalCount: number };
   deadlines: BriefDeadline[]; checklist: string[]; copyText: string;
 }
@@ -16,25 +18,25 @@ export interface DailyBrief {
 export function buildDailyBrief(input: {
   leads: Lead[]; signals: Signal[]; topic?: string; deadlines: BriefDeadline[];
   dueSearches?: number; offer?: string; today?: Date;
+  evidence?: Record<string, Evidence[]>;
+  searchModes?: Record<string, string | null | undefined>;
 }): DailyBrief {
   const today = input.today ?? new Date();
   const date = formatDate(today);
-  const hot = input.leads
-    .filter((l) => l.classification !== 'grant' && l.stage !== 'not_interested' && l.stage !== 'customer')
-    .map((l) => ({ lead: l, gate: salesGate(l, [], input.offer ?? '', today) }))
-    .filter(({ gate }) => gate.eligible)
-    .map(({ lead, gate }) => ({ lead, view: gate.view }))
-    .sort((a, b) => b.view.salesScore - a.view.salesScore)
-    .slice(0, 5)
-    .map(({ lead, view }) => ({ id: lead.id, name: cleanInline(lead.name), score: view.salesScore, heat: view.heat, nextAction: view.nextAction, moneyAngle: view.moneyAngle }));
+  // Same deduped dataset and same hot rule as Leads/Home/Revenue.
+  // The list shows the first five; the headline counts them all.
+  const dataset = buildLeadDataset(input.leads, input.evidence ?? {}, input.offer ?? '', input.searchModes ?? {}, today);
+  const hotTotal = dataset.hotCount;
+  const hot = dataset.hotLeads.slice(0, 5).map((lead) => {
+    const view = dataset.views.get(lead.id)!;
+    return { id: lead.id, name: cleanInline(lead.name), score: view.salesScore, heat: view.heat, nextAction: view.nextAction, moneyAngle: view.moneyAngle };
+  });
   const conf = confidence(input.signals);
   const outlook = areaOutlook(input.signals).slice(0, 3);
   const deadlines = [...input.deadlines].filter((d) => d.days >= 0).sort((a, b) => a.days - b.days).slice(0, 5);
   const urgent = deadlines.filter((d) => d.days <= 7).length;
-  const hotCount = hot.filter((h) => h.heat === 'Hot').length;
-  const headline = hotCount
-    ? `${plural(hotCount, 'hot lead')} to work first${urgent ? `, ${plural(urgent, 'deadline')} within 7 days` : ''}.`
-    : hot.length ? `${plural(hot.length, 'lead')} to work first${urgent ? `, ${plural(urgent, 'deadline')} within 7 days` : ''}.`
+  const headline = hotTotal
+    ? `${plural(hotTotal, 'hot lead')} to work first${urgent ? `, ${plural(urgent, 'deadline')} within 7 days` : ''}.`
     : urgent ? `${plural(urgent, 'deadline')} within 7 days — prepare those first.`
     : 'Run a search to fill today with hot leads.';
   const checklist = [
@@ -53,12 +55,12 @@ export function buildDailyBrief(input: {
   const copyText = [
     `Daily brief — ${date}`, headline, '',
     'Hot leads first:',
-    ...(hot.length ? hot.map((h, i) => `${i + 1}. ${h.name} — ${h.heat} ${h.score}/100. ${h.nextAction}`) : ['None yet — run a search.']),
+    ...(hot.length ? [...hot.map((h, i) => `${i + 1}. ${h.name} — ${h.heat} ${h.score}/100. ${h.nextAction}`), ...(hotTotal > hot.length ? [`…and ${plural(hotTotal - hot.length, 'more hot lead')} in Leads.`] : [])] : ['None yet — run a search.']),
     '', `Predictions (${topic}): confidence ${conf.label} ${conf.score}/100 from ${plural(input.signals.length, 'signal')}. Not financial advice, no guarantees.`,
     ...(prediction.topAreas.length ? prediction.topAreas : ['No signals yet — open Predictions and refresh today.']),
     '', 'Deadlines:',
     ...(deadlines.length ? deadlines.map((d) => `- ${d.label} (${d.kind}) — ${daysLeftLabel(d.days)}`) : ['None closing soon found.']),
     '', 'Do today:', ...checklist.map((c, i) => `${i + 1}. ${c}`),
   ].join('\n');
-  return { date, headline, hot, prediction, deadlines, checklist, copyText };
+  return { date, headline, hot, hotTotal, prediction, deadlines, checklist, copyText };
 }

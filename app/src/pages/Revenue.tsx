@@ -17,6 +17,7 @@ import { FREE_AD_CHANNELS, adDraft, adStats, postingPlan, utmLink } from '../lib
 import { requireSupabase } from '../lib/supabase';
 import type { Business, Evidence, Lead } from '../lib/types';
 import { draftPlaceholders, normalizeDraftStatus } from '../lib/outreach';
+import { buildLeadDataset } from '../lib/leadDataset';
 
 /** Clean a generated/saved draft for display and copying: proper
  *  tracking tags, no double full stops, no repeated sentence. */
@@ -48,6 +49,7 @@ export default function RevenuePage() {
   const [bizId, setBizId] = useState('');
   const [leads, setLeads] = useState<Lead[]>([]);
   const [evidence, setEvidence] = useState<Record<string, Evidence[]>>({});
+  const [searchModeByLead, setSearchModeByLead] = useState<Record<string, string | undefined>>({});
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +102,8 @@ export default function RevenuePage() {
     setLoading(true);
     const db = requireSupabase();
     const [leadRes, draftRes] = await Promise.all([
-      db.from('leads').select('*').eq('workspace_id', ws).is('deleted_at', null).limit(500),
+      db.from('leads').select('*').eq('workspace_id', ws).is('deleted_at', null)
+        .order('score', { ascending: false, nullsFirst: false }).limit(300),
       db.from('outreach_drafts').select('id,lead_id,subject,body,status,created_at')
         .eq('workspace_id', ws)
         .order('created_at', { ascending: false }).limit(20),
@@ -111,22 +114,37 @@ export default function RevenuePage() {
       const list = (leadRes.data ?? []) as Lead[];
       setLeads(list);
       if (list.length) {
-        const { data: ev } = await db.from('evidence').select('*')
-          .eq('workspace_id', ws).in('lead_id', list.map((l) => l.id));
+        const [{ data: ev }, { data: searchRows }, { data: lsRows }] = await Promise.all([
+          db.from('evidence').select('*').eq('workspace_id', ws).in('lead_id', list.map((l) => l.id)),
+          db.from('searches').select('id, mode, plan').eq('workspace_id', ws),
+          db.from('lead_searches').select('lead_id, search_id').eq('workspace_id', ws).limit(1000),
+        ]);
         if (gen !== loadGenRef.current || workspaceRef.current !== ws) return;
         const grouped: Record<string, Evidence[]> = {};
         for (const row of (ev ?? []) as Evidence[]) (grouped[row.lead_id] ??= []).push(row);
         setEvidence(grouped);
-      } else setEvidence({});
+        const modes: Record<string, string> = {};
+        for (const r of (searchRows ?? []) as { id: string; mode: string; plan?: { mode?: string } }[]) {
+          modes[r.id] = r.plan?.mode || r.mode;
+        }
+        const byLead: Record<string, string | undefined> = {};
+        for (const r of (lsRows ?? []) as { lead_id: string; search_id: string }[]) byLead[r.lead_id] = modes[r.search_id];
+        setSearchModeByLead(byLead);
+      } else { setEvidence({}); setSearchModeByLead({}); }
     }
     setDrafts(((draftRes.data ?? []) as DraftRow[]).filter((d) => normalizeDraftStatus(d.status, d.body) === 'draft'));
     setLoading(false);
   }, [current]);
   useEffect(() => { void load(); }, [load]);
 
+  // Same deduped dataset as Home/Leads: totals, hot leads and sources agree.
+  const dataset = useMemo(
+    () => buildLeadDataset(leads, evidence, (biz?.keywords ?? []).slice(0, 3).join(' '), searchModeByLead),
+    [leads, evidence, biz, searchModeByLead]);
+  const dedupedLeads = dataset.leads;
   const bizLeads = useMemo(
-    () => (biz ? leads.filter((l) => !l.business_id || l.business_id === biz.id) : leads),
-    [leads, biz],
+    () => (biz ? dedupedLeads.filter((l) => !l.business_id || l.business_id === biz.id) : dedupedLeads),
+    [dedupedLeads, biz],
   );
 
   /** Serialized transform-save (same contract as Growth): compute from
@@ -191,14 +209,14 @@ export default function RevenuePage() {
   if (!current) return <NoWorkspace />;
   if (businessesLoading) return <Spinner label="Loading revenue…" />;
   if (businesses.length === 0) {
-    const hot0 = hotLeads(leads, new Date(), 10, '', evidence); const roi0 = sourceRoi(leads);
+    const hot0 = hotLeads(dedupedLeads, new Date(), 10, '', evidence, searchModeByLead); const roi0 = sourceRoi(dedupedLeads);
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-bold">Revenue</h1>
-        <p className="rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">No business added yet in this workspace, so offer/target tracking is off — but your {plural(leads.length, 'saved lead')} still count below. <Link to="/settings" className="font-semibold underline">Add what you sell</Link></p>
-        <Card><h2 className="font-semibold">Hot leads ({hot0.length} of {plural(leads.length, 'lead')})</h2>
+        <p className="rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">No business added yet in this workspace, so offer/target tracking is off — but your {plural(dedupedLeads.length, 'saved lead')} still count below. <Link to="/settings" className="font-semibold underline">Add what you sell</Link></p>
+        <Card><h2 className="font-semibold">Hot leads ({hot0.length} of {plural(dedupedLeads.length, 'lead')})</h2>
         {hot0.length===0?<p className="mt-2 text-sm text-mist-400">No hot leads yet — hot means real buying intent or a reply. <Link className="text-teal-glow hover:underline" to="/searches">Find customers</Link></p>:<ul className="mt-2 space-y-1 text-sm">{hot0.slice(0,10).map(h=><li key={h.lead.id}>{displayName(cleanInline(h.lead.name))} · Hot · sales score {h.hotScore}/100</li>)}</ul>}
-        <p className="mt-2 text-sm">Recorded from leads: {money(conversionRevenue(leads))} · Drafts waiting: {plural(drafts.length, 'draft')}</p>
+        <p className="mt-2 text-sm">Recorded from leads: {money(conversionRevenue(dedupedLeads))} · Drafts waiting: {plural(drafts.length, 'draft')}</p>
         {roi0.length?<p className="mt-1 text-sm text-mist-300">Sources: {roi0.map(r=>`${plainSourceLabel(r.source)} ${r.leads}`).join(' · ')}. One lead can count under more than one source.</p>:null}</Card>
       </div>
     );
@@ -209,11 +227,11 @@ export default function RevenuePage() {
   const daily = dailyRevenue(state.log, state.dailyTarget);
   const approvableDrafts = drafts.filter((d) => draftPlaceholders(d.body).length === 0);
   const needsFilling = drafts.length - approvableDrafts.length;
-  const hot = hotLeads(bizLeads, new Date(), 10, (biz.keywords ?? []).slice(0, 3).join(' '), evidence);
+  const hot = hotLeads(bizLeads, new Date(), 10, (biz.keywords ?? []).slice(0, 3).join(' '), evidence, searchModeByLead);
   const roi = sourceRoi(bizLeads);
   const links = checkoutLinks(state.offer);
   const affTotals = affiliateTotals(state.affiliates);
-  const leadName = (id: string) => cleanInline(leads.find((l) => l.id === id)?.name ?? 'Lead');
+  const leadName = (id: string) => cleanInline(dedupedLeads.find((l) => l.id === id)?.name ?? leads.find((l) => l.id === id)?.name ?? 'Lead');
   const set = (patch: Partial<RevenueState>) =>
     setState((prev) => (prev ? { ...prev, ...patch } : prev));
   const setOffer = (patch: Partial<RevenueState['offer']>) =>

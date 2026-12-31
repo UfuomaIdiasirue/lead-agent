@@ -6,7 +6,7 @@
  * auto-posts or charges anyone; checkout links are user-provided.
  */
 import type { Evidence, Lead } from './types';
-import { salesGate } from './salesFocus';
+import { buildLeadDataset } from './leadDataset';
 import { leadConversion, sourceRoi } from './growth';
 import { effectiveProbability, leadDeal } from './pipeline';
 import type { AdPost } from './freeAds';
@@ -149,11 +149,14 @@ export interface HotLead { lead: Lead; hotScore: number; reasons: string[] }
 export function hotLeads(
   leads: Lead[], now = new Date(), limit = 10, offer = '',
   evidenceByLead: Record<string, Evidence[]> = {},
+  searchModes: Record<string, string | null | undefined> = {},
 ): HotLead[] {
-  return leads
-    .filter((l) => l.stage !== 'customer' && l.stage !== 'not_interested' && !l.metadata?.do_not_contact)
+  // Canonical hot from the one deduped dataset — the same count Home,
+  // Leads and the daily brief show. Replied/interested hot leads first.
+  const dataset = buildLeadDataset(leads, evidenceByLead, offer, searchModes, now);
+  return dataset.hotLeads
     .map((lead) => {
-      const gate = salesGate(lead, evidenceByLead[lead.id] ?? [], offer, now);
+      const gate = dataset.gates.get(lead.id)!;
       const replied = lead.stage === 'replied' || lead.stage === 'interested';
       const reasons: string[] = [];
       if (lead.stage === 'interested') reasons.push('Already interested — close today');
@@ -161,9 +164,8 @@ export function hotLeads(
       reasons.push(...gate.view.reasons.filter((r) => !/already replied/i.test(r)));
       const deal = leadDeal(lead);
       if (deal.value > 0) reasons.push(`Deal value set: ${deal.currency} ${deal.value} at ${effectiveProbability(lead)}%`);
-      return { lead, hotScore: gate.view.salesScore, reasons: [...new Set(reasons)], gate, replied };
+      return { lead, hotScore: gate.view.salesScore, reasons: [...new Set(reasons)], replied };
     })
-    .filter((h) => h.gate.eligible && (h.gate.hot || h.replied))
     .sort((a, b) => Number(b.replied) - Number(a.replied) || b.hotScore - a.hotScore)
     .slice(0, limit)
     .map(({ lead, hotScore, reasons }) => ({ lead, hotScore, reasons }));
