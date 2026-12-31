@@ -37,8 +37,8 @@ async function loadDailyFinds(kinds: FindKind[]): Promise<DailyFind[] | null> {
 }
 
 /** What the site found by itself. Shows nothing until the daily search is switched on. */
-export function DailyFinds({ kinds, checkedUrls, query = '', country = null, apps }: {
-  kinds: FindKind[]; checkedUrls: string[]; query?: string; country?: string | null; apps: Applications;
+export function DailyFinds({ kinds, checkedUrls, checkedTitles = [], query = '', country = null, apps }: {
+  kinds: FindKind[]; checkedUrls: string[]; checkedTitles?: string[]; query?: string; country?: string | null; apps: Applications;
 }) {
   const [finds, setFinds] = useState<DailyFind[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,12 +55,12 @@ export function DailyFinds({ kinds, checkedUrls, query = '', country = null, app
   const { find } = apps;
   const list = useMemo(
     () => dedupeCards(
-      visibleFinds(finds ?? [], { query, country, checkedUrls })
+      visibleFinds(finds ?? [], { query, country, checkedUrls, checkedTitles })
         .filter((f) => find(asItem(f))?.status !== 'applied')
         .filter((f) => !country || !OTHER_REGION.test(`${f.title} ${f.summary}`)
           || new RegExp(`\\b(${country}|africa|worldwide|global)\\b`, 'i').test(`${f.title} ${f.summary}`)),
       (f) => f.title, (f) => f.url),
-    [finds, query, country, checkedUrls, find]);
+    [finds, query, country, checkedUrls, checkedTitles, find]);
   // Bids/tenders are their own section, never mixed into grants or sales.
   const mainList = list.filter((f) => f.kind !== 'tender');
   const tenderList = list.filter((f) => f.kind === 'tender');
@@ -68,7 +68,7 @@ export function DailyFinds({ kinds, checkedUrls, query = '', country = null, app
   useEffect(() => { setShowCount(FIRST); }, [query, country, wanted]);
 
   const hiddenForCountry = country
-    ? countHiddenFindsForCountry(finds ?? [], { query, country, checkedUrls }) : 0;
+    ? countHiddenFindsForCountry(finds ?? [], { query, country, checkedUrls, checkedTitles }) : 0;
   if (error) return <ErrorNote message={`Could not load newly found opportunities. ${error}`} />;
   if (!list.length) return hiddenForCountry ? (
     <Card><h2 className="text-lg font-semibold">Newly found, not checked yet</h2>

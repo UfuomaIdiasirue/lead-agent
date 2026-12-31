@@ -29,9 +29,17 @@ interface Draft {
 /** A saved draft with [placeholders] can never show as Approved, be
  *  copied or be marked sent, whatever status was stored. */
 const hasPlaceholders = (body: string) => draftPlaceholders(body).length > 0;
-const effectiveStatus = (d: Draft): DraftStatus =>
-  hasPlaceholders(d.body) && (d.status === 'approved' || d.status === 'sent_manually')
-    ? 'draft' : d.status;
+const KNOWN_STATUSES: DraftStatus[] = ['draft', 'approved', 'sent_manually', 'discarded'];
+const effectiveStatus = (d: Draft): DraftStatus => {
+  const raw = String(d.status ?? '').trim().toLowerCase();
+  const normalised: DraftStatus = KNOWN_STATUSES.includes(raw as DraftStatus)
+    ? raw as DraftStatus
+    : /sent/.test(raw) ? 'sent_manually'
+    : /reject|discard/.test(raw) ? 'discarded'
+    : /approv/.test(raw) && !hasPlaceholders(d.body) ? 'approved' : 'draft';
+  return hasPlaceholders(d.body) && (normalised === 'approved' || normalised === 'sent_manually')
+    ? 'draft' : normalised;
+};
 /** No repeated linkedin.com in names or draft text. */
 const dedupeLinkedIn = (text: string): string => String(text ?? '')
   .replace(/(https?:\/\/(?:www\.)?linkedin\.com[^\s]*)(?:[\s·|,-]+\1)+/gi, '$1')
@@ -164,7 +172,7 @@ export default function OutreachPage() {
   const counts = useMemo(() => dailyCounts(drafts), [drafts]);
   const leadNames = useMemo(
     () => Object.fromEntries(leads.map((l) => [l.id, leadDisplayName(l.name)])), [leads]);
-  const visibleDrafts = drafts.filter((d) => !statusFilter || d.status === statusFilter);
+  const visibleDrafts = drafts.filter((d) => !statusFilter || effectiveStatus(d) === statusFilter);
   const draftFingerprint = `${lead?.id ?? ''}|${channel}|${business?.id ?? ''}|${senderName}`;
   const staleGenerated = Boolean(body) && generatedFor !== '' && generatedFor !== draftFingerprint;
 
@@ -456,15 +464,16 @@ Lead drafts: <strong>you approve each one, then you send it yourself.</strong> T
                   {draftBlocked ? <p className="text-sm text-red-200">This lead is on the do-not-contact list — approving, copying and sending are blocked.</p> : null}
                   <div className="flex flex-wrap gap-2">
                     <Button variant="ghost" disabled={!dirty || rowBusy} onClick={() => void saveEdit(draft)}>Save edit</Button>
-                    {effectiveStatus(draft) === 'draft' ? (
+                    {effectiveStatus(draft) === 'draft' ? (<>
                       <Button disabled={dirty || draftBlocked || rowBusy || placeholders.length > 0}
                         title={placeholders.length ? `Fill ${placeholders.join(', ')} first` : ''}
                         onClick={() => void updateDraft(draft, {
                         status: 'approved', approved_by: user?.id ?? null,
                         approved_at: new Date().toISOString(),
                       }, 'Approved. Copy it and send it yourself.')}>Approve</Button>
-                    ) : null}
-                    {draft.status !== 'discarded' && draft.status !== 'sent_manually' ? (
+                      {placeholders.length ? <span className="text-sm text-amber-200">Approve is blocked until you fill {placeholders.join(', ')}.</span> : null}
+                    </>) : null}
+                    {effectiveStatus(draft) !== 'discarded' && effectiveStatus(draft) !== 'sent_manually' ? (
                       <Button variant="danger" disabled={dirty || rowBusy} onClick={() => void updateDraft(draft,
                         { status: 'discarded' }, 'Draft rejected.')}>Reject</Button>
                     ) : null}

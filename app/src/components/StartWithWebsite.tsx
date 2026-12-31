@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { fetchWebsiteDraft, draftFromPastedText, draftFromManual, parseManualKeywords, type IcpDraft } from '../lib/icpExtract';
+import { fetchWebsiteDraft, draftFromPastedText, draftFromManual, draftFromSavedProfile, parseManualKeywords, profileMatchesWebsite, type IcpDraft } from '../lib/icpExtract';
 import { requireSupabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
 import { cleanInline } from '../lib/markdown';
@@ -65,6 +65,12 @@ export default function StartWithWebsite() {
         : 'Done. Check this is true, edit in Settings if needed, then save setup and run a recommended search.');
     }
     catch(e){
+      // Own site that will not open: show saved setup as the found draft.
+      if(savedProfile && profileMatchesWebsite(savedProfile,url)){
+        setDraft(draftFromSavedProfile(savedProfile,savedProfile.website||url));
+        setNote('We could not open that website just now, so this uses your saved setup below. Check it, then save setup and run a recommended search.');
+        setBusy(false); return;
+      }
       // Plain error, with manual keywords prefilled from the saved setup.
       setNote(errorMessage(e,'Could not read that website just now. Your saved keywords are filled in below — check them, or paste the main website text.'));
       setShowPaste(true); setShowManual(true);
@@ -77,14 +83,16 @@ export default function StartWithWebsite() {
   }
   async function save(){
     if(!current||!draft)return; setSaving(true);setNote('Saving your setup…');
-    const payload={workspace_id:current.id,name:draft.name||biz?.name||companyNameFromDomain(draft.website||url)||current.name,website_url:draft.website||url,description:draft.description||null,keywords:draft.keywords,competitors:draft.competitors,icp:{...(biz?.icp??{}),who_uses:draft.whoUses||undefined,who_pays:draft.whoPays||undefined,who_decides:draft.whoDecides||undefined,pains:draft.pains||undefined,geographies:draft.geographies||undefined,notes:`Website analysed by user. ${draft.sourceNote}`}};
+    const payload={workspace_id:current.id,name:shown?.name||draft.name||biz?.name||companyNameFromDomain(draft.website||url)||current.name,website_url:shown?.website||draft.website||url,description:shown?.description||draft.description||null,keywords:shownKeywords.length?shownKeywords:draft.keywords,competitors:draft.competitors,icp:{...(biz?.icp??{}),who_uses:shown?.whoUses||draft.whoUses||undefined,who_pays:draft.whoPays||undefined,who_decides:draft.whoDecides||undefined,pains:draft.pains||undefined,geographies:draft.geographies||undefined,notes:`Website analysed by user. ${draft.sourceNote}`}};
     try{
       const q=biz?requireSupabase().from('businesses').update(payload).eq('id',biz.id):requireSupabase().from('businesses').insert(payload);
       const {data,error}=await q.select('*').single(); if(error||!data)throw error??new Error('Save returned nothing');
       addBusiness(data); await refresh(current.id); setDraft(null); setNote('Saved. Now tap Run this search below — recommended searches use this setup.');
     }catch(e){setNote(errorMessage(e,'Could not save setup.'));} finally{setSaving(false);}
   }
-  const shown=draft??(biz?{name:biz.name,website:biz.website_url??'',description:biz.description??'',keywords:biz.keywords,competitors:biz.competitors,whoUses:biz.icp?.who_uses??'',whoPays:biz.icp?.who_pays??'',whoDecides:biz.icp?.who_decides??'',pains:biz.icp?.pains??'',geographies:biz.icp?.geographies??'',evidence:[],sourceNote:'Saved setup'}:null);
+  const savedDraft=biz?draftFromSavedProfile(savedProfile!,biz.website_url??''):null;
+  const shown=draft?(savedDraft&&profileMatchesWebsite(savedProfile,draft.website||url)?{...draft,name:draft.name||savedDraft.name,website:savedDraft.website||draft.website,description:draft.description||savedDraft.description,whoUses:draft.whoUses||savedDraft.whoUses,keywords:[...new Set([...savedDraft.keywords,...draft.keywords])].slice(0,15)}:draft):savedDraft;
+  const shownKeywords=[...new Map((shown?.keywords?.length?shown.keywords:(biz?.keywords??[])).map(k=>k.trim()).filter(Boolean).map(k=>[k.toLowerCase(),k] as const)).values()];
   return <Card className="border-teal-500/50 bg-teal-500/5">
     <p className="text-xs font-bold uppercase tracking-wide text-teal-glow">Start here</p>
     <h2 className="mt-1 text-2xl font-bold">Type your company website. Lead Agent will learn what you do.</h2>
@@ -120,8 +128,8 @@ export default function StartWithWebsite() {
       <p className="mt-1 text-sm"><strong>What you do:</strong> {cleanAnalyseText(shown.description)||cleanAnalyseText(biz?.description)||'Not stated — add one plain sentence in Settings.'}</p>
       {cleanAnalyseText(shown.whoUses||biz?.icp?.who_uses)?<p className="mt-1 text-sm"><strong>Who it is for:</strong> {cleanAnalyseText(shown.whoUses||biz?.icp?.who_uses)}</p>:null}
       {cleanAnalyseText(shown.pains)?<p className="mt-1 text-sm"><strong>Problems you solve:</strong> {cleanAnalyseText(shown.pains)}</p>:null}
-      <p className="mt-3 text-sm font-semibold">Keywords ({(shown.keywords.length?shown.keywords:(biz?.keywords??[])).length}){draft?' — tap × to remove a wrong one':''}</p>
-      <div className="mt-1 flex flex-wrap gap-2">{(shown.keywords.length?shown.keywords:(biz?.keywords??[])).length?[...new Map((shown.keywords.length?shown.keywords:(biz?.keywords??[])).filter(k=>!/^(count|counts|towards|toward|daily|load|busy|connect|google)(\s|$)/i.test(k.trim())&&!/\b(count|towards|daily|load|busy|connect|google)\b/i.test(k)).map(k=>[k.trim().toLowerCase(),k] as const)).values()].map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm text-teal-glow">{displayKeyword(k)}{draft?<button type="button" aria-label={`Remove keyword ${k}`} className="ml-1 font-bold" onClick={()=>setDraft({...draft,keywords:draft.keywords.filter(x=>x!==k)})}>×</button>:null}</span>):<span className="text-sm text-mist-400">No clear keywords found yet.</span>}</div>
+      <p className="mt-3 text-sm font-semibold">Keywords ({shownKeywords.length}){draft?' — tap × to remove a wrong one':''}</p>
+      <div className="mt-1 flex flex-wrap gap-2">{shownKeywords.length?shownKeywords.map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm text-teal-glow">{displayKeyword(k)}{draft?<button type="button" aria-label={`Remove keyword ${k}`} className="ml-1 font-bold" onClick={()=>setDraft({...draft,keywords:shownKeywords.filter(x=>x!==k)})}>×</button>:null}</span>):<span className="text-sm text-mist-400">No clear keywords found yet.</span>}</div>
       {draft?<Button className="mt-4" disabled={saving} onClick={save}>{saving?'Saving setup…':'Save this setup'}</Button>:null}
     </div>:null}
     {shown?<div className="mt-5"><SuggestedSearches business={{name:shown.name,description:shown.description,keywords:shown.keywords,competitors:shown.competitors,icp:{who_uses:shown.whoUses,who_pays:shown.whoPays,who_decides:shown.whoDecides,pains:shown.pains,geographies:shown.geographies}}} /></div>:null}

@@ -112,6 +112,8 @@ export function isJobPostingNews(item: Pick<NewsItem, 'title' | 'url' | 'snippet
     || /\b(opens? (a |its |the )?new (office|plant|factory|headquarters|hub|facility)|expands?|expansion|new (office|plant|factory|headquarters|hub|facility))\b[^.]{0,60}\b(hir\w+|recruit\w*|jobs|roles|staff|workers)\b/i.test(title);
   if (!expansionNews && /\b(who('s| is)( actually| really| still)? hiring|who is hiring|hiring now|now hiring|opens? recruitment|recruitment (drive|exercise|opens?|open|announcement|for|202\d)|mass recruitment|graduate (trainee|recruitment)|join our team|apply for (this|the|a) (job|role|position)|vacanc(y|ies) (at|in|for)|jobs at|employment opportunities|hiring for|we are recruiting|now recruiting)\b/i.test(title)) return true;
   if (!expansionNews && /^\S+( \S+){0,4} recruitment\b/i.test(title)) return true;
+  if (!expansionNews && /\b(hires|hiring|recruiting|recruitment)\b/i.test(title)
+    && !/\b(funding|raised|launch\w*|acquir\w*|partnership|revenue|growth|expansion|opens?|new office|new plant|product|feature)\b/i.test(title)) return true;
   let host = ''; let path = '';
   try { const u = new URL(item.url); host = u.hostname; path = u.pathname; } catch { /* relative/invalid link: judge by words */ }
   if (JOB_BOARD.test(host) && (JOB_PATH.test(path) || /job|career|vacanc|hiring|apply/i.test(`${path} ${title}`))) return true;
@@ -178,6 +180,14 @@ function sameNewsStory(a: NewsItem, b: NewsItem): boolean {
   // Same lead company/name plus several shared story words.
   const leadA = [...ta][0]; const leadB = [...tb][0];
   if (leadA && leadA === leadB && inter >= 4 && containment >= 0.55) return true;
+  // Same source + same named entity + several shared story words:
+  // syndicated pairs (Dow Jones, MeetYu, Gigged.AI, Callosum) collapse.
+  const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  const entity = (t: string) => (t.match(/\b[A-Z][A-Za-z0-9.]{2,}(?:\.[A-Z]{2,})?\b/g) ?? [])
+    .map((x) => x.toLowerCase()).filter((x) => !NEWS_STOP.has(x));
+  const sharedEntity = entity(a.title).some((x) => entity(b.title).includes(x));
+  if (sharedEntity && inter >= 3 && containment >= 0.5) return true;
+  if (host(a.url) && host(a.url) === host(b.url) && sharedEntity && inter >= 3) return true;
   return false;
 }
 

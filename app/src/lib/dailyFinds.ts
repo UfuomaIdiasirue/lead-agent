@@ -14,7 +14,7 @@ export const FIND_LABEL: Record<FindKind, string> = {
 const urlKey = (raw: string): string => {
   try { const u = new URL(raw); return `${u.hostname.toLowerCase().replace(/^www\./, '')}${u.pathname.replace(/\/$/, '')}`; } catch { return raw; }
 };
-export interface FindView { query?: string; country?: string | null; checkedUrls: string[]; today?: string }
+export interface FindView { query?: string; country?: string | null; checkedUrls: string[]; checkedTitles?: string[]; today?: string }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const REGION_WORDS = [
@@ -70,13 +70,21 @@ export function findCountryStatus(
   return 'check';
 }
 
+export function normalizeFindTitle(title: string): string {
+  return String(title ?? '').toLowerCase()
+    .replace(/\b(20\d\d|grant|grants|programme|program|funding|opportunity|call|applications?|open|deadline)\b/g, ' ')
+    .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 2)
+    .map((w) => w.replace(/s$/, '')).sort().join(' ');
+}
 function baseFinds(finds: DailyFind[], v: FindView): DailyFind[] {
   const today = v.today ?? new Date().toISOString().slice(0, 10);
   const checked = new Set(v.checkedUrls.map(urlKey));
+  const checkedTitles = new Set((v.checkedTitles ?? []).map(normalizeFindTitle).filter(Boolean));
   const words = (v.query ?? '').toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)?.filter((w) => !['grant', 'grants', 'for', 'the', 'and'].includes(w)) ?? [];
   const text = (f: DailyFind) => `${f.title} ${f.summary} ${f.site} ${FIND_LABEL[f.kind]}`.toLowerCase();
   return finds
-    .filter((f) => /^https?:\/\//.test(f.url) && !checked.has(urlKey(f.url)))
+    .filter((f) => /^https?:\/\//.test(f.url) && !checked.has(urlKey(f.url))
+      && !checkedTitles.has(normalizeFindTitle(f.title)))
     .filter((f) => !f.deadline || f.deadline >= today)
     .filter((f) => words.every((w) => text(f).includes(w)));
 }
@@ -96,7 +104,15 @@ export function countHiddenFindsForCountry(finds: DailyFind[], v: FindView): num
 export function visibleFinds(finds: DailyFind[], v: FindView): DailyFind[] {
   const rank = (f: DailyFind) => (!v.country ? 0
     : findCountryStatus(f, v.country) === 'yes' ? 0 : 1);
+  const seen = new Set<string>();
   return baseFinds(finds, v)
     .filter((f) => !v.country || findCountryStatus(f, v.country) !== 'no')
-    .sort((a, b) => rank(a) - rank(b) || b.first_seen_at.localeCompare(a.first_seen_at));
+    .sort((a, b) => rank(a) - rank(b) || b.first_seen_at.localeCompare(a.first_seen_at))
+    .filter((f) => {
+      const titleKey = normalizeFindTitle(f.title);
+      const keys = [`url:${urlKey(f.url)}`,
+        ...(titleKey.split(' ').filter(Boolean).length >= 2 ? [`title:${titleKey}`] : [])];
+      if (keys.some((k) => seen.has(k))) return false;
+      keys.forEach((k) => seen.add(k)); return true;
+    });
 }

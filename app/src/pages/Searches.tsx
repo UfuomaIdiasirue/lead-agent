@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { friendlyError } from '../lib/friendlyError';
 import { DirectoriesPanel, IndustryPacksPanel, WorldPacksPanel } from '../components/GrowthPanels';
-import { formatDateTime, plainLabel, plural } from '../lib/format';
+import { formatDateTime, plainLabel, plainSearchName, plural, searchDedupeKey } from '../lib/format';
 import { errorMessage } from '../lib/errors';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner, NoWorkspace } from '../components/ui';
@@ -481,7 +481,7 @@ export default function SearchesPage() {
     if (saveErr || !data) { setError(`Could not save suggested search: ${friendlyError(saveErr)}`); return; }
     setSearches((prev) => [data as Search, ...prev.filter((x) => x.id !== (data as Search).id)]);
     if (run) await execute(data as Search, runPlan);
-    else { setNotice(`Saved “${cleanInline(s.goal)}” for later.`); await load(); }
+    else { setNotice(`Saved “${plainSearchName(s.goal)}” for later.`); await load(); }
   }
 
   function onRootClick(e: React.MouseEvent) {
@@ -512,15 +512,11 @@ export default function SearchesPage() {
 
   // Shown once even when copies differ in name, punctuation, word order
   // or saved type label; duplicates stay saved, just hidden (no deletion).
-  const normKey = (v: string) => [...new Set(plainText(v).toLowerCase()
-    .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean))].sort().join(' ');
   const seenSearchKeys = new Set<string>();
   const shownSearches = searches.filter((x) => {
-    const rawMode = (x.plan as { mode?: string })?.mode ?? x.mode;
-    const kind = DB_MODE[rawMode as SearchMode] ?? rawMode;
-    const keys = [`goal|${kind}|${normKey(x.goal_text)}`];
+    const keys = [`goal|${searchDedupeKey(x.goal_text)}`];
     const savedName = savedMeta(x).name;
-    if (savedName) keys.push(`name|${kind}|${normKey(savedName)}`);
+    if (savedName) keys.push(`name|${searchDedupeKey(savedName)}`);
     if (keys.some((k) => seenSearchKeys.has(k))) return false;
     keys.forEach((k) => seenSearchKeys.add(k));
     return true;
@@ -856,12 +852,18 @@ export default function SearchesPage() {
             label="Who are you looking for?"
             hint="Example: HR managers in Nigeria asking for staff wellbeing tools."
           >
-            <textarea
-              ref={goalRef}
-              required rows={2} value={goal} maxLength={500}
-              onChange={(e) => { setGoal(e.target.value); setEditedQueries(null); }}
-              placeholder="e.g. founders looking for lead generation tools"
-            />
+            {/site:|public[- ]indexed/i.test(goal) ? (<>
+              <p className="rounded-lg border border-navy-700 bg-navy-900 px-3 py-2 text-sm">{plainSearchName(goal)}</p>
+              <details className="mt-2 rounded-xl border border-navy-700 px-3 py-1">
+                <summary className="cursor-pointer text-sm font-medium">Advanced: exact search words</summary>
+                <textarea ref={goalRef} required rows={2} value={goal} maxLength={500}
+                  onChange={(e) => { setGoal(e.target.value); setEditedQueries(null); }} />
+              </details>
+            </>) : (
+              <textarea ref={goalRef} required rows={2} value={goal} maxLength={500}
+                onChange={(e) => { setGoal(e.target.value); setEditedQueries(null); }}
+                placeholder="e.g. founders looking for lead generation tools" />
+            )}
           </Field>
           <details className="rounded-xl border border-navy-700 px-4 py-1">
             <summary>Advanced options (optional)</summary>

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { cleanInline } from '../lib/markdown';
-import { displayName, formatDate, plainLabel, plural } from '../lib/format';
+import { displayName, formatDate, plainLabel, plural , plainSearchName } from '../lib/format';
 
 /** Plain sentence-case text: BestieConnect/AI/SaaS/HR casing, never "(s)". */
 const plainText = (v: string | null | undefined): string => cleanInline(String(v ?? ''))
@@ -173,7 +173,7 @@ export default function SprintPage() {
         <details className="mt-2">
           <summary className="min-h-11 cursor-pointer text-sm font-semibold">Advanced: exact search words</summary>
           <ul className="mt-1 space-y-1 text-xs text-mist-400">
-            {freelanceQueries(keyword).map((q) => <li key={q.platform}>{q.platform}: {q.query}</li>)}
+            {freelanceQueries(keyword).map((q) => <li key={q.platform}>{q.platform}: {plainSearchName(q.query)}</li>)}
           </ul>
         </details>
         <Link className="mt-3 inline-block font-semibold text-teal-glow hover:underline"
@@ -186,7 +186,7 @@ export default function SprintPage() {
         <h2 className="font-semibold">Buying signals</h2>
         <p className="mt-1 text-sm text-mist-300">Hiring, funded or struggling companies may need help now.</p>
         <ul className="mt-3 space-y-1 text-sm text-mist-300">
-          {signalQueries(keyword).map((q) => <li key={q.signal}><strong>{plainText(q.signal)}:</strong> {plainText(q.query)}</li>)}
+          {signalQueries(keyword).map((q) => <li key={q.signal}><strong>{plainText(q.signal)}:</strong> {plainSearchName(q.query)}</li>)}
         </ul>
         <Link className="mt-3 inline-block font-semibold text-teal-glow hover:underline"
           to={`/searches?mode=signals&goal=${encodeURIComponent(`companies hiring funding new website ${keyword}`.trim())}&autorun=1`}>

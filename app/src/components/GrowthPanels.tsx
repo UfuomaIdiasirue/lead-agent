@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { formatDate } from '../lib/format';
+import { formatDate , plainSearchName } from '../lib/format';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from './ui';
 import { DIRECTORY_CATEGORIES, directoryMatches } from '../lib/directories';
@@ -91,7 +91,7 @@ export function DeepGrantsPanel() {
               {queries.filter((q) => q.group === g).map((q) => (
                 <div key={q.label} className="rounded-xl border border-navy-700 p-4">
                   <p className="font-semibold">{q.label}</p>
-                  <p className="mt-1 break-words text-sm text-mist-300">{q.query}</p>
+                  <p className="mt-1 break-words text-sm text-mist-300">{plainSearchName(q.query)}</p>
                   <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={runSearchHref(q.query, q.mode)}>Run search now →</Link>
                   <p className="mt-1 text-xs text-mist-400">Results land under {q.mode === 'investors' ? 'Investors' : 'Grants'} on Leads, with eligibility shown.</p>
                 </div>
@@ -173,7 +173,7 @@ export function IndustryPacksPanel() {
         {rows.map((r) => (
           <div key={r.label} className="rounded-xl border border-navy-700 p-4">
             <p className="font-semibold">{r.label}</p>
-            <p className="mt-1 break-words text-sm text-mist-300">{r.query}</p>
+            <p className="mt-1 break-words text-sm text-mist-300">{plainSearchName(r.query)}</p>
             <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(r.query)}&mode=${mode}&autorun=1`}>Run search</Link>
           </div>
         ))}
@@ -247,7 +247,7 @@ export function WorldPacksPanel() {
               {rows.filter((r) => r.group === g).map((r) => (
                 <div key={r.label} className="rounded-xl border border-navy-700 p-4">
                   <p className="font-semibold">{r.label}</p>
-                  <p className="mt-1 break-words text-sm text-mist-300">{r.query}</p>
+                  <p className="mt-1 break-words text-sm text-mist-300">{plainSearchName(r.query)}</p>
                   <div className="mt-2 flex flex-wrap gap-3 text-sm font-semibold">
                     <Link className="text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(r.query)}&autorun=1`}>Run search</Link>
                     {r.url ? <a className="text-teal-glow hover:underline" href={r.url} target="_blank" rel="noreferrer">Official page</a> : null}

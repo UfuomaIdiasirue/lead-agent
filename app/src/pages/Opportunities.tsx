@@ -1,6 +1,6 @@
 import { cleanInline } from '../lib/markdown';
 import { friendlyError } from '../lib/friendlyError';
-import { formatDate, plainLabel, plural } from '../lib/format';
+import { displayName, formatDate, plainLabel, plural } from '../lib/format';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorNote, Field, NoWorkspace } from '../components/ui';
@@ -38,8 +38,8 @@ const STAGES = ['', 'pre-seed', 'seed', 'early', 'angel', 'masters', 'doctoral',
 const FOCUS = ['', 'AI', 'developer', 'wellbeing', 'productivity', 'Africa', 'SaaS', 'scholarship', 'embassy', 'masters', 'civil society'];
 
 export default function OpportunitiesPage() {
-  const { current } = useWorkspace();
-  const businessName = current?.name?.trim() || null;
+  const { current, businesses } = useWorkspace();
+  const businessName = displayName(current?.name) || null;
   const fitLabel = businessName ? `Fit for ${businessName}` : 'Fit for your business';
   const plain = (v: string | null | undefined) => plainText(v, businessName);
   const checkedGrants = useCheckedGrants();
@@ -49,6 +49,11 @@ export default function OpportunitiesPage() {
   const [tab, setTab] = useState<Tab>('all');
   const [query, setQuery] = useState('');
   const [country, setCountry] = useState<OppCountry>('all');
+  useEffect(() => {
+    const geo = businesses.map((b) => String(b.icp?.geographies ?? '')).join(' ');
+    if (/\bnigeria\b/i.test(geo)) setCountry((c) => c === 'all' ? 'nigeria' : c);
+    else if (/\bafrica\b/i.test(geo)) setCountry((c) => c === 'all' ? 'africa' : c);
+  }, [businesses]);
   const [stage, setStage] = useState('');
   const [focus, setFocus] = useState('');
   const [openOnly, setOpenOnly] = useState(true);
@@ -245,7 +250,7 @@ Investors, accelerators, scholarships, embassy grants and tenders, all countries
           </Card>
 
           <AppliedList apps={apps} kinds={['grant', 'investor']} />
-          {DAILY_KINDS[tab] ? <DailyFinds key={tab} kinds={DAILY_KINDS[tab]} checkedUrls={CHECKED_URLS} query={query} apps={apps} /> : null}
+          {DAILY_KINDS[tab] ? <DailyFinds key={tab} kinds={DAILY_KINDS[tab]} checkedUrls={CHECKED_URLS} checkedTitles={OPPORTUNITIES.flatMap((o) => [o.name, `${o.name} ${o.org}`])} query={query} country={country === 'nigeria' ? 'Nigeria' : country === 'africa' ? 'Nigeria' : null} apps={apps} /> : null}
           {visible.length === 0 ? <EmptyState title="No opportunities match those filters"
             body="Try All countries or clear a filter." /> : (
             <ul className="space-y-3">{visible.slice(0, showCount).map((o) => {

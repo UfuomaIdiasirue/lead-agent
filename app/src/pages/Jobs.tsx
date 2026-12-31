@@ -1,3 +1,4 @@
+import { plainSearchName } from '../lib/format';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
@@ -192,7 +193,7 @@ export default function JobsPage() {
         <ul className="mt-4 space-y-2 text-sm">
           {queries.map(q => (
             <li key={q.label} className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{q.label}:</span><span className="text-mist-300">{q.query}</span>
+              <span className="font-medium">{q.label}:</span><span className="text-mist-300">{plainSearchName(q.query)}</span>
               <Link className="font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}&mode=jobs&autorun=1`}>Run search</Link>
             </li>
           ))}
@@ -212,8 +213,8 @@ export default function JobsPage() {
           {portals.map(p => (
             <div key={p.name} className="rounded-xl border border-navy-700 p-4">
               <p className="font-semibold">{cleanInline(p.name)} <span className="text-xs font-semibold text-teal-glow">{nigeriaLabel(p.nigeria)}</span></p>
-              <p className="mt-1 text-sm">{p.bestFor}</p>
-              <p className="mt-1 text-sm text-mist-300">{p.tip}</p>
+              <p className="mt-1 text-sm">{plainSearchName(p.bestFor)}</p>
+              <p className="mt-1 text-sm text-mist-300">{plainSearchName(p.tip)}</p>
               <p className="mt-1 text-xs text-mist-400">Freshness: {p.fresh}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <a className={linkBtn} href={p.url} target="_blank" rel="noreferrer">Open portal</a>

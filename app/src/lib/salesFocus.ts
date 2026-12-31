@@ -76,7 +76,15 @@ const VENDOR_WEAK_RE = /\b((software|platform|solution|tool) for (teams|companie
 const ALREADY_HAS_RE = /\b(we (use|built|created|launched|introduced|offer|provide|run|have)|our (platform|software|system|programme|program|solution|tool|service))\b/i;
 const ARTICLE_RE = /\b(top \d+|best \d+|ultimate guide|complete guide|how to|checklist|tutorial)\b/i;
 const REVIEW_RE = /g2\.com|capterra\.com|trustpilot\.com|softwareadvice\.com|getapp\.com|alternativeto\.net|saashub\.com/i;
-const RECIPE_RE = /\b(recipe app|cooking app|meal planner|food recipes?|recipe finder)\b/i;
+const RECIPE_RE = /\b(recipes?|cooking|chef|meal planner|food blog|food recipes?|recipe finder|restaurant menu|entertainment|celebrity|movie|music video|gaming|esports)\b/i;
+/** Generic page headings / categories are not a person or company. */
+export function isJunkLeadName(name: string | null | undefined): boolean {
+  const n = String(name ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!n || n.length < 3) return true;
+  if (/^(january|february|march|april|may|june|july|august|september|october|november|december|linkedin(\.com)?|subjects? of interest|overalls?|aprons?|select ?software ?reviews?|software reviews?|home|homepage|welcome|untitled|not found|page not found|company not found|overview|about us|contact us|pricing|features|solutions|products|services|blog|news|resources|careers|jobs|sign in|log in|get started|book a demo)$/.test(n)) return true;
+  if (/\b(subjects? of interest|software reviews?|review site|directory listing)\b/.test(n)) return true;
+  return false;
+}
 
 export function salesBlockers(
   lead: Lead, evidence: Evidence[] = [], offer = '',
@@ -118,7 +126,10 @@ export function salesBlockers(
     add('article', 'Article, guide or review page — not the customer');
   }
   if (!offerIsFood && RECIPE_RE.test(text)) {
-    add('off_topic', 'Recipe or cooking find — off-topic for this offer, kept Cold');
+    add('off_topic', 'Recipe, food or entertainment find — off-topic for this offer, kept out of Sales');
+  }
+  if (isJunkLeadName(lead.name)) {
+    add('not_sales', 'Page heading or category, not a real person or company — kept out of Sales');
   }
   return { blockers, reasons };
 }
@@ -148,10 +159,10 @@ export function leadCategory(
 ): LeadCategory {
   // Display gate first: tender/crypto/vendor/article rows leave Sales
   // whatever their stored score, classification or search mode says.
-  // (A recipe find may stay in Sales, Cold — see salesView.)
+  // Recipe/food/entertainment and junk-heading rows leave Sales too.
   const { blockers } = salesBlockers(lead, evidence, offer);
   if (blockers.includes('tender')) return 'grants';
-  if (blockers.some((b) => ['crypto', 'vendor', 'already_has', 'article'].includes(b))) return 'news';
+  if (blockers.some((b) => ['crypto', 'vendor', 'already_has', 'article', 'off_topic', 'not_sales'].includes(b))) return 'news';
   const cls0 = lead.classification ?? '';
   if (['grant','scholarship','embassy_grant','tender'].includes(cls0)) return 'grants';
   if (['investor','accelerator'].includes(cls0)) return 'investors';
@@ -254,19 +265,22 @@ export function salesView(lead: Lead, evidence: Evidence[] = [], offer = '', now
   if (lead.stage === 'customer' && !blocked) { score = Math.max(score, 90); reasons.push('Already a customer — upsell / referral'); }
   if (lead.stage === 'not_interested') score = Math.min(score, 20);
   // Display gate caps, whatever the stored score/classification/mode:
-  // tender, crypto/coin/exchange, vendor, already-has and article rows
-  // are Cold and out of Sales; a recipe find may stay in Sales, Cold.
-  if (gate.blockers.some((b) => b !== 'off_topic')) score = Math.min(score, 25);
-  if (gate.blockers.includes('off_topic')) score = Math.min(score, 35);
+  // every blocked row is Cold and out of Sales, one gated score everywhere.
+  if (blocked) score = Math.min(score, 25);
   // Hot (and any score near 100) needs real intent evidence in the words,
   // or a reply/interested stage. A high stored score alone is not intent.
   const repliedIntent = lead.stage === 'replied' || lead.stage === 'interested';
-  if (blocked) score = Math.min(score, gate.blockers.every((b) => b === 'off_topic') ? 35 : 25);
+  if (blocked) score = Math.min(score, 25);
   else if (!intent.hasIntent && !repliedIntent && lead.stage !== 'customer') {
     if (score >= 70) reasons.push('No clear buying intent in the proof yet — not Hot');
     score = Math.min(score, 69);
   }
   if (lead.stage === 'not_interested') score = Math.min(score, 20);
+  // 100/100 is reserved for replied/interested or multiple intent kinds;
+  // a single fresh intent signal caps below 100.
+  if (!repliedIntent && lead.stage !== 'customer' && intent.kinds.length < 2) {
+    score = Math.min(score, 95);
+  }
   score = Math.max(0, Math.min(100, score));
   const heat: SalesView['heat'] = !blocked && score >= 70 && (intent.hasIntent || repliedIntent || lead.stage === 'customer')
     ? 'Hot' : score >= 45 && !blocked ? 'Warm' : 'Cold';

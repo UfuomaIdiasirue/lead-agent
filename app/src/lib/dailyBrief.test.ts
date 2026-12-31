@@ -31,7 +31,7 @@ test('daily brief: hot leads, predictions, deadlines, checklist, copy', () => {
   assert.equal(brief.deadlines.length, 2);
   assert.ok(brief.prediction.topAreas.length >= 1);
   assert.ok(brief.checklist.some((c) => c.includes('Approve every message')));
-  assert.ok(brief.copyText.includes('Daily brief — 2026-12-24'));
+  assert.ok(brief.copyText.includes('Daily brief — 24 Dec 2026'));
   assert.ok(brief.copyText.includes('Not financial advice'));
 });
 

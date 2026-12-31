@@ -27,7 +27,7 @@ import type { FindKind } from '../lib/dailyFinds';
 import { deepGrantQueries, grantExplainer } from '../lib/grantHelp';
 import { runSearchHref } from '../lib/searchRun';
 import { applicantTypeLabel, dedupeCards } from '../lib/cardFormats';
-import { plural } from '../lib/format';
+import { plural, plainSearchName } from '../lib/format';
 
 /** Fix lib text like "3 day(s)" / "0day(s)" at display time. */
 const plainCounts = (v: string | null | undefined): string => plainDatesInText(cleanInline(String(v ?? '')))
@@ -107,6 +107,7 @@ export default function GrantsPage() {
   // Applied ones leave the lists below, so nobody applies twice.
   const pool = useMemo(() => dedupeCards(grants.filter((g) => findApplied(asItem(g))?.status !== 'applied'), (g) => `${g.program} ${g.funder}`, (g) => g.url), [grants, findApplied]);
   const checkedUrls = useMemo(() => grants.map((g) => g.url), [grants]);
+  const checkedTitles = useMemo(() => grants.flatMap((g) => [g.program, `${g.program} ${g.funder}`]), [grants]);
   const [params] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') ?? '');
   const [topic, setTopic] = useState<GrantTopic | 'all'>(
@@ -477,7 +478,7 @@ export default function GrantsPage() {
             ? `Below the confirmed grants: newly found items for ${picked} or with country rules not stated. Items naming only other countries or regions are hidden in the ${picked} view.`
             : 'Below the confirmed grants: items the daily search found that nobody has checked yet.'}
         </p>
-        <DailyFinds kinds={topic === 'credits' ? ['credits'] : DAILY_KINDS} checkedUrls={checkedUrls} query={query} country={picked} apps={apps} />
+        <DailyFinds kinds={topic === 'credits' ? ['credits'] : DAILY_KINDS} checkedUrls={checkedUrls} checkedTitles={checkedTitles} query={query} country={picked} apps={apps} />
       </div>
 
       {picked === 'Nigeria' ? (
@@ -493,7 +494,7 @@ export default function GrantsPage() {
             {nigeriaSearches.shown.map((q) => (
               <div key={`${q.group}-${q.label}`} className="rounded-xl border border-navy-700 p-4">
                 <p className="font-semibold">{q.label}</p>
-                <p className="mt-1 break-words text-sm text-mist-300">{q.query}</p>
+                <p className="mt-1 break-words text-sm text-mist-300">{plainSearchName(q.query)}</p>
                 <Link className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" to={runSearchHref(q.query, q.mode)}>Run search now →</Link>
               </div>
             ))}

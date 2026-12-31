@@ -9,7 +9,7 @@ import {
   ANALYSER_EXPORT_COLUMNS, analyseGithub, analyseWebsite, analyserExportRows,
   scoreHeadline, type Check, type SiteReport,
 } from '../lib/analyser';
-import { profileMatchesWebsite } from '../lib/icpExtract';
+import { cleanCompanyName, profileMatchesWebsite } from '../lib/icpExtract';
 import { errorMessage } from '../lib/errors';
 import { buildAiVisibilityPlan } from '../lib/aiVisibility';
 import { analyserShareSummary, shareHtml } from '../lib/shareReport';
@@ -141,15 +141,19 @@ function AiPlan({ report }: { report: SiteReport }) {
   );
 }
 
-function ReportView({ report, heading }: { report: SiteReport; heading: string }) {
+function ReportView({ report, heading, businesses = [] }: { report: SiteReport; heading: string; businesses?: Business[] }) {
   const head = scoreHeadline(report.checks);
   const keywords = cleanKeywords(report.keywords);
+  const matchedBiz = businesses.find((b) => profileMatchesWebsite({ name: b.name, website: b.website_url }, report.url)
+    || cleanCompanyName(report.title, report.url).toLowerCase() === displayName(b.name).toLowerCase());
+  const companyName = matchedBiz ? displayName(matchedBiz.name) : cleanCompanyName(report.title, report.url);
+  const displayUrl = matchedBiz?.website_url || report.url;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">{heading}</h2>
-          <p className="text-sm text-mist-300 break-all">{report.url} · checked {formatDate(report.analysedAt)}</p>
+          <p className="text-sm text-mist-300 break-all">{companyName ? `${companyName} · ` : ''}{displayUrl} · checked {formatDate(report.analysedAt)}</p>
           {plainTech(report.sourceNote) ? <p className="mt-1 text-xs text-mist-400">{plainTech(report.sourceNote)}</p> : null}
           {report.title ? <p className="mt-1 text-sm">Title ({report.title.length} characters): “{cleanInline(report.title)}”</p> : null}
           {report.metaDescription ? <p className="mt-1 text-sm text-mist-300">Search description ({report.metaDescription.length} characters): “{cleanInline(report.metaDescription)}”</p> : null}
@@ -398,7 +402,7 @@ export default function AnalyserPage() {
             ] as const).map(([label,goal,mode])=><div key={label} className="rounded-2xl border border-navy-700 p-4"><p className="font-bold">{label}</p><p className="mt-1 text-sm text-mist-300">{goal}</p><Link className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to={`/searches?goal=${encodeURIComponent(goal)}&mode=${mode}&autorun=1`}>Run this search</Link></div>)}
           </div>
         </Card>
-        <ReportView report={report} heading="Your report" />
+        <ReportView report={report} heading="Your report" businesses={businesses} />
       </> : (
         <EmptyState title="No report yet" body="Paste your website address above and press Check my website." />
       )}
@@ -426,7 +430,7 @@ export default function AnalyserPage() {
             </div>
             <p className="mt-2 text-xs text-mist-400">Checklist comparison only.</p>
           </Card>
-          <ReportView report={competitor} heading="Competitor report" />
+          <ReportView report={competitor} heading="Competitor report" businesses={businesses} />
           <Button variant="ghost" onClick={saveWatch}>Watch this competitor</Button>
         </div>
       ) : null}
@@ -454,7 +458,7 @@ export default function AnalyserPage() {
           <ul className="mt-2 space-y-2 text-sm">
             {saved.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-navy-700 p-3">
-                <span className="break-all">{s.url} · {s.report?.checks ? scoreHeadline(s.report.checks).label : 'basis not saved'} · {formatDate(s.created_at)}</span>
+                <span className="break-all">{businesses.find((b) => profileMatchesWebsite({ name: b.name, website: b.website_url }, s.url))?.website_url || s.url} · {s.report?.checks ? scoreHeadline(s.report.checks).label : 'basis not saved'} · {formatDate(s.created_at)}</span>
                 <Button variant="ghost" onClick={() => { setReport(s.report); setCompetitor(null); }}>Open</Button>
               </li>
             ))}

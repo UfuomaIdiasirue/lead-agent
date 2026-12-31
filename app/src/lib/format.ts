@@ -132,6 +132,40 @@ export function displayName(value: string | null | undefined): string {
   }).join(' ');
 }
 
+/** Plain search name for normal UI: query syntax (site:..., OR, quotes,
+ *  public indexed) never shows outside Advanced/details. */
+export function plainSearchName(value: string | null | undefined): string {
+  const cleaned = String(value ?? '')
+    .replace(/\(\s*-?site:[^)]*\)/gi, ' ')
+    .replace(/-?\bsite:\S+/gi, ' ')
+    .replace(/\bpublic[- ]indexed( pages| posts)?\b/gi, 'public pages')
+    .replace(/\bno logged-in (scraping|search|access)\b/gi, 'public pages only')
+    .replace(/\blogged-in\b/gi, 'private')
+    .replace(/\b(scraping|scraped|scrape[sd]?|server-side|403|CORS)\b/gi, 'web search')
+    .replace(/\b(Exa|Brave)(\s+(MCP|API))?\b/gi, 'web search')
+    .replace(/\b(API|MCP)\b/g, 'search')
+    .replace(/["()]/g, ' ')
+    .replace(/\bOR\b/g, 'or')
+    .replace(/\b[be]stieconnect\b/gi, 'BestieConnect')
+    .replace(/\s+/g, ' ').trim();
+  const out: string[] = [];
+  for (const w of cleaned.split(/\s+/).filter(Boolean)) {
+    const stem = w.toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
+    const prev = out[out.length - 1]?.toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
+    if (stem.length > 2 && stem === prev) continue;
+    out.push(w);
+  }
+  return sentenceCase(out.join(' ')) || 'Saved search';
+}
+/** Normalised search identity: name/query copies differing only by year,
+ *  users/user, query syntax, punctuation or word order are one search. */
+export function searchDedupeKey(value: string | null | undefined): string {
+  return [...new Set(plainSearchName(value).toLowerCase()
+    .replace(/\b(20\d\d|users?|customers?|people|looking|for|recommendations?|advice|solutions?|tools?)\b/g, ' ')
+    .replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean)
+    .map((w) => w.replace(/s$/, '')))].sort().join(' ');
+}
+
 export interface CountryFormat { locale: string; currency: string; timeZone: string }
 
 /** Country name or ISO code -> locale, currency and timezone. Unknown

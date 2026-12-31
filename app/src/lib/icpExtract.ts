@@ -335,10 +335,13 @@ export function draftFromSavedProfile(
   return {
     name: cleanCompanyName(profile.name, website || profile.website || ''),
     website: website || profile.website || '',
-    description: String(profile.description ?? '').trim(),
+    description: String(profile.description ?? '').trim()
+      || (keywords.length ? `Saved setup for ${cleanCompanyName(profile.name, website || profile.website || '')}: ${keywords.slice(0, 4).join(', ')}.` : ''),
     keywords,
     competitors: (profile.competitors ?? []).filter((c) => c && !/example\.(com|org|net)/i.test(c)),
-    whoUses: String(profile.whoUses ?? '').trim(),
+    whoUses: String(profile.whoUses ?? '').trim()
+      || String(profile.whoDecides ?? '').trim()
+      || String(profile.geographies ?? '').trim(),
     whoPays: String(profile.whoPays ?? '').trim(),
     whoDecides: String(profile.whoDecides ?? '').trim(),
     pains: String(profile.pains ?? '').trim(),
@@ -423,13 +426,22 @@ export async function fetchWebsiteDraft(
     }
   }
   const draft = draftFromPage(page, usedUrl, note);
-  // Fill any blank Company/What/Who from the saved profile for your own site.
+  // Your own site: saved setup wins over a weak/empty read. Company,
+  // What, Who, website and all saved keywords are filled, never blank.
   if (profileMatchesWebsite(savedProfile, input) && savedProfile) {
-    const saved = draftFromSavedProfile(savedProfile, usedUrl);
-    draft.name = draft.name || saved.name;
+    const saved = draftFromSavedProfile(savedProfile, savedProfile.website || url);
+    const weak = !draft.description || draft.description.length < 25
+      || !draft.whoUses || draft.keywords.length < 5
+      || /not found|untitled|welcome/i.test(draft.name);
+    if (weak) {
+      return { ...saved, website: saved.website || url,
+        sourceNote: 'We could not open that website just now, so this draft uses your saved setup. Check it, then save setup.' };
+    }
+    draft.name = saved.name || draft.name;
+    draft.website = saved.website || draft.website;
     draft.description = draft.description || saved.description;
     draft.whoUses = draft.whoUses || saved.whoUses;
-    if (!draft.keywords.length) draft.keywords = saved.keywords;
+    draft.keywords = [...new Set([...saved.keywords, ...draft.keywords])].slice(0, 15);
   }
   return draft;
 }

@@ -56,7 +56,9 @@ export default function GrowthPage() {
   // Currency prefill: profile country first (Nigeria -> NGN), then the
   // business geography. Only fills a blank currency; never overwrites.
   useEffect(() => {
-    const fromGeo = currencyForCountry(biz?.icp?.geographies?.split(/[,;/]/)[0]);
+    const parts = String(biz?.icp?.geographies ?? '').split(/[,;/]/);
+    const fromGeo = parts.map((p) => currencyForCountry(p)).find(Boolean)
+      || (/\bnigeria\b/i.test(String(biz?.icp?.geographies ?? '')) ? 'NGN' : '');
     if (fromGeo) setDraft((d) => (d && !d.target.currency ? { ...d, target: { ...d.target, currency: fromGeo } } : d));
   }, [biz?.id, biz?.icp?.geographies]);
   useEffect(() => {
@@ -157,7 +159,7 @@ export default function GrowthPage() {
   const t = draft.target;
   const setTarget = (patch: Partial<typeof t>) =>
     setDraft({ ...draft, target: { ...t, ...patch } });
-  const savedT = savedGrowth!.target;
+  const savedT = { ...savedGrowth!.target, currency: savedGrowth!.target.currency || draft.target.currency };
   const hasTarget = savedT.users > 0 || savedT.companies > 0 || savedT.revenue > 0;
   const actions = nextBestActions({
     progress, funnel, roi, closingSoon: [], dueSearches: 0,

@@ -80,12 +80,13 @@ test('validateDeal explains problems in plain words and accepts a good next acti
 });
 
 import { formatMoney, pipelineScore, preferredCurrency, showingFirstLabel } from './pipeline';
-test('pipeline score uses the lead score, fit guess only as fallback', () => {
-  assert.equal(pipelineScore(lead({ score: 87 }), []).score, 87);
-  assert.equal(pipelineScore(lead({ score: 87 }), []).label, 'Lead score');
-  const fallback = pipelineScore(lead({ score: null, country: 'Nigeria', industry: null, website_url: null, domain: null }), []);
-  assert.equal(fallback.score, 20);
-  assert.match(fallback.label, /no lead score yet/);
+test('pipeline score is the one gated sales score everywhere', () => {
+  const scored = pipelineScore(lead({ score: 87 }), []);
+  assert.ok(scored.score < 87, 'stored score alone does not make a sales score');
+  assert.match(scored.label, /gated|sales/i);
+  const fallback = pipelineScore(lead({ score: null, classification: null, stage: 'new', metadata: {}, country: 'Nigeria', industry: null, website_url: null, domain: null }), []);
+  assert.ok(fallback.score < 87);
+  assert.match(fallback.label, /sales score/);
 });
 test('money shows currency and cap is stated plainly', () => {
   assert.equal(formatMoney(0, 'USD'), '$0 USD');

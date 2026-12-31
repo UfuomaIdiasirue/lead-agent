@@ -1,8 +1,8 @@
 import { cleanInline } from './markdown';
-import { daysLeftLabel, plural } from './format';
+import { daysLeftLabel, formatDate, plural } from './format';
 import { confidence, salesActions, type Signal } from './predictions';
 import { areaOutlook } from './salesBoost';
-import { salesView } from './salesFocus';
+import { salesGate } from './salesFocus';
 import type { Lead } from './types';
 
 export interface BriefDeadline { label: string; days: number; href: string; kind: string }
@@ -18,10 +18,12 @@ export function buildDailyBrief(input: {
   dueSearches?: number; offer?: string; today?: Date;
 }): DailyBrief {
   const today = input.today ?? new Date();
-  const date = today.toISOString().slice(0, 10);
+  const date = formatDate(today);
   const hot = input.leads
     .filter((l) => l.classification !== 'grant' && l.stage !== 'not_interested' && l.stage !== 'customer')
-    .map((l) => ({ lead: l, view: salesView(l, [], input.offer ?? '', today) }))
+    .map((l) => ({ lead: l, gate: salesGate(l, [], input.offer ?? '', today) }))
+    .filter(({ gate }) => gate.eligible)
+    .map(({ lead, gate }) => ({ lead, view: gate.view }))
     .sort((a, b) => b.view.salesScore - a.view.salesScore)
     .slice(0, 5)
     .map(({ lead, view }) => ({ id: lead.id, name: cleanInline(lead.name), score: view.salesScore, heat: view.heat, nextAction: view.nextAction, moneyAngle: view.moneyAngle }));

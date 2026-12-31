@@ -1,3 +1,4 @@
+import { plainSearchName } from '../lib/format';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from './ui';
@@ -46,7 +47,7 @@ export default function SalesBoostPanel() {
       const [w, r, n, x] = text.split(/[,\s]+/).map(Number);
       setOut(anonymisedLearning({ workspaces: w || 0, relevant: r || 0, notRelevant: n || 0, wrongAudience: x || 0 }));
     } else if (mode === 'mcp') setOut(mcpReadiness(text));
-    else if (mode === 'sources') setOut(publicSourcePack(text).map((s) => `${s.name}: ${s.query}`));
+    else if (mode === 'sources') setOut(publicSourcePack(text).map((s) => `${s.name}: ${plainSearchName(s.query)}`));
     else {
       const [l, s, g] = text.split(/[,\s]+/).map(Number);
       setOut(deletionPlan({ leads: l || 0, searches: s || 0, syncedFields: g || 0 }));
@@ -76,7 +77,7 @@ export default function SalesBoostPanel() {
         <ul className="mt-3 space-y-2 text-sm">
           {publicSourcePack(text).map((s) => (
             <li key={s.name} className="flex flex-wrap items-center gap-2">
-              <strong>{s.name}</strong><span className="text-mist-300">{s.query}</span>
+              <strong>{s.name}</strong><span className="text-mist-300">{plainSearchName(s.query)}</span>
               <Link className="font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(s.query)}&autorun=1`}>Run search</Link>
             </li>
           ))}

@@ -7,6 +7,7 @@
  */
 import type { Business, Lead, LeadStage } from './types';
 import { leadConversion } from './growth';
+import { salesGate } from './salesFocus';
 
 export interface Deal {
   value: number; currency: string; probability: number; // 0-100, user-set
@@ -49,12 +50,12 @@ export function isOverdue(lead: Lead, now = new Date()): boolean {
     && new Date(`${d.nextStepDate}T23:59:59`) < now;
 }
 /** Intent signal from evidence classification — labelled, never invented. */
-export function intentSignal(lead: Lead): string {
-  const c = (lead.classification ?? '').toLowerCase();
-  if (c.includes('active') || c.includes('buyer')) return 'High intent — asking/buying signal in evidence';
-  if (c.includes('high_intent') || c.includes('complaint')) return 'Switching intent — unhappy with current tool';
-  if (c.includes('grant') || c.includes('investor') || c.includes('accelerator')) return 'Funding opportunity — deadline-driven';
-  if ((lead.score ?? 0) >= 70) return 'Strong fit score — prioritise';
+export function intentSignal(lead: Lead, offer = ''): string {
+  const gate = salesGate(lead, [], offer);
+  if (!gate.eligible) return gate.reasons[0] ?? 'Not a sales lead for this offer';
+  if (lead.stage === 'replied' || lead.stage === 'interested') return 'Replied or interested — follow up today';
+  if (gate.hot) return 'High intent — buying signal in the proof';
+  if (gate.hasIntent) return 'Buying intent in the proof — check freshness';
   return 'No strong intent signal yet';
 }
 /** ICP fit from firmographic fields present (country/industry/domain/score). */
@@ -292,11 +293,9 @@ export function dealCurrencies(leads: Lead[]): string[] {
  * (which lands on 20 for almost everybody) is only a fallback, labelled so.
  */
 export function pipelineScore(lead: Lead, keywords: string[]): { score: number; label: string; reasons: string[] } {
-  if (lead.score !== null && lead.score !== undefined && Number.isFinite(lead.score)) {
-    return { score: Math.max(0, Math.min(100, Math.round(lead.score))), label: 'Lead score', reasons: [] };
-  }
-  const fit = icpFit(lead, keywords);
-  return { score: fit.score, label: 'Rough fit guess (no lead score yet)', reasons: fit.reasons };
+  // One gated score everywhere: Pipeline, Leads, Home and Outreach agree.
+  const gate = salesGate(lead, [], keywords.slice(0, 3).join(' '));
+  return { score: gate.view.salesScore, label: `${gate.view.heat} sales score`, reasons: gate.view.reasons };
 }
 
 /** Honest cap wording, e.g. "Showing first 300 of 412 people." */

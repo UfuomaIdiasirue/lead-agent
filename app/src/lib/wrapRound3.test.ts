@@ -119,10 +119,10 @@ test('grants Nigeria label consistency and newly-found filtering', () => {
     first_seen_at: '2026-12-31', ...p,
   });
   const finds = [
-    find({ title: 'Caribbean artists grant', summary: 'For Caribbean artists.' }),
-    find({ title: 'India startup grant', summary: 'For startups based in India.' }),
-    find({ title: 'Nigerian founders grant', summary: 'For Nigerian founders.' }),
-    find({ title: 'Open grant', summary: 'For early teams.' }),
+    find({ title: 'Caribbean artists grant', url: 'https://x.example/caribbean', summary: 'For Caribbean artists.' }),
+    find({ title: 'India startup grant', url: 'https://x.example/india', summary: 'For startups based in India.' }),
+    find({ title: 'Nigerian founders grant', url: 'https://x.example/nigeria', summary: 'For Nigerian founders.' }),
+    find({ title: 'Open grant', url: 'https://x.example/open', summary: 'For early teams.' }),
   ];
   assert.equal(findCountryStatus(finds[0], 'Nigeria'), 'no');
   assert.equal(findCountryStatus(finds[1], 'Nigeria'), 'no');

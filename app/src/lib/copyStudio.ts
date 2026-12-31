@@ -9,7 +9,11 @@ function phrase(s: string, fallback: string, max = 70): string {
     .replace(/\bAi\b/g, 'AI').replace(/\bSaa s\b/g, 'SaaS').replace(/\bHr\b/g, 'HR');
   if ((out.match(/,/g) ?? []).length >= 2) out = out.split(',')[0].trim();
   out = out.replace(/\[[^\]]*\]/g, '').replace(/\.+$/, '').trim();
-  if (!out || out.length > max || /lead[- ]agent/i.test(out)) return fallback;
+  if (!out || /lead[- ]agent/i.test(out)) return fallback;
+  if (out.length > max) {
+    const cut = out.slice(0, max).replace(/\s+\S*$/, '').trim();
+    return cut.length >= 20 ? cut : fallback;
+  }
   return out;
 }
 export function buildCopyPack(i: CopyInput): CopyPack {

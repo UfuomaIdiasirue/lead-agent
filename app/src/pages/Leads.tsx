@@ -12,7 +12,7 @@ import { RECENCY_OPTIONS, SOURCES, dateLabel, recencyCutoff, type RecencyWindow 
 import { requireSupabase } from '../lib/supabase';
 import { LEAD_STAGES, type Evidence, type Lead, type LeadStage } from '../lib/types';
 import { leadConversion } from '../lib/growth';
-import { LEAD_CATEGORIES, categoryCounts, salesView, type LeadCategory } from '../lib/salesFocus';
+import { LEAD_CATEGORIES, categoryCounts, salesGate, salesView, type LeadCategory } from '../lib/salesFocus';
 import { CATEGORY_FORMAT, dedupeLeads, grantCard, investorCard, isFundingOpportunity, jobCard, plainLabel, stageLabel } from '../lib/cardFormats';
 import {
   LEAD_EXPORT_COLUMNS, downloadText, exportFilename, leadExportRows, toCsv, type DncRow,
@@ -304,6 +304,8 @@ export default function LeadsPage() {
     }
     return [l.id, view];
   }));
+  const gates = new Map(deduped.map((l) => [l.id,
+    salesGate(l, evidence[l.id] ?? [], offer, new Date(), searchModes[leadSearch[l.id]])]));
   const counts = categoryCounts([...views.values()]);
   const visible = deduped
     .filter(
@@ -534,7 +536,7 @@ export default function LeadsPage() {
                               : 'Apply on official page';
                             return (
                             <div className="mt-2 rounded-lg bg-navy-950/60 p-2 text-xs">
-                              <p className="font-semibold text-mist-200">{fmt.title}</p>
+                              <p className="font-semibold text-mist-200">{gates.get(lead.id)?.eligible ? fmt.title : v.category === 'grants' || v.category === 'investors' || v.category === 'jobs' ? fmt.title : 'Not a sales lead for this offer'}</p>
                               {rows.length ? (
                                 <>
                                   <dl className="mt-1 space-y-1">
@@ -601,12 +603,12 @@ export default function LeadsPage() {
                             </select>
                             <Button variant="ghost" className="px-2 py-1 text-xs"
                               onClick={() => setOpenId(open ? null : lead.id)}>
-                              {open ? 'Hide details' : ['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? 'Details and proof' : 'Approach plan'}
+                              {open ? 'Hide details' : gates.get(lead.id)?.eligible ? 'Approach plan' : 'Details and proof'}
                             </Button>
                           </div>
                           {open ? (
                             <div className="mt-3 space-y-3 text-xs">
-                              {!['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? (
+                              {gates.get(lead.id)?.eligible ? (
                                 <ApproachPlan lead={lead} evidence={ev}
                                   business={businesses.find((b) => b.id === lead.business_id) ?? businesses[0]}
                                   senderName={user?.email?.split('@')[0]} />

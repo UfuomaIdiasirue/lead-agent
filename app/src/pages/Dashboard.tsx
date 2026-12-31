@@ -19,7 +19,7 @@ import type { Lead, Search } from '../lib/types';
 import { funnelCounts, growthProgress, nextBestActions, readGrowth, sourceRoi } from '../lib/growth';
 import { masterTotals, type WorkspaceTotals } from '../lib/specExtras';
 import { daysLeftLabel, displayKeyword, plural, plainLabel, displayName as libDisplayName } from '../lib/format';
-import { salesView } from '../lib/salesFocus';
+import { salesGate } from '../lib/salesFocus';
 
 /** Display casing only — saved workspace/business names are never renamed. */
 const displayName = (v: string | null | undefined): string => libDisplayName(cleanInline(String(v ?? '')));
@@ -444,7 +444,7 @@ export default function DashboardPage() {
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
               {(counts?.leads ?? 0) > 100 ? <li className="text-xs text-mist-400">Home checks your newest 100 leads. Open Leads to see all {plural(counts?.leads ?? 0, 'lead')}.</li> : null}
-              {newLeads.map((l) => { const v = salesView(l, [], (businesses[0]?.keywords ?? []).slice(0, 3).join(' ')); return (
+              {newLeads.map((l) => { const gate = salesGate(l, [], (businesses[0]?.keywords ?? []).slice(0, 3).join(' ')); if (!gate.eligible) return null; const v = gate.view; return (
                 <li key={l.id}><Link className="text-teal-glow hover:underline" to="/leads">{displayName(l.name)}</Link>
                   <span className="text-mist-400"> · {v.heat} · sales score {v.salesScore}/100</span></li>
               ); })}

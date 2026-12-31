@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { peopleCampaign, suggestSearches, type BusinessLike, type SuggestedSearch } from '../lib/suggest';
 import { Button } from './ui';
 import { cleanInline } from '../lib/markdown';
+import { plainSearchName, searchDedupeKey } from '../lib/format';
 
 /** No repeated word in a displayed/run query ("scholarship scholarship"). */
 const cleanQuery = (v: string): string => {
@@ -34,7 +35,7 @@ export default function SuggestedSearches({
   const suggestions = suggestSearches(business)
     .map((s) => ({ ...s, goal: cleanQuery(s.goal), why: cleanQuery(s.why) }))
     .filter((s) => {
-      const k = `${s.mode}|${s.goal.toLowerCase()}`;
+      const k = searchDedupeKey(s.goal);
       if (seenGoals.has(k)) return false;
       seenGoals.add(k); return true;
     });
@@ -65,8 +66,8 @@ export default function SuggestedSearches({
   const card = (s: SuggestedSearch) => (
     <li key={s.goal} className="flex flex-col rounded-2xl border border-navy-700 bg-navy-900 p-4">
       <p className="text-xs font-bold uppercase tracking-wide text-teal-glow">{cleanInline(s.group)}</p>
-      <p className="mt-1.5 text-base font-semibold leading-snug">{cleanInline(s.goal)}</p>
-      <p className="mt-1 flex-1 text-sm text-mist-400">{cleanInline(s.why)}</p>
+      <p className="mt-1.5 text-base font-semibold leading-snug">{plainSearchName(s.goal)}</p>
+      <p className="mt-1 flex-1 text-sm text-mist-400">{plainSearchName(s.why)}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {onRun ? (
           <Button type="button" className="px-5" disabled={busy} onClick={() => onRun(s)}>
