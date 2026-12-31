@@ -171,6 +171,24 @@ export function hotLeads(
     .map(({ lead, hotScore, reasons }) => ({ lead, hotScore, reasons }));
 }
 
+export const HOT_LEADS_TODAY_SHOWN = 10;
+export interface HotLeadsPage { total: number; shown: HotLead[]; showingLabel: string }
+/** Revenue list page: heading uses the full hot count, while the
+ *  visible list stays capped. The label says so plainly. */
+export function hotLeadsPage(
+  leads: Lead[], now = new Date(), limit = HOT_LEADS_TODAY_SHOWN, offer = '',
+  evidenceByLead: Record<string, Evidence[]> = {},
+  searchModes: Record<string, string | null | undefined> = {},
+): HotLeadsPage {
+  const all = hotLeads(leads, now, Number.MAX_SAFE_INTEGER, offer, evidenceByLead, searchModes);
+  const shown = all.slice(0, Math.max(0, limit));
+  return {
+    total: all.length,
+    shown,
+    showingLabel: all.length > shown.length ? `Showing first ${shown.length} of ${all.length}.` : '',
+  };
+}
+
 export function variantStats(v: PricingVariant): { conversionPct: number; revenuePerVisitor: number; revenue: number } {
   const revenue = v.price * v.sales;
   return {

@@ -4,7 +4,7 @@ import { buildLeadDataset, dedupedLeadCount } from './leadDataset';
 import { buildDailyBrief } from './dailyBrief';
 import { evolveSuggestions } from './evolve';
 import { plainSourceName, sourceRoi } from './growth';
-import { hotLeads } from './revenue';
+import { hotLeads, hotLeadsPage } from './revenue';
 import type { Evidence, Lead } from './types';
 
 const lead = (patch: Partial<Lead>): Lead => ({
@@ -57,6 +57,19 @@ test('one deduped dataset: duplicates hidden once, total and hot agree everywher
   });
   assert.ok(suggestions.some((x) => x.title === 'Work 7 hot leads before searching more'));
   assert.equal(hotLeads(leads, now, 10, 'employee wellbeing', evidence).length, 7);
+});
+
+test('Revenue hot heading uses full count when list is capped at ten', () => {
+  const leads: Lead[] = [];
+  const evidence: Record<string, Evidence[]> = {};
+  for (let i = 0; i < 12; i++) {
+    leads.push(lead({ id: `hot12-${i}`, name: `Buyer ${i} HR team`, website_url: `https://buyer12-${i}.example`, domain: `buyer12-${i}.example` }));
+    evidence[`hot12-${i}`] = [ev(`hot12-${i}`, intent)];
+  }
+  const page = hotLeadsPage(leads, now, 10, 'employee wellbeing', evidence);
+  assert.equal(page.total, 12);
+  assert.equal(page.shown.length, 10);
+  assert.equal(page.showingLabel, 'Showing first 10 of 12.');
 });
 
 test('source aliases merge: one Web search row, lead and revenue counted once', () => {

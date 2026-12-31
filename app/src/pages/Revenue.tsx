@@ -10,7 +10,7 @@ import { cleanInline } from '../lib/markdown';
 import {
   ABANDONED_CADENCE, AFFILIATE_PLAYBOOK, REFERRAL_ASK, REVENUE_LEVERS, TESTIMONIAL_ASK,
   affiliateTotals, checkoutLinks, conversionRevenue, dailyRevenue, experimentWinner,
-  hotLeads, offerSummary, priceLadder, readRevenue, revenueMath, sourceRoi, variantStats,
+  hotLeadsPage, offerSummary, priceLadder, readRevenue, revenueMath, sourceRoi, variantStats,
   type RevenueState,
 } from '../lib/revenue';
 import { FREE_AD_CHANNELS, adDraft, adStats, postingPlan, utmLink } from '../lib/freeAds';
@@ -209,13 +209,14 @@ export default function RevenuePage() {
   if (!current) return <NoWorkspace />;
   if (businessesLoading) return <Spinner label="Loading revenue…" />;
   if (businesses.length === 0) {
-    const hot0 = hotLeads(dedupedLeads, new Date(), 10, '', evidence, searchModeByLead); const roi0 = sourceRoi(dedupedLeads);
+    const hotPage0 = hotLeadsPage(dedupedLeads, new Date(), 10, '', evidence, searchModeByLead); const hot0 = hotPage0.shown; const roi0 = sourceRoi(dedupedLeads);
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-bold">Revenue</h1>
         <p className="rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">No business added yet in this workspace, so offer/target tracking is off — but your {plural(dedupedLeads.length, 'saved lead')} still count below. <Link to="/settings" className="font-semibold underline">Add what you sell</Link></p>
-        <Card><h2 className="font-semibold">Hot leads ({hot0.length} of {plural(dedupedLeads.length, 'lead')})</h2>
-        {hot0.length===0?<p className="mt-2 text-sm text-mist-400">No hot leads yet — hot means real buying intent or a reply. <Link className="text-teal-glow hover:underline" to="/searches">Find customers</Link></p>:<ul className="mt-2 space-y-1 text-sm">{hot0.slice(0,10).map(h=><li key={h.lead.id}>{displayName(cleanInline(h.lead.name))} · Hot · sales score {h.hotScore}/100</li>)}</ul>}
+        <Card><h2 className="font-semibold">Hot leads ({hotPage0.total} of {plural(dedupedLeads.length, 'lead')})</h2>
+        {hotPage0.showingLabel ? <p className="text-sm text-mist-300">{hotPage0.showingLabel}</p> : null}
+        {hot0.length===0?<p className="mt-2 text-sm text-mist-400">No hot leads yet — hot means real buying intent or a reply. <Link className="text-teal-glow hover:underline" to="/searches">Find customers</Link></p>:<ul className="mt-2 space-y-1 text-sm">{hot0.map(h=><li key={h.lead.id}>{displayName(cleanInline(h.lead.name))} · Hot · sales score {h.hotScore}/100</li>)}</ul>}
         <p className="mt-2 text-sm">Recorded from leads: {money(conversionRevenue(dedupedLeads))} · Drafts waiting: {plural(drafts.length, 'draft')}</p>
         {roi0.length?<p className="mt-1 text-sm text-mist-300">Sources: {roi0.map(r=>`${plainSourceLabel(r.source)} ${r.leads}`).join(' · ')}. One lead can count under more than one source.</p>:null}</Card>
       </div>
@@ -227,7 +228,8 @@ export default function RevenuePage() {
   const daily = dailyRevenue(state.log, state.dailyTarget);
   const approvableDrafts = drafts.filter((d) => draftPlaceholders(d.body).length === 0);
   const needsFilling = drafts.length - approvableDrafts.length;
-  const hot = hotLeads(bizLeads, new Date(), 10, (biz.keywords ?? []).slice(0, 3).join(' '), evidence, searchModeByLead);
+  const hotPage = hotLeadsPage(bizLeads, new Date(), 10, (biz.keywords ?? []).slice(0, 3).join(' '), evidence, searchModeByLead);
+  const hot = hotPage.shown;
   const roi = sourceRoi(bizLeads);
   const links = checkoutLinks(state.offer);
   const affTotals = affiliateTotals(state.affiliates);
@@ -344,8 +346,8 @@ export default function RevenuePage() {
       {/* Hot leads + approve queue */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <h2 className="font-semibold">Hot leads today ({hot.length})</h2>
-          <p className="text-sm text-mist-300">Work these first.</p>
+          <h2 className="font-semibold">Hot leads today ({hotPage.total})</h2>
+          <p className="text-sm text-mist-300">Work these first.{hotPage.showingLabel ? ` ${hotPage.showingLabel}` : ''}</p>
           {hot.length === 0 ? <p className="mt-2 text-sm">No hot leads yet — hot means real buying intent in the proof, or a reply. Work the warm leads in <Link className="text-teal-glow hover:underline" to="/leads">Leads</Link>.</p> : (
             <ol className="mt-2 space-y-2 text-sm">
               {hot.map((h) => (
