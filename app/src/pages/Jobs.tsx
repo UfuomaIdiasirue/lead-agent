@@ -6,7 +6,7 @@ import { AppliedList, ApplyButtons } from '../components/Applied';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { jobKey, jobName, type Applyable } from '../lib/applications';
 import { useApplications } from '../lib/useApplications';
-import { parseResume, buildResume, boardMatches, annotationMatches, applicationPack } from '../lib/jobFinder';
+import { parseResume, buildResume, boardMatches, annotationMatches, applicationPack, dedupeBoards, isClosedJob } from '../lib/jobFinder';
 import {
   JOB_PORTALS, ANNOTATION_SITES, freshJobQueries, jobScamCheck,
   applicationSummary, followUpDue, nigeriaLabel,
@@ -59,8 +59,14 @@ export default function JobsPage() {
   const scam = useMemo(() => jobScamCheck(scamText), [scamText]);
   const summary = applicationSummary(apps);
   const today = new Date().toISOString().slice(0, 10);
-  const sites = ANNOTATION_SITES.filter(a => filter === 'all' || a.status === filter);
-  const portals = JOB_PORTALS.filter(p => portalFilter === 'all' || p.kind === portalFilter || (portalFilter === 'nigeria' && p.nigeria === 'yes'));
+  const shownBoardNames = matches.map(m => m.name);
+  const shownAnnotationNames = annMatches.map(a => a.name);
+  const sites = dedupeBoards(
+    ANNOTATION_SITES.filter(a => filter === 'all' || a.status === filter),
+    filter === 'closed-nigeria' ? [] : shownAnnotationNames);
+  const portals = dedupeBoards(
+    JOB_PORTALS.filter(p => portalFilter === 'all' || p.kind === portalFilter || (portalFilter === 'nigeria' && p.nigeria === 'yes')),
+    shownBoardNames);
 
   function track(name: string, url: string, kind: 'job' | 'annotation') {
     if (apps.some(a => a.name === name)) return;
@@ -133,6 +139,7 @@ export default function JobsPage() {
           {matches.map(m => <div key={m.name} className="rounded-xl border border-navy-700 p-4">
             <p className="font-semibold">{m.name} <span className="text-xs text-teal-glow">{m.group} · match {m.score}</span></p>
             <p className="mt-1 text-sm text-mist-300">{m.why}</p>
+            <p className="mt-1 text-xs text-mist-400">Match {m.score}/100 — {m.reasons.join(' · ')}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Link className={linkBtn} to={`/searches?goal=${encodeURIComponent(m.query)}&mode=jobs&autorun=1`}>Find fresh jobs</Link>
               <a className={ghostBtn} href={m.url} target="_blank" rel="noreferrer">Open board</a>
@@ -143,9 +150,11 @@ export default function JobsPage() {
         <h3 className="mt-6 font-semibold">Data annotation companies</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {annMatches.map(a => <div key={a.name} className="rounded-xl bg-navy-800 p-4 text-sm">
-            <p className="font-semibold">{a.name} <span className="text-xs text-teal-glow">match {a.score} · {a.status.replace('-',' ')}</span></p>
+            <p className="font-semibold">{a.name} <span className="text-xs text-teal-glow">match {a.score}/100 · {isClosedJob(a) ? 'Closed' : a.status.replace('-',' ')}</span></p>
             <p className="mt-1 text-mist-300">{a.bestFor}. Pay advertised: {a.pay}</p>
-            <div className="mt-2 flex flex-wrap gap-2"><ApplyButtons item={asJob(a.name, a.url)} apps={applied} label="Register or apply" onApplied={() => trackApplied(a.name, a.url, 'annotation')} /><button type="button" className={ghostBtn} onClick={() => track(a.name, a.url, 'annotation')}>Track</button></div>
+            <p className="mt-1 text-xs text-mist-400">{a.reasons.join(' · ')}</p>
+            {isClosedJob(a) ? <p className="mt-2 text-sm text-amber-200">Closed — do not register or apply.</p> : (
+            <div className="mt-2 flex flex-wrap gap-2"><ApplyButtons item={asJob(a.name, a.url)} apps={applied} label="Register or apply" onApplied={() => trackApplied(a.name, a.url, 'annotation')} /><button type="button" className={ghostBtn} onClick={() => track(a.name, a.url, 'annotation')}>Track</button></div>)}
           </div>)}
         </div>
       </Card>
@@ -193,6 +202,7 @@ export default function JobsPage() {
 
       <Card>
         <h2 className="font-semibold">Job application portals</h2>
+        <p className="mt-1 text-sm text-mist-300">Boards already shown under “Best boards for you” are not repeated here.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {[['all','All'],['nigeria','Nigeria yes'],['africa-board','Africa boards'],['remote-board','Remote boards'],['startup','Startups'],['ats-search','Career pages'],['freelance','Freelance'],['nigeria-board','Nigeria boards']].map(([v, l]) => (
             <Button key={v} variant={portalFilter === v ? 'primary' : 'ghost'} onClick={() => setPortalFilter(v)}>{l}</Button>
@@ -216,7 +226,7 @@ export default function JobsPage() {
 
       <Card>
         <h2 className="font-semibold">Data annotation and AI-training sites</h2>
-        <p className="mt-1 text-sm text-mist-300">Real platforms never charge to join. Most start with an assessment.</p>
+        <p className="mt-1 text-sm text-mist-300">Real platforms never charge to join. Most start with an assessment. Sites already shown above are not repeated here; closed ones stay listed so you can spot scams.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {([['all','All'],['open','Open now'],['new-growing','New / growing'],['watch','Watch / upcoming'],['closed-nigeria','Closed in Nigeria']] as [AnnotationStatus | 'all', string][]).map(([v, l]) => (
             <Button key={v} variant={filter === v ? 'primary' : 'ghost'} onClick={() => setFilter(v)}>{l}</Button>
@@ -226,16 +236,21 @@ export default function JobsPage() {
           {sites.map(a => (
             <div key={a.name} className="rounded-xl border border-navy-700 p-4">
               <p className="font-semibold">{cleanInline(a.name)} <span className="text-xs text-mist-400">by {a.by}</span>{' '}
-                <span className="text-xs font-semibold text-teal-glow">{a.status.replace('-', ' ')} · {nigeriaLabel(a.nigeria)}</span></p>
+                <span className="text-xs font-semibold text-teal-glow">{isClosedJob(a) ? 'Closed' : a.status.replace('-', ' ')} · {nigeriaLabel(a.nigeria)}</span></p>
               <p className="mt-1 text-sm"><strong>Pay (advertised):</strong> {a.pay}</p>
               <p className="text-sm"><strong>Payout:</strong> {a.payout}</p>
               <p className="text-sm"><strong>Getting in:</strong> {a.entry}</p>
               <p className="text-sm"><strong>Best for:</strong> {a.bestFor}</p>
               {a.warning ? <p className="mt-1 text-sm text-amber-200">{a.warning}</p> : null}
+              {isClosedJob(a) ? (
+                <p className="mt-3 rounded-xl border border-amber-800 bg-amber-950/40 p-3 text-sm text-amber-100" role="status">
+                  Closed{a.status === 'closed-nigeria' ? ' in Nigeria' : ''} — do not register, apply, or pay anyone for access.
+                </p>
+              ) : (
               <div className="mt-3 flex flex-wrap gap-2">
                 <ApplyButtons item={asJob(a.name, a.url)} apps={applied} label="Register or apply" onApplied={() => trackApplied(a.name, a.url, 'annotation')} />
                 <button type="button" className={ghostBtn} onClick={() => track(a.name, a.url, 'annotation')}>Track</button>
-              </div>
+              </div>)}
             </div>
           ))}
         </div>

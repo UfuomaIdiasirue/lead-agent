@@ -245,3 +245,63 @@ export function validateDeal(deal: Deal): string[] {
   }
   return problems;
 }
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$', NGN: '₦', GBP: '£', EUR: '€', GHS: 'GH₵', KES: 'KSh ', ZAR: 'R', CAD: 'CA$', AUD: 'A$',
+};
+/** Money always shows its currency; unstated currency is said plainly. */
+export function formatMoney(amount: number, currency?: string | null): string {
+  const code = (currency ?? '').trim().toUpperCase();
+  const value = Number.isFinite(amount) ? amount : 0;
+  const shown = value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  if (!code) return `${shown} (currency not stated)`;
+  const symbol = CURRENCY_SYMBOLS[code];
+  return symbol ? `${symbol}${shown} ${code}` : `${code} ${shown}`;
+}
+
+/**
+ * Currency already in the user's data: a business growth currency first,
+ * then the currency they typed on their deals. Never a preset target.
+ */
+export function preferredCurrency(businesses: Business[], leads: Lead[]): string {
+  for (const b of businesses) {
+    const growth = (b.icp as { growth?: { target?: { currency?: string } } } | undefined)?.growth;
+    const code = growth?.target?.currency?.trim();
+    if (code) return code.toUpperCase();
+  }
+  const counts = new Map<string, number>();
+  for (const lead of leads) {
+    const code = leadDeal(lead).currency.trim().toUpperCase();
+    if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+}
+
+/** Currencies actually used on valued deals, so totals never mix silently. */
+export function dealCurrencies(leads: Lead[]): string[] {
+  const codes = new Set<string>();
+  for (const lead of leads) {
+    const d = leadDeal(lead);
+    if (d.value > 0 && d.currency.trim()) codes.add(d.currency.trim().toUpperCase());
+  }
+  return [...codes];
+}
+
+/**
+ * Card score: the lead's own score when there is one. The rough fit guess
+ * (which lands on 20 for almost everybody) is only a fallback, labelled so.
+ */
+export function pipelineScore(lead: Lead, keywords: string[]): { score: number; label: string; reasons: string[] } {
+  if (lead.score !== null && lead.score !== undefined && Number.isFinite(lead.score)) {
+    return { score: Math.max(0, Math.min(100, Math.round(lead.score))), label: 'Lead score', reasons: [] };
+  }
+  const fit = icpFit(lead, keywords);
+  return { score: fit.score, label: 'Rough fit guess (no lead score yet)', reasons: fit.reasons };
+}
+
+/** Honest cap wording, e.g. "Showing first 300 of 412 people." */
+export function showingFirstLabel(shown: number, total: number, noun = 'people'): string {
+  return total > shown
+    ? `Showing first ${shown} of ${total} ${noun}. Search by name to find someone outside this list.`
+    : `Showing all ${total} ${noun}.`;
+}

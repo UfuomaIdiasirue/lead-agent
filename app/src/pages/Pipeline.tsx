@@ -7,8 +7,9 @@ import { errorMessage } from '../lib/errors';
 import { cleanInline } from '../lib/markdown';
 import {
   COMPETITORS, DELIVERABILITY_CHECKLIST, EMAIL_VERIFICATION_READINESS, ENRICHMENT_WATERFALL,
-  PLAIN_STAGES, abVariants, businessForLead, campaignStats, crmCsv, effectiveProbability,
-  forecast, icpFit, intentSignal, isOverdue, leadDeal, plainStage, sequencePlan, stageCounts,
+  PLAIN_STAGES, abVariants, businessForLead, campaignStats, crmCsv, dealCurrencies, effectiveProbability,
+  forecast, formatMoney, intentSignal, isOverdue, leadDeal, pipelineScore, plainStage, preferredCurrency,
+  sequencePlan, showingFirstLabel, stageCounts,
   validateDeal, type Deal,
 } from '../lib/pipeline';
 import { downloadText, exportFilename } from '../lib/s4';
@@ -16,10 +17,12 @@ import { requireSupabase } from '../lib/supabase';
 import type { Evidence, Lead, LeadStage } from '../lib/types';
 
 const PAGE_SIZE = 10;
+const LOAD_CAP = 300;
 
 export default function PipelinePage() {
   const { current, businesses } = useWorkspace();
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [totalLeads, setTotalLeads] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,11 +44,12 @@ export default function PipelinePage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const { data, error: qErr } = await requireSupabase()
-        .from('leads').select('*').eq('workspace_id', current.id).is('deleted_at', null)
-        .order('created_at', { ascending: false }).limit(500);
+      const { data, error: qErr, count } = await requireSupabase()
+        .from('leads').select('*', { count: 'exact' }).eq('workspace_id', current.id).is('deleted_at', null)
+        .order('score', { ascending: false, nullsFirst: false }).limit(LOAD_CAP);
       if (qErr) throw qErr;
       setLeads((data ?? []) as Lead[]);
+      setTotalLeads(count ?? (data ?? []).length);
     } catch (e) {
       setLoadError(errorMessage(e, 'Could not load your sales list. Check your connection and try again.'));
     } finally {
@@ -55,15 +59,22 @@ export default function PipelinePage() {
   useEffect(() => { void load(); }, [load]);
 
   const f = useMemo(() => forecast(leads), [leads]);
+  const moneyCurrency = preferredCurrency(businesses, leads);
+  const mixedCurrencies = dealCurrencies(leads);
+  const money = (amount: number) => mixedCurrencies.length > 1
+    ? `${amount.toLocaleString('en-US')} (mixed currencies: ${mixedCurrencies.join(', ')} — check each card)`
+    : formatMoney(amount, mixedCurrencies[0] ?? moneyCurrency);
   const stats = useMemo(() => campaignStats(leads), [leads]);
   const counts = useMemo(() => stageCounts(leads), [leads]);
   const sel = leads.find((l) => l.id === selected);
   const selBusiness = sel ? businessForLead(sel, businesses) : undefined;
   const overdue = leads.filter((l) => isOverdue(l));
   const needle = query.trim().toLowerCase();
-  const matching = needle
+  const matching = [...(needle
     ? leads.filter((l) => cleanInline(l.name).toLowerCase().includes(needle))
-    : leads;
+    : leads)].sort((a, b) =>
+      pipelineScore(b, businessForLead(b, businesses)?.keywords ?? []).score
+      - pipelineScore(a, businessForLead(a, businesses)?.keywords ?? []).score);
 
   useEffect(() => {
     if (!selected || !current) { setSelEvidence([]); setEvidenceState('idle'); return; }
@@ -156,6 +167,7 @@ export default function PipelinePage() {
       .update({ deleted_at: new Date().toISOString() }).eq('id', lead.id);
     if (delErr) { setError('Could not remove that person. Please try again.'); return; }
     setLeads((prev) => prev.filter((l) => l.id !== lead.id));
+    setTotalLeads((n) => Math.max(0, n - 1));
     if (selected === lead.id) setSelected('');
     setNotice(`Removed “${cleanInline(lead.name)}”.`);
   }
@@ -179,6 +191,11 @@ export default function PipelinePage() {
           (or apply to). You move each card as things happen: not contacted, message sent, they replied,
           interested, then customer. Nothing is sent from this page by itself — you always approve first.
         </p>
+        {totalLeads > leads.length ? (
+          <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100" role="status">
+            {showingFirstLabel(leads.length, totalLeads)} Highest scores are shown first.
+          </p>
+        ) : null}
       </header>
 
       <ErrorNote message={loadError} />
@@ -262,11 +279,11 @@ export default function PipelinePage() {
       <Card>
         <h2 className="font-semibold">Money, in plain words (only from amounts you type in)</h2>
         <ul className="mt-2 space-y-1 text-sm text-mist-200">
-          <li><strong>Possible money still open: {f.openValue}</strong> — the amounts you typed for people who have not bought yet ({f.openDeals} open).</li>
-          <li><strong>Likely money: {f.weighted}</strong> — possible money reduced by the chance of buying, so early talks count for less. It is a guide, not a promise.</li>
-          <li><strong>Money already won: {f.wonValue}</strong> — amounts you typed for customers.</li>
+          <li><strong>Possible money still open: {money(f.openValue)}</strong> — the amounts you typed for people who have not bought yet ({f.openDeals} open).</li>
+          <li><strong>Likely money: {money(f.weighted)}</strong> — possible money reduced by the chance of buying, so early talks count for less. It is a guide, not a promise.</li>
+          <li><strong>Money already won: {money(f.wonValue)}</strong> — amounts you typed for customers.</li>
         </ul>
-        <p className="mt-2 text-sm text-mist-400">Amounts start at 0. Open “Money and extra details” on a card and type your own amount — this tool never invents your prices or targets.</p>
+        <p className="mt-2 text-sm text-mist-400">Amounts start at {money(0)}. Open “Money and extra details” on a card and type your own amount — this tool never invents your prices or targets.</p>
         <div className="mt-3">
           <Button variant="ghost" onClick={() => downloadText(exportFilename('pipeline-crm', 'csv'), crmCsv(leads), 'text/csv')}>
             Download this list (CSV file)
@@ -311,7 +328,7 @@ export default function PipelinePage() {
             ? 'Nobody is on this page yet.'
             : needle
               ? `Showing ${matching.length} of ${leads.length} people matching “${query.trim()}”.`
-              : `Showing all ${leads.length} people, grouped by stage below.`}
+              : showingFirstLabel(leads.length, Math.max(totalLeads, leads.length)) + ' Grouped by stage below, highest score first in each stage.'}
         </p>
         {needle && matching.length === 0 ? (
           <p role="alert" className="mt-2 rounded-xl border border-amber-900 bg-amber-950/40 p-3 text-sm text-amber-100">
@@ -342,7 +359,7 @@ export default function PipelinePage() {
             const shown = inStage.slice(0, limit);
             return (
               <section key={stageInfo.value} aria-label={stageInfo.label} className="space-y-3 rounded-2xl border border-navy-700/60 bg-navy-900/40 p-3">
-                <div>
+                <div className="sticky top-16 z-10 rounded-xl bg-navy-900/95 p-2 lg:top-4">
                   <h2 className="font-semibold">{stageInfo.label} ({totalInStage})</h2>
                   <p className="mt-1 text-sm text-mist-300">{stageInfo.meaning}</p>
                   <p className="mt-1 text-sm"><strong>You do:</strong> {stageInfo.action}</p>
@@ -360,7 +377,7 @@ export default function PipelinePage() {
                 {shown.map((lead) => {
                   const deal = edit[lead.id] ?? leadDeal(lead);
                   const business = businessForLead(lead, businesses);
-                  const fit = icpFit(lead, business?.keywords ?? []);
+                  const fit = pipelineScore(lead, business?.keywords ?? []);
                   const problems = cardProblems[lead.id] ?? [];
                   const dirty = Boolean(edit[lead.id]);
                   const set = (patch: Partial<Deal>) => setEdit((p) => ({ ...p, [lead.id]: { ...deal, ...patch } }));
@@ -368,7 +385,7 @@ export default function PipelinePage() {
                     <Card key={lead.id} className="p-4">
                       <h3 className="break-words font-semibold">{cleanInline(lead.name)}</h3>
                       <p className="mt-1 text-xs text-mist-400">
-                        {cleanInline(intentSignal(lead))} · How well they fit you: {fit.score}/100
+                        {cleanInline(intentSignal(lead))} · {fit.label}: {fit.score}/100
                         {business ? ` · Selling as ${cleanInline(business.name)}` : ''}
                       </p>
                       <Button className="mt-3 w-full" onClick={() => choose(lead)}>
@@ -496,7 +513,7 @@ export default function PipelinePage() {
             {stats.length === 0 ? <p className="text-sm">No groups yet. Add a group name on a card if you want to compare batches.</p> : (
               <ul className="mt-2 space-y-1 text-sm">
                 {stats.map((s) => (
-                  <li key={s.campaign}>{cleanInline(s.campaign)}: {s.leads} people, {s.customers} customers, {s.conversionPct}% became customers, won amount {s.value}</li>
+                  <li key={s.campaign}>{cleanInline(s.campaign)}: {s.leads} people, {s.customers} customers, {s.conversionPct}% became customers, won amount {money(s.value)}</li>
                 ))}
               </ul>
             )}

@@ -109,14 +109,23 @@ const GOAL_CTA: Record<SocialGoal, string> = {
 
 function iso(d: Date): string { return d.toISOString().slice(0, 10); }
 function tag(s: string): string {
-  const t = s.replace(/[^a-zA-Z0-9 ]/g, '').trim().split(/\s+/).map((w) => w[0]?.toUpperCase() + w.slice(1).toLowerCase()).join('');
+  // Keep the business name's own casing: BestieConnect, not Bestieconnect.
+  const t = s.replace(/[^a-zA-Z0-9 ]/g, '').trim().split(/\s+/).map((w) => w[0]?.toUpperCase() + w.slice(1)).join('');
   return t ? `#${t}` : '';
 }
 
 export function generateCalendar(o: CalendarOptions): CalendarPost[] {
   const start = new Date(`${o.startISO}T00:00:00Z`);
   const end = new Date(start); end.setUTCMonth(end.getUTCMonth() + o.months);
-  const topics = (o.keywords.length ? o.keywords : ['your work']).slice(0, 8);
+  const name0 = o.businessName.trim();
+  // No keywords: talk about what the business actually does (its own
+  // description), never generic "your work".
+  const fromDescription = (o.description ?? '').trim().replace(/\.$/, '');
+  const fallbackTopic = fromDescription
+    ? (fromDescription.length <= 70 ? fromDescription : fromDescription.split(/\s+/).slice(0, 6).join(' '))
+    : (name0 || 'what you offer');
+  const topics = (o.keywords.filter((k) => k.trim()).length
+    ? o.keywords.filter((k) => k.trim()) : [fallbackTopic]).slice(0, 8);
   const audience = o.audience?.trim() || 'busy teams';
   const pain = o.pains?.trim() || 'wasting time on work that should be simple';
   const name = o.businessName.trim() || 'Your business';
@@ -172,6 +181,14 @@ export function generateCalendar(o: CalendarOptions): CalendarPost[] {
     }
   }
   return posts;
+}
+
+/** A draft/approved post whose date has passed. Posted posts are history, not old drafts. */
+export function isPastDated(post: Pick<CalendarPost, 'date' | 'status'>, todayISO: string): boolean {
+  return post.status !== 'posted' && post.date < todayISO;
+}
+export function pastDatedLabel(post: Pick<CalendarPost, 'date' | 'status'>, todayISO: string): string {
+  return isPastDated(post, todayISO) ? 'Old — this date has passed' : '';
 }
 
 export function calendarCsv(posts: CalendarPost[]): string {

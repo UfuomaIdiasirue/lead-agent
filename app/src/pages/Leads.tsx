@@ -13,8 +13,8 @@ import { requireSupabase } from '../lib/supabase';
 import { LEAD_STAGES, type Evidence, type Lead, type LeadStage } from '../lib/types';
 import { leadConversion } from '../lib/growth';
 import { applyApprovedWeights } from '../lib/partials';
-import { LEAD_CATEGORIES, categoryCounts, salesView, sortSalesFirst, type LeadCategory } from '../lib/salesFocus';
-import { CATEGORY_FORMAT, grantCard, investorCard, jobCard, stageLabel } from '../lib/cardFormats';
+import { LEAD_CATEGORIES, categoryCounts, salesView, type LeadCategory } from '../lib/salesFocus';
+import { CATEGORY_FORMAT, dedupeLeads, grantCard, investorCard, isFundingOpportunity, jobCard, plainLabel, sortByScoreDesc, stageLabel } from '../lib/cardFormats';
 import {
   LEAD_EXPORT_COLUMNS, downloadText, exportFilename, leadExportRows, toCsv, type DncRow,
 } from '../lib/s4';
@@ -56,6 +56,7 @@ export default function LeadsPage() {
   const [searchModes, setSearchModes] = useState<Record<string, string>>({});
   const [leadSearch, setLeadSearch] = useState<Record<string, string>>({});
   const [conv, setConv] = useState<Record<string, { type: 'user' | 'company'; value: string; currency: string }>>({});
+  const [showCount, setShowCount] = useState(30);
 
   const loadSeq = useRef(0);
   const load = useCallback(async () => {
@@ -265,6 +266,7 @@ export default function LeadsPage() {
    }
   }
 
+  useEffect(() => { setShowCount(30); }, [category, query, minScore, sourceFilter, dateFilter, sortBy, currentId]);
   const newestEvidence = (l: Lead) =>
     (evidence[l.id] ?? []).reduce<string | null>(
       (acc, e) => (e.published_at && (!acc || e.published_at > acc) ? e.published_at : acc),
@@ -272,9 +274,15 @@ export default function LeadsPage() {
     );
   const cutoff = recencyCutoff(dateFilter);
   const offer = businesses[0]?.keywords?.slice(0, 3).join(' ') ?? '';
-  const views = new Map(leads.map((l) => [l.id, salesView(l, evidence[l.id] ?? [], offer, new Date(), searchModes[leadSearch[l.id]])]));
+  const deduped = dedupeLeads(leads, evidence);
+  const duplicatesHidden = leads.length - deduped.length;
+  const views = new Map(deduped.map((l) => {
+    const view = salesView(l, evidence[l.id] ?? [], offer, new Date(), searchModes[leadSearch[l.id]]);
+    // Grants, credits, tenders and scholarships never sit in the Sales view.
+    return [l.id, isFundingOpportunity(l, evidence[l.id] ?? []) ? { ...view, category: 'grants' as LeadCategory } : view];
+  }));
   const counts = categoryCounts([...views.values()]);
-  const visible = leads
+  const visible = deduped
     .filter(
       (l) =>
         (!query.trim() || cleanInline(l.name).toLowerCase().includes(query.trim().toLowerCase())) &&
@@ -285,7 +293,8 @@ export default function LeadsPage() {
     );
   const visibleSorted = sortBy === 'newest'
     ? [...visible].sort((a, b) => String(newestEvidence(b) ?? '').localeCompare(String(newestEvidence(a) ?? '')))
-    : sortSalesFirst(visible.map((lead) => ({ lead, view: views.get(lead.id)!, newest: newestEvidence(lead) }))).map((r) => r.lead);
+    : sortByScoreDesc(visible.map((lead) => ({ lead, newest: newestEvidence(lead) }))).map((r) => r.lead);
+  const rendered = visibleSorted.slice(0, showCount);
 
   return (
     <div className="space-y-4">
@@ -299,6 +308,9 @@ export default function LeadsPage() {
           <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
             Showing your top 200 leads by score. Use the group tabs, search and filters to narrow them down.
           </p>
+        ) : null}
+        {duplicatesHidden > 0 ? (
+          <p className="mt-2 text-sm text-mist-300">{duplicatesHidden} duplicate card{duplicatesHidden === 1 ? '' : 's'} hidden — the same chance listed more than once is shown once, keeping the highest score.</p>
         ) : null}
         {loading && leads.length > 0 ? (
           <p className="mt-2 text-sm text-mist-400" role="status" aria-live="polite">Refreshing leads for {cleanInline(current.name)}...</p>
@@ -322,14 +334,14 @@ export default function LeadsPage() {
           <button key={c.value} type="button" role="tab" aria-selected={category === c.value} title={c.hint}
             onClick={() => setCategory(c.value)}
             className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${category === c.value ? 'border-teal-400 bg-teal-950 text-teal-glow' : 'border-navy-600 text-mist-200'}`}>
-            {c.label}{c.value !== 'all' ? ` (${counts[c.value]})` : ` (${leads.length})`}
+            {c.label}{c.value !== 'all' ? ` (${counts[c.value]})` : ` (${deduped.length})`}
           </button>
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-navy-700 bg-navy-900/60 px-4 py-3">
         <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" className="h-5 w-5" checked={visibleSorted.length > 0 && visibleSorted.every((l) => selected.has(l.id))}
-            onChange={(e) => setSelected(e.target.checked ? new Set(visibleSorted.map((l) => l.id)) : new Set())} />
+          <input type="checkbox" className="h-5 w-5" checked={rendered.length > 0 && rendered.every((l) => selected.has(l.id))}
+            onChange={(e) => setSelected(e.target.checked ? new Set(rendered.map((l) => l.id)) : new Set())} />
           Select all shown
         </label>
         <span className="text-sm text-mist-400">{selected.size} selected</span>
@@ -382,11 +394,11 @@ export default function LeadsPage() {
         <label className="text-sm">
           Sort
           <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'score' | 'newest')} className="block">
-            <option value="score">Sales first (hot leads top)</option>
+            <option value="score">Top score first (highest score at the top)</option>
             <option value="newest">Newest proof first</option>
           </select>
         </label>
-        <p className="text-sm text-mist-400">{visibleSorted.length} of {leads.length} leads shown</p>
+        <p className="text-sm text-mist-400">Showing {rendered.length} of {visibleSorted.length} matching leads ({deduped.length} after duplicates hidden)</p>
         <div className="flex gap-2">
           <Button variant="ghost" disabled={visibleSorted.length === 0} onClick={() => exportLeads('csv')}>Export CSV</Button>
           <Button variant="ghost" disabled={visibleSorted.length === 0} onClick={() => exportLeads('json')}>Export JSON</Button>
@@ -419,12 +431,13 @@ export default function LeadsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {LEAD_STAGES.map((stage) => {
-            const inStage = visibleSorted.filter((l) => l.stage === stage.value);
+            const inStage = rendered.filter((l) => l.stage === stage.value);
+            const inStageTotal = visibleSorted.filter((l) => l.stage === stage.value).length;
             return (
               <section key={stage.value} className="rounded-2xl border border-navy-700 bg-navy-900/50 p-3">
                 <h2 className="mb-3 flex items-center justify-between px-1 text-sm font-semibold uppercase tracking-wide text-mist-300">
                   {category === 'all' ? cleanInline(String(stage.label ?? '')) : stageLabel(category, stage.value)}
-                  <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs">{inStage.length}</span>
+                  <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs">{inStage.length} of {inStageTotal}</span>
                 </h2>
                 {inStage.length === 0 ? (
                   <p className="px-1 py-4 text-center text-xs text-mist-500">Empty</p>
@@ -508,7 +521,7 @@ export default function LeadsPage() {
                                     <span className={v.heat === 'Hot' ? 'text-red-300' : v.heat === 'Warm' ? 'text-amber-200' : 'text-mist-300'}>
                                       {v.heat} · sales score {v.salesScore}/100
                                     </span>
-                                    <span className="capitalize text-mist-400"> · {v.category}</span>
+                                    <span className="text-mist-400"> · {plainLabel(v.category)}</span>
                                   </p>
                                   <p className="mt-1 text-mist-300"><strong>Money angle:</strong> {v.moneyAngle}</p>
                                   <p className="mt-1 text-mist-300"><strong>Next action:</strong> {v.nextAction}</p>
@@ -522,7 +535,7 @@ export default function LeadsPage() {
                             {leadConversion(lead) && !['grants', 'investors', 'jobs'].includes(views.get(lead.id)!.category) ? ` · converted ${leadConversion(lead)!.type} · ${leadConversion(lead)!.value} ${leadConversion(lead)!.currency}` : ''}
                           </p>
                           <p className="mt-1 text-xs capitalize text-mist-400">
-                            {[lead.kind, lead.classification?.replaceAll('_', ' '),
+                            {[plainLabel(lead.kind), plainLabel(lead.classification),
                               lead.source_keys.map((k) => SOURCES.find((s) => s.key === k)?.label ?? ({brave:'Brave Search',exa:'Exa',reddit:'Reddit'} as Record<string,string>)[k] ?? k).join(', ')]
                               .filter(Boolean).join(' · ')}
                           </p>
@@ -577,7 +590,7 @@ export default function LeadsPage() {
                                     {SOURCES.find((s) => s.key === e.source_key)?.label ?? ({brave:'Brave Search',exa:'Exa',reddit:'Reddit'} as Record<string,string>)[e.source_key] ?? e.source_key}
                                     {' · '}
                                     {dateLabel(e.published_at)}
-                                    {e.signal_type ? ` · ${e.signal_type}` : ''}
+                                    {e.signal_type ? ` · ${plainLabel(e.signal_type)}` : ''}
                                   </p>
                                   <a href={e.url} target="_blank" rel="noreferrer"
                                     className="mt-1 block break-all text-teal-glow hover:underline">
@@ -646,6 +659,19 @@ export default function LeadsPage() {
           })}
         </div>
       )}
+      {visibleSorted.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-mist-300" role="status">Showing {rendered.length} of {visibleSorted.length} matching leads.</p>
+          {rendered.length < visibleSorted.length ? (
+            <Button variant="ghost" onClick={() => setShowCount((n) => n + 30)}>
+              Show more ({visibleSorted.length - rendered.length} more)
+            </Button>
+          ) : null}
+          {showCount > 30 ? (
+            <Button variant="ghost" onClick={() => setShowCount(30)}>Show fewer</Button>
+          ) : null}
+        </div>
+      ) : null}
       {leads.length === 0 && !loading ? (
         <Link to="/searches" className="inline-block text-sm font-semibold text-teal-glow hover:underline">
           Find people →

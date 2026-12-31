@@ -138,6 +138,7 @@ export default function IntegrationsPage() {
         {status?.setupPending && !status.connected ? (
           <p className="mt-2 text-sm text-amber-200">Email connect needs one database step by the site owner before new mailboxes can save. “I send myself” on leads still works.</p>
         ) : null}
+        <form autoComplete="off" onSubmit={(e) => e.preventDefault()}>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Email provider">
             <select value={provider} onChange={(e) => pickProvider(e.target.value)}>
@@ -145,16 +146,16 @@ export default function IntegrationsPage() {
             </select>
           </Field>
           <Field label="Your email address">
-            <input type="email" autoComplete="email" value={fromEmail} onChange={(e) => setFromEmail(e.target.value)} placeholder="you@yourcompany.com" />
+            <input type="email" name="mailbox-email" autoComplete="off" value={fromEmail} onChange={(e) => setFromEmail(e.target.value)} placeholder="you@yourcompany.com" />
           </Field>
           <Field label="Your name (shown as sender)">
-            <input value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="Your name" />
+            <input name="mailbox-sender-name" autoComplete="off" value={fromName} onChange={(e) => setFromName(e.target.value)} placeholder="Your name" />
           </Field>
           <Field label="Username (usually your full email)">
-            <input autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Leave blank to use your email" />
+            <input name="mailbox-username" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Leave blank to use your email" />
           </Field>
           <Field label="Password or app password" hint="Never shared in chat. Masked by default.">
-            <span className="flex gap-2"><input className="min-w-0 flex-1" type={showPw ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="App password" />
+            <span className="flex gap-2"><input className="min-w-0 flex-1" type={showPw ? 'text' : 'password'} name="mailbox-password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="App password" />
             <button type="button" className="min-h-11 flex-none whitespace-nowrap rounded-lg border border-navy-600 px-3 text-sm" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Hide password' : 'Show password'}>{showPw ? 'Hide' : 'Show'}</button></span>
           </Field>
           <Field label="Daily send cap (you set it)">
@@ -174,6 +175,7 @@ export default function IntegrationsPage() {
           </div>
         </div>
         <p className="mt-2 text-xs text-mist-400">{providerById(provider).hint}</p>
+        </form>
         {error ? <p className="mt-3 rounded-lg border border-red-900 bg-red-950/40 px-3 py-2 text-sm text-red-200" role="alert">{error}</p> : null}
         {result ? <p className="mt-3 rounded-lg border border-teal-800 bg-teal-950/40 px-3 py-2 text-sm text-teal-100" aria-live="polite">{result}</p> : null}
         <div className="mt-4 flex flex-wrap gap-2">

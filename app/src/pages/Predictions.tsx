@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { predictionQueries, predictionNewsQueries, classifySignal, confidence, scenarios, salesActions, mergeSignals, dailyRefreshDue, signalFromNews, DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
+import { predictionQueries, predictionNewsQueries, classifySignal, confidence, relevantSignals, signalLabel, scenarios, salesActions, mergeSignals, dailyRefreshDue, signalFromNews, DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
 import { useSyncedState } from '../lib/useSyncedState';
 import { areaOutlook, predictionBrief } from '../lib/salesBoost';
 import { PREDICTION_SUGGESTIONS, seasonalNote, stockDirection, wowOutlook, customerPlan21, autoPredictionTopic, fallbackNewsQueries, hnFreshSearchUrl, isFreshDate, hasFreshSignal } from '../lib/predictions';
@@ -23,8 +23,11 @@ export default function PredictionsPage(){
  const [company,setCompany]=useState('');
  const [form,setForm]=useState({title:'',source:'',url:'',date:new Date().toISOString().slice(0,10)});
  const queries=predictionQueries(effective);
- const conf=useMemo(()=>confidence(signals),[signals]);
- const grouped=useMemo(()=>{const m=new Map<string,Signal[]>();signals.forEach(s=>m.set(s.area,[...(m.get(s.area)??[]),s]));return [...m.entries()]},[signals]);
+ const relevant=useMemo(()=>relevantSignals(effective,signals),[effective,signals]);
+ const leftOut=signals.length-relevant.length;
+ const conf=useMemo(()=>confidence(signals,effective),[signals,effective]);
+ const grouped=useMemo(()=>{const m=new Map<string,Signal[]>();relevant.forEach(s=>m.set(s.area,[...(m.get(s.area)??[]),s]));return [...m.entries()]},[relevant]);
+ const evidenceLoading=businessesLoading||!signalsHydrated||!metaHydrated||(busy&&signals.length===0);
  function add(){if(!form.title.trim())return;setSignals([{title:form.title,source:form.source||'Manual',url:form.url,date:form.date,area:classifySignal(form.title)},...signals]);setForm({...form,title:'',url:''})}
  async function refreshToday(topicOverride?:string){
   if(busy) return;
@@ -57,10 +60,11 @@ export default function PredictionsPage(){
   }catch{ /* ignore */ }
   setBusy(false);
   if(!answered){ setRefreshNote('News sources did not answer. Nothing changed — try again later.'); return; }
-  const merged=mergeSignals(signals,fresh);
+  const matching=relevantSignals(topicUsed,fresh);
+  const merged=mergeSignals(signals,matching);
   setSignals(merged.signals);
   setMeta({...meta,topic:topic.trim()||meta.topic,lastAutoDate:today});
-  setRefreshNote(merged.added?`Added ${merged.added} fresh news items (last 30 days) for “${topicUsed}”.`:`No new fresh news (last 30 days) for “${topicUsed}” — showing saved evidence.`);
+  setRefreshNote(merged.added?`Added ${merged.added} fresh news item${merged.added===1?'':'s'} (last 30 days) matching “${topicUsed}”.`:`No new fresh news (last 30 days) matching “${topicUsed}” — showing saved matching evidence.`);
  }
  useEffect(()=>{
   if(businessesLoading||!signalsHydrated||!metaHydrated) return;
@@ -73,7 +77,7 @@ export default function PredictionsPage(){
   <header><h1 className="text-2xl font-bold">Predictions</h1>
   <p className="mt-1 text-sm text-mist-300">Outlook from fresh news, with evidence and confidence. Not financial advice. No guarantees.</p><p className="mt-2 text-sm text-teal-glow">Seasonal note: {seasonalNote()}</p><div className="mt-3 flex flex-wrap gap-2">{PREDICTION_SUGGESTIONS.map(x=><button key={x} type="button" onClick={()=>{setTopic(x);setMeta({...meta,topic:x});void refreshToday(x)}} className="rounded-full border border-navy-600 px-3 py-1 text-xs hover:border-teal-glow">{x}</button>)}</div></header>
 
-  {(() => { const wow = wowOutlook(effective, signals); return (
+  {evidenceLoading ? <Card><p className="text-xs font-bold uppercase tracking-wide text-teal-glow">Your outlook</p><p className="mt-2 text-sm text-mist-300" role="status" aria-live="polite">Loading fresh evidence for “{effective}”...</p></Card> : (() => { const wow = wowOutlook(effective, signals); return (
   <Card>
    <p className="text-xs font-bold uppercase tracking-wide text-teal-glow">Your outlook — {wow.momentum}</p>
    <h2 className="mt-1 text-xl font-bold">{wow.headline}</h2>
@@ -109,7 +113,7 @@ export default function PredictionsPage(){
   <Card><h2 className="font-semibold">Company stock direction from news</h2>
    <p className="mt-1 text-sm text-mist-300">Based only on saved news below. Not financial advice.</p>
    <div className="mt-4"><Field label="Company name"><input value={company} onChange={e=>setCompany(e.target.value)} placeholder="e.g. Microsoft" /></Field></div>
-   {company.trim() ? (() => { const sd = stockDirection(company, signals); return <div className="mt-4 rounded-xl bg-navy-800 p-4 text-sm">
+   {company.trim()&&evidenceLoading ? <p className="mt-4 text-sm text-mist-300" role="status">Loading saved evidence...</p> : company.trim() ? (() => { const sd = stockDirection(company, signals); return <div className="mt-4 rounded-xl bg-navy-800 p-4 text-sm">
      <p className="text-base font-bold">{sd.company}: {sd.direction}</p>
      <p className="mt-1">Confidence {sd.confidenceLabel} ({sd.confidenceScore}/100) · positive news {sd.upCount} · negative news {sd.downCount}</p>
      <p className="mt-2"><strong>Sales angle:</strong> {sd.salesAngle}</p>
@@ -128,22 +132,24 @@ export default function PredictionsPage(){
     <Field label="Date"><input type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})} /></Field>
    </div>
    <Button className="mt-4" onClick={add}>Add headline</Button>
-   <div className="mt-4 space-y-4">{grouped.map(([area,items])=><div key={area}><h3 className="font-semibold">{area} ({items.length})</h3>
+   {leftOut>0&&!evidenceLoading?<p className="mt-2 text-sm text-mist-400">{leftOut} saved headline{leftOut===1?'':'s'} did not match “{effective}” and {leftOut===1?'is':'are'} left out of this outlook. Change the topic to use {leftOut===1?'it':'them'}.</p>:null}
+   <div className="mt-4 space-y-4">{evidenceLoading?<p className="text-sm text-mist-300" role="status" aria-live="polite">Loading saved evidence...</p>:grouped.map(([area,items])=><div key={area}><h3 className="font-semibold">{area} ({items.length})</h3>
     <ul className="mt-2 space-y-2 text-sm">{items.map((s,i)=><li key={i} className="flex flex-wrap gap-2 rounded-xl bg-navy-800 p-3">
       {s.url?<a className="font-semibold text-teal-glow hover:underline" href={s.url} target="_blank" rel="noreferrer">{cleanInline(s.title)}</a>:<span className="font-semibold">{cleanInline(s.title)}</span>}
       <span className="text-mist-400">{cleanInline(s.source)} · {s.date}</span>
       <Button variant="ghost" onClick={()=>confirm('Delete headline?')&&setSignals(signals.filter(x=>x!==s))}>Delete</Button>
     </li>)}</ul></div>)}
-   {signals.length===0?<p className="text-sm text-mist-400">No news yet. Refresh today or add a headline.</p>:null}</div>
+   {!evidenceLoading&&relevant.length===0?<p className="text-sm text-mist-400">No matching news yet for “{effective}”. Refresh today or add a headline about this topic.</p>:null}</div>
   </Card>
 
   <Card><h2 className="font-semibold">3. Outlook</h2>
+   {evidenceLoading?<p className="mt-2 text-sm text-mist-300" role="status" aria-live="polite">Loading outlook...</p>:<>
    <p className="mt-2 text-sm"><strong>Confidence: {conf.label} ({conf.score}/100).</strong> {conf.note}</p>
-   {signals.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{areaOutlook(signals).map(o=><div key={o.area} className="rounded-xl bg-navy-800 p-4"><p className="font-semibold">{o.area} — {o.direction}</p><p className="mt-1 text-sm text-mist-300">Strength {o.strength}/100 · {o.count} signal(s). {o.note}</p></div>)}</div> : null}
-   <div className="mt-4 grid gap-3 md:grid-cols-3">{scenarios(effective,signals).map(s=><div key={s.name} className="rounded-xl border border-navy-700 p-4"><p className="font-semibold">{s.name}</p><p className="mt-1 text-sm text-mist-300">{s.body}</p></div>)}</div>
+   {relevant.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{areaOutlook(relevant).map(o=><div key={o.area} className="rounded-xl bg-navy-800 p-4"><p className="font-semibold">{o.area} — {o.direction}</p><p className="mt-1 text-sm text-mist-300">Strength {o.strength}/100 · {signalLabel(o.count)}. {o.note}</p></div>)}</div> : null}
+   <div className="mt-4 grid gap-3 md:grid-cols-3">{scenarios(effective,relevant).map(s=><div key={s.name} className="rounded-xl border border-navy-700 p-4"><p className="font-semibold">{s.name}</p><p className="mt-1 text-sm text-mist-300">{s.body}</p></div>)}</div>
    <h3 className="mt-5 font-semibold">Sales actions</h3>
-   <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">{salesActions(signals).map(a=><li key={a}>{a}</li>)}</ol>
-   <div className="mt-4 flex flex-wrap gap-2"><Link className="inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to="/leads">Work hot leads</Link><Link className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold" to="/news">Check news</Link><Button variant="ghost" onClick={()=>navigator.clipboard?.writeText(predictionBrief(effective,signals,conf.label,conf.score))}>Copy brief</Button><Button variant="ghost" onClick={()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([predictionBrief(effective,signals,conf.label,conf.score)],{type:'text/plain'}));a.download='prediction-brief.txt';a.click()}}>Download brief</Button></div>
+   <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">{salesActions(relevant).map(a=><li key={a}>{a}</li>)}</ol></>}
+   <div className="mt-4 flex flex-wrap gap-2"><Link className="inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to="/leads">Work hot leads</Link><Link className="inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold" to="/news">Check news</Link><Button variant="ghost" onClick={()=>navigator.clipboard?.writeText(predictionBrief(effective,relevant,conf.label,conf.score))}>Copy brief</Button><Button variant="ghost" onClick={()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([predictionBrief(effective,relevant,conf.label,conf.score)],{type:'text/plain'}));a.download='prediction-brief.txt';a.click()}}>Download brief</Button></div>
   </Card>
  </div>
 }

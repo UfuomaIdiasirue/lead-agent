@@ -25,36 +25,75 @@ export function buildResume(p:ResumeProfile, role:string):string{
   'EXPERIENCE HIGHLIGHTS',...(p.bullets.length?p.bullets.map(b=>`- ${b}`):['- Add true results with numbers where you have them.','- Add tools, team size, customers helped, and outcomes.']),'',
   'Note: check every line is true before sending.'].join('\n');
 }
-export interface BoardMatch { name:string; url:string; why:string; query:string; group:string; score:number }
+export interface BoardMatch { name:string; url:string; why:string; query:string; group:string; score:number; reasons:string[] }
+/** Same board under spelling variants counts once ("LinkedIn Jobs" = "LinkedIn"). */
+export function normalizeBoardName(name:string):string{
+  return name.toLowerCase().replace(/\b(jobs?|careers?|boards?|portal|search|pages?|company)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+}
+export function dedupeBoards<T extends {name:string}>(items:T[], alreadyShown:string[]=[]):T[]{
+  const seen=new Set(alreadyShown.map(normalizeBoardName));
+  return items.filter(item=>{const key=normalizeBoardName(item.name);if(seen.has(key))return false;seen.add(key);return true;});
+}
+/** Closed means closed: no Register/Apply or Track as if it were open. */
+export function isClosedJob(job:{status?:string;deadline?:string|null;entry?:string;warning?:string},today=new Date()):boolean{
+  const status=(job.status??'').toLowerCase();
+  if(/closed|expired|filled/.test(status))return true;
+  if(job.deadline){const d=new Date(job.deadline);if(!Number.isNaN(d.getTime())&&d<today)return true;}
+  return /\bclosed in\b|\bno longer (open|accepting|operating)\b|\bended operations\b/i.test(`${job.entry??''} ${job.warning??''}`);
+}
+const words=(s:string)=>new Set(s.toLowerCase().match(/[a-z][a-z+.#-]{2,}/g)??[]);
 export function boardMatches(role:string, skills:string[]):BoardMatch[]{
   const r=(role||'customer support').trim(); const s=skills.slice(0,3).join(' ');
+  // nigeria: yes/check from the board's own filters; tags: work it is known for.
   const boards=[
-   ['Wellfound','wellfound.com/jobs','Small startups hiring directly','Startups'],
-   ['Upwork','upwork.com/freelance-jobs','Freelance gigs — apply inside Upwork with Connects','Freelance'],
-   ['Y Combinator Jobs','ycombinator.com/jobs','YC startups, small teams','Startups'],
-   ['LinkedIn Jobs','linkedin.com/jobs','Big board + recruiter visibility','Big boards'],
-   ['Remote OK','remoteok.com','Remote roles with salary tags','Remote'],
-   ['We Work Remotely','weworkremotely.com','Remote support/tech/marketing','Remote'],
-   ['Himalayas','himalayas.app/jobs','Country filter for Nigeria eligibility','Remote'],
-   ['Jobicy','jobicy.com','Remote support and HR','Remote'],
-   ['Greenhouse career pages','boards.greenhouse.io','Apply direct on company career page','Career pages'],
-   ['Lever career pages','jobs.lever.co','Apply direct, many small companies','Career pages'],
-   ['Ashby career pages','jobs.ashbyhq.com','Startup career pages','Career pages'],
-   ['Workable career pages','apply.workable.com','Small/medium company career pages','Career pages'],
-   ['Contra','contra.com','Commission-free freelance','Freelance'],
-   ['RemoteWork.ng','remotework.ng','Screened open to Nigeria','Africa'],
-   ['Jobberman','jobberman.com','Nigerian employers','Nigeria'],
+   ['Wellfound','wellfound.com/jobs','Small startups hiring directly','Startups','check','startup founder engineer product design marketing sales operations'],
+   ['Upwork','upwork.com/freelance-jobs','Freelance gigs — apply inside Upwork with Connects','Freelance','yes','freelance writing design marketing support development virtual assistant'],
+   ['Y Combinator Jobs','ycombinator.com/jobs','YC startups, small teams','Startups','check','startup engineer product design founder operations'],
+   ['LinkedIn Jobs','linkedin.com/jobs','Big board + recruiter visibility','Big boards','check','support marketing sales hr recruitment operations management'],
+   ['Remote OK','remoteok.com','Remote roles with salary tags','Remote','check','remote engineer design marketing support writing'],
+   ['We Work Remotely','weworkremotely.com','Remote support/tech/marketing','Remote','check','remote support marketing programming design writing'],
+   ['Himalayas','himalayas.app/jobs','Country filter for Nigeria eligibility','Remote','yes','remote support marketing operations design engineering'],
+   ['Jobicy','jobicy.com','Remote support and HR','Remote','check','remote support hr marketing writing operations'],
+   ['Greenhouse career pages','boards.greenhouse.io','Apply direct on company career page','Career pages','check','support operations marketing engineering hr sales'],
+   ['Lever career pages','jobs.lever.co','Apply direct, many small companies','Career pages','check','support operations marketing engineering hr sales'],
+   ['Ashby career pages','jobs.ashbyhq.com','Startup career pages','Career pages','check','startup engineering product support operations'],
+   ['Workable career pages','apply.workable.com','Small/medium company career pages','Career pages','check','support hr operations sales marketing'],
+   ['Contra','contra.com','Commission-free freelance','Freelance','check','freelance design writing marketing development'],
+   ['RemoteWork.ng','remotework.ng','Screened open to Nigeria','Africa','yes','remote support marketing operations writing design'],
+   ['Jobberman','jobberman.com','Nigerian employers','Nigeria','yes','nigeria hr sales support operations accounting marketing'],
   ] as const;
-  return boards.map(([name,domain,why,group],i)=>({name,url:`https://${domain}`,why,group,score:100-i*2,query:`site:${domain} "${r}" ${s} remote (worldwide OR anywhere OR Africa OR EMEA OR Nigeria) ${new Date().toLocaleString('en-GB',{month:'long',year:'numeric'})}`}));
+  const roleWords=words(r); const skillWords=words(skills.join(' '));
+  return boards.map(([name,domain,why,group,nigeria,tags])=>{
+    // Score from actual match factors, never from list position.
+    const tagWords=words(`${tags} ${why} ${group}`);
+    const roleHits=[...roleWords].filter(w=>tagWords.has(w));
+    const skillHits=[...skillWords].filter(w=>tagWords.has(w));
+    const reasons:string[]=[];
+    let score=30;
+    if(nigeria==='yes'){score+=25;reasons.push('Open to Nigeria or has a Nigeria filter');}
+    else{score+=10;reasons.push('Check each listing for Nigeria eligibility');}
+    if(/remote|africa|nigeria/i.test(group)){score+=15;reasons.push('Remote or Nigeria-focused board');}
+    if(/career pages/i.test(group)){score+=12;reasons.push('Apply direct on the company page');}
+    if(roleHits.length){score+=Math.min(18,roleHits.length*9);reasons.push(`Known for ${roleHits.join(', ')} roles`);}
+    if(skillHits.length){score+=Math.min(12,skillHits.length*6);reasons.push(`Matches your skills: ${skillHits.join(', ')}`);}
+    return {name,url:`https://${domain}`,why,group,reasons,score:Math.max(5,Math.min(98,score)),query:`site:${domain} "${r}" ${s} remote (worldwide OR anywhere OR Africa OR EMEA OR Nigeria) ${new Date().toLocaleString('en-GB',{month:'long',year:'numeric'})}`};
+  }).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
 }
 export function annotationMatches(skills:string[]){
-  const lower=skills.join(' ').toLowerCase();
-  return ANNOTATION_SITES.filter(a=>a.status!=='closed-nigeria').map(a=>{
-    let score=a.nigeria==='yes'?30:a.nigeria==='check'?15:0;
-    if(a.status==='open')score+=25; if(a.status==='new-growing')score+=18;
-    if(/writing|support|hr|training|annotation/.test(lower)&&/writer|expert|support|language|generalist/i.test(a.bestFor))score+=15;
-    return {...a,score};
-  }).sort((a,b)=>b.score-a.score);
+  const skillWords=words(skills.join(' '));
+  return ANNOTATION_SITES.filter(a=>!isClosedJob(a)).map(a=>{
+    const reasons:string[]=[];let score=10;
+    if(a.nigeria==='yes'){score+=30;reasons.push('Nigeria accepted');}
+    else if(a.nigeria==='check'){score+=15;reasons.push('Nigeria eligibility to check');}
+    if(a.status==='open'){score+=25;reasons.push('Open now');}
+    else if(a.status==='new-growing'){score+=18;reasons.push('New and growing');}
+    else if(a.status==='watch'){score+=5;reasons.push('Watch only — not open yet');}
+    const hits=[...skillWords].filter(w=>words(`${a.bestFor} ${a.entry}`).has(w));
+    if(hits.length){score+=Math.min(20,hits.length*7);reasons.push(`Matches your skills: ${hits.join(', ')}`);}
+    if(/writing|support|hr|training|annotation/.test(skills.join(' ').toLowerCase())&&/writer|expert|support|language|generalist/i.test(a.bestFor)){score+=10;reasons.push('Fits writing/support/language work');}
+    if(a.pay&&a.pay!=='—'){score+=5;reasons.push('Pay is stated');}
+    return {...a,score:Math.min(98,score),reasons};
+  }).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
 }
 export function applicationPack(p:ResumeProfile, role:string, company:string, jobText:string){
   const skills=p.skills.filter(s=>jobText.toLowerCase().includes(s));

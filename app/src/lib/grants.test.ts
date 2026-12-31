@@ -55,8 +55,8 @@ test('next action urgent + key stable', () => {
 test('country filter defaults to every country', () => {
   const gs = [
     mk({ program: 'NG', nigeria_eligible: 'yes', eligibility: 'Individuals in Nigeria' }),
-    mk({ program: 'WW', nigeria_eligible: 'unknown', eligibility: 'Individuals worldwide' }),
-    mk({ program: 'UNK', nigeria_eligible: 'unknown', eligibility: 'Individuals' }),
+    mk({ program: 'WW', nigeria_eligible: 'unknown', eligibility: 'Individuals worldwide', where: ['Worldwide'] }),
+    mk({ program: 'UNK', nigeria_eligible: 'unknown', eligibility: 'Individuals', where: undefined }),
   ];
   const f = { query: '', openOnly: false, fastOnly: false, minAmount: 0, trackedOnly: false };
   // Default 'all' must include every country, not Nigeria only.
@@ -143,4 +143,31 @@ test('list data is complete and safe to publish', () => {
     assert.ok(['open', 'closed', 'unknown'].includes(g.status_open_closed_unknown.toLowerCase()), g.program);
     for (const t of g.topics ?? []) assert.ok(GRANT_TOPICS.some((x) => x.id === t), `${g.program}: ${t}`);
   }
+});
+
+import { daysLeftLabel } from './grants';
+test('Nigeria filter: Tunisia-only and EU-only grants never surface as check-first', () => {
+  const tunis = mk({ program: 'Tunis', where: ['Tunisia'], only: undefined, eligibility: 'Projects in Tunisia' });
+  const eu = mk({ program: 'EU only', where: ['EU'], only: undefined, eligibility: 'Startups in the EU' });
+  const unstated = mk({ program: 'Unstated', where: undefined, only: undefined, eligibility: 'Individuals', nigeria_eligible: 'unknown' });
+  const africa = mk({ program: 'Africa', where: ['Africa'], only: undefined });
+  assert.equal(countryStatus(tunis, 'Nigeria'), 'no');
+  assert.equal(countryStatus(eu, 'Nigeria'), 'no');
+  assert.equal(countryStatus(unstated, 'Nigeria'), 'check');
+  assert.equal(countryStatus(africa, 'Nigeria'), 'yes');
+  const f = { query: '', openOnly: false, country: 'Nigeria', fastOnly: false, minAmount: 0, trackedOnly: false };
+  assert.deepEqual(filterGrants([tunis, eu, unstated, africa], f, new Set()).map((g) => g.program), ['Unstated', 'Africa']);
+  // Real data: the Tunis embassy grant is out of the Nigeria list.
+  const real = GRANTS.find((g) => /US Embassy Tunis/.test(g.program))!;
+  assert.equal(countryStatus(real, 'Nigeria'), 'no');
+  assert.ok(!filterGrants(GRANTS, f, new Set()).includes(real));
+});
+test('grammar: 1 day left, never 1 days left', () => {
+  assert.equal(daysLeftLabel(1), '1 day left');
+  assert.equal(daysLeftLabel(2), '2 days left');
+  assert.equal(daysLeftLabel(-1), '1 day ago');
+  assert.equal(daysLeftLabel(0), 'closes today');
+  const g = mk({ status_open_closed_unknown: 'open', rolling_or_deadline: 'Deadline 23 Dec 2026' });
+  assert.match(nextAction(g, today), /1 day left/);
+  assert.doesNotMatch(nextAction(g, today), /1 days/);
 });

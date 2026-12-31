@@ -8,7 +8,7 @@ import { Button, Card, EmptyState, ErrorNote } from '../components/ui';
 import { buildDailyBrief } from '../lib/dailyBrief';
 import { DailyUpdatePanel, EvolvePanel } from '../components/GrowthPanels';
 import { useSyncedState } from '../lib/useSyncedState';
-import { DEFAULT_PREDICTION_META, type PredictionMeta, type Signal } from '../lib/predictions';
+import { DEFAULT_PREDICTION_META, relevantSignals, sortSoonestFirst, type PredictionMeta, type Signal } from '../lib/predictions';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { requireSupabase } from '../lib/supabase';
 import { useApplications } from '../lib/useApplications';
@@ -46,12 +46,16 @@ export default function DashboardPage() {
   const [briefCopied, setBriefCopied] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [countsLoading, setCountsLoading] = useState(true);
+  const [detailsResolved, setDetailsResolved] = useState(false);
+  const [seedLoading, setSeedLoading] = useState(true);
+  const [masterLoading, setMasterLoading] = useState(false);
   // Seed JSON (grants/opportunities) loads lazily, off the first paint.
   useEffect(() => {
     let live = true;
     void Promise.all([import('../lib/loadCheckedGrants').then((m) => m.loadCheckedGrants()), import('../lib/opportunitiesData')])
       .then(([g, o]) => { if (live) { setGrants(g); setOpps(o.OPPORTUNITIES); } })
-      .catch(() => { if (live) setNotice('Grants and investor deadlines could not load. The rest of Home still works. Reload to try again.'); });
+      .catch(() => { if (live) setNotice('Grants and investor deadlines could not load. The rest of Home still works. Reload to try again.'); })
+      .finally(() => { if (live) setSeedLoading(false); });
     return () => { live = false; };
   }, []);
 
@@ -60,6 +64,7 @@ export default function DashboardPage() {
     // Workspace switch: clear the old workspace's numbers at once.
     setCounts(null); setAlerts([]); setAlertInputs(null); setDueSearches([]);
     setNewLeads([]); setMaster([]); setCountError(null); setBriefCopied(false);
+    setDetailsResolved(false);
     if (!current) { setCountsLoading(false); return; }
     setCountsLoading(true);
     let cancelled = false;
@@ -94,7 +99,7 @@ export default function DashboardPage() {
           });
         }
         if (cancelled) return;
-        setCountsLoading(false);
+        setCountsLoading(false); setDetailsResolved(true);
         const firstError = leads.error ?? searches.error ?? members.error;
         if (firstError) setCountError(friendlyError(firstError));
         else {
@@ -106,7 +111,7 @@ export default function DashboardPage() {
         }
       })
       .catch((e: unknown) => {
-        if (!cancelled) { setCountsLoading(false); setCountError(errorMessage(e, 'Could not load counts.')); }
+        if (!cancelled) { setCountsLoading(false); setDetailsResolved(true); setCountError(errorMessage(e, 'Could not load counts.')); }
       });
     return () => {
       cancelled = true;
@@ -117,7 +122,9 @@ export default function DashboardPage() {
   // Master dashboard: totals across every workspace this user belongs to.
   // Row-level security means only their own workspaces can ever be counted.
   useEffect(() => {
-    if (!allWorkspaces.length) return;
+    setMaster([]);
+    if (!allWorkspaces.length) { setMasterLoading(false); return; }
+    setMasterLoading(true);
     let cancelled = false;
     const db = requireSupabase();
     void Promise.all(allWorkspaces.map(async (w) => {
@@ -128,7 +135,8 @@ export default function DashboardPage() {
       if (leads.error || searches.error) throw leads.error ?? searches.error;
       return { workspaceId: w.id, name: w.name, leads: leads.count ?? 0, searches: searches.count ?? 0 };
     })).then((rows) => { if (!cancelled) setMaster(rows); })
-      .catch(() => { if (!cancelled) setNotice('Totals for all your workspaces could not load. This workspace still works.'); });
+      .catch(() => { if (!cancelled) setNotice('Totals for all your workspaces could not load. This workspace still works.'); })
+      .finally(() => { if (!cancelled) setMasterLoading(false); });
     return () => { cancelled = true; };
   }, [allWorkspaces]);
 
@@ -147,13 +155,24 @@ export default function DashboardPage() {
     </div>
   );
 
-  const closingOppsAll = closingSoonOpps(opps, 30);
-  const closingOpps = closingOppsAll.slice(0, 5);
+  const closingOppsAll = closingSoonOpps(opps, 21);
   const closingGrantsAll = grants
     .map((g) => ({ g, d: daysLeft(parseDeadline(g.rolling_or_deadline)) }))
-    .filter(({ g, d }) => isOpen(g) && d !== null && d >= 0 && d <= 21)
-    .sort((a, b) => (a.d ?? 999) - (b.d ?? 999));
-  const closingGrants = closingGrantsAll.slice(0, 5);
+    .filter(({ g, d }) => isOpen(g) && d !== null && d >= 0 && d <= 21);
+  // One combined list, soonest first across grants + opportunities.
+  // Past deadlines are excluded here (sortSoonestFirst also puts any
+  // past item last, so a 1-day deadline always leads).
+  const closingAll = sortSoonestFirst([
+    ...closingOppsAll.map((o) => ({
+      key: oppKey(o), label: o.name, href: '/opportunities',
+      kind: String(o.kind ?? 'Opportunity'), days: daysLeft(parseDeadline(o.deadline)),
+    })),
+    ...closingGrantsAll.map(({ g, d }) => ({
+      key: grantKey(g), label: g.program, href: '/grants', kind: 'Grant', days: d,
+    })),
+  ]).filter((c): c is typeof c & { days: number } => c.days !== null && c.days >= 0);
+  const closingSoon = closingAll.slice(0, 5);
+  const homeLoading = countsLoading || businessesLoading || seedLoading || !detailsResolved;
 
   const stats = [
     { label: 'What you sell (businesses)', value: businessesLoading ? undefined : businesses.length, to: '/settings' },
@@ -180,7 +199,7 @@ export default function DashboardPage() {
           </div>
         ) : null}
         {notice ? <p className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100" role="alert">{notice}</p> : null}
-        {countsLoading || businessesLoading ? (
+        {homeLoading ? (
           <p className="mt-2 text-sm text-mist-400" role="status" aria-live="polite">Loading your latest numbers...</p>
         ) : null}
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -217,15 +236,16 @@ export default function DashboardPage() {
       ) : null}
 
       <StartWithWebsite />
-      {(() => {
+      {homeLoading ? (
+        <Card><h2 className="text-xl font-bold">Daily brief</h2>
+          <p className="mt-2 text-sm text-mist-300" role="status" aria-live="polite">Loading your leads, deadlines and predictions...</p></Card>
+      ) : (() => {
+        const briefTopic = predMeta.topic || businesses[0]?.name || '';
         const brief = buildDailyBrief({
-          leads: alertInputs?.leads ?? [], signals: predSignals,
-          topic: predMeta.topic || businesses[0]?.name || '',
+          leads: alertInputs?.leads ?? [], signals: relevantSignals(briefTopic, predSignals),
+          topic: briefTopic,
           dueSearches: dueSearches.length, offer: businesses[0]?.name ?? '',
-          deadlines: [
-            ...closingOpps.map((o) => ({ label: o.name, days: daysLeft(parseDeadline(o.deadline)) ?? 999, href: '/opportunities', kind: String(o.kind ?? 'Opportunity') })),
-            ...closingGrants.map(({ g, d }) => ({ label: g.program, days: d ?? 999, href: '/grants', kind: 'Grant' })),
-          ],
+          deadlines: closingSoon.map((c) => ({ label: c.label, days: c.days, href: c.href, kind: c.kind })),
         });
         return (
           <Card>
@@ -287,27 +307,31 @@ export default function DashboardPage() {
 
       <ErrorNote message={error ?? countError} />
 
-      <DailyUpdatePanel leads={alertInputs?.leads ?? []} signals={predSignals} dueSearches={dueSearches.length}
-        closingSoon={closingGrantsAll.length + closingOppsAll.length} predictionLastRefresh={predMeta.lastAutoDate} />
+      {!homeLoading ? <>
+      <DailyUpdatePanel leads={alertInputs?.leads ?? []} signals={relevantSignals(predMeta.topic || businesses[0]?.name || '', predSignals)} dueSearches={dueSearches.length}
+        closingSoon={closingAll.length} predictionLastRefresh={predMeta.lastAutoDate} />
 
-      <EvolvePanel input={{ leads: alertInputs?.leads ?? [], signals: predSignals, searchesRun: counts?.searches ?? 0, feedback: {
+      <EvolvePanel input={{ leads: alertInputs?.leads ?? [], signals: relevantSignals(predMeta.topic || businesses[0]?.name || '', predSignals), searchesRun: counts?.searches ?? 0, feedback: {
         relevant: (alertInputs?.leads ?? []).filter((l) => l.stage === 'interested').length,
         notRelevant: (alertInputs?.leads ?? []).filter((l) => l.stage === 'not_interested').length,
         wrongAudience: 0,
       } }} />
+      </> : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((s) => (
           <Link key={s.label} to={s.to}>
             <Card className="transition hover:border-teal-glow">
-              <p className="text-3xl font-bold">{s.value ?? (countsLoading || businessesLoading ? '...' : '–')}</p>
+              <p className={s.value === undefined && homeLoading ? 'text-xl font-bold' : 'text-3xl font-bold'} role={s.value === undefined && homeLoading ? 'status' : undefined}>{s.value ?? (homeLoading ? 'Loading…' : '–')}</p>
               <p className="mt-1 text-sm text-mist-400">{cleanInline(String(s.label ?? ''))}</p>
             </Card>
           </Link>
         ))}
       </div>
 
-      {master.length > 1 ? (() => {
+      {masterLoading ? (
+        <Card><h2 className="font-semibold">All your workspaces</h2><p className="mt-2 text-sm text-mist-300" role="status" aria-live="polite">Loading totals for all your workspaces...</p></Card>
+      ) : master.length > 1 ? (() => {
         const totals = masterTotals(master);
         return (
           <Card>
@@ -335,14 +359,15 @@ export default function DashboardPage() {
         const acts = nextBestActions({
           progress: state ? growthProgress(state, allLeads) : null,
           funnel: funnelCounts(allLeads), roi: sourceRoi(allLeads),
-          closingSoon: [
-            ...closingOpps.map((o) => ({ label: o.name, days: daysLeft(parseDeadline(o.deadline)) ?? 99 })),
-            ...closingGrants.map(({ g, d }) => ({ label: g.program, days: d ?? 99 })),
-          ].filter((c) => c.days >= 0 && c.days <= 21),
+          closingSoon: closingSoon.map((c) => ({ label: c.label, days: c.days })),
           dueSearches: dueSearches.length,
           hasTarget: !!state && (state.target.users > 0 || state.target.companies > 0 || state.target.revenue > 0),
           hasBusiness: businesses.length > 0,
         });
+        if (homeLoading) return (
+          <Card><h2 className="font-semibold">Do these next</h2>
+            <p className="mt-2 text-sm text-mist-300" role="status" aria-live="polite">Loading your next steps...</p></Card>
+        );
         return (
           <Card>
             <h2 className="font-semibold">Do these next</h2>
@@ -361,8 +386,10 @@ export default function DashboardPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
-          <h2 className="font-semibold">Saved searches due now ({dueSearches.length})</h2>
-          {dueSearches.length === 0 ? (
+          <h2 className="font-semibold">Saved searches due now ({homeLoading ? 'Loading…' : dueSearches.length})</h2>
+          {homeLoading ? (
+            <p className="mt-2 text-sm text-mist-400" role="status">Loading saved searches...</p>
+          ) : dueSearches.length === 0 ? (
             <p className="mt-2 text-sm text-mist-400">Nothing due right now.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
@@ -375,29 +402,29 @@ export default function DashboardPage() {
           )}
         </Card>
         <Card>
-          <h2 className="font-semibold">Closing soon ({closingGrantsAll.length + closingOppsAll.length})</h2>
-          {closingGrants.length === 0 && closingOpps.length === 0 ? (
+          <h2 className="font-semibold">Closing soon ({seedLoading ? 'Loading…' : closingAll.length})</h2>
+          {seedLoading ? (
+            <p className="mt-2 text-sm text-mist-400" role="status">Loading grants and investor deadlines...</p>
+          ) : closingSoon.length === 0 ? (
             <p className="mt-2 text-sm text-mist-400">Nothing closing in the next 3 weeks.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
-              {(closingGrantsAll.length + closingOppsAll.length) > (closingGrants.length + closingOpps.length) ? (
-                <li className="text-xs text-mist-400">Showing the soonest {closingGrants.length + closingOpps.length} of {closingGrantsAll.length + closingOppsAll.length}.</li>
+              {closingAll.length > closingSoon.length ? (
+                <li className="text-xs text-mist-400">Showing the soonest {closingSoon.length} of {closingAll.length}, soonest first.</li>
               ) : null}
-              {closingOpps.map((o) => (
-                <li key={oppKey(o)}><Link className="text-teal-glow hover:underline" to="/opportunities">{cleanInline(o.name)}</Link>
-                  <span className="text-mist-400"> · {cleanInline(String(o.kind ?? ''))} · {daysLeft(parseDeadline(o.deadline))} days left</span></li>
-              ))}
-              {closingGrants.map(({ g, d }) => (
-                <li key={grantKey(g)}><Link className="text-teal-glow hover:underline" to="/grants">{cleanInline(g.program)}</Link>
-                  <span className="text-mist-400"> · {d} days left</span></li>
+              {closingSoon.map((c) => (
+                <li key={c.key}><Link className="text-teal-glow hover:underline" to={c.href}>{cleanInline(c.label)}</Link>
+                  <span className={c.days <= 7 ? 'font-bold text-amber-300' : 'text-mist-400'}> · {cleanInline(c.kind)} · {c.days} day{c.days === 1 ? '' : 's'} left</span></li>
               ))}
             </ul>
           )}
         </Card>
         <Card>
-          <h2 className="font-semibold">New leads, last 7 days (showing {newLeads.length})</h2>
-          {newLeads.length === 0 ? (
-            <p className="mt-2 text-sm text-mist-400">{countsLoading ? 'Loading...' : 'No new leads this week.'}</p>
+          <h2 className="font-semibold">New leads, last 7 days ({homeLoading ? 'Loading…' : `showing ${newLeads.length}`})</h2>
+          {homeLoading ? (
+            <p className="mt-2 text-sm text-mist-400" role="status">Loading new leads...</p>
+          ) : newLeads.length === 0 ? (
+            <p className="mt-2 text-sm text-mist-400">No new leads this week.</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
               {(counts?.leads ?? 0) > 100 ? <li className="text-xs text-mist-400">Home checks your newest 100 leads. Open Leads to see all {counts?.leads}.</li> : null}
@@ -411,9 +438,11 @@ export default function DashboardPage() {
       </div>
 
       <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-2">
-        <summary>Alerts ({alerts.length})</summary>
+        <summary>Alerts ({homeLoading ? 'Loading…' : alerts.length})</summary>
         <div className="pb-4">
-        {alerts.length === 0 ? (
+        {homeLoading ? (
+          <p className="mt-3 text-sm text-mist-400" role="status">Loading alerts...</p>
+        ) : alerts.length === 0 ? (
           <p className="mt-3 text-sm text-mist-400">Nothing needs attention right now.</p>
         ) : (
           <ul className="mt-3 space-y-2">
@@ -479,13 +508,13 @@ export default function DashboardPage() {
             { done: (counts?.members ?? 0) > 1, label: 'Invite a teammate', to: '/settings' },
           ].map((step) => (
             <li key={step.label} className="flex items-center gap-3 rounded-lg border border-navy-700 px-3 py-2">
-              <span aria-hidden="true" className={step.done ? 'text-teal-glow' : 'text-mist-400'}>{step.done ? '✓' : '○'}</span>
+              <span aria-hidden="true" className={!homeLoading && step.done ? 'text-teal-glow' : 'text-mist-400'}>{!homeLoading && step.done ? '✓' : '○'}</span>
               <Link to={step.to} className="font-medium text-teal-glow hover:underline">{cleanInline(String(step.label ?? ''))}</Link>
-              <span className="ml-auto text-xs text-mist-400">{step.done ? 'Done' : 'To do'}</span>
+              <span className="ml-auto text-xs text-mist-400">{homeLoading ? 'Loading…' : step.done ? 'Done' : 'To do'}</span>
             </li>
           ))}
         </ol>
-        {counts?.leads === 0 ? (
+        {!homeLoading && counts?.leads === 0 ? (
           <div className="mt-4">
             <EmptyState title="No leads yet"
               body="Run a search to find real leads with proof. The sample below is only a preview." />

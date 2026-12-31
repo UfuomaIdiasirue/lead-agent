@@ -35,11 +35,73 @@ export function classifySignal(text:string):PredictionArea{
  if(/trending|search|review|complaint|viral/.test(t))return 'Online signals';
  return 'World news';
 }
-export function confidence(signals:Signal[]){
- const fresh=signals.filter(s=>{const d=Date.parse(s.date);return !Number.isNaN(d)&&Date.now()-d<90*86400000}).length;
- const sources=new Set(signals.map(s=>s.source)).size;
- const score=Math.min(90, signals.length*8+fresh*6+sources*7);
- return {score,label:score>=60?'Medium-high':score>=35?'Medium':'Low',note:`Based on ${signals.length} signals, ${fresh} fresh, ${sources} sources. More fresh evidence raises confidence.`};
+/** "1 source", "2 sources" — never "1 sources". */
+export function sourceLabel(count:number):string{
+ return `${count} source${count===1?'':'s'}`;
+}
+export function signalLabel(count:number):string{
+ return `${count} signal${count===1?'':'s'}`;
+}
+const TOPIC_STOP=new Set(['the','and','for','with','your','you','are','from','that','this','into','about','latest','news','today','company','companies','business','small','market','markets','growth','demand','direction','outlook','prediction','predictions']);
+function topicTokens(text:string):string[]{
+ return cleanInline(text).toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ')
+  .filter(w=>w.length>=3&&!TOPIC_STOP.has(w));
+}
+function tokensMatch(a:string,b:string):boolean{
+ if(a===b)return true;
+ // Light stemming: hiring/hire, funding/fund, sales/sale, wellbeing/well.
+ const stem=(w:string)=>w.replace(/(ing|ers?|es|ed|s|e)$/,'');
+ const sa=stem(a),sb=stem(b);
+ if(sa.length>=3&&sa===sb)return true;
+ if(sa.length>=4&&sb.length>=4&&(sa.startsWith(sb)||sb.startsWith(sa)))return true;
+ return a.length>=5&&b.length>=5&&a.slice(0,5)===b.slice(0,5);
+}
+/** Keywords that make evidence count for a topic. Generic words alone
+ *  ("business news") carry no topic, so they return no keywords. */
+export function topicKeywords(topic:string):string[]{
+ return [...new Set(topicTokens(topic))];
+}
+/** Evidence is relevant only when its headline shares a real keyword
+ *  with the topic. A topic with no distinctive keyword (blank/generic)
+ *  cannot filter, so everything counts — callers pass a real topic. */
+export function isRelevantSignal(topic:string,signal:Pick<Signal,'title'>):boolean{
+ const keys=topicKeywords(topic);
+ if(!keys.length)return true;
+ const words=topicTokens(signal.title);
+ // Headline words keep stopwords out too, but a keyword may be a plain
+ // word in the headline ("sales"), so also check raw headline tokens.
+ const raw=cleanInline(signal.title).toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').filter(Boolean);
+ return keys.some(k=>words.some(w=>tokensMatch(k,w))||raw.some(w=>tokensMatch(k,w)));
+}
+export function relevantSignals(topic:string,signals:Signal[]):Signal[]{
+ return signals.filter(s=>isRelevantSignal(topic,s));
+}
+/** Confidence from relevant evidence only, capped by how much of it
+ *  there is: one thin or off-topic headline can never read as 90/100.
+ *  Caps: by relevant count, by independent sources, and by freshness. */
+export function confidence(signals:Signal[],topic?:string){
+ const relevant=topic?relevantSignals(topic,signals):signals;
+ const fresh=relevant.filter(s=>{const d=Date.parse(s.date);return !Number.isNaN(d)&&Date.now()-d>=0&&Date.now()-d<90*86400000}).length;
+ const sources=new Set(relevant.map(s=>s.source.trim().toLowerCase()).filter(Boolean)).size;
+ const countCap=relevant.length===0?0:relevant.length===1?20:relevant.length===2?32:relevant.length===3?42:relevant.length===4?52:relevant.length===5?60:relevant.length<=7?68:relevant.length<=11?76:85;
+ const sourceCap=sources===0?0:sources===1?35:sources===2?55:sources===3?70:85;
+ const freshCap=fresh===0?25:fresh===1?40:fresh===2?55:85;
+ const raw=relevant.length*6+fresh*4+sources*5;
+ const score=Math.max(0,Math.min(raw,countCap,sourceCap,freshCap));
+ const leftOut=signals.length-relevant.length;
+ return {score,label:score>=60?'Medium-high':score>=35?'Medium':'Low',
+  relevantCount:relevant.length,leftOutCount:leftOut,
+  note:`Based on ${signalLabel(relevant.length)}${topic?' matching this topic':''}, ${fresh} fresh, ${sourceLabel(sources)}.${leftOut>0?` ${leftOut} headline${leftOut===1?'':'s'} did not match the topic and ${leftOut===1?'was':'were'} left out.`:''} More fresh, independent evidence raises confidence.`};
+}
+/** Soonest deadline first across mixed lists (grants + opportunities).
+ *  Past deadlines never jump the queue: they go last, still in order. */
+export function sortSoonestFirst<T extends {days:number|null}>(items:T[]):T[]{
+ return [...items].sort((a,b)=>{
+  const rank=(d:number|null)=>d===null?2:d<0?1:0;
+  const ra=rank(a.days),rb=rank(b.days);
+  if(ra!==rb)return ra-rb;
+  return (a.days??Number.MAX_SAFE_INTEGER)-(b.days??Number.MAX_SAFE_INTEGER);
+ });
 }
 export function scenarios(topic:string, signals:Signal[]){
  const t=cleanInline(topic)||'your market'; const areas=[...new Set(signals.map(s=>s.area))];
@@ -64,13 +126,21 @@ export interface PredictionMeta { topic: string; autoDaily: boolean; lastAutoDat
 export const DEFAULT_PREDICTION_META: PredictionMeta = { topic: '', autoDaily: true, lastAutoDate: '' };
 
 export function signalKey(s: Signal): string {
-  return (s.url ? s.url.replace(/[?#].*$/, '') : s.title).trim().toLowerCase();
+  return (s.url ? s.url.replace(/[?#].*$/, '').replace(/\/+$/, '') : s.title).trim().toLowerCase();
 }
-/** Merge fresh evidence into saved signals: dedupe by link/title,
- *  newest first, capped so the account copy stays small. */
+function signalTitleKey(s: Signal): string {
+  return cleanInline(s.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+/** Merge fresh evidence into saved signals: dedupe by link OR by
+ *  normalised headline, newest first, capped so the account copy
+ *  stays small. */
 export function mergeSignals(existing: Signal[], fresh: Signal[], cap = 120): { signals: Signal[]; added: number } {
-  const seen = new Set(existing.map(signalKey));
-  const added = fresh.filter((s) => s.title && !seen.has(signalKey(s)));
+  const seen = new Set(existing.flatMap((s) => [signalKey(s), signalTitleKey(s)]));
+  const added: Signal[] = [];
+  for (const s of fresh) {
+    if (!s.title?.trim() || seen.has(signalKey(s)) || seen.has(signalTitleKey(s))) continue;
+    seen.add(signalKey(s)); seen.add(signalTitleKey(s)); added.push(s);
+  }
   const signals = [...added, ...existing]
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
     .slice(0, cap);
@@ -134,11 +204,19 @@ const STOCK_DOWN = /miss|misses|loss|downgrade|cuts guidance|layoff|recall|lawsu
 /** News-based direction only — not financial advice, no price target. */
 export function stockDirection(company: string, signals: Signal[]) {
   const name = cleanInline(company).toLowerCase();
-  const relevant = signals.filter((s) => !name || s.title.toLowerCase().includes(name) || s.area === 'Markets' || s.area === 'Takeovers');
+  // Only headlines that actually name this company count. General market
+  // or takeover news about other companies is not evidence for it.
+  const nameWords = name.replace(/[^a-z0-9]+/g, ' ').split(' ').filter((w) => w.length >= 2);
+  const relevant = !name ? [] : signals.filter((s) => {
+    const title = cleanInline(s.title).toLowerCase();
+    if (title.includes(name)) return true;
+    const words = title.replace(/[^a-z0-9]+/g, ' ').split(' ');
+    return nameWords.length > 0 && nameWords.every((w) => words.includes(w));
+  });
   const up = relevant.filter((s) => STOCK_UP.test(s.title));
   const down = relevant.filter((s) => STOCK_DOWN.test(s.title));
   const direction = up.length > down.length ? 'Leaning up' : down.length > up.length ? 'Leaning down' : 'Mixed / unclear';
-  const conf = confidence(relevant);
+  const conf = confidence(relevant, company);
   return {
     company: cleanInline(company) || 'Company', direction,
     confidenceLabel: conf.label, confidenceScore: conf.score,
@@ -164,8 +242,11 @@ export function seasonalNote(date = new Date()): string {
  *  Every line traces to saved evidence; no invented numbers. */
 export function wowOutlook(topic: string, signals: Signal[], now = new Date()) {
   const t = cleanInline(topic) || 'your market';
-  const conf = confidence(signals);
-  const fresh = signals.filter((s) => {
+  // Only headlines matching this topic shape the outlook. Off-topic
+  // saved news must not inflate counts, hot areas or confidence.
+  const relevant = relevantSignals(t, signals);
+  const conf = confidence(signals, t);
+  const fresh = relevant.filter((s) => {
     const d = Date.parse(s.date);
     return !Number.isNaN(d) && now.getTime() - d < 30 * 86400000 && d <= now.getTime();
   });
@@ -180,8 +261,10 @@ export function wowOutlook(topic: string, signals: Signal[], now = new Date()) {
   const byArea = new Map<string, number>();
   for (const s of fresh) byArea.set(s.area, (byArea.get(s.area) ?? 0) + 1);
   const hotAreas = [...byArea.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a]) => a);
-  const headline = !signals.length
-    ? `Add fresh news and Lead Agent will tell you where ${t} money is moving.`
+  const headline = !relevant.length
+    ? signals.length
+      ? `No saved headlines match ${t} yet. Refresh today for news about this topic — off-topic headlines do not count.`
+      : `Add fresh news and Lead Agent will tell you where ${t} money is moving.`
     : momentum === 'Heating up'
       ? `${t} is heating up: ${up.length} fresh growth/buying signals vs ${down.length} warning signals in 30 days. Sell now, while budgets move.`
       : momentum === 'Cooling / risky'

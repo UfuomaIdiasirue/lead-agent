@@ -224,7 +224,7 @@ export const AFFILIATE_PLAYBOOK = [
   'Start with 5 partners who can each bring a few buyers, not 500 who bring none.',
 ];
 export const REVENUE_LEVERS = [
-  'Price: one $500 sale beats twenty $25 sales. Bundle an outcome, not features.',
+  'Price: one large sale beats twenty small sales. Bundle an outcome, not features.',
   'Hot leads first: interested/replied leads close fastest — work them before cold search.',
   'Checkout friction: one working payment link in every approved message.',
   'Partners/affiliates: other people’s audiences multiply you beyond your own outreach hours.',

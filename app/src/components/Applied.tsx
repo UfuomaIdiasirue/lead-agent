@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { Applyable, Application, ApplicationKind } from '../lib/applications';
+import { APPLIED_EMPTY_MESSAGE, type Applyable, type Application, type ApplicationKind } from '../lib/applications';
 import type { Applications } from '../lib/useApplications';
-import { formatDate } from '../lib/format';
+import { formatDate, plural } from '../lib/format';
 import { friendlyError } from '../lib/friendlyError';
 import { cleanInline } from '../lib/markdown';
 import { Button, Card, ErrorNote } from './ui';
@@ -88,10 +88,11 @@ export function AppliedList({ apps, kinds }: { apps: Applications; kinds?: Appli
   };
   return (
     <Card>
-      <h2 className="text-lg font-semibold">Applied ({applied.length})</h2>
+      <h2 className="text-lg font-semibold">Applied ({plural(applied.length, 'application')})</h2>
       <p className="mt-1 text-sm text-mist-300">
-        {rows.length ? 'These cannot be applied for again unless you press Undo.' : 'Nothing yet. When you apply, press "I applied" and it moves here.'}
-        {' '}If an AI assistant is using this page: skip everything listed here, and press "I applied" straight after each application is sent.
+        {rows.length
+          ? 'These cannot be applied for again unless you press Undo. If an AI assistant is using this page: skip everything listed here, and press "I applied" straight after each application is sent.'
+          : APPLIED_EMPTY_MESSAGE}
       </p>
       <ErrorNote message={error} />
       {rows.length ? (
@@ -113,7 +114,7 @@ export function AppliedList({ apps, kinds }: { apps: Applications; kinds?: Appli
           ))}
         </ul>
       ) : null}
-      {rows.length > FIRST ? <Button className="mt-4" variant="ghost" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</Button> : null}
+      {rows.length > FIRST ? <Button className="mt-4" variant="ghost" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${plural(rows.length, 'application')}`}</Button> : null}
     </Card>
   );
 }

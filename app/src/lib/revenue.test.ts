@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EMPTY_REVENUE, affiliateTotals, checkoutLinks, dailyRevenue, experimentWinner,
-  hotLeads, offerSummary, priceLadder, readRevenue, revenueMath,
+  hotLeads, offerSummary, REVENUE_LEVERS, priceLadder, readRevenue, revenueMath,
 } from './revenue';
+import { formatDateForCountry, formatMoney } from './format';
 import type { Lead } from './types';
 
 const lead = (patch: Partial<Lead>): Lead => ({
@@ -74,4 +75,11 @@ test('readRevenue defaults blank target, blank offer', () => {
   assert.equal(r.dailyTarget, 0);
   assert.equal(r.offer.price, 0);
   assert.equal(readRevenue({ revenue: { dailyTarget: 1000 } }).dailyTarget, 1000);
+});
+
+test('revenue money and dates follow the workspace country; target stays user-set', () => {
+  assert.equal(formatMoney(15000, 'Nigeria'), '₦15,000');
+  assert.equal(formatDateForCountry('2026-12-31', 'Nigeria'), '31 Dec 2026');
+  assert.equal(readRevenue(null).dailyTarget, 0);
+  assert.ok(!REVENUE_LEVERS.join(' ').includes('$'));
 });

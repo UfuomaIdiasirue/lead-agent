@@ -40,3 +40,29 @@ export function findApplication(list: Application[], item: Pick<Applyable, 'item
 /** A job is the same job when the role and company match, however it was found. */
 export const jobKey = (name: string): string => `job:${name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 200)}`;
 export const jobName = (role: string, company: string): string => [role.trim(), company.trim()].filter(Boolean).join(' at ');
+
+/** Plain words for the one setup state. No file names, no tech talk. */
+export const APPLIED_NOT_ON_MESSAGE =
+  'The Applied list is not switched on yet. Ask the site owner to switch it on, then reload this page.';
+export const APPLIED_EMPTY_MESSAGE =
+  'Nothing here yet. When you apply for a grant, job or investor, press "I applied" and it will show here, so you never apply twice.';
+
+/** True only when the applications table really is missing. When the
+ *  table exists (even empty), this is false and no setup message shows. */
+export function isMissingApplicationsTable(error: unknown): boolean {
+  const e = (error ?? {}) as { code?: unknown; message?: unknown };
+  const code = String(e.code ?? '');
+  if (code === '42P01' || code === 'PGRST205') return true;
+  const message = String(e.message ?? '').toLowerCase();
+  return message.includes('applications')
+    && (message.includes('does not exist') || message.includes('schema cache')
+      || message.includes('could not find the table'));
+}
+
+/** How a load result maps to what the page shows. */
+export function applicationsLoadState(
+  list: Application[] | null, error?: unknown,
+): 'ready' | 'off' | 'error' {
+  if (error) return isMissingApplicationsTable(error) ? 'off' : 'error';
+  return list ? 'ready' : 'off';
+}

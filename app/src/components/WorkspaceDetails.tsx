@@ -3,7 +3,7 @@ import { friendlyError } from '../lib/friendlyError';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, EmptyState } from './ui';
 import { cleanInline } from '../lib/markdown';
-import { formatDate } from '../lib/format';
+import { formatDate, plural } from '../lib/format';
 import { requireSupabase } from '../lib/supabase';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { BUSINESS_MODELS, type Workspace } from '../lib/types';
@@ -188,13 +188,9 @@ export default function WorkspaceDetails() {
   }
 
   return (
-    <Card className="scroll-mt-24 border border-red-900/70" >
+    <Card className="scroll-mt-24" >
       <div id="delete-workspace" className="scroll-mt-24">
-      <div className="rounded-xl bg-red-700 px-4 py-3 text-white sm:px-5">
-        <p className="text-xl font-bold leading-tight">Delete a workspace here</p>
-        <p className="mt-1 text-sm font-semibold">Duplicates are listed first with their counts.</p>
-        <p className="mt-0.5 text-sm text-red-100">Tap Delete on a workspace below, then tap Yes, delete.</p>
-      </div>
+      <p className="text-sm text-mist-300">Duplicates are listed first with their counts. To delete a workspace, tap Delete on it below, then tap Yes, delete.</p>
       <h2 className="mt-4 text-xl font-bold text-mist-100">All your workspaces ({allWorkspaces.length})</h2>
       <p className="mt-1 text-base text-mist-200">
         Duplicates with the same name are first. Check the leads/searches count, then delete the copy you do not want.
@@ -241,7 +237,7 @@ export default function WorkspaceDetails() {
                 </div>
                 <p className="mt-2 text-base font-semibold text-mist-100" aria-live="polite">
                   {loadingCounts && !c ? 'Counting businesses, leads and searches…'
-                    : c ? `${c.businesses} business${c.businesses === 1 ? '' : 'es'} · ${c.leads} leads · ${c.searches} searches · ${c.members} people`
+                    : c ? `${plural(c.businesses, 'business', 'businesses')} · ${plural(c.leads, 'lead')} · ${plural(c.searches, 'search', 'searches')} · ${plural(c.members, 'person', 'people')}`
                     : 'Counts not loaded yet'}
                 </p>
                 <p className="mt-1 text-xs text-mist-400">
@@ -270,7 +266,7 @@ export default function WorkspaceDetails() {
                   <div className="mt-3 rounded-xl border border-red-900/70 bg-red-950/30 p-4">
                     <p className="text-lg font-bold text-red-100">Delete “{cleanInline(w.name)}”{dup ? ` — Duplicate ${dupNumber.get(w.id)} of ${dupSizes.get(w.id)}` : ''}?</p>
                     <p className="mt-1 text-mist-200">
-                      Its {c ? `${c.leads} leads and ${c.searches} searches` : 'leads and searches'} will be hidden.
+                      Its {c ? `${plural(c.leads, 'lead')} and ${plural(c.searches, 'search', 'searches')}` : 'leads and searches'} will be hidden.
                       Your other workspaces stay. You can Undo right after, or Restore it below within 7 days. After 7 days it cannot be restored.
                     </p>
                     <div className="mt-4 flex flex-col gap-3">

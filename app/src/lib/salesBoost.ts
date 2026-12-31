@@ -165,7 +165,7 @@ export function jobMatch(profile: ResumeProfile, jobText: string) {
 /* ---- Pitch polish ---- */
 export function pitchVariants(i: PitchInput) {
   const b = cleanInline(i.business) || 'We';
-  const client = cleanInline(i.client) || cleanInline(i.audience) || 'you';
+  const client = cleanInline(i.client) || 'you';
   const problem = cleanInline(i.problem) || 'the problem you mentioned';
   const solution = cleanInline(i.solution) || 'our service';
   const proof = cleanInline(i.proof);

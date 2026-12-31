@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { findApplication, matchLink, sharedLinks, type Applyable, type Application, type ApplicationStatus } from './applications';
+import { applicationsLoadState, findApplication, isMissingApplicationsTable, matchLink, sharedLinks, type Applyable, type Application, type ApplicationStatus } from './applications';
 import { requireSupabase } from './supabase';
 
 /** Null means the Applied list is not switched on in the database yet. */
@@ -8,7 +8,9 @@ export async function loadApplications(workspaceId: string): Promise<Application
     .select('id, kind, item_key, link_key, title, funder, url, status, started_at, applied_at')
     .eq('workspace_id', workspaceId).order('started_at', { ascending: false }).limit(1000);
   if (error) {
-    if (error.code === '42P01' || error.code === 'PGRST205') return null;
+    // Only a genuinely missing table means "not switched on". An empty
+    // table returns [] above and is shown as a clean empty list.
+    if (isMissingApplicationsTable(error)) return null;
     throw error;
   }
   return (data ?? []) as Application[];
@@ -48,7 +50,7 @@ export function useApplications(workspaceId: string | null): Applications {
     try {
       const [list, links] = await Promise.all([loadApplications(workspaceId), loadShared()]);
       setShared(links);
-      next = { state: list ? 'ready' : 'off', list: list ?? [] };
+      next = { state: applicationsLoadState(list), list: list ?? [] };
     } catch { next = { state: 'error', list: [] }; }
     if (wsRef.current === workspaceId) setSaved({ ws: workspaceId, ...next });
   }, [workspaceId]);

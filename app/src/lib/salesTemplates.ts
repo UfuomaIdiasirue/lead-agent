@@ -6,7 +6,7 @@ export interface SalesTemplate { id: string; category: TemplateCategory; title: 
 
 export function salesTemplates(i: PitchInput): SalesTemplate[] {
   const b = cleanInline(i.business) || 'We';
-  const client = cleanInline(i.client) || cleanInline(i.audience) || 'there';
+  const client = cleanInline(i.client) || 'there';
   const problem = cleanInline(i.problem) || 'the problem you mentioned';
   const solution = cleanInline(i.solution) || 'our service';
   const proof = cleanInline(i.proof);

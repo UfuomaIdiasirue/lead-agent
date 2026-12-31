@@ -5,7 +5,7 @@ import { Button, Card, ErrorNote, Field, Spinner, NoWorkspace } from '../compone
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
-import { formatNumber } from '../lib/format';
+import { currencyForCountry, formatDateForCountry, formatMoney, formatNumber, plainLabel, plural } from '../lib/format';
 import { cleanInline } from '../lib/markdown';
 import {
   ABANDONED_CADENCE, AFFILIATE_PLAYBOOK, REFERRAL_ASK, REVENUE_LEVERS, TESTIMONIAL_ASK,
@@ -39,6 +39,7 @@ export default function RevenuePage() {
   const [adLink, setAdLink] = useState('');
   const [adAudience, setAdAudience] = useState('');
   const [adProof, setAdProof] = useState('');
+  const [country, setCountry] = useState('');
 
   const biz: Business | undefined = businesses.find((b) => b.id === bizId) ?? businesses[0];
   const latestRef = useRef<RevenueState | null>(null);
@@ -52,6 +53,23 @@ export default function RevenuePage() {
     if (biz) { const r = readRevenue(biz.icp); latestRef.current = r; setState(r); }
   }, [biz?.id]); // eslint-disable-line
   useEffect(() => { if (state) latestRef.current = state; }, [state]);
+  // Currency and dates follow the workspace country (profile first,
+  // then the business's own geography). Targets stay blank/user-set.
+  useEffect(() => {
+    if (biz?.icp?.geographies) setCountry((v) => v || biz.icp.geographies!.split(/[,;/]/)[0].trim());
+    if (biz?.website_url) setAdLink((v) => v || biz.website_url!);
+    if (biz?.icp?.who_uses) setAdAudience((v) => v || biz.icp.who_uses!);
+  }, [biz?.id, biz?.website_url, biz?.icp?.geographies, biz?.icp?.who_uses]);
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    requireSupabase().from('profiles').select('country').eq('id', user.id).maybeSingle()
+      .then(({ data }) => { if (live && data?.country) setCountry(String(data.country)); }, () => {});
+    return () => { live = false; };
+  }, [user]);
+  const money = (n: number) => formatMoney(n, country);
+  const day = (d: string) => formatDateForCountry(d, country);
+  const currency = currencyForCountry(country);
 
   const load = useCallback(async () => {
     if (!current) return;
@@ -144,10 +162,10 @@ export default function RevenuePage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-bold">Revenue</h1>
-        <p className="rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">No business added yet in this workspace, so offer/target tracking is off — but your {leads.length} saved leads still count below. <Link to="/settings" className="font-semibold underline">Add what you sell</Link></p>
-        <Card><h2 className="font-semibold">Hot leads ({hot0.length} of {leads.length} leads)</h2>
+        <p className="rounded-lg border border-amber-800 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">No business added yet in this workspace, so offer/target tracking is off — but your {plural(leads.length, 'saved lead')} still count below. <Link to="/settings" className="font-semibold underline">Add what you sell</Link></p>
+        <Card><h2 className="font-semibold">Hot leads ({hot0.length} of {plural(leads.length, 'lead')})</h2>
         {hot0.length===0?<p className="mt-2 text-sm text-mist-400">No hot leads yet. <Link className="text-teal-glow hover:underline" to="/searches">Find customers</Link></p>:<ul className="mt-2 space-y-1 text-sm">{hot0.slice(0,10).map(h=><li key={h.lead.id}>{cleanInline(h.lead.name)}</li>)}</ul>}
-        <p className="mt-2 text-sm">Recorded from leads: ${formatNumber(conversionRevenue(leads))} · Drafts waiting: {drafts.length}</p>
+        <p className="mt-2 text-sm">Recorded from leads: {money(conversionRevenue(leads))} · Drafts waiting: {plural(drafts.length, 'draft')}</p>
         {roi0.length?<p className="mt-1 text-sm text-mist-300">Sources: {roi0.map(r=>`${r.source} ${r.leads}`).join(' · ')}</p>:null}</Card>
       </div>
     );
@@ -169,9 +187,9 @@ export default function RevenuePage() {
   return (
     <div className="space-y-5">
       <header>
-        <h1>{state.dailyTarget>0?`Revenue — $${formatNumber(state.dailyTarget)} a day`:'Revenue — set your daily target'}</h1>
+        <h1>{state.dailyTarget>0?`Revenue — ${money(state.dailyTarget)} a day`:'Revenue — set your daily target'}</h1>
         <p className="mt-1 text-sm text-mist-300">
-{state.dailyTarget>0?`No one can guarantee $${formatNumber(state.dailyTarget)} a day.`:'Your target starts blank — you set it.'} Track your offer, hot leads and daily total here.
+{state.dailyTarget>0?`No one can guarantee ${money(state.dailyTarget)} a day.`:'Your target starts blank — you set it.'} Track your offer, hot leads and daily total here.
         </p>
       </header>
       <ErrorNote message={error} />
@@ -189,11 +207,11 @@ export default function RevenuePage() {
       {/* Daily dashboard */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[
-          ['Today', `$${formatNumber(daily.today)} / $${formatNumber(state.dailyTarget)}`],
+          ['Today', `${money(daily.today)} / ${money(state.dailyTarget)}`],
           ['Today progress', `${daily.todayPct}%`],
-          ['Gap today', `$${formatNumber(daily.gapToday)}`],
-          ['Last 7 days avg/day', `$${formatNumber(daily.last7Avg)}`],
-          ['Best day', daily.bestDay ? `$${formatNumber(daily.bestDay.amount)} (${daily.bestDay.date})` : '—'],
+          ['Gap today', money(daily.gapToday)],
+          ['Last 7 days avg/day', money(daily.last7Avg)],
+          ['Best day', daily.bestDay ? `${money(daily.bestDay.amount)} (${day(daily.bestDay.date)})` : '—'],
         ].map(([k, v]) => (
           <Card key={k}><p className="text-xs uppercase tracking-wide text-mist-400">{k}</p><p className="text-xl font-bold">{v}</p></Card>
         ))}
@@ -202,15 +220,15 @@ export default function RevenuePage() {
         <div className="h-full bg-teal-500" style={{ width: `${daily.todayPct}%` }} />
       </div>
       <p className="text-sm text-mist-300">
-        Recorded from leads: ${formatNumber(conversionRevenue(bizLeads))}.
-        {daily.bySource.length ? ` Log by source: ${daily.bySource.map((s) => `${s.source} $${formatNumber(s.amount)}`).join(' · ')}` : ''}
+        Recorded from leads: {money(conversionRevenue(bizLeads))}.
+        {daily.bySource.length ? ` Log by source: ${daily.bySource.map((s) => `${s.source} ${money(s.amount)}`).join(' · ')}` : ''}
       </p>
 
       <Card>
         <h2 className="font-semibold">Log revenue received</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <Field label="Date"><input type="date" className="w-full" value={entry.date} onChange={(e) => setEntry({ ...entry, date: e.target.value })} /></Field>
-          <Field label="Amount ($)"><input type="number" min="0" className="w-full" value={entry.amount} placeholder="You enter this" onChange={(e) => setEntry({ ...entry, amount: e.target.value })} /></Field>
+          <Field label={`Amount${currency ? ` (${currency})` : ''}`}><input type="number" min="0" className="w-full" value={entry.amount} placeholder="You enter this" onChange={(e) => setEntry({ ...entry, amount: e.target.value })} /></Field>
           <Field label="Source"><input className="w-full" value={entry.source} placeholder="Paystack / partner / outreach…" onChange={(e) => setEntry({ ...entry, source: e.target.value })} /></Field>
           <Field label="Note"><input className="w-full" value={entry.note} onChange={(e) => setEntry({ ...entry, note: e.target.value })} /></Field>
         </div>
@@ -222,7 +240,7 @@ export default function RevenuePage() {
           <ul className="mt-3 space-y-1 text-sm">
             {state.log.slice(0, 8).map((e) => (
               <li key={e.id} className="flex flex-wrap gap-2">
-                <span>{e.date} — ${formatNumber(e.amount)}{e.source ? ` via ${cleanInline(e.source)}` : ''}{e.note ? ` (${cleanInline(e.note)})` : ''}</span>
+                <span>{day(e.date)} — {money(e.amount)}{e.source ? ` via ${cleanInline(e.source)}` : ''}{e.note ? ` (${cleanInline(e.note)})` : ''}</span>
                 <button type="button" className="text-red-300 hover:underline" onClick={() => save((prev) => ({ ...prev, log: prev.log.filter((x) => x.id !== e.id) }), 'Entry removed.')}>Remove</button>
               </li>
             ))}
@@ -232,12 +250,12 @@ export default function RevenuePage() {
 
       {/* Calculator */}
       <Card>
-        <h2 className="font-semibold">What ${formatNumber(state.dailyTarget)}/day takes</h2>
+        <h2 className="font-semibold">{state.dailyTarget > 0 ? `What ${money(state.dailyTarget)} a day takes` : 'What your daily target takes'}</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
-          <Field label="Daily target ($)" hint="Change any time.">
+          <Field label={`Daily target${currency ? ` (${currency})` : ''}`} hint="Change any time.">
             <input type="number" min="0" className="w-full" value={state.dailyTarget || ''} onChange={(e) => set({ dailyTarget: num(e.target.value) })} />
           </Field>
-          <Field label="Your price ($)" hint="Per sale.">
+          <Field label={`Your price${currency ? ` (${currency})` : ''}`} hint="Per sale.">
             <input type="number" min="0" className="w-full" value={state.calc.price || ''} placeholder="You set this" onChange={(e) => set({ calc: { ...state.calc, price: num(e.target.value) } })} />
           </Field>
           <Field label="Reply rate %" hint="Share who reply.">
@@ -252,18 +270,18 @@ export default function RevenuePage() {
           {[
             ['Sales / day', math.salesPerDay], ['Conversations / day', math.conversationsPerDay],
             ['Outreach / day', math.outreachPerDay], ['Fresh leads / day', math.leadsPerDay],
-            ['Pipeline in play ($)', math.pipelineValueNeeded],
+            [`Pipeline in play${currency ? ` (${currency})` : ''}`, math.pipelineValueNeeded],
           ].map(([k, v]) => (
             <div key={String(k)} className="rounded-xl bg-navy-800 p-3">
               <p className="text-xs uppercase tracking-wide text-mist-400">{k}</p>
-              <p className="text-xl font-bold">{v === null ? '—' : formatNumber(Number(v))}</p>
+              <p className="text-xl font-bold">{v === null ? '—' : String(k).startsWith('Pipeline') ? money(Number(v)) : formatNumber(Number(v))}</p>
             </div>
           ))}
         </div>
         <p className="mt-3 text-sm">{cleanInline(math.verdict)}</p>
         <p className="mt-1 text-sm text-mist-300">
-          Monthly target: ${formatNumber(math.monthlyTarget)}. Price options:
-          {' '}{priceLadder(state.dailyTarget).map((r) => `$${r.price} → ${r.salesPerDay} sale${r.salesPerDay === 1 ? '' : 's'}/day`).join(' · ')}.
+          Monthly target: {money(math.monthlyTarget)}. Price options:
+          {' '}{priceLadder(state.dailyTarget).map((r) => `${money(r.price)} → ${plural(r.salesPerDay, 'sale')}/day`).join(' · ')}.
           Higher price means fewer buyers needed.
         </p>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{REVENUE_LEVERS.map((x) => <li key={x}>{cleanInline(x)}</li>)}</ul>
@@ -279,7 +297,7 @@ export default function RevenuePage() {
               {hot.map((h) => (
                 <li key={h.lead.id} className="rounded-xl border border-navy-700 p-3">
                   <Link to="/leads" className="font-semibold text-teal-glow hover:underline">{cleanInline(h.lead.name)}</Link>
-                  <span className="text-mist-400"> · hot {h.hotScore} · {cleanInline(String(h.lead.stage ?? ''))}</span>
+                  <span className="text-mist-400"> · hot {h.hotScore} · {plainLabel(h.lead.stage)}</span>
                   <p className="text-mist-300">{cleanInline(h.reasons.join(' · ')) || 'Open lead'}</p>
                 </li>
               ))}
@@ -303,7 +321,7 @@ export default function RevenuePage() {
           <h3 className="mt-4 font-semibold">Best sources</h3>
           {roi.length === 0 ? <p className="text-sm">No recorded conversions yet.</p> : (
             <ul className="mt-1 space-y-1 text-sm">
-              {roi.slice(0, 8).map((r) => <li key={r.source}>{cleanInline(String(r.source ?? ''))}: {r.leads} leads, {r.customers} customers, ${formatNumber(r.revenue)} recorded</li>)}
+              {roi.slice(0, 8).map((r) => <li key={r.source}>{cleanInline(String(r.source ?? ''))}: {plural(r.leads, 'lead')}, {plural(r.customers, 'customer')}, {money(r.revenue)} recorded</li>)}
             </ul>
           )}
         </Card>
@@ -317,7 +335,7 @@ export default function RevenuePage() {
           <Field label="Product / offer"><input className="w-full" value={state.offer.product} placeholder="What they get" onChange={(e) => setOffer({ product: e.target.value })} /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Price"><input type="number" min="0" className="w-full" value={state.offer.price || ''} placeholder="You set this" onChange={(e) => setOffer({ price: num(e.target.value) })} /></Field>
-            <Field label="Currency"><input className="w-full" value={state.offer.currency} placeholder="USD" onChange={(e) => setOffer({ currency: e.target.value })} /></Field>
+            <Field label="Currency"><input className="w-full" value={state.offer.currency} placeholder={currency || 'Your currency'} onChange={(e) => setOffer({ currency: e.target.value })} /></Field>
           </div>
           <Field label="Guarantee"><input className="w-full" value={state.offer.guarantee} placeholder="Only what you will honour" onChange={(e) => setOffer({ guarantee: e.target.value })} /></Field>
           <Field label="Bonus"><input className="w-full" value={state.offer.bonus} onChange={(e) => setOffer({ bonus: e.target.value })} /></Field>
@@ -345,7 +363,7 @@ export default function RevenuePage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="font-semibold">Affiliate / partner tracker</h2>
-          <p className="text-sm text-mist-300">{affTotals.sales} sales · ${formatNumber(affTotals.revenue)} revenue · ${formatNumber(affTotals.owed)} commission owed.</p>
+          <p className="text-sm text-mist-300">{plural(affTotals.sales, 'sale')} · {money(affTotals.revenue)} revenue · {money(affTotals.owed)} commission owed.</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Field label="Partner name"><input className="w-full" value={aff.name} onChange={(e) => setAff({ ...aff, name: e.target.value })} /></Field>
             <Field label="Their tracked link"><input className="w-full" value={aff.link} placeholder="https://…" onChange={(e) => setAff({ ...aff, link: e.target.value })} /></Field>
@@ -376,13 +394,13 @@ export default function RevenuePage() {
 
         <Card>
           <h2 className="font-semibold">Pricing experiment A/B</h2>
-          <Field label="Experiment name"><input className="w-full" value={state.experiment.name} placeholder="e.g. $50 vs $100" onChange={(e) => set({ experiment: { ...state.experiment, name: e.target.value } })} /></Field>
+          <Field label="Experiment name"><input className="w-full" value={state.experiment.name} placeholder="Name this price test" onChange={(e) => set({ experiment: { ...state.experiment, name: e.target.value } })} /></Field>
           {(['a', 'b'] as const).map((key) => {
             const v = state.experiment[key]; const s = variantStats(v);
             const patch = (p: Partial<typeof v>) => set({ experiment: { ...state.experiment, [key]: { ...v, ...p } } });
             return (
               <div key={key} className="mt-3 rounded-xl border border-navy-700 p-3">
-                <p className="font-semibold">Variant {v.label} — {s.conversionPct}% conversion · ${s.revenuePerVisitor}/visitor · ${formatNumber(s.revenue)}</p>
+                <p className="font-semibold">Variant {v.label} — {s.conversionPct}% conversion · {money(s.revenuePerVisitor)}/visitor · {money(s.revenue)}</p>
                 <div className="mt-2 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3 text-sm">
                   <label>Price<input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={v.price || ''} onChange={(e) => patch({ price: num(e.target.value) })} /></label>
                   <label>Visitors<input type="number" min="0" className="w-full rounded-lg bg-navy-900 p-2" value={v.visitors || ''} onChange={(e) => patch({ visitors: num(e.target.value) })} /></label>
@@ -457,14 +475,14 @@ export default function RevenuePage() {
         </div>
         {(() => {
           const stats = adStats(state.adPosts);
-          return <p className="mt-2 text-sm">Tracker: {stats.posted} posted · {formatNumber(stats.clicks)} clicks · {stats.sales} sales · ${formatNumber(stats.revenue)} revenue{stats.best ? ` · best: ${FREE_AD_CHANNELS.find((c) => c.key === stats.best!.channelKey)?.name ?? stats.best.channelKey}` : ''}</p>;
+          return <p className="mt-2 text-sm">Tracker: {stats.posted} posted · {plural(stats.clicks, 'click')} · {plural(stats.sales, 'sale')} · {money(stats.revenue)} revenue{stats.best ? ` · best: ${FREE_AD_CHANNELS.find((c) => c.key === stats.best!.channelKey)?.name ?? stats.best.channelKey}` : ''}</p>;
         })()}
         <div className="mt-3 grid gap-3 lg:grid-cols-2">
           {FREE_AD_CHANNELS.filter((c) => !adCat || c.category === adCat).map((c) => {
             const utm = utmLink(adLink, c.key, 'free-ad', biz.name);
             const draft = adDraft(c, {
               bizName: biz.name, product: state.offer.product || biz.description || '',
-              audience: adAudience, priceLine: state.offer.price > 0 ? `Price: ${state.offer.currency} ${state.offer.price}.` : '',
+              audience: adAudience, priceLine: state.offer.price > 0 ? `Price: ${state.offer.currency ? `${state.offer.currency} ${formatNumber(state.offer.price)}` : money(state.offer.price)}.` : '',
               link: utm, proof: adProof,
             });
             const approved = state.approvedAds.includes(c.key);

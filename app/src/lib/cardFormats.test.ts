@@ -89,3 +89,48 @@ test('applicant types: person / company / NGO stated clearly, never guessed', ()
   const bare = grantCard(lead({}), [], today);
   assert.match(bare.applicantTypes, /not stated/i);
 });
+
+import { applicantTypeLabel, dedupeCards, dedupeLeads, isFundingOpportunity, plainLabel, sortByScoreDesc, deadlineLabel } from './cardFormats';
+test('dedupe near-duplicate fundsforNGOs cards, keep highest score', () => {
+  const a = lead({ id: 'a', name: 'Climate Grant for NGOs 2027 – fundsforNGOs', website_url: 'https://www2.fundsforngos.org/climate-grant/', score: 40 });
+  const b = lead({ id: 'b', name: 'Climate Grant for NGOs | Funds for NGOs', website_url: 'https://fundsforngos.org/climate-grant?utm=x', score: 70 });
+  const c = lead({ id: 'c', name: 'Health Grant for Clinics', website_url: 'https://example.org/health', score: 50 });
+  const out = dedupeLeads([a, b, c]);
+  assert.deepEqual(out.map((l) => l.id), ['b', 'c']);
+  assert.equal(dedupeCards([{ t: 'Same Title Here Now Please', u: 'https://x.example/1' }, { t: 'Same title here now please!', u: 'https://y.example/2' }], (i) => i.t, (i) => i.u).length, 1);
+});
+test('grants, credits, tenders and scholarships are not sales leads', () => {
+  for (const classification of ['grant', 'scholarship', 'embassy_grant', 'tender', 'credits']) {
+    assert.equal(isFundingOpportunity(lead({ classification, name: 'Some chance' })), true, classification);
+  }
+  assert.equal(isFundingOpportunity(lead({ classification: 'active_buyer', name: 'Acme needs a tool' })), false);
+  assert.equal(isFundingOpportunity(lead({ classification: null, name: 'Free compute credits for startups' })), true);
+  assert.equal(isFundingOpportunity(lead({ classification: null, name: 'Acme', metadata: { search_mode: 'bids_tenders' } })), true);
+});
+test('top leads sort by score descending, unscored last', () => {
+  const rows = [lead({ id: '1', score: 20 }), lead({ id: '2', score: 90 }), lead({ id: '3', score: null }), lead({ id: '4', score: 55 })]
+    .map((l) => ({ lead: l }));
+  assert.deepEqual(sortByScoreDesc(rows).map((r) => r.lead.id), ['2', '4', '1', '3']);
+});
+test('applicant type label follows the individual field, no contradictions', () => {
+  assert.doesNotMatch(applicantTypeLabel('NGOs only. Individuals and government bodies cannot apply', 'no: NGOs only'), /Individual|Government/);
+  assert.match(applicantTypeLabel('Builders worldwide', 'yes - Nigeria not restricted'), /Individual \/ person/);
+  assert.doesNotMatch(applicantTypeLabel('Charities; individuals need a fiscal sponsor', 'no - needs fiscal sponsor'), /Individual \/ person/);
+  const c = grantCard(lead({ metadata: { eligibility: 'Registered NGOs', individual_eligible: 'yes - open' } }), [], today);
+  assert.match(c.applicantTypes, /Individual \/ person/);
+  assert.match(c.applicantTypes, /NGO \/ charity/);
+});
+test('plain labels and day grammar', () => {
+  assert.equal(plainLabel('embassy_grant'), 'Embassy grant');
+  assert.equal(plainLabel('active_buyer'), 'Actively looking to buy');
+  assert.match(deadlineLabel('25 Dec 2026', today), /1 day left/);
+  assert.doesNotMatch(deadlineLabel('25 Dec 2026', today), /1 days/);
+});
+
+test('different grants sharing one apply page are not deduped away', () => {
+  const items = [
+    { t: 'EA Infrastructure Fund', u: 'https://aisafety.com/funding' },
+    { t: 'Coefficient Giving Technical AI Safety', u: 'https://aisafety.com/funding' },
+  ];
+  assert.equal(dedupeCards(items, (i) => i.t, (i) => i.u).length, 2);
+});

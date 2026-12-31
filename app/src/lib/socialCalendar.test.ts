@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calendarCsv, generateCalendar, observancesBetween } from './socialCalendar.ts';
+import { calendarCsv, generateCalendar, isPastDated, observancesBetween, pastDatedLabel } from './socialCalendar.ts';
 import { classifyNews, dedupeSortNews, newsQueries, partnershipIdeas } from './news.ts';
 
 const base = { goal: 'users' as const, platforms: ['LinkedIn', 'X'], startISO: '2027-01-01', businessName: 'BestieConnect', keywords: ['burnout', 'productivity'], audience: 'HR managers', pains: 'staff burnout' };
@@ -59,4 +59,23 @@ test('freshness engine', () => {
   assert.ok(staleWarning('2026-01-01', '2026-12-23'));
   assert.equal(adjustedScore(50, { relevant: 1, notRelevant: 0, wrongAudience: 0 }, true), 50);
   assert.ok(dailyDigest({ newLeads: 2, dueSearches: 1, closingSoon: 0, savedNews: 0, watchlist: 0 }).length === 2);
+});
+
+test('past-dated drafts are labelled old; posted and future posts are not', () => {
+  assert.equal(isPastDated({ date: '2026-12-30', status: 'draft' }, '2026-12-31'), true);
+  assert.equal(pastDatedLabel({ date: '2026-12-30', status: 'approved' }, '2026-12-31'), 'Old — this date has passed');
+  assert.equal(isPastDated({ date: '2026-12-31', status: 'draft' }, '2026-12-31'), false);
+  assert.equal(isPastDated({ date: '2027-01-05', status: 'draft' }, '2026-12-31'), false);
+  assert.equal(isPastDated({ date: '2026-12-01', status: 'posted' }, '2026-12-31'), false);
+  assert.equal(pastDatedLabel({ date: '2027-01-05', status: 'draft' }, '2026-12-31'), '');
+});
+test('no keywords: posts use the business description, never generic your work', () => {
+  const posts = generateCalendar({ ...base, months: 1, postsPerWeek: 3, keywords: [], description: 'remote team wellbeing checks' });
+  assert.ok(posts.length > 0);
+  assert.ok(posts.every((p) => !/your work/i.test(`${p.idea} ${p.caption}`)));
+  assert.ok(posts.some((p) => p.caption.includes('remote team wellbeing checks')));
+  const bare = generateCalendar({ ...base, months: 1, postsPerWeek: 3, keywords: [] });
+  assert.ok(bare.every((p) => !/your work/i.test(`${p.idea} ${p.caption}`)));
+  assert.ok(bare.some((p) => p.hashtags.includes('#BestieConnect')));
+  assert.ok(bare.every((p) => !p.hashtags.includes('#Bestieconnect')));
 });

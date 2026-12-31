@@ -3,8 +3,9 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { Button, Card, EmptyState, Field } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
 import { buildCopyPack } from '../lib/copyStudio';
+import { formatDate, plainLabel, plural } from '../lib/format';
 import {
-  calendarCsv, generateCalendar, observancesBetween,
+  calendarCsv, generateCalendar, isPastDated, observancesBetween, pastDatedLabel,
   type CalendarPost, type SocialGoal,
 } from '../lib/socialCalendar';
 
@@ -58,6 +59,8 @@ export default function SocialPage() {
   }
   const shown = posts.filter((p) => filter === 'all' || p.status === filter || p.platform === filter);
   const approved = posts.filter((p) => p.status === 'approved').length;
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const oldCount = posts.filter((p) => isPastDated(p, todayISO)).length;
 
   return (
     <div className="space-y-6">
@@ -72,9 +75,9 @@ export default function SocialPage() {
         <h2 className="font-semibold">Copywriting studio</h2>
         <p className="mt-1 text-sm text-mist-300">Enter your true offer. Edit the copy before posting.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="What do you offer?"><input value={offer} onChange={e=>setOffer(e.target.value)} placeholder={biz?.description??'e.g. social media copywriting'} /></Field>
-          <Field label="Who is it for?"><input value={audience} onChange={e=>setAudience(e.target.value)} placeholder={biz?.icp?.who_uses || 'e.g. small business owners'} /></Field>
-          <Field label="Their pain"><input value={pain} onChange={e=>setPain(e.target.value)} placeholder={biz?.icp?.pains || 'e.g. no time to post'} /></Field>
+          <Field label="What do you offer?"><input value={offer} onChange={e=>setOffer(e.target.value)} placeholder={biz?.description??'What you offer, in plain words'} /></Field>
+          <Field label="Who is it for?"><input value={audience} onChange={e=>setAudience(e.target.value)} placeholder={biz?.icp?.who_uses || 'Who it is for'} /></Field>
+          <Field label="Their pain"><input value={pain} onChange={e=>setPain(e.target.value)} placeholder={biz?.icp?.pains || 'The problem they have'} /></Field>
           <Field label="True proof (optional)"><input value={proof} onChange={e=>setProof(e.target.value)} placeholder="Only if true" /></Field>
         </div>
         {([['Hooks',pack.hooks],['Captions',pack.captions],['Headlines',pack.headlines],['Call to action',pack.ctas]] as const).map(([label,items])=>(
@@ -128,7 +131,7 @@ export default function SocialPage() {
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {upcoming.map((o) => (
             <li key={`${o.date}-${o.name}`} className="rounded-xl border border-navy-700 px-3 py-2 text-sm">
-              <strong>{o.date}</strong> · {cleanInline(o.name)} <span className="text-mist-400">({cleanInline(o.region)})</span>
+              <strong>{formatDate(o.date)}</strong> · {cleanInline(o.name)} <span className="text-mist-400">({cleanInline(o.region)})</span>
               <span className="block text-mist-300">{cleanInline(o.tieIn)}</span>
             </li>
           ))}
@@ -140,7 +143,7 @@ export default function SocialPage() {
       ) : (
         <Card>
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-semibold">2. Your posts ({posts.length}) · {approved} approved</h2>
+            <h2 className="font-semibold">2. Your posts ({plural(posts.length, 'post')}) · {approved} approved{oldCount ? ` · ${plural(oldCount, 'old draft')}` : ''}</h2>
             <select className="ml-auto w-auto" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter posts">
               <option value="all">All posts</option><option value="draft">Drafts</option>
               <option value="approved">Approved</option><option value="posted">Posted</option>
@@ -153,9 +156,10 @@ export default function SocialPage() {
             {shown.slice(0, 120).map((p) => (
               <article key={p.id} className="rounded-xl border border-navy-700 p-4">
                 <p className="text-sm">
-                  <strong>{p.date}</strong> · {p.platform} · <span className="capitalize">{p.type.replace('_', ' ')}</span>
+                  <strong>{formatDate(p.date)}</strong> · {p.platform} · {plainLabel(p.type)}
+                  {isPastDated(p, todayISO) ? <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300">{pastDatedLabel(p, todayISO)}</span> : null}
                   {p.observance ? <span className="ml-2 rounded-full bg-teal-500/15 px-2 py-0.5 text-xs font-semibold text-teal-glow">{cleanInline(p.observance)}</span> : null}
-                  <span className="ml-2 text-xs uppercase tracking-wide text-mist-400">{p.status}</span>
+                  <span className="ml-2 text-xs uppercase tracking-wide text-mist-400">{plainLabel(p.status)}</span>
                 </p>
                 <p className="mt-2 text-sm font-medium">{cleanInline(p.idea)}</p>
                 <p className="mt-1 text-sm text-mist-300">{cleanInline(p.caption)}</p>

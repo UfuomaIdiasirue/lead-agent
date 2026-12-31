@@ -14,18 +14,27 @@ export const COUNTRIES = [...new Set(Object.values(REGIONS).flat())].sort((a, b)
 
 export interface GrantPlace { where?: string[]; only?: boolean }
 export type CountryStatus = 'yes' | 'no' | 'check';
-/** "yes" and "no" only when the data says so. Anything else is "check". */
+/**
+ * "yes" when the confirmed places include the country (or Worldwide).
+ * When confirmed places are listed and the country is not among them, that
+ * is a "no" — a Tunisia-only or EU-only grant must never surface under a
+ * Nigeria filter as "check first", even if the older `only` flag is missing.
+ * "check" is reserved for grants whose country rules are truly not stated.
+ */
 export function countryStatus(g: GrantPlace, country: string): CountryStatus {
-  const where = g.where ?? [];
+  const where = (g.where ?? []).filter(Boolean);
+  if (!where.length) return 'check';
   if (where.includes('Worldwide') || where.includes(country)) return 'yes';
   if (where.some((w) => REGIONS[w]?.includes(country))) return 'yes';
-  return g.only && where.length ? 'no' : 'check';
+  return 'no';
 }
 export function whereLabel(g: GrantPlace): string {
-  const where = g.where ?? [];
-  if (!where.length) return 'Country rules not confirmed. Check the official page';
+  const where = (g.where ?? []).filter(Boolean);
+  if (!where.length) return 'Country rules not stated — check the official page';
   if (where.includes('Worldwide')) return 'Worldwide';
-  return `${where.join(', ')}${g.only ? ' only' : '. Other countries: check the official page'}`;
+  // Label from the same `where` field the country filter uses, so the card
+  // can never say "check" for a country the filter already ruled out.
+  return `${where.join(', ')} only`;
 }
 
 const ALIASES: Record<string, string> = {

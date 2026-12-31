@@ -1,18 +1,50 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cleanInline } from '../lib/markdown';
 import { Card, Field } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { requireSupabase } from '../lib/supabase';
 
 export default function PricingPage() {
+  const { user } = useAuth();
+  const { businesses, current } = useWorkspace();
+  const biz = businesses[0];
   const [email, setEmail] = useState('');
+  const [business, setBusiness] = useState('');
+  const [website, setWebsite] = useState('');
+  const [country, setCountry] = useState('');
   const [goal, setGoal] = useState('');
   const [price, setPrice] = useState('');
-  const body = encodeURIComponent(`Lead Agent early access\nEmail: ${email}\nWhat I would search for first: ${goal}\nPrice that would work for me (optional): ${price}`);
+
+  // Prefill from the signed-in profile and workspace where available.
+  // Only empty fields are filled, so typing is never overwritten.
+  useEffect(() => {
+    if (user?.email) setEmail((v) => v || user.email!);
+    if (biz?.name || current?.name) setBusiness((v) => v || biz?.name || current?.name || '');
+    if (biz?.website_url) setWebsite((v) => v || biz.website_url!);
+    if (biz?.icp?.geographies) setCountry((v) => v || biz.icp.geographies!.split(/[,;/]/)[0].trim());
+  }, [user?.email, biz?.name, biz?.website_url, biz?.icp?.geographies, current?.name]);
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    requireSupabase().from('profiles').select('country,email').eq('id', user.id).maybeSingle()
+      .then(({ data }) => {
+        if (!live || !data) return;
+        if (data.country) setCountry((v) => v || String(data.country));
+        if (data.email) setEmail((v) => v || String(data.email));
+      }, () => { /* prefill only: the form still works without it */ });
+    return () => { live = false; };
+  }, [user]);
+
+  const body = encodeURIComponent(
+    `Lead Agent early access\nEmail: ${email}\nBusiness: ${business}\nWebsite: ${website}\nCountry: ${country}\nWhat I would search for first: ${goal}\nPrice that would work for me (optional): ${price}`,
+  );
   return (
     <div className="space-y-6">
       <header>
         <h1>Pricing</h1>
         <p className="mt-1 max-w-2xl text-sm text-mist-300">
-Free in early access. Nothing charged today.
+          Free in early access. Nothing charged today.
         </p>
       </header>
       <div className="grid gap-4 md:grid-cols-3">
@@ -30,9 +62,15 @@ Free in early access. Nothing charged today.
       </div>
       <Card>
         <h2 className="font-semibold">Join the waitlist</h2>
-        <p className="mt-1 text-sm text-mist-300">Opens your email app with a draft. You press send.</p>
+        <p className="mt-1 text-sm text-mist-300">
+          Filled in from your profile and workspace where we have it — check it, then
+          this opens your email app with a draft. You press send.
+        </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <Field label="Your email"><input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></Field>
+          <Field label="Your email"><input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Your email" /></Field>
+          <Field label="Business name"><input value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="Your business" /></Field>
+          <Field label="Website"><input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="Your website" inputMode="url" /></Field>
+          <Field label="Country"><input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Your country" /></Field>
           <Field label="What would you search for first?"><input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Customers, grants, partners…" /></Field>
           <Field label="Price that would work (optional)"><input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Leave blank if unsure" /></Field>
         </div>

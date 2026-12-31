@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findApplication, jobKey, jobName, linkKey, matchLink, sharedLinks, type Application } from './applications';
+import { APPLIED_EMPTY_MESSAGE, APPLIED_NOT_ON_MESSAGE, applicationsLoadState, findApplication, isMissingApplicationsTable, jobKey, jobName, linkKey, matchLink, sharedLinks, type Application } from './applications';
 
 const app = (o: Partial<Application>): Application => ({ id: '1', kind: 'grant', item_key: 'grant:a', link_key: 'fund.org/apply', title: 'A', funder: '', url: 'https://fund.org/apply', status: 'applied', started_at: '', applied_at: '', ...o });
 const none = new Set<string>();
@@ -30,4 +30,21 @@ test('jobs are told apart by role and company', () => {
   assert.equal(jobKey(jobName('Support Engineer', 'Acme')), jobKey('support  engineer at ACME'));
   assert.notEqual(jobKey(jobName('Writer', 'Acme')), jobKey(jobName('Editor', 'Acme')));
   assert.equal(jobName('', 'Acme'), 'Acme');
+});
+
+test('empty applications table is a clean empty list, never a setup message', () => {
+  assert.equal(applicationsLoadState([]), 'ready');
+  assert.equal(applicationsLoadState([app({})]), 'ready');
+  assert.match(APPLIED_EMPTY_MESSAGE, /Nothing here yet/);
+  assert.ok(!/0013|Supabase|\.sql/i.test(APPLIED_EMPTY_MESSAGE));
+});
+test('setup message only on a genuinely missing table, in plain words', () => {
+  assert.equal(isMissingApplicationsTable({ code: '42P01' }), true);
+  assert.equal(isMissingApplicationsTable({ code: 'PGRST205' }), true);
+  assert.equal(isMissingApplicationsTable({ message: "Could not find the table 'public.applications' in the schema cache" }), true);
+  assert.equal(isMissingApplicationsTable({ code: '42501', message: 'permission denied' }), false);
+  assert.equal(isMissingApplicationsTable(new Error('network failed')), false);
+  assert.equal(applicationsLoadState(null, { code: '42P01' }), 'off');
+  assert.equal(applicationsLoadState(null, new Error('network failed')), 'error');
+  assert.ok(!/0013|Supabase|\.sql/i.test(APPLIED_NOT_ON_MESSAGE));
 });

@@ -78,3 +78,19 @@ test('validateDeal explains problems in plain words and accepts a good next acti
   assert.match(validateDeal({ ...EMPTY_DEAL, bookingLink: 'cal.com/me' }).join(' '), /https:\/\//i);
   assert.deepEqual(validateDeal({ ...EMPTY_DEAL, bookingLink: 'https://cal.com/me' }), []);
 });
+
+import { formatMoney, pipelineScore, preferredCurrency, showingFirstLabel } from './pipeline';
+test('pipeline score uses the lead score, fit guess only as fallback', () => {
+  assert.equal(pipelineScore(lead({ score: 87 }), []).score, 87);
+  assert.equal(pipelineScore(lead({ score: 87 }), []).label, 'Lead score');
+  const fallback = pipelineScore(lead({ score: null, country: 'Nigeria', industry: null, website_url: null, domain: null }), []);
+  assert.equal(fallback.score, 20);
+  assert.match(fallback.label, /no lead score yet/);
+});
+test('money shows currency and cap is stated plainly', () => {
+  assert.equal(formatMoney(0, 'USD'), '$0 USD');
+  assert.equal(formatMoney(1500, 'NGN'), '₦1,500 NGN');
+  assert.equal(formatMoney(0, ''), '0 (currency not stated)');
+  assert.equal(showingFirstLabel(300, 412), 'Showing first 300 of 412 people. Search by name to find someone outside this list.');
+  assert.equal(preferredCurrency([], [lead({})]), 'USD');
+});

@@ -64,7 +64,11 @@ const applyUrl = (lead: Lead, evidence: Evidence[]) =>
  * NGO, student, researcher, startup, government. Empty = not stated.
  */
 export function applicantTypes(text: string): string[] {
-  const t = text.toLowerCase();
+  // Drop negated clauses first: "NGOs only. Individuals and government
+  // bodies cannot apply" must not label Individual or Government.
+  const t = text.toLowerCase()
+    .replace(/[^.;]*\b(cannot apply|can not apply|not eligible|ineligible|excluded|not open to)\b[^.;]*/g, ' ')
+    .replace(/\b(not|no|never)\s+(individuals?|persons?|people|companies|businesses|ngos?|charities|startups?|founders?|students?|researchers?|government|churches)\b[^.;]*/g, ' ');
   const types: string[] = [];
   if (/\b(individuals?|persons?|people|anyone|independent (?:builder|researcher|creator)s?)\b/.test(t)) types.push('Individual / person');
   if (/\b(compan(?:y|ies)|business(?:es)?|smes?|enterprises?|firms?|organisations?|organizations?)\b/.test(t)) types.push('Company / business');
@@ -96,10 +100,7 @@ export function grantCard(lead: Lead, evidence: Evidence[] = [], today = new Dat
   const individual = meta(lead, 'individual_eligible');
   const whoCanApply = [eligibility, individual ? `Individuals: ${individual}` : '']
     .filter(Boolean).join(' · ') || NOT_STATED;
-  const types = applicantTypes(`${eligibility} ${individual === 'yes' ? 'individuals' : ''} ${meta(lead, 'focus')}`);
-  const applicantTypeLabel = types.length
-    ? types.join(' · ')
-    : 'Applicant type not stated (person / company / NGO unclear) — check the official page';
+  const applicantTypesLabel = applicantTypeLabel(eligibility, individual, meta(lead, 'focus'));
   const requirements = [meta(lead, 'focus'), meta(lead, 'application_effort')
     ? `Effort: ${meta(lead, 'application_effort')}` : '', meta(lead, 'fit_notes')]
     .filter(Boolean).join(' · ') || NOT_STATED;
@@ -115,7 +116,7 @@ export function grantCard(lead: Lead, evidence: Evidence[] = [], today = new Dat
     deadline: deadlineLabel(deadline, today),
     eligibleCountries,
     whoCanApply,
-    applicantTypes: applicantTypeLabel,
+    applicantTypes: applicantTypesLabel,
     requirements,
     fit: fitOutOf5(lead),
     applyUrl: applyUrl(lead, evidence),
@@ -204,3 +205,134 @@ export const CATEGORY_FORMAT: Record<LeadCategory, { title: string; accent: stri
   competitor: { title: 'Competitor signal — unhappy rival user', accent: 'border-l-4 border-l-amber-400', badge: 'bg-amber-950 text-amber-200' },
   news: { title: 'News update — fresh moment to act', accent: 'border-l-4 border-l-navy-500', badge: 'bg-navy-700 text-mist-200' },
 };
+
+/** Plain words for stored labels — never show raw codes like embassy_grant. */
+const PLAIN_LABELS: Record<string, string> = {
+  embassy_grant: 'Embassy grant', embassy_grants: 'Embassy grants',
+  grant: 'Grant', grants: 'Grants', scholarship: 'Scholarship',
+  scholarships: 'Scholarships', tender: 'Tender', bids_tenders: 'Bids and tenders',
+  credits: 'Free credits', ngo_grant: 'NGO grant', ngo_grants: 'NGO grants',
+  active_buyer: 'Actively looking to buy', high_intent: 'Strong buying intent',
+  organisation: 'Company or organisation', opportunity: 'Opportunity',
+  person: 'Person', competitor_review: 'Competitor complaint',
+};
+export function plainLabel(raw: string | null | undefined): string {
+  const key = (raw ?? '').trim().toLowerCase();
+  if (!key) return '';
+  if (PLAIN_LABELS[key]) return PLAIN_LABELS[key];
+  const words = key.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Title with site names, punctuation and filler stripped, for duplicate checks. */
+export function normalizeCardTitle(title: string): string {
+  return cleanInline(title ?? '')
+    .toLowerCase()
+    .replace(/funds\s*for\s*ngos?|fundsforngos/g, ' ')
+    .replace(/\b(apply now|applications? open|deadline|opportunity|202[0-9]|20[3-9][0-9])\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b(the|a|an|for|of|to|in|and|with)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function cardHost(url: string | null | undefined): string {
+  if (!url) return '';
+  try { return new URL(url).hostname.replace(/^www\d*\./, '').toLowerCase(); }
+  catch { return url.toLowerCase().replace(/^https?:\/\/(www\d*\.)?/, '').split(/[/?#]/)[0]; }
+}
+
+const canonicalUrl = (url: string | null | undefined): string => {
+  if (!url) return '';
+  try {
+    const u = new URL(url);
+    return `${u.hostname.replace(/^www\d*\./, '')}${u.pathname.replace(/\/+$/, '')}`.toLowerCase();
+  } catch { return url.toLowerCase().split(/[?#]/)[0].replace(/\/+$/, ''); }
+};
+
+/**
+ * Drop near-duplicate cards: same normalised title on the same site, or the
+ * same page address under a slightly different title (the fundsforNGOs
+ * repeats). Keeps the highest-scored copy; order of first appearance stays.
+ */
+export function dedupeCards<T>(
+  items: T[],
+  getTitle: (item: T) => string,
+  getUrl: (item: T) => string | null | undefined,
+  getScore: (item: T) => number = () => 0,
+): T[] {
+  const kept: T[] = [];
+  const indexByKey = new Map<string, number>();
+  for (const item of items) {
+    const title = normalizeCardTitle(getTitle(item));
+    const host = cardHost(getUrl(item));
+    const keys = [
+      title && host ? `title-host:${title}|${host}` : '',
+      // Same page + same opening words = same chance retitled. Same page
+      // alone is not enough: several different grants share one apply page.
+      canonicalUrl(getUrl(item)) && title ? `url:${canonicalUrl(getUrl(item))}|${title.split(' ').slice(0, 2).join(' ')}` : '',
+      // Long identical titles are the same chance even across mirror sites.
+      title.split(' ').length >= 5 ? `title:${title}` : '',
+    ].filter(Boolean);
+    const hit = keys.map((k) => indexByKey.get(k)).find((i) => i !== undefined);
+    if (hit === undefined) {
+      const idx = kept.length;
+      kept.push(item);
+      for (const k of keys) indexByKey.set(k, idx);
+    } else if (getScore(item) > getScore(kept[hit])) {
+      kept[hit] = item;
+      for (const k of keys) indexByKey.set(k, hit);
+    }
+  }
+  return kept;
+}
+
+export const dedupeLeads = (leads: Lead[], evidence: Record<string, Evidence[]> = {}): Lead[] =>
+  dedupeCards(leads, (l) => l.name, (l) => l.website_url || evidence[l.id]?.[0]?.url || l.domain,
+    (l) => l.score ?? -1);
+
+const FUNDING_CLASSIFICATIONS = new Set([
+  'grant', 'grants', 'scholarship', 'scholarships', 'embassy_grant', 'embassy_grants',
+  'tender', 'bids_tenders', 'credits', 'ngo_grant', 'ngo_grants', 'grant_givers', 'fellowship',
+]);
+const FUNDING_MODES = new Set([
+  'grants', 'grant_givers', 'bids_tenders', 'scholarships', 'embassy_grants', 'credits', 'ngo_grants',
+]);
+const FUNDING_WORDS = /\b(grants?|scholarships?|fellowships?|tenders?|call for proposals|embassy (grant|funding)|free (compute )?credits|compute credits|funding opportunity|applications? open for funding)\b/i;
+
+/**
+ * Grants, credits, tenders and scholarships are funding chances, never sales
+ * leads — whatever group an older search filed them under.
+ */
+export function isFundingOpportunity(lead: Lead, evidence: Evidence[] = []): boolean {
+  if (FUNDING_CLASSIFICATIONS.has((lead.classification ?? '').trim().toLowerCase())) return true;
+  if (FUNDING_MODES.has(String(lead.metadata?.search_mode ?? '').trim().toLowerCase())) return true;
+  const text = `${lead.name} ${String(lead.metadata?.title ?? '')} ${evidence.map((e) => e.quote).join(' ')}`;
+  return FUNDING_WORDS.test(text);
+}
+
+/** Top leads first: highest score first, then newest proof. Unscored go last. */
+export function sortByScoreDesc<T extends { lead: Lead; newest?: string | null }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) =>
+    (b.lead.score ?? -1) - (a.lead.score ?? -1)
+    || String(b.newest ?? '').localeCompare(String(a.newest ?? ''))
+    || a.lead.name.localeCompare(b.lead.name));
+}
+
+/**
+ * Applicant-type label built from the same fields the filters use:
+ * eligibility text plus the individual-eligible field. "Individuals: no"
+ * removes the Individual label even if the text mentions individuals, and
+ * "yes — ..." (not just exact "yes") adds it.
+ */
+export function applicantTypeLabel(eligibility: string, individualEligible: string, focus = ''): string {
+  const individual = (individualEligible ?? '').trim().toLowerCase();
+  let types = applicantTypes(`${eligibility} ${focus}`);
+  if (/^no\b/.test(individual)) types = types.filter((t) => t !== 'Individual / person');
+  if (/^yes\b/.test(individual) && !types.includes('Individual / person')) {
+    types = ['Individual / person', ...types];
+  }
+  return types.length
+    ? types.join(' · ')
+    : 'Applicant type not stated (person / company / NGO unclear) — check the official page';
+}

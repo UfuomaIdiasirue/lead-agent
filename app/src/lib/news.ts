@@ -45,14 +45,81 @@ export function classifyNews(title: string, snippet: string, competitors: string
   return 'topic';
 }
 
-export function dedupeSortNews(items: NewsItem[]): NewsItem[] {
-  const seen = new Set<string>(); const out: NewsItem[] = [];
-  for (const i of items) {
-    const key = i.url.replace(/[?#].*$/, '').toLowerCase();
-    if (!i.title || seen.has(key)) continue;
-    seen.add(key); out.push(i);
+/** Normalised headline for duplicate checks: case, punctuation, spacing
+ *  and a trailing " - Source" style suffix do not make a new story. */
+export function normalizeNewsTitle(title: string): string {
+  return title.toLowerCase()
+    .replace(/\s+[-–—|]\s+[^-–—|]{2,40}$/, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim().replace(/\s+/g, ' ');
+}
+
+/** Normalised link for duplicate checks: scheme, "www.", trailing slash,
+ *  fragments and tracking parameters do not make a new story. Meaningful
+ *  query parameters are kept (sorted), so different articles stay apart. */
+export function normalizeNewsUrl(url: string): string {
+  const raw = (url ?? '').trim();
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    const path = u.pathname.replace(/\/+$/, '') || '/';
+    const keep = [...u.searchParams.entries()]
+      .filter(([k]) => !/^(utm(_|$)|fbclid$|gclid$|mc_|ref$|source$)/i.test(k))
+      .sort(([a], [b]) => a.localeCompare(b));
+    const query = keep.length ? `?${keep.map(([k, v]) => `${k}=${v}`).join('&')}` : '';
+    return `${host}${path.toLowerCase()}${query}`;
+  } catch {
+    return raw.toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '');
   }
-  return out.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+}
+
+const JOB_BOARD = /(^|\.)(indeed|glassdoor|ziprecruiter|simplyhired|monster|jobberman|myjobmag|hotnigerianjobs|careerbuilder|dice|wellfound|angel|greenhouse|lever|workable|ashbyhq|smartrecruiters|breezy|recruitee|jobvite|icims|taleo|workdayjobs|linkedin)\.[a-z.]+$/i;
+const JOB_PATH = /\/(jobs?|careers?|vacanc(y|ies)|openings?|positions?)(\/|$)/i;
+/** True when an item looks like a job listing (a vacancy to apply for),
+ *  not news. "Company hires 500 people" is news and stays; "Senior
+ *  Engineer at Acme — apply now" on a job board does not. Job listings
+ *  belong in Job Finder, never in News. */
+export function isJobPostingNews(item: Pick<NewsItem, 'title' | 'url' | 'snippet'>): boolean {
+  const title = (item.title ?? '').trim();
+  const text = `${title} ${item.snippet ?? ''}`.toLowerCase();
+  let host = ''; let path = '';
+  try { const u = new URL(item.url); host = u.hostname; path = u.pathname; } catch { /* relative/invalid link: judge by words */ }
+  if (JOB_BOARD.test(host) && (JOB_PATH.test(path) || /job|career|vacanc|hiring|apply/i.test(`${path} ${title}`))) return true;
+  if (/(greenhouse\.io|lever\.co|workable\.com|ashbyhq\.com|smartrecruiters\.com|breezy\.hr|recruitee\.com|jobvite\.com)/i.test(host)) return true;
+  if (JOB_PATH.test(path) && /\b(apply|vacanc|opening|position|role|hiring|job)\b/i.test(text)) return true;
+  if (/\b(apply now|apply here|job description|job opening|job vacancy|vacancy:|we are hiring|we're hiring|now hiring|hiring:|position at|role at|job at|careers? at)\b/i.test(text)) return true;
+  // Role-title listings: "Senior Product Manager at Acme", "Backend
+  // Developer - Remote", with pay/type/location listing markers.
+  const roleTitle = /^(senior|junior|lead|principal|staff|head of|chief|associate|entry[- ]level)?\s*[\w&/ -]{2,50}\b(engineer|developer|manager|designer|analyst|executive|representative|specialist|consultant|writer|marketer|recruiter|administrator|assistant|officer|lead|director)\b\s*(at|@|[-–—|])/i.test(title);
+  if (roleTitle && /\b(remote|hybrid|on[- ]site|full[- ]time|part[- ]time|contract|salary|\$\s?\d|£\s?\d|₦\s?\d|apply|hiring|job|vacanc|location)\b/i.test(text)) return true;
+  if (/\b(full[- ]time|part[- ]time)\b/i.test(text) && /\b(apply|salary|vacanc|job description)\b/i.test(text)) return true;
+  return false;
+}
+
+/** News list with job listings removed and duplicates dropped (same
+ *  normalised link OR same normalised headline), newest first. When two
+ *  copies collide the newer, fuller one (with a snippet) is kept. */
+export function dedupeSortNews(items: NewsItem[]): NewsItem[] {
+  const ranked = [...items]
+    .filter((i) => i.title?.trim() && !isJobPostingNews(i))
+    .sort((a, b) =>
+      (b.date ?? '').localeCompare(a.date ?? '')
+      || Number(Boolean(b.snippet?.trim())) - Number(Boolean(a.snippet?.trim())));
+  const seenUrls = new Set<string>(); const seenTitles = new Set<string>();
+  const out: NewsItem[] = [];
+  for (const i of ranked) {
+    const urlKey = normalizeNewsUrl(i.url);
+    const titleKey = normalizeNewsTitle(i.title);
+    const duplicate = (urlKey && seenUrls.has(urlKey)) || (titleKey && seenTitles.has(titleKey));
+    // Register dropped copies too: A=B by title and B=C by link means
+    // all three are one story, even though A and C share neither key.
+    if (urlKey) seenUrls.add(urlKey);
+    if (titleKey) seenTitles.add(titleKey);
+    if (duplicate) continue;
+    out.push(i);
+  }
+  return out;
 }
 
 export function partnershipIdeas(keywords: string[], competitors: string[]): string[] {

@@ -57,6 +57,14 @@ export function daysLeft(deadline: Date | null, today = new Date()): number | nu
   return Math.round((deadline.getTime() - start) / 86_400_000);
 }
 
+/** Plain grammar: "1 day left", never "1 days left"; "1 day ago" likewise. */
+export function daysLeftLabel(days: number | null): string {
+  if (days === null) return '';
+  if (days < 0) return `${-days} day${days === -1 ? '' : 's'} ago`;
+  if (days === 0) return 'closes today';
+  return `${days} day${days === 1 ? '' : 's'} left`;
+}
+
 export type GrantStatus = 'open' | 'expired' | 'closed' | 'unknown';
 /** Live status: a passed deadline is expired even if the last check said open. */
 export function grantStatus(g: Grant, today = new Date()): GrantStatus {
@@ -88,10 +96,14 @@ export const nigeriaOk = (g: Grant) => /^yes/i.test(g.nigeria_eligible.trim()) &
  */
 /** A country name, or one of the three views below. */
 export type CountryFilter = string;
-export const isWorldwide = (g: Grant) =>
-  (/\b(worldwide|global|any country|all countries|any nationality|anywhere|most countries)\b/i
+export const isWorldwide = (g: Grant) => {
+  // Confirmed places win over loose wording: Tunisia/EU listed means not worldwide.
+  const where = (g.where ?? []).filter(Boolean);
+  if (where.length) return where.includes('Worldwide');
+  return (/\b(worldwide|global|any country|all countries|any nationality|anywhere|most countries)\b/i
     .test(`${g.eligibility} ${g.nigeria_eligible}`) && !/\b(not worldwide|not global|only (us|usa|uk|eu) (residents|citizens|organisations|organizations))\b/i.test(`${g.eligibility} ${g.nigeria_eligible}`)) ||
-  /sanctions countries only excluded/i.test(g.nigeria_eligible);
+    /sanctions countries only excluded/i.test(g.nigeria_eligible);
+};
 export const countryUnknown = (g: Grant) => /^unknown/i.test(g.nigeria_eligible.trim());
 export function countryMatches(g: Grant, country: CountryFilter): boolean {
   if (country === 'worldwide') return isWorldwide(g);

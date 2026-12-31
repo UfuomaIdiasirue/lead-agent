@@ -7,7 +7,7 @@ export function buildCopyPack(i:CopyInput):CopyPack{
   const proofLine=proof?` ${proof}.`:'';
   return {
     hooks:[`${a}: still ${p}?`,`Stop ${p}. Start getting results with ${b}.`,`Nobody talks about this: ${p} is costing you customers.`,`I built ${b} for ${a} who are tired of ${p}.`,`3 signs ${p} is hurting your growth (and what to do).`],
-    captions:[`${a}, if ${p} sounds familiar, ${b} helps with ${o}.${proofLine} ${web?`See it: ${web}`:'Reply and I will show you.'}`,`We made ${o} simple for ${a}. No long setup, no confusion.${proofLine} Want a look?`,`Your customers are online today. ${b} helps you reach them with ${o} — while you focus on your work.`],
+    captions:[`${a}, if ${p} sounds familiar, ${b} helps with ${o}.${proofLine} ${web?`See it: ${web}`:'Reply and I will show you.'}`,`We made ${o} simple for ${a}. No long setup, no confusion.${proofLine} Want a look?`,`Your customers are online today. ${b} helps you reach them with ${o} — while you focus on running your business.`],
     headlines:[`${b}: ${o} for ${a}`,`End ${p} — try ${b}`,`${o}, made simple`],
     ctas:['Reply YES and I will send details.','Tap the link and try it free today.','Send us a message — we reply fast.','Book a quick look this week.'],
     hashtags:['#SmallBusiness','#Marketing','#Sales','#NigeriaBusiness','#GrowYourBusiness'],

@@ -6,7 +6,7 @@ import { Button, Card, EmptyState, ErrorNote, Field, NoWorkspace } from '../comp
 import { useWorkspace } from '../context/WorkspaceContext';
 import { errorMessage } from '../lib/errors';
 import {
-  lastChecked, parseDeadline, daysLeft, isOpen, isWorldwide,
+  lastChecked, parseDeadline, daysLeft, daysLeftLabel, isOpen, isWorldwide,
   countryMatches, countryStatus, whereLabel, grantTip, filterGrants, sortGrants,
   GRANT_TOPICS, grantTopics, type GrantTopic,
   grantKey, nextAction, grantStatus, grantStatusLabel, type Grant, type GrantSort, type CountryFilter,
@@ -25,7 +25,7 @@ import { useApplications } from '../lib/useApplications';
 import type { Applyable } from '../lib/applications';
 import type { FindKind } from '../lib/dailyFinds';
 import { grantExplainer } from '../lib/grantHelp';
-import { applicantTypes } from '../lib/cardFormats';
+import { applicantTypeLabel, dedupeCards } from '../lib/cardFormats';
 
 const asItem = (g: Grant): Applyable => ({ kind: 'grant', itemKey: grantKey(g), title: g.program, funder: g.funder, url: g.url });
 const DAILY_KINDS: FindKind[] = ['grant', 'credits'];
@@ -41,7 +41,7 @@ export default function GrantsPage() {
   const apps = useApplications(current?.id ?? null);
   const { find: findApplied } = apps;
   // Applied ones leave the lists below, so nobody applies twice.
-  const pool = useMemo(() => grants.filter((g) => findApplied(asItem(g))?.status !== 'applied'), [grants, findApplied]);
+  const pool = useMemo(() => dedupeCards(grants.filter((g) => findApplied(asItem(g))?.status !== 'applied'), (g) => `${g.program} ${g.funder}`, (g) => g.url), [grants, findApplied]);
   const checkedUrls = useMemo(() => grants.map((g) => g.url), [grants]);
   const [params] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') ?? '');
@@ -59,6 +59,7 @@ export default function GrantsPage() {
   const [trackedOnly, setTrackedOnly] = useState(false);
   const [sort, setSort] = useState<GrantSort>('deadline');
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [showCount, setShowCount] = useState(30);
   const [tracked, setTracked] = useState<Set<string>>(new Set());
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +83,7 @@ export default function GrantsPage() {
   }, [current]);
 
   useEffect(() => { void loadTracked(); }, [loadTracked]);
+  useEffect(() => { setShowCount(30); }, [query, topic, openOnly, country, fastOnly, minAmount, trackedOnly, sort]);
 
   const visible = useMemo(
     () => sortGrants(
@@ -216,7 +218,7 @@ export default function GrantsPage() {
             {urgent.slice(0, 8).map((g) => (
               <li key={grantKey(g)}>
                 <strong>{cleanInline(String(g.program ?? ''))}</strong> — {cleanInline(String(g.rolling_or_deadline ?? ''))}
-                {' '}({daysLeft(parseDeadline(g.rolling_or_deadline))} days left) · {cleanInline(String(g.amount ?? ''))}
+                {' '}({daysLeftLabel(daysLeft(parseDeadline(g.rolling_or_deadline)))}) · {cleanInline(String(g.amount ?? ''))}
               </li>
             ))}
           </ul>
@@ -280,13 +282,13 @@ export default function GrantsPage() {
           ))}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="text-xs text-mist-400">Showing {visible.length} matching programmes ({grants.filter((g)=>isOpen(g)).length} open now of {grants.length} tracked) · {tracked.size} tracked by you.</p>
+          <p className="text-xs text-mist-400">Showing {Math.min(showCount, visible.length)} of {visible.length} matching programmes ({grants.filter((g)=>isOpen(g)).length} open now of {grants.length} tracked) · {tracked.size} tracked by you.</p>
           <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('csv')}>Export tracked CSV</Button>
           <Button variant="ghost" disabled={tracked.size === 0} onClick={() => void exportTracked('json')}>Export tracked JSON</Button>
         </div>
       </Card>
 
-      {picked ? <p className="text-sm text-mist-300">{visible.filter((g) => countryStatus(g, picked) === 'yes').length} confirmed for {picked}. The rest do not state their country rules, so check before applying.</p> : null}
+      {picked ? <p className="text-sm text-mist-300">{visible.filter((g) => countryStatus(g, picked) === 'yes').length} confirmed for {picked}{visible.some((g) => countryStatus(g, picked) === 'check') ? `, and ${visible.filter((g) => countryStatus(g, picked) === 'check').length} do not state their country rules, so check those before applying` : ''}. Grants confirmed for other countries only are not shown here.</p> : null}
 
       <DailyFinds kinds={topic === 'credits' ? ['credits'] : DAILY_KINDS} checkedUrls={checkedUrls} query={query} country={picked} apps={apps} />
 
@@ -302,7 +304,7 @@ export default function GrantsPage() {
           body="Try All countries or clear a filter." />
       ) : (
         <ul className="space-y-3">
-          {visible.map((g) => {
+          {visible.slice(0, showCount).map((g) => {
             const key = grantKey(g);
             const d = daysLeft(parseDeadline(g.rolling_or_deadline));
             const isTracked = tracked.has(key);
@@ -325,14 +327,14 @@ export default function GrantsPage() {
                       <dd className="text-mist-100">{cleanInline(g.amount) || 'Not stated — check the official page'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Deadline</dt>
                       <dd className="text-mist-100">{cleanInline(String(g.rolling_or_deadline ?? '')) || 'Not stated — check the official page'}
-                        {d !== null ? ` — ${d < 0 ? `${-d} days ago (verify new round)` : d === 0 ? 'closes today' : `${d} days left`}` : ''}
+                        {d !== null ? ` — ${daysLeftLabel(d)}${d < 0 ? ' (verify new round)' : ''}` : ''}
                         {' · '}Decision: {cleanInline(String(g.decision_timeline ?? '')) || 'not stated'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Eligible countries</dt>
                       <dd className="text-mist-100">{whereLabel(g)}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Who can apply</dt>
                       <dd className="text-mist-100">{cleanInline(g.eligibility)} · Individuals: {cleanInline(String(g.individual_eligible ?? '')) || 'unknown — verify'}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Applicant type</dt>
-                      <dd className="text-mist-100">{applicantTypes(`${g.eligibility} ${g.individual_eligible === 'yes' ? 'individuals' : ''} ${g.focus}`).join(' · ') || 'Not stated — check the official page'}</dd></div>
+                      <dd className="text-mist-100">{applicantTypeLabel(g.eligibility, g.individual_eligible, g.focus)}</dd></div>
                     <div><dt className="font-semibold text-mist-400">Requirements / focus</dt>
                       <dd className="text-mist-100">{cleanInline(g.focus)} · Effort: {cleanInline(String(g.application_effort ?? '')) || 'not stated'}</dd></div>
                     {grantTip(g) ? <div><dt className="font-semibold text-mist-400">Good to know</dt>
@@ -370,6 +372,15 @@ export default function GrantsPage() {
           })}
         </ul>
       )}
+      {visible.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-mist-300" role="status">Showing {Math.min(showCount, visible.length)} of {visible.length} matching programmes.</p>
+          {showCount < visible.length ? (
+            <Button variant="ghost" onClick={() => setShowCount((n) => n + 30)}>Show more ({visible.length - showCount} more)</Button>
+          ) : null}
+          {showCount > 30 ? <Button variant="ghost" onClick={() => setShowCount(30)}>Show fewer</Button> : null}
+        </div>
+      ) : null}
 
       <DeepGrantsPanel />
     </div>

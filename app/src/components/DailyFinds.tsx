@@ -8,6 +8,7 @@ import { ApplyButtons } from './Applied';
 import type { Applyable } from '../lib/applications';
 import type { Applications } from '../lib/useApplications';
 import { Button, Card, ErrorNote } from './ui';
+import { dedupeCards, plainLabel } from '../lib/cardFormats';
 
 const FIRST = 6;
 const asItem = (f: DailyFind): Applyable => ({
@@ -32,7 +33,7 @@ export function DailyFinds({ kinds, checkedUrls, query = '', country = null, app
 }) {
   const [finds, setFinds] = useState<DailyFind[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
+  const [showCount, setShowCount] = useState(FIRST);
   const wanted = kinds.join(',');
   useEffect(() => {
     let live = true;
@@ -44,8 +45,11 @@ export function DailyFinds({ kinds, checkedUrls, query = '', country = null, app
   }, [wanted]);
   const { find } = apps;
   const list = useMemo(
-    () => visibleFinds(finds ?? [], { query, country, checkedUrls }).filter((f) => find(asItem(f))?.status !== 'applied'),
+    () => dedupeCards(
+      visibleFinds(finds ?? [], { query, country, checkedUrls }).filter((f) => find(asItem(f))?.status !== 'applied'),
+      (f) => f.title, (f) => f.url),
     [finds, query, country, checkedUrls, find]);
+  useEffect(() => { setShowCount(FIRST); }, [query, country, wanted]);
 
   if (error) return <ErrorNote message={`Could not load newly found opportunities. ${error}`} />;
   if (!list.length) return null;
@@ -54,10 +58,10 @@ export function DailyFinds({ kinds, checkedUrls, query = '', country = null, app
       <h2 className="text-lg font-semibold">Newly found, not checked yet ({list.length})</h2>
       <p className="mt-1 text-sm text-mist-300">Found by the site's own daily search. Amounts and deadlines are copied from each page, so confirm everything there before you apply.</p>
       <ul className="mt-4 divide-y divide-navy-700/60">
-        {(all ? list : list.slice(0, FIRST)).map((f) => (
+        {list.slice(0, showCount).map((f) => (
           <li key={f.id} className="py-4 first:pt-0 last:pb-0">
             <a className="break-words font-semibold text-teal-glow hover:underline" href={f.url} target="_blank" rel="noopener noreferrer">{cleanInline(f.title)} ↗</a>
-            <p className="mt-1 text-sm text-mist-300">{FIND_LABEL[f.kind]} · {f.site} · Found {formatDate(f.first_seen_at)}</p>
+            <p className="mt-1 text-sm text-mist-300">{plainLabel(FIND_LABEL[f.kind])} · {f.site} · Found {formatDate(f.first_seen_at)}</p>
             <p className="mt-1 text-sm text-mist-100">
               Deadline: {f.deadline ? formatDate(`${f.deadline}T12:00:00`) : f.rolling ? 'Rolling' : 'not found'} · Amount: {f.amount ?? 'not found'}
             </p>
@@ -66,9 +70,13 @@ export function DailyFinds({ kinds, checkedUrls, query = '', country = null, app
           </li>
         ))}
       </ul>
-      {list.length > FIRST ? (
-        <Button className="mt-4" variant="ghost" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${list.length}`}</Button>
-      ) : null}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <p className="text-sm text-mist-300" role="status">Showing {Math.min(showCount, list.length)} of {list.length} newly found.</p>
+        {showCount < list.length ? (
+          <Button variant="ghost" onClick={() => setShowCount((n) => n + 12)}>Show more ({list.length - showCount} more)</Button>
+        ) : null}
+        {showCount > FIRST ? <Button variant="ghost" onClick={() => setShowCount(FIRST)}>Show fewer</Button> : null}
+      </div>
     </Card>
   );
 }

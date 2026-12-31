@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { fetchWebsiteDraft, draftFromPastedText, type IcpDraft } from '../lib/icpExtract';
@@ -6,6 +6,7 @@ import { requireSupabase } from '../lib/supabase';
 import { errorMessage } from '../lib/errors';
 import { Button, Card, EmptyState, Field } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
+import { plural } from '../lib/format';
 import { useSyncedState } from '../lib/useSyncedState';
 import {
   ADVERT_CATEGORIES, ADVERT_GOALS, ADVERT_ROUTES, advertFromBusiness, advertPlan,
@@ -68,6 +69,9 @@ export default function AdvertsPage() {
     (!cat || x.category === cat) && (!region || x.region === region) &&
     (!query.trim() || `${x.name} ${x.audience} ${x.bestFor} ${x.region}`.toLowerCase().includes(query.trim().toLowerCase())));
   const stats = advertStats(posts);
+  // One save status, never the same line twice.
+  const saveStatus = [...new Set([adStatus, postStatus].filter(Boolean))].join(' · ');
+  useEffect(() => { if (!website && biz?.website_url) setWebsite(biz.website_url); }, [biz?.website_url]); // eslint-disable-line
   const hasAd = ad.title.trim().length > 0 && ad.body.trim().length > 0;
 
   function requireAd(): boolean {
@@ -122,7 +126,7 @@ export default function AdvertsPage() {
   }
   async function analyseWebsite() {
     const input = website.trim() || biz?.website_url || '';
-    if (!input) { setError('Type your company website first, for example your-company.com'); return; }
+    if (!input) { setError('Type your company website first.'); return; }
     setAnalysing(true); setError(''); setNotice('Analysing your website… finding what you do, who it is for, and keywords.');
     try {
       const d = await fetchWebsiteDraft(input); setDraft(d);
@@ -174,7 +178,7 @@ export default function AdvertsPage() {
           classifieds, apps and social media. 4. You approve one board, copy, open it,
           paste and submit there. Nothing posts by itself, and free posting never guarantees sales.
         </p>
-        <p className="mt-1 text-xs text-mist-400">{cleanInline(adStatus)} · {cleanInline(postStatus)}</p>
+        <p className="mt-1 text-xs text-mist-400">{cleanInline(saveStatus)}</p>
       </header>
 
       {notice ? <p role="status" className="rounded-xl border border-teal-800 bg-teal-950/40 px-4 py-3 text-sm text-teal-100">{cleanInline(notice)}</p> : null}
@@ -211,7 +215,7 @@ export default function AdvertsPage() {
           <form className="mt-4 flex flex-wrap gap-3" onSubmit={(e) => { e.preventDefault(); void analyseWebsite(); }}>
             <div className="min-w-64 flex-1">
               <Field label="Or type your company website">
-                <input className="w-full" value={website} placeholder="your-company.com" inputMode="url"
+                <input className="w-full" value={website} placeholder="Your company website" inputMode="url"
                   onChange={(e) => setWebsite(e.target.value)} />
               </Field>
             </div>
@@ -241,7 +245,7 @@ export default function AdvertsPage() {
               onChange={(e) => set({ title: e.target.value })} />
           </Field>
           <Field label="Your link (https)" hint="We add a tracking tag per board so you can see which board brought people.">
-            <input className="w-full" value={ad.link} placeholder="https://your-website.com" inputMode="url"
+            <input className="w-full" value={ad.link} placeholder="Your website link" inputMode="url"
               onChange={(e) => set({ link: e.target.value })} />
           </Field>
           <div className="sm:col-span-2">
@@ -252,11 +256,11 @@ export default function AdvertsPage() {
             </Field>
           </div>
           <Field label="Who is it for?">
-            <input className="w-full" value={ad.audience} placeholder="e.g. HR managers, students, local shops"
+            <input className="w-full" value={ad.audience} placeholder="Who should see this advert?"
               onChange={(e) => set({ audience: e.target.value })} />
           </Field>
           <Field label="Price (optional)">
-            <input className="w-full" value={ad.price} placeholder="e.g. Free to start, or ₦5,000/month"
+            <input className="w-full" value={ad.price} placeholder="Free to start, or your price"
               onChange={(e) => set({ price: e.target.value })} />
           </Field>
           <Field label="Contact (optional)">
@@ -264,7 +268,7 @@ export default function AdvertsPage() {
               onChange={(e) => set({ contact: e.target.value })} />
           </Field>
           <Field label="Your city / country">
-            <input className="w-full" value={ad.place} placeholder="e.g. Port Harcourt, Nigeria"
+            <input className="w-full" value={ad.place} placeholder="Your city and country"
               onChange={(e) => set({ place: e.target.value })} />
           </Field>
         </div>
@@ -294,10 +298,10 @@ export default function AdvertsPage() {
       <Card>
         <h2 className="font-semibold">Step 2 — Suggested free boards for you (worldwide)</h2>
         <p className="mt-1 text-sm text-mist-300">
-          {ADVERT_ROUTES.length} boards, ranked for “{ADVERT_GOALS.find((g) => g.value === goal)?.label}”.
+          {plural(ADVERT_ROUTES.length, 'board')}, ranked for “{ADVERT_GOALS.find((g) => g.value === goal)?.label}”.
           Start with the top suggestions. Free tiers and rules change — always verify on the site;
           boards that may cost money say so and rank lower.
-          Tracker: {stats.posted} posted · {stats.planned} planned · {stats.clicks} clicks · {stats.sales} sales
+          Tracker: {stats.posted} posted · {stats.planned} planned · {plural(stats.clicks, 'click')} · {plural(stats.sales, 'sale')}
           {stats.best ? ` · best so far: ${ADVERT_ROUTES.find((x) => x.key === stats.best!.routeKey)?.name ?? stats.best.routeKey}` : ''}.
         </p>
         <div className="mt-3 rounded-xl bg-navy-800/60 p-3 text-sm">
@@ -320,7 +324,7 @@ export default function AdvertsPage() {
             </select>
           </Field>
           <Field label="Search boards">
-            <input className="w-full" value={query} placeholder="e.g. university, WhatsApp, Nigeria"
+            <input className="w-full" value={query} placeholder="Search by place or board type"
               onChange={(e) => setQuery(e.target.value)} />
           </Field>
         </div>

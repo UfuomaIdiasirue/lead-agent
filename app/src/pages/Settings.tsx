@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { friendlyError } from '../lib/friendlyError';
 import { cleanInline } from '../lib/markdown';
-import { formatDate } from '../lib/format';
+import { formatDate, plainLabel, plural } from '../lib/format';
 import { CreateBusinessForm } from '../components/forms';
 import { Button, Card, EmptyState, ErrorNote, Field, Spinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -103,13 +103,12 @@ export default function SettingsPage() {
       <header>
         <h1 className="text-2xl font-bold">Settings</h1>
         <p className="mt-1 text-sm text-mist-300">
-          <strong className="text-red-300">Delete a workspace is first, right below.</strong>{' '}
+          Your profile, this workspace, your team and what you sell.
           {hiddenDuplicates > 0
-            ? `You have ${hiddenDuplicates} extra workspace${hiddenDuplicates === 1 ? '' : 's'} with the same name as another — duplicates are listed first with their counts.`
-            : 'Every workspace is listed with its counts.'}
+            ? ` You have ${plural(hiddenDuplicates, 'extra workspace')} with the same name as another — they are listed under Workspaces below, with their counts.`
+            : ' Every workspace is listed under Workspaces below, with its counts.'}
         </p>
       </header>
-      <WorkspaceDetails />
       <ErrorNote message={error} />
       {loading ? (
         <div className="space-y-3" role="status" aria-live="polite">
@@ -132,12 +131,12 @@ export default function SettingsPage() {
                 <input
                   value={profile.country ?? ''}
                   onChange={(e) => setProfile({ ...profile, country: e.target.value })}
-                  placeholder="Nigeria"
+                  placeholder="Your country"
                 />
               </Field>
             </div>
             <p className="text-sm text-mist-400">
-              Email: {profile.email ?? user?.email} · Plan: {profile.plan}
+              Email: {profile.email ?? user?.email} · Plan: {plainLabel(profile.plan)}
             </p>
             <div className="flex items-center gap-3">
               <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save profile'}</Button>
@@ -160,7 +159,7 @@ export default function SettingsPage() {
           <div>
             <dt className="text-mist-400">How this business makes money</dt>
             <dd className="font-medium">
-              {BUSINESS_MODELS.find((m) => m.value === current.business_model)?.label ?? current.business_model}
+              {BUSINESS_MODELS.find((m) => m.value === current.business_model)?.label ?? plainLabel(current.business_model)}
             </dd>
           </div>
           <div>
@@ -186,7 +185,7 @@ export default function SettingsPage() {
                     <span className="text-mist-400"> · {m.profiles.email}</span>
                   ) : null}
                 </span>
-                <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs capitalize">{m.role}</span>
+                <span className="rounded-full bg-navy-700 px-2 py-0.5 text-xs">{plainLabel(m.role)}</span>
               </li>
             ))}
           </ul>
@@ -259,6 +258,10 @@ Only people in this workspace can see its data.
 Free in early access. No charging yet.
         </p>
       </Card>
+
+      {/* Workspaces and delete live below the workspace info and actions:
+          clear when needed, never the most prominent thing on the page. */}
+      <WorkspaceDetails />
 
       <details className="rounded-2xl border border-navy-700 bg-navy-900/60 px-5 py-2">
         <summary>Advanced setup</summary>

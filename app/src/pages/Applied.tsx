@@ -3,6 +3,7 @@ import { AppliedList } from '../components/Applied';
 import { Card, NoWorkspace } from '../components/ui';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useApplications } from '../lib/useApplications';
+import { APPLIED_NOT_ON_MESSAGE } from '../lib/applications';
 
 /** Grants, jobs and investors applied for, in one place. */
 export default function AppliedPage() {
@@ -18,7 +19,8 @@ export default function AppliedPage() {
         </p>
       </header>
       {apps.state === 'loading' ? <p className="text-sm text-mist-300" role="status">Loading…</p> : null}
-      {apps.state === 'off' ? <Card><p className="text-sm">The Applied list is not switched on yet. The site owner needs to run 0013_applications.sql in Supabase.</p></Card> : null}
+      {/* Only shown when the list really is not switched on — an empty list is just empty. */}
+      {apps.state === 'off' ? <Card><p className="text-sm">{APPLIED_NOT_ON_MESSAGE}</p></Card> : null}
       <AppliedList apps={apps} />
     </div>
   );

@@ -36,7 +36,7 @@ async function fetchDevto(tag: string, competitors: string[]): Promise<NewsItem[
 }
 
 export default function NewsPage() {
-  const { businesses, current } = useWorkspace();
+  const { businesses, businessesLoading, current } = useWorkspace();
   const biz = businesses[0];
   const keywords = biz?.keywords ?? [];
   const competitors = biz?.competitors ?? [];
@@ -44,10 +44,11 @@ export default function NewsPage() {
   const [items, setItems] = useState<NewsItem[]>([]);
   const [saved, setSaved] = useState<NewsItem[]>([]); const savedLoaded=useRef('');
   useEffect(() => {
-    try { const v = JSON.parse(localStorage.getItem(storageKey) ?? '[]'); setSaved(Array.isArray(v) ? v : []); }
+    try { const v = JSON.parse(localStorage.getItem(storageKey) ?? '[]'); setSaved(Array.isArray(v) ? dedupeSortNews(v as NewsItem[]) : []); }
     catch { setSaved([]); } savedLoaded.current=storageKey;
   }, [storageKey]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [note, setNote] = useState('');
   const [filter, setFilter] = useState('all');
 
@@ -77,13 +78,13 @@ export default function NewsPage() {
     setItems(fresh);
     const dates = fresh.map((i) => i.date).filter(Boolean).sort() as string[];
     setNote(fresh.length
-      ? `Loaded just now — ${fresh.length} stories${dates.length ? `, ${dates[0]} to ${dates[dates.length-1]}, newest first` : ' (dates unknown)'}. Older than 30 days is labelled old.${errors.length ? ` Some sources did not answer (${[...new Set(errors)].join(', ')}).` : ''}`
+      ? `Loaded just now — ${fresh.length} ${fresh.length === 1 ? 'story' : 'stories'}${dates.length ? `, ${dates[0]} to ${dates[dates.length-1]}, newest first` : ' (dates unknown)'}. Older than 30 days is labelled old.${errors.length ? ` Some sources did not answer (${[...new Set(errors)].join(', ')}).` : ''}`
       : 'No news came back this time. Tap Check latest news again, or open a news directory below.');
     } catch { if (gen === genRef.current) setNote('News could not load. Tap Check latest news to retry.'); }
-    finally { if (gen === genRef.current) setBusy(false); }
+    finally { if (gen === genRef.current) { setBusy(false); setLoaded(true); } }
   }, [current, keywords.join('|'), competitors.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const autoKey = useRef('');
-  useEffect(() => { setItems([]); setNote(''); genRef.current++; }, [current?.id]);
+  useEffect(() => { setItems([]); setNote(''); setLoaded(false); setBusy(true); genRef.current++; }, [current?.id]);
   useEffect(() => {
     const key = `${current?.id ?? ''}|${keywords.join(',')}|${competitors.join(',')}`;
     if (!current || autoKey.current === key) return;
@@ -113,15 +114,23 @@ export default function NewsPage() {
           </select>
           <Link className="text-sm font-semibold text-teal-glow hover:underline" to={runSearchHref("latest world company news funding launch hiring", "signals")}>Run wider news search</Link>
         </div>
-        {!biz ? <p className="mt-2 text-sm text-mist-400">Add your business and competitors in Settings for matching news.</p> : null}
+        {businessesLoading ? <p className="mt-2 text-sm text-mist-400" role="status">Loading your business topics...</p> : !biz ? <p className="mt-2 text-sm text-mist-400">Add your business and competitors in Settings for matching news.</p> : null}
         {note ? <p className="mt-2 text-sm text-mist-300" role="status">{cleanInline(note)}</p> : null}
       </Card>
 
-      {items.length === 0 ? (
-        <EmptyState title="No news loaded yet" body={busy ? "Loading latest news now…" : "Tap Check latest news, or open a directory below."} />
+      {busy && items.length === 0 ? (
+        <Card><h2 className="font-semibold">News</h2>
+          <p className="mt-2 text-sm text-mist-300" role="status" aria-live="polite">Loading latest news...</p></Card>
+      ) : !loaded && items.length === 0 ? (
+        <Card><h2 className="font-semibold">News</h2>
+          <p className="mt-2 text-sm text-mist-300" role="status" aria-live="polite">Loading latest news...</p></Card>
+      ) : items.length === 0 ? (
+        <EmptyState title="No news came back" body="Tap Check latest news to try again, or open a directory below." />
       ) : (
         <Card>
-          <h2 className="font-semibold">News ({shown.length} shown)</h2>
+          <h2 className="font-semibold">News ({busy ? 'Loading…' : `${shown.length} shown`})</h2>
+          {busy ? <p className="mt-2 text-sm text-mist-400" role="status">Checking for newer stories...</p> : null}
+          {shown.length === 0 ? <p className="mt-2 text-sm text-mist-400">No stories in this filter. Choose All news to see everything loaded.</p> : null}
           <ul className="mt-3 divide-y divide-navy-700">
             {shown.map((i) => (
               <li key={i.id} className="py-3">
