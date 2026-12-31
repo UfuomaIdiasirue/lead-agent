@@ -3,3 +3,8 @@
 # token, pg_cron sends the service-role key from Vault + x-cron-secret.
 [functions.discover]
 verify_jwt = true
+
+# alerts-worker: keep JWT verification ON — pg_cron sends the service-role
+# key from Vault plus x-cron-secret matching ALERTS_CRON_SECRET.
+[functions.alerts-worker]
+verify_jwt = true

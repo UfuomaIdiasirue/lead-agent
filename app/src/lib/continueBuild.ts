@@ -39,9 +39,12 @@ export function generateDeadlineReminders(deadlines: { name: string; date: strin
     if (!(REMINDER_DAYS as readonly number[]).includes(days)) continue;
     const channel = prefs.email && prefs.mailboxConnected ? 'email' : prefs.browser ? 'browser' : 'inbox';
     out.push({ id: `deadline:${d.name}:${d.date}:${days}`, kind: 'deadline', title: `${d.name} closes in ${days} day${days === 1 ? '' : 's'}`,
-      dueDay: days, channel, status: prefs.email && !prefs.mailboxConnected && !prefs.browser ? 'setup-needed' : 'queued',
+      dueDay: days, channel, status: 'queued',
       note: channel === 'email' ? 'Queued for your connected mailbox. Nothing sends without your reminder opt-in.'
-        : channel === 'browser' ? 'Browser reminder fallback.' : 'Shown in your alerts inbox.' });
+        : channel === 'browser' ? 'Browser reminder fallback.'
+        : prefs.email && !prefs.mailboxConnected
+          ? 'Mailbox not connected, so this waits in your alerts inbox instead of email.'
+          : 'Shown in your alerts inbox.' });
   }
   return out;
 }

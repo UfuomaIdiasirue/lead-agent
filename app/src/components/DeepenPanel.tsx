@@ -146,7 +146,7 @@ export default function DeepenPanel() {
     if (!('Notification' in window)) { setNotifyNote('This browser does not support notifications. Alerts still show in this inbox.'); return; }
     const permission = await Notification.requestPermission();
     setNotifyNote(permission === 'granted'
-      ? 'Browser notifications allowed. Alerts still live in this inbox; email or push alerts need the email setup above.'
+      ? 'Browser notifications allowed. Alerts still live in this inbox; email reminders need a connected mailbox and your opt-in in Finish setup. There is no phone push.'
       : 'Notifications not allowed. Alerts still show in this inbox whenever you open Lead Agent.');
   }
 

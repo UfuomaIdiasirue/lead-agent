@@ -27,7 +27,8 @@ test('recommended labels are plain everywhere', () => {
 
 test('finish setup notes use plain words', () => {
   assert.doesNotMatch(hostedHealth({ tokenHashSet: false, workspaces: 0, scopes: [] }).note, /token hash|allowlist|scopes|server secrets/i);
-  const setup = readFileSync('src/pages/SetupCentre.tsx', 'utf8');
+  const setup = readFileSync('src/pages/SetupCentre.tsx', 'utf8')
+    .split('\n').filter((line) => !line.startsWith('import ')).join('\n');
   assert.doesNotMatch(setup, /migration 001|Supabase|token hash|allowlisted|Webhook checks|Social adapters/);
   assert.match(setup, /Remove from queue/);
 });

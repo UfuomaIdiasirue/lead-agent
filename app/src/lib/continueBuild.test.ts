@@ -20,7 +20,8 @@ test('alerts: 30/14/7/1 reminders, channel fallback, competitor opt-in, dedupe',
   const today = new Date('2027-01-01T00:00:00Z');
   const rows = generateDeadlineReminders([{ name: 'Grant A', date: '2027-01-08' }, { name: 'Grant B', date: '2027-01-20' }],
     today, { email: true, browser: false, mailboxConnected: false });
-  assert.equal(rows.length, 1); assert.equal(rows[0].dueDay, 7); assert.equal(rows[0].status, 'setup-needed');
+  assert.equal(rows.length, 1); assert.equal(rows[0].dueDay, 7); assert.equal(rows[0].status, 'queued');
+  assert.equal(rows[0].channel, 'inbox'); assert.match(rows[0].note, /alerts inbox instead of email/);
   const browser = generateDeadlineReminders([{ name: 'Grant A', date: '2027-01-02' }], today,
     { email: true, browser: true, mailboxConnected: false });
   assert.equal(browser[0].channel, 'browser');

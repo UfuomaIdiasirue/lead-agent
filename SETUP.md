@@ -114,6 +114,26 @@ While building, regular use keeps it awake. Before inviting real users,
 upgrade to Pro ($25/month) — it also adds daily backups. That decision is in
 the Phase 1 plan (§6); no action needed today.
 
+## 10. Daily deadline alerts (alerts worker)
+
+Full exact steps: `supabase/functions/alerts-worker/README.md`. Short form:
+
+1. SQL Editor: run all of `supabase/migrations/0016_alert_queue_claim.sql`
+   once. Success says **ON**. (0014 and 0015 are already run.)
+2. Invent one long random text. Add it as Edge Function secret
+   `ALERTS_CRON_SECRET`, and store the same value in Vault as
+   `lead_agent_alerts_cron_secret`. Never paste it in chat.
+3. Edge Functions → deploy `alerts-worker` with `index.ts` + `lib.ts`,
+   JWT verification **on**. `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` are automatic; do not add them.
+4. SQL Editor: schedule `lead-agent-alerts-daily` at `5 6 * * *`
+   (07:05 Lagos) with the exact SQL in the worker README. It reuses the
+   existing Vault `lead_agent_service_key`.
+5. Verify the cron job is active and check **Finish setup → Alerts
+   inbox**. Email reminders go only to the owner's own connected mailbox
+   when ticked; otherwise alerts wait in the inbox or as browser
+   reminders. There is no phone push.
+
 ## What "S0 done" means
 
 - [ ] Migration ran; 18 tables with RLS enabled

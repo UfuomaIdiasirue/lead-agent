@@ -13,7 +13,7 @@ export const READINESS: Readiness[] = [
   { id: 'reddit', name: 'Reddit search', status: 'Setup needed', steps: 'Needs Reddit app approval. Public community angles work via wider web search meanwhile; blocked pages are never scraped.' },
   { id: 'directories', name: 'YC / university / charity directories', status: 'Live below', steps: 'Live public connectors in Setup and extras: YC companies, universities by country, charities/nonprofits and Grants.gov.' },
   { id: 'mcp-agency', name: 'Lead Agent for other AI tools + agency mode', status: 'Partly live', steps: 'Agency mode works today: one workspace per client. The connector runs locally with copy-paste configs for Claude Desktop, Cursor and VS Code; hosting it needs your server + key.' },
-  { id: 'monitoring', name: 'Continuous monitoring', status: 'Live below (inbox)', steps: 'Watchlist, page snapshots and a monitoring inbox with re-check schedule and browser notifications. Daily auto-run covers saved searches; email/push alerts need email setup.' },
+  { id: 'monitoring', name: 'Continuous monitoring', status: 'Live below (inbox)', steps: 'Watchlist, page snapshots and a monitoring inbox with re-check schedule and browser notifications. Daily auto-run covers saved searches; email reminders need a connected mailbox and opt-in in Finish setup; otherwise alerts wait in the inbox. No phone push.' },
 ];
 
 export type NormalizedWebsite =

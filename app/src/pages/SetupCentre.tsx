@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field, copyText } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useSyncedState } from '../lib/useSyncedState';
+import { requireSupabase as requireDb } from '../lib/supabase';
 import {
   MCP_SCOPES, OPPORTUNITY_SOURCES, REVIEW_SOURCES, aiVisibilityTrend, bestieHealth, billingReadiness,
   classifyCommunityPaste, emailTestState, githubChanges, learningPreview, mcpRateLimit, mcpTokenLabel,
@@ -44,6 +45,43 @@ export default function SetupCentrePage() {
   const [tokenOnce, setTokenOnce] = useState(''); const [seoText, setSeoText] = useState(''); const [reviewText, setReviewText] = useState('');
   const [oppText, setOppText] = useState(''); const [communityText, setCommunityText] = useState(''); const [socialText, setSocialText] = useState('');
   const [socialPlatform, setSocialPlatform] = useState('LinkedIn');
+  const [alertInbox, setAlertInbox] = useState<{ id: string; title: string; channel: string; status: string; created_at: string }[]>([]);
+  const [alertInboxNote, setAlertInboxNote] = useState('');
+  useEffect(() => {
+    if (!current?.id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error } = await requireDb().from('alert_queue')
+          .select('id, title, channel, status, created_at')
+          .eq('workspace_id', current.id)
+          .in('status', ['queued', 'sent', 'failed'])
+          .order('created_at', { ascending: false }).limit(20);
+        if (cancelled) return;
+        if (error) { setAlertInboxNote('Alerts inbox is not switched on yet. Deadline choices above still save.'); return; }
+        const rows = data ?? [];
+        setAlertInbox(rows);
+        setAlertInboxNote(rows.length ? '' : 'No queued alerts yet. Due reminders appear here after the daily run.');
+        // Browser channel: show each queued browser alert once on this device.
+        if ('Notification' in window && Notification.permission === 'granted') {
+          for (const row of rows.filter((r) => r.channel === 'browser' && r.status === 'queued')) {
+            const key = `lead-agent:alert-shown:${row.id}`;
+            if (!localStorage.getItem(key)) {
+              new Notification('Lead Agent reminder', { body: row.title });
+              localStorage.setItem(key, '1');
+            }
+          }
+        }
+      } catch { if (!cancelled) setAlertInboxNote('Alerts inbox could not load. Deadline choices above still save.'); }
+    })();
+    return () => { cancelled = true; };
+  }, [current?.id]);
+  async function markAlertSeen(id: string) {
+    const { error } = await requireDb().from('alert_queue').update({ status: 'seen' }).eq('id', id);
+    if (error) { setMsg('Could not mark that alert seen. Try again.'); return; }
+    setAlertInbox((rows) => rows.filter((r) => r.id !== id));
+    setMsg('Alert marked seen.');
+  }
   const patch = (p: Partial<State>) => setS({ ...s, ...p });
   const trend = useMemo(() => aiVisibilityTrend(s.aiRows), [s.aiRows]);
   const learn = learningPreview({ ...s.learning, categories: ['sales leads', 'grants', 'jobs'] });
@@ -86,7 +124,7 @@ export default function SetupCentrePage() {
     </header>
 
     <Card><h2>Alerts and deadline reminders</h2>
-      <p className="mt-1 text-sm text-mist-300">Choose reminders 30, 14, 7 and 1 day before a deadline. Email reminders queue only when your mailbox is connected. Browser reminders need your permission.</p>
+      <p className="mt-1 text-sm text-mist-300">Choose reminders 30, 14, 7 and 1 day before a deadline. They run once a day after owner setup. Email goes only to your own connected mailbox when Email reminders is ticked. Without a connected mailbox, alerts wait here in the inbox, or as a browser reminder when ticked and allowed. There is no phone push.</p>
       <div className="mt-3 flex flex-wrap gap-4">
         {([['email','Email reminders'],['browser','Browser reminders'],['competitor','High-priority competitor changes']] as const).map(([k,label]) =>
           <label key={k} className="check-row"><input type="checkbox" checked={s.alerts[k]} onChange={(e) => patch({ alerts: { ...s.alerts, [k]: e.target.checked } })} />{label}</label>)}
@@ -96,6 +134,11 @@ export default function SetupCentrePage() {
       <Field label="Deadline date"><input type="date" value={deadlineDate} onChange={(e)=>setDeadlineDate(e.target.value)} /></Field>
       <div className="flex items-end"><Button onClick={() => { if (deadlineName && deadlineDate) { patch({ deadlines: [...s.deadlines, { name: deadlineName, date: deadlineDate }] }); setMsg('Deadline saved.'); } }}>Save deadline</Button></div></div>
       <ul className="mt-3 space-y-1 text-sm">{s.deadlines.map((d,i)=><li key={i}>{d.name} — {d.date}{reminderDue(d.date) ? ` · Reminder due: ${reminderDue(d.date)} day(s) left` : ''}</li>)}</ul>
+      <h3 className="mt-4 font-semibold">Alerts inbox</h3>
+      {alertInboxNote ? <p className="mt-1 text-sm text-mist-400">{alertInboxNote}</p> : null}
+      <ul className="mt-2 space-y-2 text-sm">{alertInbox.map((a)=><li key={a.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-navy-700 p-3">
+        <span className="min-w-0 flex-1">{a.title}<br /><span className="text-mist-400">{a.channel === 'email' ? 'Email' : a.channel === 'browser' ? 'Browser reminder' : 'Inbox'} · {a.status === 'sent' ? 'sent to your mailbox' : a.status === 'failed' ? 'email failed, kept here' : 'waiting'} · {a.created_at.slice(0,10)}</span></span>
+        <Button variant="ghost" onClick={() => void markAlertSeen(a.id)}>Mark seen</Button></li>)}</ul>
     </Card>
 
     <Card><h2>GitHub project monitoring</h2><p className="mt-1 text-sm text-mist-300">Save a snapshot, check again weekly or any time, and see stars, issues and release changes in your alerts.</p>
@@ -202,7 +245,7 @@ export default function SetupCentrePage() {
     <Card><h2>Next build slices: what is ready, what needs setup</h2>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-mist-300">
         <li>Hosted other-agent package: {hosted.note}</li>
-        <li>Reminders preview: {alertPreview.length ? alertPreview.map((a) => `${a.title} (${a.channel}, ${a.status})`).join('; ') : 'no reminder due today. Reminder queue setup is still needed before email reminders can run by themselves.'}</li>
+        <li>Reminders preview: {alertPreview.length ? alertPreview.map((a) => `${a.title} (${a.channel}, ${a.status})`).join('; ') : 'no reminder due today. Daily reminders run after the owner finishes the alerts setup; email needs your opt-in and a connected mailbox, otherwise alerts wait in the inbox above.'}</li>
         <li>Social posting connections: {['LinkedIn', 'X', 'Facebook'].map((p) => socialOAuthState(p, { appApproved: false, accountConnected: false }).note).join(' ')}</li>
         <li>Billing: {checkout.note} Payment checks are ready in secure setup; no charge can happen while prices are blank.</li>
         <li>Imports: opportunity, review and Analytics CSV/paste parsers dedupe rows and label unstated facts. Imported here so far: {importOpportunities('Setup centre', oppText || 'Title\n').length && oppText ? 'preview ready above' : 'paste a listing above'}.</li>

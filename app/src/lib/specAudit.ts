@@ -38,7 +38,7 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Predictions',feature:'Funding/market/competitor trend forecasts with evidence',status:'done',note:'Trend forecast from your monthly series with confidence label + signals/watch; scenarios, never guarantees'},
   // §8 website
   {area:'Website',feature:'AI Website Analyst: clarity, being found on Google, sales and competitor compare',status:'done',note:'Dated report, evidence, fixes, shareable report'},
-  {area:'Website',feature:'Continuous monitoring + change alerts',status:'partial',note:'Page copies, Sales boost change check with price-change detection, alerts inbox, re-check schedule, browser notifications, page-list changes, test alerts + daily auto-run; email/push still setup'},
+  {area:'Website',feature:'Continuous monitoring + change alerts',status:'partial',note:'Page copies, Sales boost change check with price-change detection, alerts inbox, re-check schedule, browser notifications, page-list changes, test alerts + daily auto-run; email reminders run daily after owner setup; browser/inbox fallback, no phone push'},
   // §9-10 workspaces
   {area:'Workspaces',feature:'Multi-business workspaces, separate data, roles/invites',status:'done',note:'Workspaces stay separate; test with a second email before inviting'},
   {area:'Workspaces',feature:'Master dashboard across workspaces',status:'done',note:'All-your-workspaces totals on the dashboard; data stays separate, summary only'},
@@ -77,7 +77,7 @@ export const SPEC_AUDIT: SpecItem[] = [
   {area:'Platform',feature:'Clean professional design on phone, tablet and desktop',status:'done',note:'One design system, tidy boxes/tick boxes/search boxes, same features everywhere'},
   {area:'Sources',feature:'YouTube, Quora, Indie Hackers, Discord, OLX/Locanto classifieds',status:'partial',note:'Sales boost public source pack (YouTube/Quora/Indie Hackers/Discord/OLX) + generic news-feed reader and video check; private or logged-in pages are never read'},
   {area:'Outreach',feature:'Tracked links for posts and partners',status:'done',note:'Tracked links built in Revenue/Free Ads; record sales against them yourself'},
-  {area:'Predictions',feature:'Rival Watch, News Impact, Trend Spotting',status:'partial',note:'Rival page copies + Sales boost change score, page-list changes, mention-spike calculator, alerts inbox, alerts, news + trending + Predictions area outlook/brief; email/push still setup'},
+  {area:'Predictions',feature:'Rival Watch, News Impact, Trend Spotting',status:'partial',note:'Rival page copies + Sales boost change score, page-list changes, mention-spike calculator, alerts inbox, alerts, news + trending + Predictions area outlook/brief; email reminders run daily after owner setup; browser/inbox fallback, no phone push'},
   {area:'AI visibility',feature:'Search provider layer with fallback',status:'done',note:'Wider web search live with free-source fallback + per-workspace monthly search budget you set, enforced on runs'},
   {area:'Safeguards',feature:'Delete your data + activity record',status:'partial',note:'Export all workspace data, delete workspace leads/searches, clear browser workspace data, activity record CSV, export list with a safety code, Sales boost deletion plan; full account deletion needs support confirmation'},
 
