@@ -3,7 +3,7 @@ import { friendlyError } from '../lib/friendlyError';
 import { plainDatesInText } from '../lib/continueBuild';
 import { draftPlaceholders } from '../lib/outreach';
 import { Link } from 'react-router-dom';
-import { approachPlan } from '../lib/approach';
+import { approachPlan, plainReason } from '../lib/approach';
 import { cleanInline } from '../lib/markdown';
 import type { Business, Evidence, Lead } from '../lib/types';
 import { Button } from './ui';
@@ -101,7 +101,7 @@ export default function ApproachPlan({ lead, evidence, business, senderName }: {
       <p className="mt-2"><strong>Who:</strong> {plainDatesInText(cleanInline(plan.who))}</p>
       <p className="mt-2 font-semibold">Why relevant</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-mist-300">
-        {plan.whyRelevant.map((r) => <li key={r}>{cleanInline(r)}</li>)}
+        {plan.whyRelevant.map((r) => <li key={r}>{plainReason(r)}</li>)}
       </ul>
       <p className="mt-2 text-mist-200">{cleanInline(plan.angle)}</p>
       {plan.authorNote ? <p className="mt-2 text-mist-300">{cleanInline(plan.authorNote)}</p> : null}

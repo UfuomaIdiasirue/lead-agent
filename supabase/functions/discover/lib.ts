@@ -662,39 +662,39 @@ export function scoreCandidate(
 ): ServerScore {
   const text = `${c.title} ${c.quote}`.toLowerCase();
   const stems = stemSet(text);
-  const reasons: string[] = ['Found via server search'];
+  const reasons: string[] = ['Found in a wider web search'];
   const rel = relevancePoints(c.title, c.quote, keywords);
   if (rel.matched.length) {
     reasons.push(
-      `Relevance +${rel.points}: matches ${rel.matched.join(', ')}` +
+      `Matches your offer: ${rel.matched.join(', ')}` +
       (rel.titleMatched.length ? ` (in title: ${rel.titleMatched.join(', ')})` : ' (in text only)'),
     );
   }
   let intent = 0;
   if (signalHits(text, stems, INTENT_STRONG).length) intent = 25;
   else if (signalHits(text, stems, INTENT_MEDIUM).length) intent = 14;
-  if (intent) reasons.push(`Intent +${intent}: ${intent === 25 ? 'explicit request language' : 'problem/help language'}`);
+  if (intent) reasons.push(`They want help: ${intent === 25 ? 'they ask for it directly' : 'problem/help language'}`);
   const pains = signalHits(text, stems, PAIN_WORDS);
   const problem = Math.min(15, pains.length * 5);
-  if (problem) reasons.push(`Problem +${problem}: ${pains.slice(0, 3).join(', ')}`);
+  if (problem) reasons.push(`Pain they mention: ${pains.slice(0, 3).join(', ')}`);
   const recency = recencyPoints(c.publishedAt, now);
   if (isFutureDate(c.publishedAt, now)) {
-    reasons.push(`Recency +${recency}: future date — treated as unknown, check the source`);
+    reasons.push(`How fresh: future date — treated as unknown, check the source`);
   } else if (c.publishedAt) {
     const days = Math.max(0, Math.round((now.getTime() - new Date(c.publishedAt).getTime()) / 86_400_000));
-    reasons.push(`Recency +${recency}: published ${days}d ago${days > 365 ? ' — old results rank below newer ones' : ''}`);
+    reasons.push(`How fresh: published ${days} days ago${days > 365 ? ' — old results rank below newer ones' : ''}`);
   } else {
-    reasons.push(`Recency +${recency}: date unknown — ranks below dated fresh results`);
+    reasons.push(`How fresh: date unknown — ranks below dated fresh results`);
   }
   let geo = 5;
   if (geography) {
     geo = geographyMatches(geography, `${c.location ?? ''} ${text}`) ? 10 : 2;
-    reasons.push(`Geography +${geo}: target ${geography}`);
+    reasons.push(`Place: target ${geography}`);
   }
   const authority = signalHits(text, stems, AUTHORITY_WORDS).length ? 5 : 0;
-  if (authority) reasons.push('Authority +5: decision-role words in public text');
+  if (authority) reasons.push('Decision role: decision-role words in public text');
   const purchasing = signalHits(text, stems, PURCHASE_WORDS).length ? 5 : 0;
-  if (purchasing) reasons.push('Purchasing +5: budget/hiring/vendor signal');
+  if (purchasing) reasons.push('Buying signal: budget/hiring/vendor signal');
   const buyer = buyerQuality(c, mode);
   reasons.push(...buyer.reasons);
   const total = Math.max(0, Math.min(100,

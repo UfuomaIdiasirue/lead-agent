@@ -71,6 +71,23 @@ function publicContacts(lead: Lead, evidence: Evidence[]) {
   return contacts;
 }
 
+/** Plain words only in Why relevant, including old saved reasons:
+ *  no server/search-engine talk and no score arithmetic. */
+export function plainReason(text: string): string {
+  return cleanInline(text)
+    .replace(/^found via server search[.:]?\s*/i, '')
+    .replace(/\bserver[- ]side search\b/gi, 'wider web search')
+    .replace(/\bserver search\b/gi, 'wider web search')
+    .replace(/\brelevance \+\d+:\s*matches\b/gi, 'Matches your offer:')
+    .replace(/\b(intent|problem|recency|geography|authority|purchasing) \+\d+:\s*/gi,
+      (_m, w: string) => ({ intent: 'They want help: ', problem: 'Pain they mention: ',
+        recency: 'How fresh: ', geography: 'Place: ', authority: 'Decision role: ',
+        purchasing: 'Buying signal: ' }[w.toLowerCase()] ?? ''))
+    .replace(/\b(exa[-_ ]?mcp|exa|api|scraping|scrape[sd]?|403|cors|html)\b/gi, 'web search')
+    .replace(/\s{2,}/g, ' ').trim()
+    .replace(/^./, (c) => c.toUpperCase());
+}
+
 export function approachPlan(
   lead: Lead,
   evidence: Evidence[],
@@ -83,7 +100,7 @@ export function approachPlan(
   const who = `${kind}${lead.classification ? ` — ${WHO[lead.classification] ?? cleanInline(lead.classification.replaceAll('_', ' '))}` : ''}${lead.country ? ` · ${cleanInline(lead.country)}` : ''}${lead.industry ? ` · ${cleanInline(lead.industry)}` : ''}`;
 
   const reasons = ((lead.score_breakdown as { reasons?: string[] })?.reasons ?? [])
-    .map((r) => cleanInline(r)).filter(Boolean).slice(0, 4);
+    .map((r) => plainReason(r)).filter(Boolean).slice(0, 4);
   const whyRelevant = reasons.length ? reasons : [
     evidence[0]
       ? `They said publicly: “${cleanInline(evidence[0].quote).slice(0, 180)}”`

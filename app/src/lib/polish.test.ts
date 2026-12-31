@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { hostedHealth, isWeakerReport, pickStrongestSavedReport, plainGroupLabel, plainSearchLabel, removeSocialQueueItem, shouldSaveReport } from './continueBuild';
+import { hostedHealth, isWeakerReport, pickStrongestSavedReport, plainGroupLabel, plainSearchLabel, priorityKeywords, removeSocialQueueItem, shouldSaveReport, sortSavedReports } from './continueBuild';
+import { plainReason } from './approach';
 import { isOpen, type Grant } from './grants';
 
 const report = (passed: number, readable: number) => ({
@@ -50,4 +51,35 @@ test('normal UI tech talk and counts are consistent in source', () => {
   assert.doesNotMatch(jobs, /\{plainSearchName\(q\.query\)\}/);
   assert.match(revenue, /Outreach to approve \(\{approvableDrafts\.length\}\)/);
   assert.match(css, /Polish phone audit/);
+});
+
+test('analyser default is strongest report for own website, not another site', () => {
+  const bestieStrong = { url: 'https://bestieconnect.com', score: 100, created_at: '2026-12-30T10:00:00Z', report: report(5, 5) };
+  const bestieWeak = { url: 'https://bestieconnect.com.ng', score: 50, created_at: '2026-12-31T10:00:00Z', report: report(1, 2) };
+  const leadAgent = { url: 'https://lead-agent.pages.dev', score: 51, created_at: '2026-12-31T12:00:00Z', report: report(12, 24) };
+  const own = (r: { url: string }) => /bestieconnect\.com/.test(r.url);
+  assert.equal(pickStrongestSavedReport([leadAgent, bestieWeak, bestieStrong], own), bestieStrong);
+  assert.deepEqual(sortSavedReports([bestieWeak, leadAgent, bestieStrong], own),
+    [bestieStrong, bestieWeak, leadAgent]);
+  const analyser = readFileSync('src/pages/Analyser.tsx', 'utf8');
+  assert.match(analyser, /rowMatches\(row, ownWebsite, list\)/);
+  assert.match(analyser, /rowMatches\(row, main\.url, businesses\)/);
+  assert.match(analyser, /sortedSaved\.map/);
+  assert.doesNotMatch(analyser, /our offer|our topic|our project/);
+});
+
+test('priority keywords fall back to saved workspace setup', () => {
+  assert.deepEqual(priorityKeywords([], ['remote team workload', 'burnout prevention']),
+    ['remote team workload', 'burnout prevention']);
+  assert.deepEqual(priorityKeywords(['employee wellbeing app'], ['employee wellbeing app', 'burnout watch']),
+    ['employee wellbeing app', 'burnout watch']);
+});
+
+test('why relevant and revenue grammar are plain', () => {
+  assert.equal(plainReason('Found via server search'), '');
+  assert.equal(plainReason('Relevance +9: matches burnout, workload'),
+    'Matches your offer: burnout, workload');
+  assert.doesNotMatch(plainReason('Intent +25: explicit request language'), /\+\d|server/i);
+  const revenue = readFileSync('src/pages/Revenue.tsx', 'utf8');
+  assert.match(revenue, /still needs filling first and is not counted/);
 });

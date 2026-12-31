@@ -226,12 +226,33 @@ export function reportStrength(report: ReportLike | null | undefined) {
   return { readable, passed, total: checks.length, score: report?.score ?? 0,
     value: readable * 1000 + passed * 10 + (report?.score ?? 0) };
 }
-export function pickStrongestSavedReport<T extends { report?: ReportLike | null; score: number | null; created_at: string }>(rows: T[]): T | null {
-  if (!rows.length) return null;
+const reportTime = (v: string) => { const t = Date.parse(v); return Number.isNaN(t) ? 0 : t; };
+/** Strongest first. Reports for the current workspace website always
+ *  come before reports for other websites, however readable those are:
+ *  a full Lead Agent report must never outrank the BestieConnect one. */
+export function sortSavedReports<T extends { report?: ReportLike | null; score: number | null; created_at: string }>(
+  rows: T[], isCurrentWebsite?: (row: T) => boolean,
+): T[] {
   return [...rows].sort((a, b) => {
+    const pref = Number(Boolean(isCurrentWebsite?.(b))) - Number(Boolean(isCurrentWebsite?.(a)));
+    if (pref) return pref;
     const diff = reportStrength(b.report).value - reportStrength(a.report).value;
-    return diff || b.created_at.localeCompare(a.created_at);
-  })[0];
+    return diff || reportTime(b.created_at) - reportTime(a.created_at)
+      || String(b.created_at).localeCompare(String(a.created_at));
+  });
+}
+export function pickStrongestSavedReport<T extends { report?: ReportLike | null; score: number | null; created_at: string }>(
+  rows: T[], isCurrentWebsite?: (row: T) => boolean,
+): T | null {
+  if (!rows.length) return null;
+  const current = isCurrentWebsite ? rows.filter(isCurrentWebsite) : [];
+  return sortSavedReports(current.length ? current : rows)[0] ?? null;
+}
+/** Priority keywords: strongest report first, then the saved workspace
+ *  setup, so an empty report keyword list never falls back to a
+ *  generic phrase. */
+export function priorityKeywords(reportKeywords: string[] = [], setupKeywords: string[] = []): string[] {
+  return strongKeywords([...reportKeywords, ...setupKeywords]).slice(0, 15);
 }
 export function isWeakerReport(next: ReportLike, strongest: ReportLike | null | undefined) {
   if (!strongest?.checks?.length) return false;

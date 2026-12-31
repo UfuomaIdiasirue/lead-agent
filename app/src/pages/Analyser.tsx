@@ -1,6 +1,6 @@
 import RichText from '../components/RichText';
 import { displayKeyword, displayName, formatDate, plural } from '../lib/format';
-import { dedupeSavedReports, isWeakerReport, pickStrongestSavedReport, rewriteHostIdempotent, shouldSaveReport, strongKeywords } from '../lib/continueBuild';
+import { dedupeSavedReports, isWeakerReport, pickStrongestSavedReport, priorityKeywords, rewriteHostIdempotent, shouldSaveReport, sortSavedReports, strongKeywords } from '../lib/continueBuild';
 import { cleanInline } from '../lib/markdown';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -10,7 +10,7 @@ import {
   ANALYSER_EXPORT_COLUMNS, analyseGithub, analyseWebsite, analyserExportRows,
   scoreHeadline, type Check, type SiteReport,
 } from '../lib/analyser';
-import { cleanCompanyName, profileMatchesWebsite } from '../lib/icpExtract';
+import { cleanCompanyName, profileMatchesWebsite, sameDomain } from '../lib/icpExtract';
 import { errorMessage } from '../lib/errors';
 import { buildAiVisibilityPlan } from '../lib/aiVisibility';
 import { analyserShareSummary, shareHtml } from '../lib/shareReport';
@@ -163,9 +163,9 @@ function AiPlan({ report, displayUrl }: { report: SiteReport; displayUrl?: strin
 
 function ReportView({ report, heading, businesses = [] }: { report: SiteReport; heading: string; businesses?: Business[] }) {
   const head = scoreHeadline(report.checks);
-  const keywords = cleanKeywords(report.keywords);
   const matchedBiz = businesses.find((b) => profileMatchesWebsite({ name: b.name, website: b.website_url }, report.url)
     || cleanCompanyName(report.title, report.url).toLowerCase() === displayName(b.name).toLowerCase());
+  const keywords = cleanKeywords(priorityKeywords(report.keywords, matchedBiz?.keywords ?? []));
   const companyName = matchedBiz ? displayName(matchedBiz.name) : cleanCompanyName(report.title, report.url);
   const displayUrl = matchedBiz?.website_url || report.url;
   return (
@@ -249,6 +249,16 @@ export default function AnalyserPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // A saved report belongs to a website when its address, or the
+  // address inside the report, matches that site or its saved profile
+  // (bestieconnect.com reports count for bestieconnect.com.ng).
+  const rowMatches = useCallback((row: Saved, website: string, list: Business[]) => {
+    if (!website) return false;
+    if (sameDomain(row.url, website) || sameDomain(row.report?.url, website)) return true;
+    return list.some((b) => profileMatchesWebsite({ name: b.name, website: b.website_url }, website)
+      && (profileMatchesWebsite({ name: b.name, website: b.website_url }, row.url)
+        || profileMatchesWebsite({ name: b.name, website: b.website_url }, row.report?.url ?? '')));
+  }, []);
   const loadSeq = useState(() => ({ n: 0 }))[0];
   const load = useCallback(async () => {
     if (!current) { setLoading(false); return; }
@@ -267,7 +277,11 @@ export default function AnalyserPage() {
     setUrl((prev) => prev || list[0]?.website_url || '');
     const savedRows = dedupeSavedReports(((analyses.data ?? []) as Saved[]).filter((a) => a.report?.checks));
     setSaved(savedRows);
-    setReport((prev) => prev ?? pickStrongestSavedReport(savedRows)?.report ?? null);
+    // Default: strongest report for this workspace's own website,
+    // never a stronger-reading report for a different website.
+    const ownWebsite = list[0]?.website_url || '';
+    setReport((prev) => prev ?? pickStrongestSavedReport(savedRows,
+      (row) => rowMatches(row, ownWebsite, list))?.report ?? null);
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current]);
@@ -293,7 +307,7 @@ export default function AnalyserPage() {
     try {
       const main = await analyseWebsite(url, pasted);
       if (githubUrl.trim()) { try { main.github = await analyseGithub(githubUrl); } catch (e) { setNotice(`Website report ready. GitHub could not be read: ${errorMessage(e, 'blocked')}`); } }
-      const strongest = pickStrongestSavedReport(saved)?.report ?? null;
+      const strongest = pickStrongestSavedReport(saved, (row) => rowMatches(row, main.url, businesses))?.report ?? null;
       if (isWeakerReport(main, strongest)) { setReport(strongest); setNotice('Strongest saved report kept. This check could read less, so it did not replace your saved report. Paste fresh website text for a fuller check.'); setShowPaste(true); return; }
       setReport(main);
       if (competitorUrl.trim()) {
@@ -302,7 +316,7 @@ export default function AnalyserPage() {
       }
       const readable = main.checks.filter((c) => c.status !== 'unknown').length;
       const saveGate = shouldSaveReport({ readableChecks: readable, totalChecks: main.checks.length,
-        existingSameUrl: saved.some((x) => x.url === main.url), fromSavedSetupText: Boolean(pasted.trim()), existingReadableChecks: strongest?.checks.filter((c) => c.status !== 'unknown').length ?? 0 });
+        existingSameUrl: saved.some((x) => rowMatches(x, main.url, businesses)), fromSavedSetupText: Boolean(pasted.trim()), existingReadableChecks: strongest?.checks.filter((c) => c.status !== 'unknown').length ?? 0 });
       if (!saveGate.save) { setNotice(saveGate.note); return; }
       const db = requireSupabase();
       const { error: saveErr } = await db.from('site_analyses').insert({
@@ -314,7 +328,7 @@ export default function AnalyserPage() {
     } catch (e) {
       const savedBiz = businesses.find((b) => profileMatchesWebsite(
         { name: b.name, website: b.website_url }, url));
-      const savedReport = pickStrongestSavedReport(saved)?.report;
+      const savedReport = pickStrongestSavedReport(saved, (row) => rowMatches(row, url, businesses))?.report;
       if (savedReport) setReport(savedReport);
       if (savedBiz && !pasted.trim()) {
         setPasted([savedBiz.name, savedBiz.description ?? '',
@@ -350,6 +364,14 @@ export default function AnalyserPage() {
       setNotice('Competitor is shown for now, but this browser would not save it (private mode?). It will be gone after reload.');
     }
   }
+  const ownBiz = businesses.find((b) => b.id === businessId) ?? businesses[0];
+  const ownWebsite = ownBiz?.website_url || url;
+  const sortedSaved = sortSavedReports(saved, (row) => rowMatches(row, ownWebsite, businesses));
+  const reportBiz = report ? businesses.find((b) => profileMatchesWebsite(
+    { name: b.name, website: b.website_url }, report.url)) ?? ownBiz : ownBiz;
+  const priority = report ? cleanKeywords(priorityKeywords(report.keywords, reportBiz?.keywords ?? [])) : [];
+  const priorityTopic = priority.slice(0, 3).join(' ')
+    || displayName(reportBiz?.name ?? '') || cleanCompanyName(report?.title, report?.url ?? '');
   if (!current) return (
     <div role="status" aria-live="polite"><h1>Website check</h1>
       <p className="mt-1 text-sm text-mist-300">Loading your workspace...</p></div>
@@ -384,7 +406,15 @@ export default function AnalyserPage() {
             <input value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} placeholder="https://github.com/owner/repo" inputMode="url" />
           </Field>
           <Field label="Which business is this for? (optional)">
-            <select value={businessId} onChange={(e) => setBusinessId(e.target.value)}>
+            <select value={businessId} onChange={(e) => {
+              setBusinessId(e.target.value);
+              const biz = businesses.find((b) => b.id === e.target.value);
+              if (biz?.website_url) {
+                setUrl(biz.website_url);
+                setReport(pickStrongestSavedReport(saved,
+                  (row) => rowMatches(row, biz.website_url!, businesses))?.report ?? null);
+              }
+            }}>
               <option value="">Not linked to a business</option>
               {businesses.map((b) => <option key={b.id} value={b.id}>{displayName(cleanInline(String(b.name ?? '')))}</option>)}
             </select>
@@ -420,15 +450,15 @@ export default function AnalyserPage() {
         <Card className="border-teal-500/50">
           <h2 className="text-xl font-bold">Priority: keywords, sales and marketing searches</h2>
           <p className="mt-1 text-sm text-mist-300">Use these keywords to find buyers now. One tap runs the search.</p>
-          <div className="mt-3 flex flex-wrap gap-2">{cleanKeywords(report.keywords).length?cleanKeywords(report.keywords).map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm font-semibold text-teal-glow">{displayKeyword(k)}</span>):<span className="text-sm">No clear keywords found. Add plain offer words to your homepage title and first heading.</span>}</div>
+          <div className="mt-3 flex flex-wrap gap-2">{priority.length?priority.map(k=><span key={k} className="rounded-full bg-teal-500/15 px-3 py-1 text-sm font-semibold text-teal-glow">{displayKeyword(k)}</span>):<span className="text-sm">No clear keywords found yet. Add keywords in your saved setup, or plain offer words to your homepage title and first heading.</span>}</div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {([
-              ['Sales — buyers now',`companies and people looking for ${cleanKeywords(report.keywords).slice(0,3).join(' ')||'our offer'} solutions`,'customers'],
-              ['Marketing — people researching',`people researching ${cleanKeywords(report.keywords).slice(0,3).join(' ')||'our offer'} asking recommendations`,'users'],
-              ['Companies to sell to',`companies that need ${cleanKeywords(report.keywords).slice(0,3).join(' ')||'our offer'}`,'partners'],
-              ['Students & research',`students researchers universities studying ${cleanKeywords(report.keywords).slice(0,3).join(' ')||'our topic'}`,'student_research'],
-              ['Grants & money',`grants funding ${cleanKeywords(report.keywords).slice(0,3).join(' ')||'our project'} projects`,'grants'],
-              ['Competitor switchers',`users unhappy switching alternatives ${cleanKeywords(report.keywords).slice(0,2).join(' ')||'competitors'}`,'competitor_reviews'],
+              ['Sales — buyers now',`companies and people looking for ${priorityTopic} solutions`,'customers'],
+              ['Marketing — people researching',`people researching ${priorityTopic} asking recommendations`,'users'],
+              ['Companies to sell to',`companies that need ${priorityTopic}`,'partners'],
+              ['Students & research',`students researchers universities studying ${priorityTopic}`,'student_research'],
+              ['Grants & money',`grants funding ${priorityTopic} projects`,'grants'],
+              ['Competitor switchers',`users unhappy switching alternatives ${priority.slice(0,2).join(' ')||priorityTopic}`,'competitor_reviews'],
             ] as const).map(([label,goal,mode])=><div key={label} className="rounded-2xl border border-navy-700 p-4"><p className="font-bold">{label}</p><p className="mt-1 text-sm text-mist-300">{goal}</p><Link className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" to={`/searches?goal=${encodeURIComponent(goal)}&mode=${mode}&autorun=1`}>Run this search</Link></div>)}
           </div>
         </Card>
@@ -480,13 +510,13 @@ export default function AnalyserPage() {
           {new Set(saved.map((x) => x.url)).size > 5 ? <p className="mt-1 text-xs text-mist-400">Showing score history for your 5 most recent websites. All saved reports are below.</p> : null}
           <ul className="mt-2 space-y-1 text-sm text-mist-300">
             {[...new Set(saved.map((x) => businesses.find((b) => profileMatchesWebsite({ name: b.name, website: b.website_url }, x.url))?.website_url || x.url))].slice(0, 5).map((u) => {
-              const rows = saved.filter((x) => (businesses.find((b) => profileMatchesWebsite({ name: b.name, website: b.website_url }, x.url))?.website_url || x.url) === u).slice().reverse();
+              const rows = saved.filter((x) => (businesses.find((b) => profileMatchesWebsite({ name: b.name, website: b.website_url }, x.url))?.website_url || x.url) === u).slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
               return <li key={u} className="break-all">{u}: {rows.map((x) => `${formatDate(x.created_at)} — ${x.report?.checks ? scoreHeadline(x.report.checks).label : 'basis not saved'}`).join(' → ')}</li>;
             })}
           </ul>
           <h2 className="mt-4 font-semibold">Saved reports</h2>
           <ul className="mt-2 space-y-2 text-sm">
-            {saved.map((s) => (
+            {sortedSaved.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-navy-700 p-3">
                 <span className="break-all">{businesses.find((b) => profileMatchesWebsite({ name: b.name, website: b.website_url }, s.url))?.website_url || s.url} · {s.report?.checks ? scoreHeadline(s.report.checks).label : 'basis not saved'} · {formatDate(s.created_at)}</span>
                 <Button variant="ghost" onClick={() => { setReport(s.report); setCompetitor(null); }}>Open</Button>

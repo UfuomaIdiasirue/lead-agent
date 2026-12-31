@@ -342,7 +342,7 @@ export default function RevenuePage() {
         </Card>
         <Card>
           <h2 className="font-semibold">Outreach to approve ({approvableDrafts.length})</h2>
-          <p className="text-sm text-mist-300">Approve here, then send it yourself.{needsFilling ? ' ' + plural(needsFilling, 'more draft') + ' still need filling first and are not counted above.' : ''}</p>
+          <p className="text-sm text-mist-300">Approve here, then send it yourself.{needsFilling ? ' ' + plural(needsFilling, 'more draft') + (needsFilling === 1 ? ' still needs filling first and is not counted above.' : ' still need filling first and are not counted above.') : ''}</p>
           {drafts.length === 0 ? <p className="mt-2 text-sm">No drafts waiting.</p> : (
             <ul className="mt-2 space-y-2 text-sm">
               {drafts.map((d) => (

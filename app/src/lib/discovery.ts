@@ -845,32 +845,32 @@ export function scoreCandidate(
   if (signalHits(text, stems, INTENT_STRONG).length) intent = 25;
   else if (signalHits(text, stems, INTENT_MEDIUM).length) intent = 14;
   else if (candidate.sourceKey === 'remote_ok') intent = 8; // hiring = potential, labelled
-  if (intent) reasons.push(`Intent +${intent}: ${intent === 25 ? 'explicit request language' : intent === 14 ? 'problem/help language' : 'hiring signal'}`);
+  if (intent) reasons.push(`They want help: ${intent === 25 ? 'they ask for it directly' : intent === 14 ? 'problem/help language' : 'hiring signal'}`);
 
   const pains = signalHits(text, stems, PAIN_WORDS);
   const problem = Math.min(15, pains.length * 5);
-  if (problem) reasons.push(`Problem +${problem}: ${pains.slice(0, 3).join(', ')}`);
+  if (problem) reasons.push(`Pain they mention: ${pains.slice(0, 3).join(', ')}`);
 
   const recency = recencyPoints(candidate.publishedAt, now);
   if (isFutureDate(candidate.publishedAt, now)) {
-    reasons.push(`Recency +${recency}: future date — treated as unknown, check the source`);
+    reasons.push(`How fresh: future date — treated as unknown, check the source`);
   } else if (candidate.publishedAt) {
     const days = (now.getTime() - new Date(candidate.publishedAt).getTime()) / 86_400_000;
-    reasons.push(`Recency +${recency}: published ${dateLabel(candidate.publishedAt, now)}${days > 365 ? ' — old results rank below newer ones' : ''}`);
+    reasons.push(`How fresh: published ${dateLabel(candidate.publishedAt, now)}${days > 365 ? ' — old results rank below newer ones' : ''}`);
   } else {
-    reasons.push(`Recency +${recency}: date unknown — ranks below dated fresh results`);
+    reasons.push(`How fresh: date unknown — ranks below dated fresh results`);
   }
 
   let geography = 5; // unknown = neutral
   if (plan.geography) {
     geography = geographyMatches(plan.geography, `${candidate.location ?? ''} ${text}`) ? 10 : 2;
-    reasons.push(`Geography +${geography}: target ${plan.geography}`);
+    reasons.push(`Place: target ${plan.geography}`);
   }
 
   const authority = signalHits(text, stems, AUTHORITY_WORDS).length ? 5 : 0;
-  if (authority) reasons.push('Authority +5: decision-role words in public text');
+  if (authority) reasons.push('Decision role: decision-role words in public text');
   const purchasing = signalHits(text, stems, PURCHASE_WORDS).length ? 5 : 0;
-  if (purchasing) reasons.push('Purchasing +5: budget/hiring/vendor signal');
+  if (purchasing) reasons.push('Buying signal: budget/hiring/vendor signal');
 
   const buyer = buyerQuality(candidate, plan.mode);
   reasons.push(...buyer.reasons);
