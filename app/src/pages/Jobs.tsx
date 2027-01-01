@@ -1,5 +1,5 @@
 import { plainSearchName } from '../lib/format';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from '../components/ui';
 import { cleanInline } from '../lib/markdown';
@@ -17,6 +17,7 @@ import {
 import { useSyncedState } from '../lib/useSyncedState';
 import { jobMatch } from '../lib/salesBoost';
 import { extractResumeText, makeResumeVersion, upsertResumeVersion, type ResumeVersion } from '../lib/resumeParse';
+import { buildTailoredResume, htmlToJobText, resumeDocxBytes, resumeFileBase, resumePdfBytes } from '../lib/resumeBuilder';
 const asJob = (name: string, url: string): Applyable => ({ kind: 'job', itemKey: jobKey(name), title: name, funder: '', url: /^https?:\/\//.test(url) ? url : '' });
 const linkBtn = 'inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950';
 const ghostBtn = 'inline-flex min-h-11 items-center rounded-xl border border-navy-600 px-4 py-2 text-sm font-semibold';
@@ -38,13 +39,45 @@ export default function JobsPage() {
   const [company, setCompany] = useState('');
   const [jobText, setJobText] = useState('');
   const [approved, setApproved] = useState(false);
+  const [selectedId, setSelectedId] = useSyncedState('la-resume-selected', 'resumeSelectedId', '');
+  const [tailoredText, setTailoredText] = useState('');
+  const [linkNote, setLinkNote] = useState('');
   const profile = useMemo(() => parseResume(resumeText), [resumeText]);
   const builtResume = useMemo(() => buildResume(profile, role), [profile, role]);
   const matches = useMemo(() => boardMatches(role, profile.skills), [role, profile.skills]);
   const annMatches = useMemo(() => annotationMatches(profile.skills).slice(0, 8), [profile.skills]);
   const pack = useMemo(() => applicationPack(profile, role, company, jobText), [profile, role, company, jobText]);
   const match = useMemo(() => jobMatch(profile, jobText), [profile, jobText]);
-  function downloadText(name: string, text: string) { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'})); a.download=name; a.click(); }
+  const tailored = useMemo(() => buildTailoredResume({ resumeText, role, company, jobText }), [resumeText, role, company, jobText]);
+  const selectedResume = versions.find((v) => v.id === selectedId) ?? null;
+  useEffect(() => { setTailoredText(tailored.text); setApproved(false); }, [tailored.text]);
+  function downloadBlob(name: string, blob: Blob) { const a=document.createElement('a'); const url=URL.createObjectURL(blob); a.href=url; a.download=name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  function downloadText(name: string, text: string) { downloadBlob(name, new Blob([text],{type:'text/plain'})); }
+  function downloadResume(text: string, format: 'pdf' | 'docx' | 'txt', version?: ResumeVersion) {
+    const base = resumeFileBase(profile.name, version?.role ?? role, version?.company ?? company);
+    if (format === 'pdf') downloadBlob(`${base}.pdf`, new Blob([resumePdfBytes(text) as BlobPart], { type: 'application/pdf' }));
+    else if (format === 'docx') downloadBlob(`${base}.docx`, new Blob([resumeDocxBytes(text) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+    else downloadText(`${base}.txt`, text);
+  }
+  async function readJobLink() {
+    if (!/^https?:\/\//i.test(jobUrl.trim())) { setLinkNote('Paste a full job link first, starting with https://'); return; }
+    setLinkNote('Reading the job link…');
+    try {
+      const res = await fetch(jobUrl.trim());
+      if (!res.ok) throw new Error('blocked');
+      const text = htmlToJobText(await res.text());
+      if (text.length < 120) throw new Error('empty');
+      setJobText(text); setLinkNote('Job description read from the link. Check it below before building.');
+    } catch { setLinkNote('That site would not let us read the link. Paste the job description below instead.'); }
+  }
+  function saveTailoredVersion() {
+    const version = makeResumeVersion(role, tailoredText, new Date(), {
+      company, jobUrl, matched: tailored.matched, gaps: tailored.gaps, score: tailored.score,
+    });
+    setVersions(upsertResumeVersion(versions, version));
+    setSelectedId(version.id);
+    setLinkNote(`Saved and selected the resume for ${company || role || 'this job'}.`);
+  }
   async function uploadResume(file: File | undefined) {
     if (!file) return;
     setUploadNote(`Reading ${file.name} on this device…`);
@@ -92,14 +125,14 @@ export default function JobsPage() {
       <header>
         <h1 className="text-2xl font-bold">Job Finder</h1>
         <p className="mt-1 text-sm text-mist-300">
-          Add your resume and the job you want. You approve every application before submitting.
+          Add your true resume, paste a job description, and build a tailored resume before you apply. Nothing is invented. You approve every application.
         </p>
       </header>
 
       <AppliedList apps={applied} kinds={['job']} />
 
       <Card>
-        <h2 className="font-semibold">1. Your resume — upload or paste</h2>
+        <h2 className="font-semibold">1. Your profile resume — upload or paste</h2>
         <p className="mt-1 text-sm text-mist-300">PDF, Word or text. Read on this device only. {resumeStatus}. Check every line is true.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Job you want"><input value={role} onChange={e => setRole(e.target.value)} placeholder="customer support, HR manager, data annotation…" /></Field>
@@ -111,30 +144,63 @@ export default function JobsPage() {
           <p><strong>{profile.name || 'Name not found'}</strong>{profile.headline ? ` — ${profile.headline}` : ''}</p>
           <p className="mt-1 text-mist-300">Skills found: {profile.skills.join(', ') || 'none yet'} {profile.years ? `· ${profile.years}` : ''}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button onClick={() => downloadText('resume.txt', builtResume)}>Download improved resume</Button>
+            <Button onClick={() => downloadResume(builtResume, 'pdf')}>Download PDF</Button><Button variant="ghost" onClick={() => downloadResume(builtResume, 'docx')}>Download Word</Button><Button variant="ghost" onClick={() => downloadResume(builtResume, 'txt')}>Download text</Button>
             <Button variant="ghost" onClick={() => navigator.clipboard?.writeText(builtResume)}>Copy resume</Button>
             <Button variant="ghost" onClick={() => confirm('Delete saved resume text?') && setResumeText('')}>Delete resume</Button>
           </div>
           <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-xl bg-navy-800 p-3 text-xs">{builtResume}</pre>
-          <div className="mt-4">
-            <p className="font-semibold">Resume versions per role</p>
-            <p className="mt-1 text-sm text-mist-300">One version per job type. {roleStatus}.</p>
-            <Button className="mt-2" onClick={() => setVersions(upsertResumeVersion(versions, makeResumeVersion(role, builtResume)))}>Save version for {role || 'this role'}</Button>
-            <ul className="mt-3 space-y-2">
-              {versions.map(v => <li key={v.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-navy-800 p-3">
-                <span className="font-semibold">{v.role}</span><span className="text-mist-400">saved {v.createdAt}</span>
-                <Button variant="ghost" onClick={() => downloadText(`resume-${v.role.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.txt`, v.text)}>Download</Button>
-                <Button variant="ghost" onClick={() => navigator.clipboard?.writeText(v.text)}>Copy</Button>
-                <Button variant="ghost" onClick={() => confirm(`Delete the ${v.role} version?`) && setVersions(versions.filter(x => x.id !== v.id))}>Delete</Button>
-              </li>)}
-              {versions.length === 0 ? <li className="text-mist-400">No versions yet.</li> : null}
-            </ul>
-          </div>
         </div> : <p className="mt-3 text-sm text-mist-400">No resume yet? Paste rough notes and we will tidy them.</p>}
       </Card>
 
       <Card>
-        <h2 className="font-semibold">2. Best boards for you</h2>
+        <h2 className="font-semibold">2. Build a resume for this job</h2>
+        <p className="mt-1 text-sm text-mist-300">Paste the job description or read it from a link. We reorder and highlight only true facts from your profile resume. Keywords you do not have are shown as gaps, never added.</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Field label="Company"><input value={company} onChange={e => setCompany(e.target.value)} placeholder="Company name" /></Field>
+          <Field label="Job title"><input value={role} onChange={e => setRole(e.target.value)} placeholder="Job title" /></Field>
+        </div>
+        <div className="mt-4 flex flex-wrap items-end gap-2">
+          <div className="min-w-64 flex-1"><Field label="Link to the job post"><input type="url" value={jobUrl} onChange={e => setJobUrl(e.target.value)} placeholder="https://…" /></Field></div>
+          <Button variant="ghost" onClick={() => void readJobLink()}>Read job link</Button>
+        </div>
+        {linkNote ? <p className="mt-2 text-sm text-mist-300" role="status">{linkNote}</p> : null}
+        <div className="mt-4"><Field label="Paste job description"><textarea rows={7} value={jobText} onChange={e => setJobText(e.target.value)} placeholder="Paste the full job description…" /></Field></div>
+        {jobText.trim() ? <div className="mt-4 rounded-xl border border-teal-500/40 bg-teal-500/10 p-4 text-sm">
+          <p><strong>True keyword match: {tailored.score}%</strong></p>
+          <p className="mt-1">Matched from your resume: {tailored.matched.join(', ') || 'none yet'}</p>
+          {tailored.gaps.length ? <p className="mt-1 text-amber-200">Gaps — job asks, your resume does not show: {tailored.gaps.join(', ')}. Add to your profile only if true, then rebuild.</p> : null}
+          {tailored.warnings.filter(w => !w.startsWith('Not shown')).map(w => <p key={w} className="mt-1 text-amber-200">{w}</p>)}
+        </div> : <p className="mt-3 text-sm text-mist-400">Paste a job description to see matched keywords and gaps.</p>}
+        <div className="mt-4"><Field label="Tailored resume — plain ATS format, check every line"><textarea rows={16} value={tailoredText} onChange={e => setTailoredText(e.target.value)} /></Field></div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button disabled={!resumeText.trim() || !jobText.trim()} onClick={saveTailoredVersion}>Save and select for this job</Button>
+          <Button variant="ghost" disabled={!tailoredText.trim()} onClick={() => downloadResume(tailoredText, 'pdf')}>Download PDF</Button>
+          <Button variant="ghost" disabled={!tailoredText.trim()} onClick={() => downloadResume(tailoredText, 'docx')}>Download Word</Button>
+          <Button variant="ghost" disabled={!tailoredText.trim()} onClick={() => downloadResume(tailoredText, 'txt')}>Download text</Button>
+          <Button variant="ghost" disabled={!tailoredText.trim()} onClick={() => navigator.clipboard?.writeText(tailoredText)}>Copy resume</Button>
+        </div>
+        <div className="mt-5">
+          <p className="font-semibold">Saved resumes per job</p>
+          <p className="mt-1 text-sm text-mist-300">Select one before applying. {roleStatus}.</p>
+          <ul className="mt-3 space-y-2">
+            {versions.map(v => <li key={v.id} className="rounded-xl bg-navy-800 p-3 text-sm">
+              <p><strong>{v.role}</strong>{v.company ? ` at ${v.company}` : ''} <span className="text-mist-400">saved {v.createdAt}{typeof v.score === 'number' ? ` · true match ${v.score}%` : ''}{v.id === selectedId ? ' · selected for application' : ''}</span></p>
+              {v.gaps?.length ? <p className="mt-1 text-amber-200">Gaps: {v.gaps.join(', ')}</p> : null}
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button variant={v.id === selectedId ? 'primary' : 'ghost'} onClick={() => { setSelectedId(v.id); setTailoredText(v.text); if (v.company) setCompany(v.company); setRole(v.role); if (v.jobUrl) setJobUrl(v.jobUrl); }}>{v.id === selectedId ? 'Selected' : 'Use for application'}</Button>
+                <Button variant="ghost" onClick={() => downloadResume(v.text, 'pdf', v)}>PDF</Button>
+                <Button variant="ghost" onClick={() => downloadResume(v.text, 'docx', v)}>Word</Button>
+                <Button variant="ghost" onClick={() => downloadResume(v.text, 'txt', v)}>Text</Button>
+                <Button variant="ghost" onClick={() => confirm(`Delete the ${v.role} resume?`) && setVersions(versions.filter(x => x.id !== v.id))}>Delete</Button>
+              </div>
+            </li>)}
+            {versions.length === 0 ? <li className="text-sm text-mist-400">No saved job resumes yet.</li> : null}
+          </ul>
+        </div>
+      </Card>
+
+      <Card>
+        <h2 className="font-semibold">3. Best boards for you</h2>
         <p className="mt-1 text-sm text-mist-300">Fresh public listings. Apply on the board or company page.</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {matches.map(m => <div key={m.name} className="rounded-xl border border-navy-700 p-4">
@@ -161,25 +227,27 @@ export default function JobsPage() {
       </Card>
 
       <Card>
-        <h2 className="font-semibold">3. Prepare application</h2>
-        <p className="mt-1 text-sm text-mist-300">Paste a job post. We draft from your resume; you approve before submitting.</p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="Company"><input value={company} onChange={e => setCompany(e.target.value)} placeholder="Company name" /></Field>
-          <Field label="Role"><input value={role} onChange={e => setRole(e.target.value)} /></Field>
-        </div>
-        <div className="mt-4"><Field label="Link to the job post"><input type="url" value={jobUrl} onChange={e => setJobUrl(e.target.value)} placeholder="https://…" /></Field></div>
-        <div className="mt-4"><Field label="Paste job post"><textarea rows={5} value={jobText} onChange={e => setJobText(e.target.value)} placeholder="Paste the job description…" /></Field></div>
+        <h2 className="font-semibold">4. Prepare application with selected resume</h2>
+        <p className="mt-1 text-sm text-mist-300">Use the saved tailored resume above. Download it, upload it on the official job page, then approve and submit yourself.</p>
+        {selectedResume ? <div className="mt-4 rounded-xl border border-teal-500/40 bg-teal-500/10 p-4 text-sm">
+          <p><strong>Selected resume:</strong> {selectedResume.role}{selectedResume.company ? ` at ${selectedResume.company}` : ''}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button variant="ghost" onClick={() => downloadResume(selectedResume.text, 'pdf', selectedResume)}>Download selected PDF</Button>
+            <Button variant="ghost" onClick={() => downloadResume(selectedResume.text, 'docx', selectedResume)}>Download selected Word</Button>
+            <Button variant="ghost" onClick={() => downloadResume(selectedResume.text, 'txt', selectedResume)}>Download selected text</Button>
+          </div>
+        </div> : <p className="mt-4 rounded-xl border border-amber-800 bg-amber-950/40 p-3 text-sm text-amber-100">Build, save and select a resume for this job first.</p>}
         {jobText.trim() ? <div className="mt-4 rounded-xl border border-teal-500/40 bg-teal-500/10 p-4 text-sm"><p><strong>Match: {match.score}%</strong> — {match.verdict}</p>{match.have.length ? <p className="mt-1">You have: {match.have.join(', ')}</p> : null}{match.missing.length ? <p className="mt-1 text-amber-200">Job asks, resume does not show: {match.missing.join(', ')} — add only if true.</p> : null}</div> : null}
         <pre className="mt-4 whitespace-pre-wrap rounded-xl bg-navy-800 p-4 text-sm">{pack.cover}</pre>
         <div className="mt-3 space-y-2 text-sm">{pack.answers.map(([q,a]) => <p key={q}><strong>{q}</strong> {a}</p>)}</div>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-mist-300">{pack.checklist.map(c => <li key={c}>{c}</li>)}</ul>
-        <label className="check-row mt-4"><input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)} /> I checked this is true and I approve this application</label>
+        <label className="check-row mt-4"><input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)} /> I checked the selected resume and application are true and I approve</label>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button disabled={!approved} onClick={() => navigator.clipboard?.writeText(pack.cover)}>Copy approved cover letter</Button>
+          <Button disabled={!approved || !selectedResume} onClick={() => navigator.clipboard?.writeText(pack.cover)}>Copy approved cover letter</Button>
           {applied.state === 'off'
-            ? <Button variant="ghost" disabled={!approved || !company} onClick={() => trackApplied(thisJob, jobUrl, 'job')}>Mark applied after I submit</Button>
-            : approved && company.trim() ? <ApplyButtons key={thisJob} item={asJob(thisJob, jobUrl.trim())} apps={applied} label="Open the job post" onApplied={() => trackApplied(thisJob, jobUrl.trim(), 'job')} />
-            : <p className="self-center text-sm text-mist-400">Add the company and tick approve to mark it as applied.</p>}
+            ? <Button variant="ghost" disabled={!approved || !company || !selectedResume} onClick={() => trackApplied(thisJob, jobUrl, 'job')}>Mark applied after I submit</Button>
+            : approved && company.trim() && selectedResume ? <ApplyButtons key={thisJob} item={asJob(thisJob, jobUrl.trim())} apps={applied} label="Open the job post" onApplied={() => trackApplied(thisJob, jobUrl.trim(), 'job')} />
+            : <p className="self-center text-sm text-mist-400">Select a saved resume, add the company and tick approve to mark it as applied.</p>}
         </div>
         {!approved ? <p className="mt-2 text-sm text-mist-400">Tick approve to copy, then submit on the official page.</p> : null}
       </Card>

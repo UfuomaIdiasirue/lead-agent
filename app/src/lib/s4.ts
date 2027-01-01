@@ -155,7 +155,7 @@ export function buildAlerts(input: AlertInput): AlertItem[] {
 
   const closing = input.grants
     .map((g) => ({ g, d: daysLeft(parseDeadline(g.rolling_or_deadline), now) }))
-    .filter(({ g, d }) => isOpen(g) && d !== null && d >= 0 && d <= grantWindow)
+    .filter(({ g, d }) => isOpen(g, now) && d !== null && d >= 0 && d <= grantWindow)
     .sort((a, b) => (a.d ?? 999) - (b.d ?? 999) ||
       Number(input.trackedGrantKeys.has(grantKey(b.g))) - Number(input.trackedGrantKeys.has(grantKey(a.g))));
   for (const { g, d } of closing) {

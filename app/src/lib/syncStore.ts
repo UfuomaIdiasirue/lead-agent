@@ -48,7 +48,7 @@ export function shouldUseRemote(localSyncedAt: string | null, localValue: unknow
 }
 
 export const SYNC_FIELDS = [
-  'resumeText', 'resumeRole', 'resumeVersions', 'applications',
+  'resumeText', 'resumeRole', 'resumeVersions', 'resumeSelectedId', 'applications',
   'predictionSignals', 'predictionMeta',
   'sprintDone', 'followUps', 'proof',
   'quotes', 'tenders', 'team', 'trends', 'credits',

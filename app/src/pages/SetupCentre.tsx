@@ -165,6 +165,11 @@ export default function SetupCentrePage() {
       {msg ? <p role="status" className="mt-3 rounded-xl border border-teal-800 bg-teal-950/40 px-4 py-3 text-sm">{msg}</p> : null}
     </header>
 
+    <Card><h2>Resume builder for job applications</h2>
+      <p className="mt-1 text-sm text-mist-300">Ready now in Job Finder. Add your true profile resume once, paste each job description or link, check matched keywords and gaps, download PDF, Word or text, and save and select one resume per job before applying. Nothing is invented.</p>
+      <a className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-navy-950" href="/jobs">Build a resume for a job</a>
+    </Card>
+
     <Card><h2>Alerts and deadline reminders</h2>
       <p className="mt-1 text-sm text-mist-300">Choose reminders 30, 14, 7 and 1 day before a deadline. They run once a day after owner setup. Email goes only to your own connected mailbox when Email reminders is ticked. Telegram goes only to your connected bot chat when Telegram reminders is ticked. Without a connected channel, alerts wait here in the inbox, or as a browser reminder when ticked and allowed. There is no phone push.</p>
       <div className="mt-3 flex flex-wrap gap-4">

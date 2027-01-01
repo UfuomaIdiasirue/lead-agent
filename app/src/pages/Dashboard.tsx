@@ -268,7 +268,7 @@ export default function DashboardPage() {
           {[
             ['/searches','Find customers','Sales, companies, people, news'],
             ['/leads','Work your leads','Hot leads first, with next steps'],
-            ['/jobs','Job Finder','Resume, boards, applications'],
+            ['/jobs','Job Finder','Tailored resume, boards, applications'],
             ['/sell','Sell + pitch deck','Pitch deck, messages, quotes'],
             ['/predictions','Predictions','Daily market and sales outlook'],
             ['/guide','How Lead Agent works','Simple guide to every feature'],

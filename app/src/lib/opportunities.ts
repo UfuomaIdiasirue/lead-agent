@@ -163,7 +163,7 @@ export function buildCalendar(
       amount: o.amount, url: o.url, tracked: trackedOppKeys.has(oppKey(o)), href: '/opportunities' });
   }
   for (const g of grants) {
-    if (!grantOpen(g)) continue;
+    if (!grantOpen(g, today)) continue;
     const date = parseDeadline(g.rolling_or_deadline); const d = daysLeft(date, today);
     if (!date || d === null || d < -30) continue;
     items.push({ key: grantKey(g), title: g.program, org: g.funder, kind: 'grant', date, days: d,

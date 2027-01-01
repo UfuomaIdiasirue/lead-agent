@@ -144,16 +144,26 @@ export async function extractResumeText(file: File): Promise<{ text: string; kin
 
 export interface ResumeVersion {
   id: string; role: string; text: string; createdAt: string;
+  company?: string; jobUrl?: string; matched?: string[]; gaps?: string[]; score?: number;
 }
-export function makeResumeVersion(role: string, text: string, now = new Date()): ResumeVersion {
+export function makeResumeVersion(
+  role: string, text: string, now = new Date(),
+  job: { company?: string; jobUrl?: string; matched?: string[]; gaps?: string[]; score?: number } = {},
+): ResumeVersion {
   return {
-    id: `${now.getTime()}`,
+    id: `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
     role: role.trim() || 'General',
     text,
     createdAt: now.toISOString().slice(0, 10),
+    company: job.company?.trim() || undefined,
+    jobUrl: job.jobUrl?.trim() || undefined,
+    matched: job.matched, gaps: job.gaps, score: job.score,
   };
 }
-/** One current version per role (newest first); saving replaces that role. */
+export function resumeVersionKey(v: ResumeVersion): string {
+  return [v.company ?? '', v.role, v.jobUrl ?? ''].join('|').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+/** One current version per job (company + role + link), newest first. */
 export function upsertResumeVersion(list: ResumeVersion[], v: ResumeVersion): ResumeVersion[] {
-  return [v, ...list.filter((x) => x.role.toLowerCase() !== v.role.toLowerCase())].slice(0, 20);
+  return [v, ...list.filter((x) => resumeVersionKey(x) !== resumeVersionKey(v))].slice(0, 50);
 }

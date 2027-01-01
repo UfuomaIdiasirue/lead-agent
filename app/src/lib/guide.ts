@@ -34,7 +34,7 @@ export const GUIDE_FEATURES: GuideFeature[] = [
   ['/outreach','Messages to approve','Draft messages and follow-up sequences, your own email list sender, and approval before anything sends.','When you are ready to contact people.','Read, edit and approve one message.'],
   ['/grants','Grants','Grants and credits with amount, deadline, eligible countries and who can apply.','When you need funding.','Check eligibility, then open the official apply page.'],
   ['/opportunities','Investors and more','Investors, accelerators, tenders, scholarships and embassy chances.','When you need funding or partners.','Track one that fits you.'],
-  ['/jobs','Job finder','Resume help, job boards, data-annotation companies and application drafts.','When you want work.','Add your resume and job type.'],
+  ['/jobs','Job finder and resume builder','Add your true resume, paste a job description or link, build a plain ATS resume for that job with matched keywords and gaps shown, download PDF, Word or text, save and select one version per job, then prepare the application. Nothing is invented.','When you want work.','Add your profile resume, then paste one job description.'],
   ['/applied','Applied','Every grant, job and investor you applied for, so nothing is applied for twice.','Before you or an AI assistant applies for anything.','Press I applied straight after you send an application.'],
   ['/sell','Sell and pitch deck','Pitch deck, short pitches, sales messages, quotes and payment links.','When you must explain your offer.','Fill in your true offer and proof.'],
   ['/revenue','Revenue','Your money target, sales log and what it takes to reach your goal.','When you want to track money.','Set your own daily target.'],

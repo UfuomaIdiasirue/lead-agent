@@ -16,7 +16,7 @@ const plainText = (v: string | null | undefined): string => cleanInline(String(v
 const WANT_CHOICES = [
   { label: 'I want customers', help: 'Find people who may buy, then approve a message.', to: '/searches' },
   { label: 'I want funding', help: 'Grants, investors, credits and scholarships.', to: '/grants' },
-  { label: 'I want a job', help: 'Resume help, fresh jobs and application drafts.', to: '/jobs' },
+  { label: 'I want a job', help: 'Build a tailored resume for each job, then apply.', to: '/jobs' },
   { label: 'I want my website to bring people', help: 'Check your site and do the top fixes.', to: '/analyser' },
   { label: 'I want to sell better', help: 'Pitch deck, short pitches, quotes and payment links.', to: '/sell' },
   { label: 'I do not know where to start', help: 'Ask in plain words and get one next step.', to: '/copilot' },
