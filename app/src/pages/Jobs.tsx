@@ -15,7 +15,6 @@ import {
 } from '../lib/jobsPortals';
 
 import { useSyncedState } from '../lib/useSyncedState';
-import { jobMatch } from '../lib/salesBoost';
 import { extractResumeText, makeResumeVersion, upsertResumeVersion, type ResumeVersion } from '../lib/resumeParse';
 import { buildTailoredResume, htmlToJobText, resumeDocxBytes, resumeFileBase, resumePdfBytes } from '../lib/resumeBuilder';
 const asJob = (name: string, url: string): Applyable => ({ kind: 'job', itemKey: jobKey(name), title: name, funder: '', url: /^https?:\/\//.test(url) ? url : '' });
@@ -47,7 +46,6 @@ export default function JobsPage() {
   const matches = useMemo(() => boardMatches(role, profile.skills), [role, profile.skills]);
   const annMatches = useMemo(() => annotationMatches(profile.skills).slice(0, 8), [profile.skills]);
   const pack = useMemo(() => applicationPack(profile, role, company, jobText), [profile, role, company, jobText]);
-  const match = useMemo(() => jobMatch(profile, jobText), [profile, jobText]);
   const tailored = useMemo(() => buildTailoredResume({ resumeText, role, company, jobText }), [resumeText, role, company, jobText]);
   const selectedResume = versions.find((v) => v.id === selectedId) ?? null;
   useEffect(() => { setTailoredText(tailored.text); setApproved(false); }, [tailored.text]);
@@ -237,7 +235,7 @@ export default function JobsPage() {
             <Button variant="ghost" onClick={() => downloadResume(selectedResume.text, 'txt', selectedResume)}>Download selected text</Button>
           </div>
         </div> : <p className="mt-4 rounded-xl border border-amber-800 bg-amber-950/40 p-3 text-sm text-amber-100">Build, save and select a resume for this job first.</p>}
-        {jobText.trim() ? <div className="mt-4 rounded-xl border border-teal-500/40 bg-teal-500/10 p-4 text-sm"><p><strong>Match: {match.score}%</strong> — {match.verdict}</p>{match.have.length ? <p className="mt-1">You have: {match.have.join(', ')}</p> : null}{match.missing.length ? <p className="mt-1 text-amber-200">Job asks, resume does not show: {match.missing.join(', ')} — add only if true.</p> : null}</div> : null}
+        {jobText.trim() ? <div className="mt-4 rounded-xl border border-teal-500/40 bg-teal-500/10 p-4 text-sm"><p><strong>Match: {tailored.score}%</strong> — same true keyword match as the resume builder above.</p>{tailored.matched.length ? <p className="mt-1">You have: {tailored.matched.join(', ')}</p> : null}{tailored.gaps.length ? <p className="mt-1 text-amber-200">Job asks, resume does not show: {tailored.gaps.join(', ')} — add only if true.</p> : null}</div> : null}
         <pre className="mt-4 whitespace-pre-wrap rounded-xl bg-navy-800 p-4 text-sm">{pack.cover}</pre>
         <div className="mt-3 space-y-2 text-sm">{pack.answers.map(([q,a]) => <p key={q}><strong>{q}</strong> {a}</p>)}</div>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-mist-300">{pack.checklist.map(c => <li key={c}>{c}</li>)}</ul>

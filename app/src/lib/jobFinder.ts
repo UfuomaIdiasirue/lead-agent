@@ -7,14 +7,17 @@ export function parseResume(text:string):ResumeProfile{
   const t=(text||'').replace(/\r/g,''); const lines=t.split('\n').map(s=>s.trim()).filter(Boolean);
   const lower=t.toLowerCase();
   const email=t.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0]??'';
-  const phone=t.match(/(\+?\d[\d\s()-]{7,}\d)/)?.[0]?.trim()??'';
+  const noLinks=t.replace(/https?:\/\/[^\s)]+/g,' ').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,' ');
+  const phone=(noLinks.match(/(?<![\w~+])(?:\+\d{1,3}[\s-]?)?(?:\(?\d{3,4}\)?[\s-]){2}\d{3,4}(?![\w-])|(?<![\w~])\+\d{10,15}(?![\w])|(?<![\w~])0\d{10}(?![\w])/)?.[0]??'').trim();
   const links=[...new Set(t.match(/https?:\/\/[^\s)]+/g)??[])].slice(0,5);
   const skills=SKILL_WORDS.filter(s=>lower.includes(s));
   const years=t.match(/(\d+)\+?\s*(years?|yrs?)/i)?.[0]??'';
   const name=lines.find(l=>l.length>2&&l.length<60&&!/@|http|resume|cv/i.test(l))??'';
   const headline=lines.find(l=>/support|manager|specialist|engineer|writer|assistant|recruit|sales|marketer|annotat/i.test(l)&&l.length<120)??'';
-  const bullets=lines.filter(l=>/^[-•*]/.test(l)||/\b(increased|reduced|improved|managed|led|built|resolved|trained|supported)\b/i.test(l)).map(l=>cleanInline(l.replace(/^[-•*]\s*/,''))).slice(0,8);
-  const summary=lines.filter(l=>l.length>60).slice(0,2).join(' ');
+  const bulletLines=lines.filter(l=>/^[-•*]/.test(l)||/\b(increased|reduced|improved|managed|led|built|resolved|trained|supported|wrote|created|handled|helped|worked|served|taught|reported|published|designed|developed|coordinated|recruited|hired|supervised)\b/i.test(l));
+  const historyLines=lines.filter(l=>l.length>12&&!/[@]|https?:\/\//i.test(l)&&(/(19|20)\d{2}/.test(l)||/\b(founder|ceo|manager|specialist|engineer|writer|assistant|recruit|sales|marketer|annotat|journalist|tutor|officer|lead|director|consultant|support|hr)\b/i.test(l)));
+  const bullets=[...new Set([...bulletLines,...historyLines])].map(l=>cleanInline(l.replace(/^[-•*]\s*/,''))).filter(l=>l.length>12).slice(0,8);
+  const summary=lines.filter(l=>l.length>60&&!/@|https?:\/\//i.test(l)).map(l=>cleanInline(l.replace(/https?:\/\/[^\s)]+/g,'').replace(/\s+/g,' '))).slice(0,2).join(' ');
   return {name,email,phone,links,skills,years,headline,summary,bullets};
 }
 export function buildResume(p:ResumeProfile, role:string):string{

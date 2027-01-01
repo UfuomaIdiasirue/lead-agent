@@ -19,9 +19,25 @@ const EXTRA_TERMS = [
   'hubspot','zendesk','freshdesk','intercom','live chat','phone support','email support',
   'quality assurance','project management','operations','virtual assistant','community management',
   'video editing','graphic design','figma','accounting','bookkeeping','data annotation','ai training',
+  'tableau','power bi','looker','data visualization','google sheets','airtable','excel','data analysis',
+  'french','spanish','german','portuguese','arabic','yoruba','hausa','igbo','english',
+  'content writing','copywriter','content writer','community manager','social media management',
 ];
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9+#.]+/g, ' ').replace(/\s+/g, ' ').trim();
+const ALIASES: Record<string, string[]> = {
+  'content writing': ['content writer','copywriting','copywriter','wrote content','writing content','content creation','created content'],
+  'community management': ['community manager','managed community','managing community','community','online community'],
+  'community': ['community management','community manager'],
+  'social media': ['social media management','managed social media'],
+  'copywriting': ['copywriter','content writing','content writer'],
+  'recruiting': ['recruitment','recruiter'],
+  'recruitment': ['recruiting','recruiter'],
+  'customer support': ['customer service','support specialist','happiness engineer'],
+  'hr': ['human resources','people operations','hr manager'],
+  'data analysis': ['data analyst','analysed data','analyzed data'],
+  'english': ['english language','fluent english'],
+};
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').replace(/\s+/g, ' ').trim();
 const hasTerm = (text: string, term: string) => {
   const hay = ` ${norm(text)} `;
   const needle = norm(term);
@@ -30,7 +46,13 @@ const hasTerm = (text: string, term: string) => {
 
 export function jobKeywords(jobText: string): string[] {
   const terms = [...new Set([...SKILL_WORDS, ...EXTRA_TERMS])];
-  return terms.filter((term) => hasTerm(jobText, term));
+  const found = terms.filter((term) => hasTerm(jobText, term)
+    || (ALIASES[term] ?? []).some((a) => hasTerm(jobText, a)));
+  // Drop a term already covered by a longer matched phrase (community inside community management).
+  return found.filter((term) => !found.some((other) => other !== term && other.includes(term)));
+}
+export function resumeHasTerm(resumeText: string, term: string): boolean {
+  return hasTerm(resumeText, term) || (ALIASES[term] ?? []).some((a) => hasTerm(resumeText, a));
 }
 
 function sourceLines(resumeText: string): string[] {
@@ -58,22 +80,25 @@ export function buildTailoredResume(input: {
   const profile = parseResume(input.resumeText);
   const lines = sourceLines(input.resumeText);
   const keywords = jobKeywords(input.jobText);
-  const matched = keywords.filter((term) => hasTerm(input.resumeText, term));
-  const gaps = keywords.filter((term) => !hasTerm(input.resumeText, term));
+  const matched = keywords.filter((term) => resumeHasTerm(input.resumeText, term));
+  const gaps = keywords.filter((term) => !resumeHasTerm(input.resumeText, term));
   const role = cleanInline(input.role) || cleanInline(profile.headline) || 'Professional';
   const company = cleanInline(input.company ?? '');
 
   // Skills in the tailored resume come only from the user's own resume.
-  const sourceSkills = [...new Set([
+  const allSkills = [...new Set([
     ...matched,
     ...profile.skills,
-    ...EXTRA_TERMS.filter((term) => hasTerm(input.resumeText, term)),
+    ...EXTRA_TERMS.filter((term) => resumeHasTerm(input.resumeText, term)),
   ])];
+  const sourceSkills = allSkills.filter((term) => !allSkills.some((other) => other !== term && other.includes(term)));
 
   const relevance = (line: string) => matched.reduce((n, term) => n + (hasTerm(line, term) ? 2 : 0), 0)
     + (/\d/.test(line) ? 1 : 0);
   const experience = sectionLines(lines, ['experience', 'work experience', 'employment', 'career history']);
-  const bullets = [...new Set([...experience, ...profile.bullets])]
+  const historyFallback = lines.filter((l) => l.length > 12 && !/@|https?:\/\//i.test(l)
+    && (/(19|20)\d{2}/.test(l) || /\b(founder|ceo|manager|specialist|engineer|writer|journalist|tutor|officer|lead|director|consultant)\b/i.test(l)));
+  const bullets = [...new Set([...experience, ...profile.bullets, ...historyFallback])]
     .filter((line) => line.length > 12 && !/@|https?:\/\//i.test(line))
     .sort((a, b) => relevance(b) - relevance(a))
     .slice(0, 10);
@@ -83,7 +108,7 @@ export function buildTailoredResume(input: {
   const languages = sectionLines(lines, ['languages']);
 
   const summaryParts: string[] = [];
-  if (profile.summary) summaryParts.push(profile.summary);
+  if (profile.summary) summaryParts.push(cleanInline(profile.summary.replace(/https?:\/\/[^\s)]+/g, '').replace(/\s+/g, ' ')));
   else {
     const base = cleanInline(profile.headline) || role;
     summaryParts.push(`${base}${profile.years ? ` with ${profile.years} of experience` : ''}.`);

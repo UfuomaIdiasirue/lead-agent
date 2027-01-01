@@ -51,3 +51,24 @@ test('versions are saved per job, not only per role', () => {
   assert.equal(list.length, 2);
   assert.equal(list[0].text, 'c');
 });
+
+test('tableau and french gaps surface; alias evidence matches', () => {
+  const r = `Oghenerukevwe Idiasirue
+Content and Social Media Lead
+fomaidiasirue@gmail.com | https://www.upwork.com/freelancers/~012a1718639830badf
+Copywriter and community manager who wrote content for remote teams and managed community groups with clear weekly updates for clients.
+Founder and CEO, BestieConnect, Dec 2025 - present
+HR Manager, Community LifeGate Hospital, Jun 2021 - Sep 2022
+Journalist, FRCN, 2018 - 2025`;
+  const out = buildTailoredResume({ resumeText: r, role: 'Content Lead', company: 'Acme',
+    jobText: 'Need content writing, community management, Tableau dashboards and fluent French.' });
+  assert.ok(out.matched.includes('content writing'), out.matched.join(','));
+  assert.ok(out.matched.includes('community management'), out.matched.join(','));
+  assert.ok(out.gaps.includes('tableau'), out.gaps.join(','));
+  assert.ok(out.gaps.includes('french'), out.gaps.join(','));
+  assert.doesNotMatch(out.text.split('SUMMARY')[1].split('CORE SKILLS')[0], /upwork\.com/);
+  assert.doesNotMatch(out.text.split('\n')[2], /012a1718639830badf \|/);
+  assert.doesNotMatch(out.text, /Add your true work history/);
+  assert.match(out.text, /BestieConnect/);
+  assert.equal(out.score, Math.round((out.matched.length / (out.matched.length + out.gaps.length)) * 100));
+});

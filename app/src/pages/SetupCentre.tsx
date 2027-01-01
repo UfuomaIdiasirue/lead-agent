@@ -134,6 +134,20 @@ export default function SetupCentrePage() {
   const mailbox = mailboxHealth({ connected: s.email.mailboxConnected, lastTestOk: s.email.sent,
     replySeen: s.email.replySeen, optOutSeen: s.email.optOutSeen });
   const hosted = hostedHealth({ tokenHashSet: Boolean(s.mcp && !s.mcp.revoked), workspaces: current ? 1 : 0, scopes: s.mcp?.scopes ?? [] });
+  const setupItems: [string, boolean][] = [
+    ['Resume builder', true],
+    ['Telegram alerts connected', Boolean(tgStatus?.connected)],
+    ['Email mailbox and test', s.email.mailboxConnected && s.email.sent],
+    ['Direct social posting approval', false],
+    ['Hosted other-agent access deployed', false],
+    ['BestieConnect live sync', bestie.done === bestie.total],
+    ['Billing prices and payment keys', bill.ready],
+    ['Own domain', false],
+    ['Search Console / paid search data connected', s.seoRows.length > 0],
+  ];
+  const setupDone = setupItems.filter(([, done]) => done).length;
+  const setupLeft = setupItems.length - setupDone;
+  const setupPct = Math.round((setupDone / setupItems.length) * 100);
 
   async function checkGithub() {
     const clean = repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
@@ -163,6 +177,10 @@ export default function SetupCentrePage() {
       Every remaining setup in one place. Ready items work now. Setup-needed items say exactly what is missing. Nothing sends, posts or charges without your approval.</p>
       <p className="mt-1 text-xs text-mist-400">{syncStatus} · Workspace: {current?.name ?? 'not stated'}</p>
       {msg ? <p role="status" className="mt-3 rounded-xl border border-teal-800 bg-teal-950/40 px-4 py-3 text-sm">{msg}</p> : null}
+      <p className="mt-3 rounded-xl border border-navy-700 px-4 py-3 text-sm" role="status">
+        <strong>Setup progress: {setupPct}%</strong> — {setupDone} of {setupItems.length} ready
+        {setupLeft ? <>, {setupLeft} still need setup: {setupItems.filter(([, done]) => !done).map(([name]) => name).join(', ')}.</> : '. All listed setup is ready.'}
+      </p>
     </header>
 
     <Card><h2>Resume builder for job applications</h2>
