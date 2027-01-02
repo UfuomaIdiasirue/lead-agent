@@ -89,6 +89,7 @@ export const BESTIECONNECT_RECRUITMENT_SEARCHES = [
 export type MiniMercorFilter = 'All'|'Small'|'Middle'|'Big'|'Europe'|'America'|'Newest'|'Voice'|'African'|'Foreign'|'Customer support'|'Localization'|'Research'|'Experts'|'Annotation'|'Evaluation'|'Contact route'|'Buyer'|'Data partner'|'Contributor route';
 export const miniMercorSize = (c: MiniMercorCard) => c.size ?? (/YC|Product Hunt|seed|pre-seed|founded 2025|launched/i.test(c.evidence) ? 'Small' : 'Not stated');
 export const miniMercorNewest = (c: MiniMercorCard) => c.newest ?? /2026|Fall 2026|Dec 2026|Oct 2026|Nov 2026/i.test(c.evidence);
+export const miniMercorEmail = (c: MiniMercorCard) => c.contact.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i)?.[0] ?? '';
 export const miniMercorContactReady = (c: MiniMercorCard) => /@|Apply route/i.test(c.contact);
 export function filterMiniMercor(cards: MiniMercorCard[], f: MiniMercorFilter) {
   if (f === 'All') return cards;

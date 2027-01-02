@@ -34,3 +34,13 @@ test('AI data is a main left-menu category with direct page and home card', () =
   assert.match(guide, /\['\/ai-data','AI data'/);
   assert.match(homepage, /https:\/\/lead-agent\.pages\.dev\/ai-data/);
 });
+test('AI data Open draft and Send email gate', () => {
+  const panel = readFileSync('src/components/GrowthPanels.tsx', 'utf8');
+  assert.match(panel, /Open draft/);
+  assert.match(panel, /scrollIntoView/);
+  assert.match(panel, /Send email/);
+  assert.match(panel, /ufuoma@bestieconnect\.com/);
+  assert.match(panel, /disabled=\{!approved \|\| !to \|\| sending\}/);
+  assert.match(panel, /Public email not stated/);
+  assert.match(panel, /functions\.invoke\('send-email'/);
+});

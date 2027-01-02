@@ -13,7 +13,7 @@ export default function AiDataPage() {
         </p>
         <p className="mt-2 text-sm text-mist-300">
           Use the Europe, America, Small, Middle and Big filters below. Buyer, data partner
-          and contributor-route companies stay separate. Nothing sends itself.
+          and contributor-route companies stay separate. Tap Open draft on a company, check the exact contact and words, tick approve, then Send email from your connected Spacemail mailbox. Nothing sends itself.
         </p>
       </header>
       <MiniMercorPanel />

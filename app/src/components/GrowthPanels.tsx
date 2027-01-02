@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { requireSupabase } from '../lib/supabase';
+import { friendlyError } from '../lib/friendlyError';
 import { formatDate , plainSearchName } from '../lib/format';
 import { Link } from 'react-router-dom';
 import { Button, Card, Field } from './ui';
@@ -11,7 +13,7 @@ import { evolveScore, evolveSuggestions, type EvolveInput } from '../lib/evolve'
 import { useSyncedState } from '../lib/useSyncedState';
 import { runSearchHref } from '../lib/searchRun';
 import { JOURNALIST_GRANT_CARDS, JOURNALIST_GRANT_WARNING } from '../lib/journalistGrants';
-import { BESTIECONNECT_OFFER_AREAS, BESTIECONNECT_POSITIONING, BESTIECONNECT_RECRUITMENT_SEARCHES, MINI_MERCOR_CARDS, MINI_MERCOR_SEARCHES, MINI_MERCOR_WARNING, miniMercorDraft, filterMiniMercor, miniMercorSize, MINI_MERCOR_DAILY_SEARCHES, type MiniMercorFilter } from '../lib/miniMercor';
+import { BESTIECONNECT_OFFER_AREAS, BESTIECONNECT_POSITIONING, BESTIECONNECT_RECRUITMENT_SEARCHES, MINI_MERCOR_CARDS, MINI_MERCOR_SEARCHES, MINI_MERCOR_WARNING, miniMercorDraft, filterMiniMercor, miniMercorSize, miniMercorEmail, MINI_MERCOR_DAILY_SEARCHES, type MiniMercorCard, type MiniMercorFilter } from '../lib/miniMercor';
 
 function useProfilePrefill(setTopic: (fn: (v: string) => string) => void, setCountry?: (fn: (v: string) => string) => void) {
   const { businesses } = useWorkspace();
@@ -325,12 +327,56 @@ export function DailyUpdatePanel({ leads, signals, dueSearches, closingSoon, pre
 }
 
 export function MiniMercorPanel() {
+  const { current } = useWorkspace();
   const [kind, setKind] = useState<MiniMercorFilter>('All');
-  const [company, setCompany] = useState('Perit.AI');
+  const [selected, setSelected] = useState<MiniMercorCard>(MINI_MERCOR_CARDS[0]);
+  const [to, setTo] = useState(miniMercorEmail(MINI_MERCOR_CARDS[0]));
+  const [subject, setSubject] = useState(`African voice data pilot for ${MINI_MERCOR_CARDS[0].name}`);
+  const [body, setBody] = useState(miniMercorDraft(MINI_MERCOR_CARDS[0].name).replace(/^Subject:.*\n\n/, ''));
   const [approved, setApproved] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState('');
+  const draftRef = useRef<HTMLDivElement | null>(null);
   const rows = filterMiniMercor(MINI_MERCOR_CARDS, kind);
-  const draft = miniMercorDraft(company);
+  const draft = `Subject: ${subject}\n\n${body}`;
+  function openDraft(c: MiniMercorCard) {
+    setSelected(c); setTo(miniMercorEmail(c));
+    setSubject(`African voice data pilot for ${c.name}`);
+    setBody(miniMercorDraft(c.name).replace(/^Subject:.*\n\n/, ''));
+    setApproved(false); setCopied(false);
+    setResult(miniMercorEmail(c) ? `Draft open for ${c.name}. Check the exact contact and words, tick approve, then Send email.` : `Draft open for ${c.name}. Public email not stated, so Send email is off. Use the contact route shown or copy the draft.`);
+    requestAnimationFrame(() => draftRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+  async function sendEmail() {
+    if (!approved || sending) return;
+    if (!to) { setResult('Not sent: public email not stated for this company.'); return; }
+    if (!current) { setResult('Not sent: open a workspace first.'); return; }
+    setSending(true); setResult(`Sending from ufuoma@bestieconnect.com to ${to}…`);
+    try {
+      const db = requireSupabase();
+      const key = `ai-data:${selected.name.toLowerCase()}`;
+      const { data: existing } = await db.from('leads').select('id,metadata').eq('workspace_id', current.id).eq('dedup_key', key).is('deleted_at', null).limit(1);
+      let leadId = existing?.[0]?.id as string | undefined;
+      const metadata = { ...(existing?.[0]?.metadata ?? {}), ai_data: true, contact: selected.contact, enrichment: { emails: [to] } };
+      if (!leadId) {
+        const { data: lead, error } = await db.from('leads').insert({ workspace_id: current.id, kind: 'organisation', classification: 'partner', name: selected.name, website_url: selected.url || null, dedup_key: key, country: selected.country ?? null, stage: 'new', source_keys: ['ai-data'], contact_routes: [{ kind: 'email', value: to }], metadata }).select('id').single();
+        if (error || !lead) throw error ?? new Error('Could not save company.');
+        leadId = lead.id;
+      } else {
+        await db.from('leads').update({ metadata, contact_routes: [{ kind: 'email', value: to }] }).eq('id', leadId).eq('workspace_id', current.id);
+      }
+      await db.from('evidence').upsert({ workspace_id: current.id, lead_id: leadId, source_key: 'ai-data', url: selected.url || 'https://lead-agent.pages.dev/ai-data', quote: `Published contact for ${selected.name}: ${to}. ${selected.evidence}`.slice(0, 500), signal_type: 'partner' }, { onConflict: 'lead_id,url', ignoreDuplicates: false });
+      const { data: draftRow, error: draftErr } = await db.from('outreach_drafts').insert({ workspace_id: current.id, lead_id: leadId, channel: 'email', subject, body: body.trim(), status: 'approved', created_by: 'user' }).select('id').single();
+      if (draftErr || !draftRow) throw draftErr ?? new Error('Could not save approved draft.');
+      const { data, error } = await db.functions.invoke('send-email', { body: { action: 'send', workspaceId: current.id, draftId: draftRow.id, to } });
+      if (error) { const ctx = (error as { context?: Response }).context; const detail = ctx ? await ctx.clone().json().catch(() => null) : null; throw new Error(detail?.error ?? error.message); }
+      if (data?.error) throw new Error(String(data.error));
+      await db.from('leads').update({ stage: 'sent' }).eq('id', leadId).eq('workspace_id', current.id);
+      setApproved(false); setResult(`Sent ✓ from ${data?.fromEmail ?? 'ufuoma@bestieconnect.com'} to ${to}.`);
+    } catch (e) { setResult(`Not sent: ${friendlyError(e)}`); }
+    finally { setSending(false); }
+  }
   return (
     <Card className="border-teal-900">
       <h2 className="font-semibold text-teal-glow">AI data</h2>
@@ -354,7 +400,7 @@ export function MiniMercorPanel() {
             <p className="mt-2 text-sm text-mist-300"><strong>Contact:</strong> {c.contact}</p>
             <p className="mt-2 text-sm text-mist-300"><strong>Status:</strong> {c.status}</p>
             <div className="mt-3 flex flex-wrap gap-3 text-sm font-semibold">
-              <button type="button" className="min-h-11 text-teal-glow hover:underline" onClick={() => { setCompany(c.name); setApproved(false); setCopied(false); }}>Use draft</button>
+              <button type="button" className="min-h-11 rounded-full border border-teal-700 px-4 font-semibold text-teal-glow hover:underline" onClick={() => openDraft(c)}>Open draft</button>
               {c.url ? <a className="inline-flex min-h-11 items-center text-teal-glow hover:underline" href={c.url} target="_blank" rel="noreferrer">Open company</a> : null}
             </div>
           </article>
@@ -379,12 +425,20 @@ export function MiniMercorPanel() {
           <Link key={q.label} className="inline-flex min-h-11 items-center rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}&mode=partners&autorun=1`}>{q.label}</Link>
         ))}
       </div>
-      <h3 className="mt-6 font-semibold">Outreach draft</h3>
-      <Field label="Company"><input value={company} onChange={(e) => { setCompany(e.target.value); setApproved(false); }} /></Field>
-      <textarea className="mt-3 min-h-56 w-full" readOnly value={draft} aria-label="AI data outreach draft" />
-      <label className="mt-3 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} /> I approve this exact draft to copy and send myself. Nothing sends itself.</label>
-      <Button disabled={!approved} onClick={() => { void navigator.clipboard.writeText(draft).then(() => setCopied(true)); }}>Copy approved draft</Button>
-      {copied ? <p className="mt-2 text-sm text-teal-glow" role="status">Draft copied. Send it yourself on the verified contact route.</p> : null}
+      <div ref={draftRef} className="mt-6 scroll-mt-24 rounded-2xl border border-teal-800 bg-navy-950/50 p-4">
+      <h3 className="font-semibold">Email draft — {selected.name}</h3>
+      <p className="mt-1 text-sm text-mist-300">From: ufuoma@bestieconnect.com (connected Spacemail mailbox). Contact route: {selected.contact}. {to ? 'Public email verified from the card.' : 'Public email not stated — Send email stays off.'}</p>
+      <Field label="Send to"><input value={to} placeholder="Public email not stated" onChange={(e) => { setTo(e.target.value.trim()); setApproved(false); }} /></Field>
+      <Field label="Subject"><input value={subject} onChange={(e) => { setSubject(e.target.value); setApproved(false); }} /></Field>
+      <Field label="Email"><textarea className="min-h-56 w-full" value={body} onChange={(e) => { setBody(e.target.value); setApproved(false); }} aria-label="AI data outreach draft" /></Field>
+      <label className="mt-3 flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} /> I approve this exact email to {to || 'the contact shown'}. Nothing sends itself.</label>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button disabled={!approved || !to || sending} onClick={() => void sendEmail()}>{sending ? 'Sending…' : 'Send email'}</Button>
+        <Button variant="ghost" disabled={!approved} onClick={() => { void navigator.clipboard.writeText(draft).then(() => setCopied(true)).catch(() => setResult('Copy failed. Select the draft text and copy it.')); }}>Copy approved draft</Button>
+      </div>
+      {result ? <p className="mt-2 text-sm text-teal-glow" role="status">{result}</p> : null}
+      {copied ? <p className="mt-2 text-sm text-teal-glow" role="status">Draft copied.</p> : null}
+      </div>
     </Card>
   );
 }
