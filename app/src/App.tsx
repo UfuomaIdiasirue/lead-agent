@@ -30,12 +30,14 @@ const DashboardPage = lazyWithRetry(loadDashboard);
 const LeadsPage = lazyWithRetry(loadLeads);
 import { OnboardingBusinessPage, OnboardingWorkspacePage } from './pages/Onboarding';
 const loadSearches = () => import('./pages/Searches');
+const loadAiData = () => import('./pages/AiData');
 const loadOutreach = () => import('./pages/Outreach');
 const loadAnalyser = () => import('./pages/Analyser');
 const loadSettings = () => import('./pages/Settings');
 const loadPipeline = () => import('./pages/Pipeline');
 const loadGuide = () => import('./pages/Guide');
 const SearchesPage = lazyWithRetry(loadSearches);
+const AiDataPage = lazyWithRetry(loadAiData);
 const loadGrants=()=>import('./pages/Grants'); const GrantsPage=lazyWithRetry(loadGrants);
 const loadOpportunities=()=>import('./pages/Opportunities'); const OpportunitiesPage=lazyWithRetry(loadOpportunities);
 const OutreachPage = lazyWithRetry(loadOutreach);
@@ -66,7 +68,7 @@ const loadSetupCentre = () => import('./pages/SetupCentre'); const SetupCentrePa
 const AdvertsPage = lazyWithRetry(loadAdverts);
 
 const PRELOAD: Record<string, () => Promise<unknown>> = {
-  '/': loadDashboard, '/leads': loadLeads, '/searches': loadSearches,
+  '/': loadDashboard, '/leads': loadLeads, '/searches': loadSearches, '/ai-data': loadAiData,
   '/outreach': loadOutreach, '/analyser': loadAnalyser,
   '/settings': loadSettings, '/pipeline': loadPipeline, '/guide': loadGuide, '/adverts': loadAdverts,
   '/grants': loadGrants, '/opportunities': loadOpportunities, '/growth': loadGrowth,
@@ -126,7 +128,7 @@ function RequireWorkspace({ children }: { children: ReactNode }) {
 }
 
 const TITLES: Record<string, string> = {
-  '/': 'Home — find customers and follow up', '/leads': 'Leads — people and chances to follow up', '/searches': 'Searches', '/grants': 'Grant Radar', '/applied': 'Applied',
+  '/': 'Home — find customers and follow up', '/leads': 'Leads — people and chances to follow up', '/searches': 'Searches', '/ai-data': 'AI data', '/grants': 'Grant Radar', '/applied': 'Applied',
   '/opportunities': 'Opportunity Radar', '/outreach': 'Outreach drafts', '/analyser': 'Website analyser',
   '/growth': 'Growth', '/revenue': 'Revenue', '/integrations': 'Integrations', '/pipeline': 'Sales pipeline', '/copilot': 'Lead Agent AI', '/bestieconnect': 'BestieConnect integration', '/pricing': 'Pricing and early access', '/tools': 'Tools', '/social': 'Social media calendar', '/news': 'News for your workspace', '/extras': 'Setup and extras', '/sell': 'Sell', '/trending': 'Trending tracker', '/credits': 'Free credits finder', '/sprint': '7-Day Customer Sprint', '/jobs': 'Job Finder', '/predictions': 'Predictions', '/spec': 'Feature ideas from competitors', '/settings': 'Settings', '/guide': 'How Lead Agent works', '/adverts': 'Adverts Board — post your advert free', '/login': 'Log in', '/signup': 'Create your account',
   '/onboarding': 'Your workspaces', '/onboarding/business': 'Add your business', '/setup-centre': 'Finish setup', '/privacy': 'Privacy Policy', '/terms': 'Terms and Conditions',
@@ -197,6 +199,7 @@ export default function App() {
         <Route index element={<Suspense fallback={<PageSkeleton />}><DashboardPage /></Suspense>} />
         <Route path="/leads" element={<Suspense fallback={<PageSkeleton />}><LeadsPage /></Suspense>} />
         <Route path="/searches" element={<Suspense fallback={<PageSkeleton />}><SearchesPage /></Suspense>} />
+        <Route path="/ai-data" element={<Suspense fallback={<PageSkeleton />}><AiDataPage /></Suspense>} />
         <Route path="/grants" element={<Suspense fallback={<PageSkeleton />}><GrantsPage /></Suspense>} />
         <Route path="/opportunities" element={<Suspense fallback={<PageSkeleton />}><OpportunitiesPage /></Suspense>} />
         <Route path="/outreach" element={<Suspense fallback={<PageSkeleton />}><OutreachPage /></Suspense>} />

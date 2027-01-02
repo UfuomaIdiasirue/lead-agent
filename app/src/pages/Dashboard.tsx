@@ -267,6 +267,7 @@ export default function DashboardPage() {
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
             ['/searches','Find customers','Sales, companies, people, news'],
+            ['/ai-data','AI data','Europe and America companies that buy data'],
             ['/leads','Work your leads','Hot leads first, with next steps'],
             ['/jobs','Job Finder','Tailored resume, boards, applications'],
             ['/sell','Sell + pitch deck','Pitch deck, messages, quotes'],

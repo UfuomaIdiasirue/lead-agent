@@ -29,6 +29,7 @@ export const GUIDE_FEATURES: GuideFeature[] = [
   ['/','Home','Your daily starting page.','Every morning.','Read the daily brief, then tap Find customers.'],
   ['/guide','How Lead Agent works','This simple guide to every feature.','When anything is confusing.','Follow the 6 start steps.'],
   ['/searches','Find customers','Search for customers, companies, people, grants, investors, jobs, competitors, news and AI data: foreign and AI companies that buy African experts, voice data, annotation, evaluation or recruitment through BestieConnect.','When you need new leads.','Pick one plain choice and run it.'],
+  ['/ai-data','AI data','Small, middle and big companies in Europe and America, plus other foreign companies, that may buy African voice data, experts, annotation, evaluation, localization, research or recruitment through BestieConnect.','When you want data buyers.','Tap AI data in the left menu, then filter Europe, America, Small, Middle or Big.'],
   ['/leads','Leads','Everyone and every chance you found, grouped and ranked.','After a search.','Open a Hot lead and read why it fits.'],
   ['/pipeline','Sales pipeline','A simple board to follow each person until they buy or say no.','After you contact a lead.','Pick a lead and set one clear action.'],
   ['/outreach','Messages to approve','Draft messages and follow-up sequences, your own email list sender, and approval before anything sends.','When you are ready to contact people.','Read, edit and approve one message.'],

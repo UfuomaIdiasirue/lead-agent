@@ -12,6 +12,7 @@ const MAIN_NAV = [
   { to: '/', label: 'Homepage', end: true },
   { to: '/guide', label: 'How it works', end: false },
   { to: '/searches', label: 'Find customers', end: false },
+  { to: '/ai-data', label: 'AI data', end: false },
   { to: '/leads', label: 'Leads', end: false },
   { to: '/pipeline', label: 'Sales pipeline', end: false },
   { to: '/jobs', label: 'Job Finder', end: false },
