@@ -16,3 +16,16 @@ export const JOURNALIST_GRANT_CARDS: JournalistGrantCard[] = [
   { name:'iDICE Founders Lab Cohort 3', category:'New Nigeria and Africa grants', amount:'May qualify for up to ₦10,000,000 equity-free after completing programme', deadline:'31 Jan or 7 Feb 2027; official form date must be rechecked', countries:'Nigeria', whoCanApply:'Nigerian founders aged 18 to 35 with idea, prototype or early digital product', applyUrl:'https://theradar.ng/business/idice-founders-lab-cohort-3-closes-7-february-you-can-still-apply-for-up-to-naira10m', blocker:'Needs identity documents including NIN and 12-week programme commitment; funding not guaranteed', status:'Open, identity step is user only', checked:'2 Jan 2027' },
 ];
 export const JOURNALIST_GRANT_WARNING = 'Persecuted and emergency grants are only for a real current threat or incident. Never invent persecution, threats, detention, injury or displacement.';
+
+import type { Grant } from './grants';
+export const JOURNALIST_GRANTS_AS_GRANTS: Grant[] = JOURNALIST_GRANT_CARDS.map((g) => ({
+  rank: '', tier: '', program: g.name, funder: g.category,
+  focus: `${g.category}. ${g.blocker}`, amount: g.amount, decision_timeline: 'Not stated',
+  rolling_or_deadline: g.deadline, eligibility: `${g.whoCanApply}. Countries: ${g.countries}. ${g.status}`,
+  nigeria_eligible: /Nigeria|Worldwide|Africa|All nationalities/i.test(g.countries) ? 'Yes, check official page' : 'Check first',
+  individual_eligible: g.whoCanApply, application_effort: g.blocker,
+  fit_for_ufuoma: '', fit_notes: g.blocker, url: g.applyUrl, date_checked: '2027-01-02',
+  status_open_closed_unknown: 'open',
+  topics: g.category.startsWith('Persecuted') ? ['persecuted','journalism'] : g.category.startsWith('Journalist') ? ['journalism'] : ['startup'],
+  where: /Worldwide/i.test(g.countries) ? ['Worldwide'] : /Nigeria/i.test(g.countries) ? ['Nigeria'] : undefined,
+}));

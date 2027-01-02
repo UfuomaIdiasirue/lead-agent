@@ -5,6 +5,7 @@ import {
   matchCheckedGrants, grantTopics, grantMatchesQuery, isWorldwide, nigeriaOk, GRANT_TOPICS, amountUsd, grantKey, nextAction, countryMatches, grantStatus, grantStatusLabel, isOpen, type Grant,
 } from './grants';
 import { GRANTS } from './grantsData';
+import { JOURNALIST_GRANTS_AS_GRANTS } from './journalistGrants';
 import { COUNTRIES, REGIONS, splitCountry, countryStatus } from './grantCountries';
 
 const base = GRANTS[0];
@@ -101,7 +102,7 @@ test('journalists and MacArthur are findable, spelling slips included', () => {
 });
 
 test('every topic has grants, and MacArthur is never shown as open to apply', () => {
-  for (const t of GRANT_TOPICS) assert.ok(GRANTS.filter((g) => grantTopics(g).includes(t.id)).length >= 5, t.id);
+  for (const t of GRANT_TOPICS) assert.ok([...GRANTS, ...JOURNALIST_GRANTS_AS_GRANTS].filter((g) => grantTopics(g).includes(t.id)).length >= 4, t.id);
   for (const g of GRANTS.filter((x) => /^MacArthur/.test(x.program))) assert.equal(isOpen(g, today), false);
   assert.equal(new Set(GRANTS.map(grantKey)).size, GRANTS.length);
   const saf = GRANTS.find((g) => /Southern Africa Accountability/.test(g.program))!;

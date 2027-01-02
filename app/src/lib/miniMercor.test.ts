@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MINI_MERCOR_CARDS, MINI_MERCOR_SEARCHES, MINI_MERCOR_WARNING, miniMercorDraft } from './miniMercor';
+import { BESTIECONNECT_OFFER_AREAS, BESTIECONNECT_POSITIONING, BESTIECONNECT_RECRUITMENT_SEARCHES, MINI_MERCOR_CARDS, MINI_MERCOR_SEARCHES, MINI_MERCOR_WARNING, miniMercorDraft, filterMiniMercor, MINI_MERCOR_DAILY_SEARCHES } from './miniMercor';
 test('mini mercor segment cards searches draft', () => {
   assert.ok(MINI_MERCOR_CARDS.length >= 13);
   assert.ok(MINI_MERCOR_CARDS.some(c => c.kind === 'Buyer'));
@@ -11,4 +11,11 @@ test('mini mercor segment cards searches draft', () => {
   assert.match(miniMercorDraft('Perit.AI'), /African voice data pilot for Perit.AI/);
   assert.match(miniMercorDraft('Perit.AI'), /consented Nigerian Pidgin/);
   assert.match(MINI_MERCOR_WARNING, /Do not present partners/);
+  assert.match(BESTIECONNECT_POSITIONING, /Mini Mercor \/ micro1-style African experts/);
+  assert.match(BESTIECONNECT_POSITIONING, /Pool size is not stated/);
+  assert.deepEqual(BESTIECONNECT_OFFER_AREAS, ['African experts','Voice data','Annotation','Evaluation','Recruitment','Company buyers']);
+  assert.equal(BESTIECONNECT_RECRUITMENT_SEARCHES.length, 3);
+  assert.match(miniMercorDraft('Perit.AI'), /BestieConnect is our Mini Mercor/);
+  for (const f of ['Small','Big','Newest','Voice','African','Foreign','Customer support','Localization','Research','Experts','Annotation','Evaluation','Contact route'] as const) assert.ok(filterMiniMercor(MINI_MERCOR_CARDS, f).length > 0, f);
+  assert.equal(MINI_MERCOR_DAILY_SEARCHES.length, 5);
 });

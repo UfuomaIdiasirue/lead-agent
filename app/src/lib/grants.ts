@@ -137,10 +137,11 @@ export function amountUsd(g: Grant): number | null {
   return parseFloat(m[1]) * mult;
 }
 
-export type GrantTopic = 'credits' | 'journalism' | 'arts' | 'women' | 'youth' | 'research' | 'ngo' | 'climate' | 'health' | 'education' | 'startup' | 'ai';
+export type GrantTopic = 'credits' | 'journalism' | 'arts' | 'women' | 'youth' | 'research' | 'ngo' | 'climate' | 'health' | 'education' | 'startup' | 'ai' | 'persecuted';
 export const GRANT_TOPICS: { id: GrantTopic; label: string; match: RegExp }[] = [
   { id: 'credits', label: 'Free compute and credits', match: /\bcredits?\b|\bcompute\b|\bfree gpu\b/i },
   { id: 'journalism', label: 'Journalists and media', match: /\b(journalis\w*|newsrooms?|reporters?|reporting grants?|press freedom|media grants?)\b/i },
+  { id: 'persecuted', label: 'Persecuted journalists and defenders', match: /\b(persecuted|persecution|defenders? at risk|human rights defenders?|journalists? at risk|emergency assistance|temporary relocation|protection grants?)\b/i },
   { id: 'arts', label: 'Film, arts and writing', match: /\b(filmmakers?|documentar\w+|artists?|playwrit\w+|writers?|creators?)\b/i },
   { id: 'women', label: 'Women', match: /\b(women|female|girls)\b/i },
   { id: 'youth', label: 'Young people and students', match: /\b(youth|young|students?)\b/i },

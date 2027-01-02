@@ -11,7 +11,7 @@ import { evolveScore, evolveSuggestions, type EvolveInput } from '../lib/evolve'
 import { useSyncedState } from '../lib/useSyncedState';
 import { runSearchHref } from '../lib/searchRun';
 import { JOURNALIST_GRANT_CARDS, JOURNALIST_GRANT_WARNING } from '../lib/journalistGrants';
-import { MINI_MERCOR_CARDS, MINI_MERCOR_SEARCHES, MINI_MERCOR_WARNING, miniMercorDraft, type MiniMercorKind } from '../lib/miniMercor';
+import { BESTIECONNECT_OFFER_AREAS, BESTIECONNECT_POSITIONING, BESTIECONNECT_RECRUITMENT_SEARCHES, MINI_MERCOR_CARDS, MINI_MERCOR_SEARCHES, MINI_MERCOR_WARNING, miniMercorDraft, filterMiniMercor, miniMercorSize, MINI_MERCOR_DAILY_SEARCHES, type MiniMercorFilter } from '../lib/miniMercor';
 
 function useProfilePrefill(setTopic: (fn: (v: string) => string) => void, setCountry?: (fn: (v: string) => string) => void) {
   const { businesses } = useWorkspace();
@@ -325,19 +325,21 @@ export function DailyUpdatePanel({ leads, signals, dueSearches, closingSoon, pre
 }
 
 export function MiniMercorPanel() {
-  const [kind, setKind] = useState<'All' | MiniMercorKind>('All');
+  const [kind, setKind] = useState<MiniMercorFilter>('All');
   const [company, setCompany] = useState('Perit.AI');
   const [approved, setApproved] = useState(false);
   const [copied, setCopied] = useState(false);
-  const rows = MINI_MERCOR_CARDS.filter((c) => kind === 'All' || c.kind === kind);
+  const rows = filterMiniMercor(MINI_MERCOR_CARDS, kind);
   const draft = miniMercorDraft(company);
   return (
     <Card className="border-teal-900">
       <h2 className="font-semibold text-teal-glow">New companies that need data</h2>
-      <p className="mt-1 text-sm text-mist-300">Mini Mercor — African data provider. Find newly launched or funded voice and AI companies, data partners and contributor routes that may need African voice, speech, annotation or evaluation data. Checked 2 Jan 2027.</p>
+      <p className="mt-1 text-sm text-mist-300">BestieConnect workspace segment — Mini Mercor / micro1-style African experts and data. Latest small and big foreign/global companies needing African data, experts, support, localization or research. Find newly launched or funded voice and AI companies, data partners and contributor routes that may need African voice, speech, annotation or evaluation data. Checked 2 Jan 2027.</p>
+      <p className="mt-2 text-sm text-mist-200">{BESTIECONNECT_POSITIONING}</p>
+      <div className="mt-3 flex flex-wrap gap-2">{BESTIECONNECT_OFFER_AREAS.map((area) => <span key={area} className="rounded-full border border-teal-800 px-3 py-1 text-xs font-semibold text-teal-glow">{area}</span>)}</div>
       <p className="mt-2 text-sm text-amber-200">{MINI_MERCOR_WARNING}</p>
       <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Data company type">
-        {(['All', 'Buyer', 'Data partner', 'Contributor route'] as const).map((k) => (
+        {(['All', 'Small', 'Big', 'Newest', 'Voice', 'African', 'Foreign', 'Customer support', 'Localization', 'Research', 'Experts', 'Annotation', 'Evaluation', 'Contact route', 'Buyer', 'Data partner', 'Contributor route'] as const).map((k) => (
           <Button key={k} variant={kind === k ? 'primary' : 'ghost'} onClick={() => setKind(k)}>{k}</Button>
         ))}
       </div>
@@ -345,7 +347,7 @@ export function MiniMercorPanel() {
         {rows.map((c) => (
           <article key={c.name} className="rounded-xl border border-navy-700 p-4">
             <p className="font-semibold">{c.name}</p>
-            <p className="mt-1 text-xs text-teal-glow">{c.kind} · Checked {c.checked}</p>
+            <p className="mt-1 text-xs text-teal-glow">{c.kind} · {miniMercorSize(c)} · {c.country ?? 'Country not stated'} · {c.dataType ?? 'Data type not stated'} · Checked {c.checked}</p>
             <p className="mt-2 text-sm text-mist-300"><strong>Evidence:</strong> {c.evidence}</p>
             <p className="mt-2 text-sm text-mist-300"><strong>Data needed:</strong> {c.dataNeeded}</p>
             <p className="mt-2 text-sm text-mist-300"><strong>Why fit:</strong> {c.whyFit}</p>
@@ -361,6 +363,19 @@ export function MiniMercorPanel() {
       <h3 className="mt-6 font-semibold">Ready searches</h3>
       <div className="mt-3 flex flex-wrap gap-2">
         {MINI_MERCOR_SEARCHES.map((q) => (
+          <Link key={q.label} className="inline-flex min-h-11 items-center rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}&mode=partners&autorun=1`}>{q.label}</Link>
+        ))}
+      </div>
+      <h3 className="mt-6 font-semibold">Daily update searches</h3>
+      <p className="mt-1 text-sm text-mist-300">Run these daily, save the good ones as Daily searches, and only pitch when evidence and contact route are clear.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {MINI_MERCOR_DAILY_SEARCHES.map((q) => (
+          <Link key={q.label} className="inline-flex min-h-11 items-center rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}&mode=partners&autorun=1`}>{q.label}</Link>
+        ))}
+      </div>
+      <h3 className="mt-6 font-semibold">Recruitment and company-buyer searches</h3>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {BESTIECONNECT_RECRUITMENT_SEARCHES.map((q) => (
           <Link key={q.label} className="inline-flex min-h-11 items-center rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}&mode=partners&autorun=1`}>{q.label}</Link>
         ))}
       </div>
