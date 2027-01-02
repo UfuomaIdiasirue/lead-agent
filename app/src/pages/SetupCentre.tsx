@@ -5,9 +5,10 @@ import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useSyncedState } from '../lib/useSyncedState';
 import { requireSupabase as requireDb } from '../lib/supabase';
+import { bcCall } from '../lib/bestieconnectClient';
 import {
-  MCP_SCOPES, OPPORTUNITY_SOURCES, REVIEW_SOURCES, aiVisibilityTrend, bestieHealth, billingReadiness,
-  classifyCommunityPaste, emailTestState, githubChanges, learningPreview, mcpRateLimit, mcpTokenLabel,
+  MCP_SCOPES, OPPORTUNITY_SOURCES, REVIEW_SOURCES, aiVisibilityTrend, billingReadiness,
+  classifyCommunityPaste, githubChanges, learningPreview, mcpRateLimit, mcpTokenLabel,
   parseOpportunityPaste, parseSeoCsv, planLimit, reminderDue, reviewLabel, socialQueueGate,
   type AiVisibilityRecord, type GithubSnapshot, type SocialQueueItem,
 } from '../lib/fixAll';
@@ -50,6 +51,8 @@ export default function SetupCentrePage() {
   const [tgToken, setTgToken] = useState(''); const [tgChatId, setTgChatId] = useState('');
   const [tgStatus, setTgStatus] = useState<{ connected: boolean; botUsername?: string; chatIdMasked?: string; setupPending?: boolean } | null>(null);
   const [tgBusy, setTgBusy] = useState(''); const [tgApproveTest, setTgApproveTest] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<{connected:boolean;fromEmail?:string|null}|null>(null);
+  const [bestieStatus, setBestieStatus] = useState<{connected:boolean;company?:string|null;tasks?:number}|null>(null);
   async function invokeTelegram(body: Record<string, unknown>) {
     const { data, error } = await requireDb().functions.invoke('telegram-alerts', { body });
     if (error) {
@@ -65,6 +68,18 @@ export default function SetupCentrePage() {
     catch { setTgStatus({ connected: false, setupPending: true }); }
   }
   useEffect(() => { void refreshTelegram(); }, []);
+  useEffect(() => { (async () => {
+    try { const { data, error } = await requireDb().functions.invoke('send-email', { body: { action: 'status' } });
+      if (!error && data && !data.error) setEmailStatus({ connected: Boolean(data.connected), fromEmail: data.fromEmail ?? null });
+    } catch { /* status stays unknown, shown plainly below */ }
+  })(); }, []);
+  useEffect(() => { if (!current?.id) return; (async () => {
+    try { const raw = await bcCall<{connected?:boolean;company?:string|null}>(current.id, 'status');
+      let tasks: number | undefined;
+      if (raw.connected) { try { const r = await bcCall<{tasks?:unknown[]}>(current.id, 'tasks'); tasks = r.tasks?.length ?? 0; } catch { tasks = undefined; } }
+      setBestieStatus({ connected: Boolean(raw.connected), company: raw.company ?? null, tasks });
+    } catch { setBestieStatus({ connected: false }); }
+  })(); }, [current?.id]);
   async function connectTelegram() {
     setTgBusy('connect');
     try {
@@ -127,22 +142,20 @@ export default function SetupCentrePage() {
   const patch = (p: Partial<State>) => setS({ ...s, ...p });
   const trend = useMemo(() => aiVisibilityTrend(s.aiRows), [s.aiRows]);
   const learn = learningPreview({ ...s.learning, categories: ['sales leads', 'grants', 'jobs'] });
-  const bill = billingReadiness(s.billing); const bestie = bestieHealth(s.bestie);
+  const bill = billingReadiness(s.billing);
   const alertPreview = dedupeAlerts(generateDeadlineReminders(s.deadlines, new Date(),
-    { email: s.alerts.email, telegram: Boolean(s.alerts.telegram), browser: s.alerts.browser, mailboxConnected: s.email.mailboxConnected, telegramConnected: Boolean(tgStatus?.connected) }));
+    { email: s.alerts.email, telegram: Boolean(s.alerts.telegram), browser: s.alerts.browser, mailboxConnected: Boolean(emailStatus?.connected), telegramConnected: Boolean(tgStatus?.connected) }));
   const checkout = checkoutEnabled({ ...s.billing, ownerTurnedOn: false });
-  const mailbox = mailboxHealth({ connected: s.email.mailboxConnected, lastTestOk: s.email.sent,
+  const mailbox = mailboxHealth({ connected: Boolean(emailStatus?.connected), lastTestOk: s.email.sent,
     replySeen: s.email.replySeen, optOutSeen: s.email.optOutSeen });
   const hosted = hostedHealth({ tokenHashSet: Boolean(s.mcp && !s.mcp.revoked), workspaces: current ? 1 : 0, scopes: s.mcp?.scopes ?? [] });
   const setupItems: [string, boolean][] = [
     ['Resume builder', true],
     ['Telegram alerts connected', Boolean(tgStatus?.connected)],
-    ['Email mailbox and test', s.email.mailboxConnected && s.email.sent],
+    ['Email mailbox connected', Boolean(emailStatus?.connected)],
     ['Direct social posting approval', false],
     ['Hosted other-agent access deployed', false],
-    ['BestieConnect live sync', bestie.done === bestie.total],
-    ['Billing prices and payment keys', bill.ready],
-    ['Own domain', false],
+    ['BestieConnect live sync tested', Boolean(bestieStatus?.connected && (bestieStatus.tasks ?? 0) > 0)],
     ['Search Console / paid search data connected', s.seoRows.length > 0],
   ];
   const setupDone = setupItems.filter(([, done]) => done).length;
@@ -179,7 +192,7 @@ export default function SetupCentrePage() {
       {msg ? <p role="status" className="mt-3 rounded-xl border border-teal-800 bg-teal-950/40 px-4 py-3 text-sm">{msg}</p> : null}
       <p className="mt-3 rounded-xl border border-navy-700 px-4 py-3 text-sm" role="status">
         <strong>Setup progress: {setupPct}%</strong> — {setupDone} of {setupItems.length} ready
-        {setupLeft ? <>, {setupLeft} still need setup: {setupItems.filter(([, done]) => !done).map(([name]) => name).join(', ')}.</> : '. All listed setup is ready.'}
+        {setupLeft ? <>, {setupLeft} still need setup: {setupItems.filter(([, done]) => !done).map(([name]) => name).join(', ')}.</> : '. All listed setup is ready.'} Parked by your choice, not counted: billing (free early access, no billing yet) and own domain (ignored for now).
       </p>
     </header>
 
@@ -189,7 +202,7 @@ export default function SetupCentrePage() {
     </Card>
 
     <Card><h2>Alerts and deadline reminders</h2>
-      <p className="mt-1 text-sm text-mist-300">Choose reminders 30, 14, 7 and 1 day before a deadline. They run once a day after owner setup. Email goes only to your own connected mailbox when Email reminders is ticked. Telegram goes only to your connected bot chat when Telegram reminders is ticked. Without a connected channel, alerts wait here in the inbox, or as a browser reminder when ticked and allowed. There is no phone push.</p>
+      <p className="mt-1 text-sm text-mist-300">Choose reminders 30, 14, 7 and 1 day before a deadline. Daily reminders are running now, once a day at 07:05 Lagos time. Email goes only to your own connected mailbox when Email reminders is ticked. Telegram goes only to your connected bot chat when Telegram reminders is ticked. Without a connected channel, alerts wait here in the inbox, or as a browser reminder when ticked and allowed. There is no phone push.</p>
       <div className="mt-3 flex flex-wrap gap-4">
         {([['email','Email reminders'],['telegram','Telegram reminders'],['browser','Browser reminders'],['competitor','High-priority competitor changes']] as const).map(([k,label]) =>
           <label key={k} className="check-row"><input type="checkbox" checked={Boolean(s.alerts[k])} onChange={(e) => patch({ alerts: { ...s.alerts, [k]: e.target.checked } })} />{label}</label>)}
@@ -296,7 +309,7 @@ export default function SetupCentrePage() {
         <Button variant="danger" onClick={() => { patch({ social: removeSocialQueueItem(s.social, i) }); setMsg('Removed from queue. Nothing was posted.'); }}>Remove from queue</Button><span className="ml-2 text-mist-400">Status: {item.status}</span></li>)}</ul>
     </Card>
 
-    <Card><h2>Billing setup</h2><p className="mt-1 text-sm text-mist-300">{bill.note} {planLimit('Early access', 0, null).note}</p>
+    <Card><h2>Billing setup — parked</h2><p className="mt-1 text-sm text-mist-300">Parked by your choice: free early access, no billing yet. This is not counted in setup progress.</p><p className="mt-1 text-sm text-mist-300">{bill.note} {planLimit('Early access', 0, null).note}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <Field label="Pro price (owner sets)"><input value={s.billing.proPrice} onChange={(e)=>patch({billing:{...s.billing,proPrice:e.target.value}})} placeholder="Blank for now" /></Field>
         <Field label="Agency price (owner sets)"><input value={s.billing.agencyPrice} onChange={(e)=>patch({billing:{...s.billing,agencyPrice:e.target.value}})} placeholder="Blank for now" /></Field>
@@ -307,33 +320,29 @@ export default function SetupCentrePage() {
     </Card>
 
     <Card><h2>Domain, Privacy and Terms</h2>
-      <p className="mt-1 text-sm text-mist-300">Privacy and Terms now live inside this app. Own domain is setup-needed: buy the domain, connect app and homepage, update sign-in links, then verify Privacy and Terms on the new domain.</p>
+      <p className="mt-1 text-sm text-mist-300">Privacy and Terms live inside this app. Own domain is parked by your choice and ignored for now; it is not counted in setup progress.</p>
       <p className="mt-2 flex gap-4 text-sm"><Link className="text-teal-glow underline" to="/privacy">Privacy</Link><Link className="text-teal-glow underline" to="/terms">Terms</Link></p>
     </Card>
 
-    <Card><h2>Email send readiness</h2><p className="mt-1 text-sm text-mist-300">{emailTestState(s.email)} Test only to your own email: {user?.email ?? 'not stated'}.</p>
-      <div className="mt-2 grid gap-1 sm:grid-cols-2">{([['mailboxConnected','Mailbox reconnected'],['approved','I approve a test to my own email'],['sent','Test sent to myself'],['replySeen','Reply detection seen'],['optOutSeen','Opt-out tested']] as const).map(([k,label]) =>
-        <label key={k} className="check-row"><input type="checkbox" checked={s.email[k]} onChange={(e)=>patch({email:{...s.email,[k]:e.target.checked}})} />{label}</label>)}</div>
+    <Card><h2>Email sending</h2><p className="mt-1 text-sm text-mist-300">{emailStatus === null ? 'Checking your connected mailbox…' : emailStatus.connected ? `Connected and verified: ${emailStatus.fromEmail ?? 'your mailbox'}. Approved emails send from this mailbox. Send a test to yourself any time in Connected accounts.` : 'Not connected yet. Connect your mailbox in Connected accounts, then send a test to yourself.'}</p>
       <p className="text-sm"><Link className="text-teal-glow underline" to="/integrations">Open Connected accounts</Link></p>
     </Card>
 
-    <Card><h2>BestieConnect sync readiness</h2><p className="mt-1 text-sm text-mist-300">{bestie.note} Checks: {bestie.done} of {bestie.total}.</p>
-      <div className="mt-2 grid gap-1 sm:grid-cols-2">{([['privacyApproved','Privacy approval done'],['addressConfirmed','Live BestieConnect address confirmed'],['apiReady','Tasks connection ready in BestieConnect'],['testTaskDone','One labelled test task returned status']] as const).map(([k,label]) =>
-        <label key={k} className="check-row"><input type="checkbox" checked={s.bestie[k]} onChange={(e)=>patch({bestie:{...s.bestie,[k]:e.target.checked}})} />{label}</label>)}</div>
+    <Card><h2>BestieConnect live sync</h2><p className="mt-1 text-sm text-mist-300">{bestieStatus === null ? 'Checking the BestieConnect connection…' : bestieStatus.connected ? `Connected and verified${bestieStatus.company ? ` to ${bestieStatus.company}` : ''}. Lead tasks found: ${bestieStatus.tasks ?? 'not stated'}. ${((bestieStatus.tasks ?? 0) > 0) ? 'Live sync has returned task status.' : 'Send one clearly labelled test lead and create a task to prove live sync end to end.'}` : 'Not connected yet. Open BestieConnect, click Connect, sign in there and click Allow. Then send one clearly labelled test lead.'} Moods, Burnout Watch, attendance, goals and non-lead tasks never leave BestieConnect.</p>
       <p className="text-sm"><Link className="text-teal-glow underline" to="/bestieconnect">Open BestieConnect</Link></p>
     </Card>
 
     <Card><h2>Next build slices: what is ready, what needs setup</h2>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-mist-300">
-        <li>Hosted other-agent package: {hosted.note}</li>
-        <li>Reminders preview: {alertPreview.length ? alertPreview.map((a) => `${a.title} (${a.channel}, ${a.status})`).join('; ') : 'no reminder due today. Daily reminders run after the owner finishes the alerts setup; email needs your opt-in and a connected mailbox, otherwise alerts wait in the inbox above.'}</li>
-        <li>Social posting connections: {['LinkedIn', 'X', 'Facebook'].map((p) => socialOAuthState(p, { appApproved: false, accountConnected: false }).note).join(' ')}</li>
+        <li>Use Lead Agent from another agent: {hosted.note} Still needed: finish the server side so it can read leads/grants and create approve-first drafts, deploy it securely, then test allowed and blocked access.</li>
+        <li>Reminders preview: {alertPreview.length ? alertPreview.map((a) => `${a.title} (${a.channel}, ${a.status})`).join('; ') : 'no reminder due today. Daily reminders run at 07:05 Lagos time; email needs your opt-in and a connected mailbox, otherwise alerts wait in the inbox above.'}</li>
+        <li>Direct social posting: still needs each platform app, posting permission, secure account connection and one approved test post per platform. Until then approve and copy-post yourself. Connections: {['LinkedIn', 'X', 'Facebook'].map((p) => socialOAuthState(p, { appApproved: false, accountConnected: false }).note).join(' ')}</li>
         <li>Billing: {checkout.note} Payment checks are ready in secure setup; no charge can happen while prices are blank.</li>
         <li>Imports: opportunity, review and Analytics CSV/paste parsers dedupe rows and label unstated facts. Imported here so far: {importOpportunities('Setup centre', oppText || 'Title\n').length && oppText ? 'preview ready above' : 'paste a listing above'}.</li>
         <li>Community intake: approved public channels only, buyer-intent check, alerts inbox. No message is sent.</li>
         <li>Email verification: {mailbox.note} Test draft: {ownEmailTestDraft(user?.email ?? '').subject} to your own email only.</li>
         <li>BestieConnect test harness: {bestieStatusReturn(bestieTestTask('sample lead'), 'done').note}</li>
-        <li>Account deletion: export, shared-workspace check and typed DELETE are checked before deletion. One owner setup step is still needed before deletion works live.</li>
+        <li>Account deletion: export, shared-workspace check and typed DELETE are checked before deletion. Account deletion setup is done; export, shared-workspace check and typed DELETE still protect every deletion.</li>
       </ul>
       <details className="mt-3 text-sm"><summary>Setup and approval checklists</summary>
         <p className="mt-2"><strong>Hosted access:</strong> {HOSTED_DEPLOY_CHECKLIST.join(' ')}</p>

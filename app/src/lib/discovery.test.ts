@@ -301,7 +301,7 @@ test('buyer gate: want / no-system / unhappy-better keep; already-has, vendor, h
 
 test('opportunity gate: grants/credits/jobs need apply route, closed and scams rejected', async () => {
   const { opportunityQuality } = await import('./discovery');
-  assert.equal(opportunityQuality({ title: 'Grant call', quote: 'Applications open. Eligibility: NGOs. Deadline 2027-01-01. Apply now.', url: 'https://example.org/grant' }, 'grants').reject, false);
+  assert.equal(opportunityQuality({ title: 'Grant call', quote: 'Applications open. Eligibility: NGOs. Deadline 2028-01-01. Apply now.', url: 'https://example.org/grant' }, 'grants').reject, false);
   assert.equal(opportunityQuality({ title: 'Grant news', quote: 'A foundation announced a grant last year.', url: 'https://example.org/news/grant' }, 'grants').reject, true);
   assert.equal(opportunityQuality({ title: 'Credits', quote: 'Applications closed. Paused.', url: 'https://example.org/credits' }, 'credits').reject, true);
   assert.equal(opportunityQuality({ title: 'Remote role', quote: 'Hiring remote copywriter. Apply now. Salary stated.', url: 'https://example.org/jobs/1' }, 'jobs').reject, false);

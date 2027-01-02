@@ -310,7 +310,7 @@ Free in early access. No charging yet.
           clear when needed, never the most prominent thing on the page. */}
       <Card>
         <h2 className="font-semibold">Finish setup</h2>
-        <p className="mt-1 text-sm text-mist-300">Alerts, GitHub monitoring, AI visibility, social queue, billing setup, email test and BestieConnect readiness.</p>
+        <p className="mt-1 text-sm text-mist-300">Alerts, GitHub monitoring, AI visibility, social queue, verified email and BestieConnect status.</p>
         <a className="mt-2 inline-block text-sm font-semibold text-teal-glow underline" href="/setup-centre">Open Finish setup</a>
       </Card>
       <WorkspaceDetails />
@@ -332,7 +332,7 @@ Free in early access. No charging yet.
         <h2 className="font-semibold">Domain and email alerts</h2>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-mist-300">
           <li>Domain: when bought, connect it to the marketing site and the app, then update the sign-in links. No code change needed.</li>
-          <li>Email alerts readiness: in-app alerts work now. To turn email on: (1) buy/connect a domain, (2) verify it with your email sender, (3) save the sender key in the secure setup area, (4) turn on the scheduled sender, (5) send yourself a test alert. Until all five are done, email alerts are not claimed live.</li>
+          <li>Daily alerts are running at 07:05 Lagos time. Email reminders go only to your connected mailbox when ticked; Telegram reminders go only to your connected bot chat when ticked.</li>
           <li>Daily auto-runs: live — saved searches set to Daily run every morning at 7am Lagos time.</li>
         </ul>
       </Card>
