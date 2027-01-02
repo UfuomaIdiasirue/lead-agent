@@ -334,12 +334,12 @@ export function MiniMercorPanel() {
   return (
     <Card className="border-teal-900">
       <h2 className="font-semibold text-teal-glow">AI data</h2>
-      <p className="mt-1 text-sm text-mist-300">Latest small and big foreign/global companies needing African data, experts, support, localization or research. Find newly launched or funded voice and AI companies, data partners and contributor routes that may need African voice, speech, annotation or evaluation data. Checked 2 Jan 2027.</p>
+      <p className="mt-1 text-sm text-mist-300">Latest small, middle and big companies in Europe and America, plus foreign/global companies needing African data, experts, support, localization or research. Find newly launched or funded voice and AI companies, data partners and contributor routes that may need African voice, speech, annotation or evaluation data. Checked 2 Jan 2027.</p>
       <p className="mt-2 text-sm text-mist-200">{BESTIECONNECT_POSITIONING}</p>
       <div className="mt-3 flex flex-wrap gap-2">{BESTIECONNECT_OFFER_AREAS.map((area) => <span key={area} className="rounded-full border border-teal-800 px-3 py-1 text-xs font-semibold text-teal-glow">{area}</span>)}</div>
       <p className="mt-2 text-sm text-amber-200">{MINI_MERCOR_WARNING}</p>
       <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="AI data company type">
-        {(['All', 'Small', 'Big', 'Newest', 'Voice', 'African', 'Foreign', 'Customer support', 'Localization', 'Research', 'Experts', 'Annotation', 'Evaluation', 'Contact route', 'Buyer', 'Data partner', 'Contributor route'] as const).map((k) => (
+        {(['All', 'Europe', 'America', 'Small', 'Middle', 'Big', 'Newest', 'Voice', 'African', 'Foreign', 'Customer support', 'Localization', 'Research', 'Experts', 'Annotation', 'Evaluation', 'Contact route', 'Buyer', 'Data partner', 'Contributor route'] as const).map((k) => (
           <Button key={k} variant={kind === k ? 'primary' : 'ghost'} onClick={() => setKind(k)}>{k}</Button>
         ))}
       </div>
@@ -347,7 +347,7 @@ export function MiniMercorPanel() {
         {rows.map((c) => (
           <article key={c.name} className="rounded-xl border border-navy-700 p-4">
             <p className="font-semibold">{c.name}</p>
-            <p className="mt-1 text-xs text-teal-glow">{c.kind} · {miniMercorSize(c)} · {c.country ?? 'Country not stated'} · {c.dataType ?? 'Data type not stated'} · Checked {c.checked}</p>
+            <p className="mt-1 text-xs text-teal-glow">{c.kind} · {miniMercorSize(c)} · {c.region ?? 'Region not stated'} · {c.country ?? 'Country not stated'} · {c.dataType ?? 'Data type not stated'} · Checked {c.checked}</p>
             <p className="mt-2 text-sm text-mist-300"><strong>Evidence:</strong> {c.evidence}</p>
             <p className="mt-2 text-sm text-mist-300"><strong>Data needed:</strong> {c.dataNeeded}</p>
             <p className="mt-2 text-sm text-mist-300"><strong>Why fit:</strong> {c.whyFit}</p>
