@@ -11,6 +11,7 @@ import { evolveScore, evolveSuggestions, type EvolveInput } from '../lib/evolve'
 import { useSyncedState } from '../lib/useSyncedState';
 import { runSearchHref } from '../lib/searchRun';
 import { JOURNALIST_GRANT_CARDS, JOURNALIST_GRANT_WARNING } from '../lib/journalistGrants';
+import { MINI_MERCOR_CARDS, MINI_MERCOR_SEARCHES, MINI_MERCOR_WARNING, miniMercorDraft, type MiniMercorKind } from '../lib/miniMercor';
 
 function useProfilePrefill(setTopic: (fn: (v: string) => string) => void, setCountry?: (fn: (v: string) => string) => void) {
   const { businesses } = useWorkspace();
@@ -319,6 +320,56 @@ export function DailyUpdatePanel({ leads, signals, dueSearches, closingSoon, pre
         ))}
       </div>
       <p className="mt-4 text-sm text-amber-300">{DAILY_UPDATE_HONESTY}</p>
+    </Card>
+  );
+}
+
+export function MiniMercorPanel() {
+  const [kind, setKind] = useState<'All' | MiniMercorKind>('All');
+  const [company, setCompany] = useState('Perit.AI');
+  const [approved, setApproved] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const rows = MINI_MERCOR_CARDS.filter((c) => kind === 'All' || c.kind === kind);
+  const draft = miniMercorDraft(company);
+  return (
+    <Card className="border-teal-900">
+      <h2 className="font-semibold text-teal-glow">New companies that need data</h2>
+      <p className="mt-1 text-sm text-mist-300">Mini Mercor — African data provider. Find newly launched or funded voice and AI companies, data partners and contributor routes that may need African voice, speech, annotation or evaluation data. Checked 2 Jan 2027.</p>
+      <p className="mt-2 text-sm text-amber-200">{MINI_MERCOR_WARNING}</p>
+      <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Data company type">
+        {(['All', 'Buyer', 'Data partner', 'Contributor route'] as const).map((k) => (
+          <Button key={k} variant={kind === k ? 'primary' : 'ghost'} onClick={() => setKind(k)}>{k}</Button>
+        ))}
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map((c) => (
+          <article key={c.name} className="rounded-xl border border-navy-700 p-4">
+            <p className="font-semibold">{c.name}</p>
+            <p className="mt-1 text-xs text-teal-glow">{c.kind} · Checked {c.checked}</p>
+            <p className="mt-2 text-sm text-mist-300"><strong>Evidence:</strong> {c.evidence}</p>
+            <p className="mt-2 text-sm text-mist-300"><strong>Data needed:</strong> {c.dataNeeded}</p>
+            <p className="mt-2 text-sm text-mist-300"><strong>Why fit:</strong> {c.whyFit}</p>
+            <p className="mt-2 text-sm text-mist-300"><strong>Contact:</strong> {c.contact}</p>
+            <p className="mt-2 text-sm text-mist-300"><strong>Status:</strong> {c.status}</p>
+            <div className="mt-3 flex flex-wrap gap-3 text-sm font-semibold">
+              <button type="button" className="min-h-11 text-teal-glow hover:underline" onClick={() => { setCompany(c.name); setApproved(false); setCopied(false); }}>Use draft</button>
+              {c.url ? <a className="inline-flex min-h-11 items-center text-teal-glow hover:underline" href={c.url} target="_blank" rel="noreferrer">Open company</a> : null}
+            </div>
+          </article>
+        ))}
+      </div>
+      <h3 className="mt-6 font-semibold">Ready searches</h3>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {MINI_MERCOR_SEARCHES.map((q) => (
+          <Link key={q.label} className="inline-flex min-h-11 items-center rounded-full border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-glow hover:underline" to={`/searches?goal=${encodeURIComponent(q.query)}&mode=partners&autorun=1`}>{q.label}</Link>
+        ))}
+      </div>
+      <h3 className="mt-6 font-semibold">Outreach draft</h3>
+      <Field label="Company"><input value={company} onChange={(e) => { setCompany(e.target.value); setApproved(false); }} /></Field>
+      <textarea className="mt-3 min-h-56 w-full" readOnly value={draft} aria-label="Mini Mercor outreach draft" />
+      <label className="mt-3 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} /> I approve this exact draft to copy and send myself. Nothing sends itself.</label>
+      <Button disabled={!approved} onClick={() => { void navigator.clipboard.writeText(draft).then(() => setCopied(true)); }}>Copy approved draft</Button>
+      {copied ? <p className="mt-2 text-sm text-teal-glow" role="status">Draft copied. Send it yourself on the verified contact route.</p> : null}
     </Card>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { friendlyError } from '../lib/friendlyError';
 import { plainSearchLabel } from '../lib/continueBuild';
-import { DirectoriesPanel, IndustryPacksPanel, WorldPacksPanel } from '../components/GrowthPanels';
+import { DirectoriesPanel, IndustryPacksPanel, MiniMercorPanel, WorldPacksPanel } from '../components/GrowthPanels';
 import { formatDateTime, plainLabel, plainSearchName, plural, searchDedupeKey } from '../lib/format';
 import { errorMessage } from '../lib/errors';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -681,7 +681,7 @@ export default function SearchesPage() {
       ) : null}
 
       {['sales', 'company', 'individual', 'competitor', 'news'].includes(searchGroup) ? (
-        <><IndustryPacksPanel /><WorldPacksPanel /><DirectoriesPanel /></>
+        <><MiniMercorPanel /><IndustryPacksPanel /><WorldPacksPanel /><DirectoriesPanel /></>
       ) : null}
 
       <SuggestedSearches

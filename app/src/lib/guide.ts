@@ -28,7 +28,7 @@ export const EXAMPLE_SEARCHES = [
 export const GUIDE_FEATURES: GuideFeature[] = [
   ['/','Home','Your daily starting page.','Every morning.','Read the daily brief, then tap Find customers.'],
   ['/guide','How Lead Agent works','This simple guide to every feature.','When anything is confusing.','Follow the 6 start steps.'],
-  ['/searches','Find customers','Search for customers, companies, people, grants, investors, jobs, competitors and news.','When you need new leads.','Pick one plain choice and run it.'],
+  ['/searches','Find customers','Search for customers, companies, people, grants, investors, jobs, competitors, news and new companies that need African voice or speech data for Mini Mercor.','When you need new leads.','Pick one plain choice and run it.'],
   ['/leads','Leads','Everyone and every chance you found, grouped and ranked.','After a search.','Open a Hot lead and read why it fits.'],
   ['/pipeline','Sales pipeline','A simple board to follow each person until they buy or say no.','After you contact a lead.','Pick a lead and set one clear action.'],
   ['/outreach','Messages to approve','Draft messages and follow-up sequences, your own email list sender, and approval before anything sends.','When you are ready to contact people.','Read, edit and approve one message.'],
