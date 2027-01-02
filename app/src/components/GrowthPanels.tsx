@@ -10,6 +10,7 @@ import { plural } from '../lib/format';
 import { evolveScore, evolveSuggestions, type EvolveInput } from '../lib/evolve';
 import { useSyncedState } from '../lib/useSyncedState';
 import { runSearchHref } from '../lib/searchRun';
+import { JOURNALIST_GRANT_CARDS, JOURNALIST_GRANT_WARNING } from '../lib/journalistGrants';
 
 function useProfilePrefill(setTopic: (fn: (v: string) => string) => void, setCountry?: (fn: (v: string) => string) => void) {
   const { businesses } = useWorkspace();
@@ -82,6 +83,25 @@ export function DeepGrantsPanel() {
         <Field label="Country (blank = all countries)"><input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="All countries" /></Field>
       </div>
       {nigeriaSplit.hidden.length ? <p className="mt-2 text-sm text-mist-300">{plural(nigeriaSplit.hidden.length, 'search suggestion')} for other regions or crypto {nigeriaSplit.hidden.length === 1 ? 'is' : 'are'} hidden in the Nigeria view.</p> : null}
+      <h3 className="mt-6 font-semibold">Journalist, persecuted and new checked grants</h3>
+      <p className="mt-1 text-sm text-mist-300">{JOURNALIST_GRANT_WARNING}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {JOURNALIST_GRANT_CARDS.map((g) => (
+          <div key={g.name} className="rounded-xl border border-navy-700 p-4">
+            <p className="font-semibold">{g.name}</p>
+            <p className="mt-1 text-xs text-mist-400">{g.category} · Checked {g.checked}</p>
+            <dl className="mt-2 space-y-1 text-sm text-mist-300">
+              <div><dt className="inline font-semibold">Amount: </dt><dd className="inline">{g.amount}</dd></div>
+              <div><dt className="inline font-semibold">Deadline: </dt><dd className="inline">{g.deadline}</dd></div>
+              <div><dt className="inline font-semibold">Countries: </dt><dd className="inline">{g.countries}</dd></div>
+              <div><dt className="inline font-semibold">Who can apply: </dt><dd className="inline">{g.whoCanApply}</dd></div>
+              <div><dt className="inline font-semibold">Status: </dt><dd className="inline">{g.status}</dd></div>
+              <div><dt className="inline font-semibold">Blocker: </dt><dd className="inline">{g.blocker}</dd></div>
+            </dl>
+            <a className="mt-2 inline-block text-sm font-semibold text-teal-glow hover:underline" href={g.applyUrl} target="_blank" rel="noreferrer">Open official route ↗</a>
+          </div>
+        ))}
+      </div>
       <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Grant categories">
         {['All categories', ...groups].map((g) => (
           <button key={g} type="button" onClick={() => setCat(g)}
