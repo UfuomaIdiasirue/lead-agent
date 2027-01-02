@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BESTIECONNECT_OFFER_AREAS, BESTIECONNECT_POSITIONING, BESTIECONNECT_RECRUITMENT_SEARCHES, MINI_MERCOR_CARDS, MINI_MERCOR_SEARCHES, MINI_MERCOR_WARNING, miniMercorDraft, filterMiniMercor, MINI_MERCOR_DAILY_SEARCHES } from './miniMercor';
-test('mini mercor segment cards searches draft', () => {
-  assert.ok(MINI_MERCOR_CARDS.length >= 13);
+test('AI data segment cards searches draft', () => {
+  assert.ok(MINI_MERCOR_CARDS.length >= 40);
+  for (const n of ['ElevenLabs','Deepgram','Gladia','Speechmatics','xAI']) assert.equal(MINI_MERCOR_CARDS.find(c=>c.name===n)?.kind,'Buyer',n);
+  for (const n of ['Sieve','Defined.ai','David AI','Appen','LXT','Shaip','AfterQuery','Protege']) assert.equal(MINI_MERCOR_CARDS.find(c=>c.name===n)?.kind,'Data partner',n);
   assert.ok(MINI_MERCOR_CARDS.some(c => c.kind === 'Buyer'));
   assert.ok(MINI_MERCOR_CARDS.some(c => c.kind === 'Data partner'));
   assert.ok(MINI_MERCOR_CARDS.some(c => c.kind === 'Contributor route'));

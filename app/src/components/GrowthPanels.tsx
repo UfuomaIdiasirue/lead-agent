@@ -333,12 +333,12 @@ export function MiniMercorPanel() {
   const draft = miniMercorDraft(company);
   return (
     <Card className="border-teal-900">
-      <h2 className="font-semibold text-teal-glow">New companies that need data</h2>
-      <p className="mt-1 text-sm text-mist-300">BestieConnect workspace segment — Mini Mercor / micro1-style African experts and data. Latest small and big foreign/global companies needing African data, experts, support, localization or research. Find newly launched or funded voice and AI companies, data partners and contributor routes that may need African voice, speech, annotation or evaluation data. Checked 2 Jan 2027.</p>
+      <h2 className="font-semibold text-teal-glow">AI data</h2>
+      <p className="mt-1 text-sm text-mist-300">Latest small and big foreign/global companies needing African data, experts, support, localization or research. Find newly launched or funded voice and AI companies, data partners and contributor routes that may need African voice, speech, annotation or evaluation data. Checked 2 Jan 2027.</p>
       <p className="mt-2 text-sm text-mist-200">{BESTIECONNECT_POSITIONING}</p>
       <div className="mt-3 flex flex-wrap gap-2">{BESTIECONNECT_OFFER_AREAS.map((area) => <span key={area} className="rounded-full border border-teal-800 px-3 py-1 text-xs font-semibold text-teal-glow">{area}</span>)}</div>
       <p className="mt-2 text-sm text-amber-200">{MINI_MERCOR_WARNING}</p>
-      <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Data company type">
+      <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="AI data company type">
         {(['All', 'Small', 'Big', 'Newest', 'Voice', 'African', 'Foreign', 'Customer support', 'Localization', 'Research', 'Experts', 'Annotation', 'Evaluation', 'Contact route', 'Buyer', 'Data partner', 'Contributor route'] as const).map((k) => (
           <Button key={k} variant={kind === k ? 'primary' : 'ghost'} onClick={() => setKind(k)}>{k}</Button>
         ))}
@@ -381,7 +381,7 @@ export function MiniMercorPanel() {
       </div>
       <h3 className="mt-6 font-semibold">Outreach draft</h3>
       <Field label="Company"><input value={company} onChange={(e) => { setCompany(e.target.value); setApproved(false); }} /></Field>
-      <textarea className="mt-3 min-h-56 w-full" readOnly value={draft} aria-label="Mini Mercor outreach draft" />
+      <textarea className="mt-3 min-h-56 w-full" readOnly value={draft} aria-label="AI data outreach draft" />
       <label className="mt-3 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} /> I approve this exact draft to copy and send myself. Nothing sends itself.</label>
       <Button disabled={!approved} onClick={() => { void navigator.clipboard.writeText(draft).then(() => setCopied(true)); }}>Copy approved draft</Button>
       {copied ? <p className="mt-2 text-sm text-teal-glow" role="status">Draft copied. Send it yourself on the verified contact route.</p> : null}
